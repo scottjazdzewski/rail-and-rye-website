@@ -4,7 +4,7 @@ The original Timeform PDF is never edited. Only the superseded jockey row and
 T/J combination row are removed from the derived scoring input. The frozen
 runtime then applies its existing neutral/recovery policy to the missing cell.
 """
-import argparse, hashlib, json, re, shutil
+import argparse, hashlib, json, re, shutil, subprocess, sys, os
 from pathlib import Path
 from datetime import datetime
 import fitz
@@ -74,4 +74,21 @@ def prepare(pdf, card_path, direct_path, people_path, notices_path, out):
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     for name in ["pdf","card","direct","people","notices","out"]:p.add_argument("--"+name,required=True)
-    a=p.parse_args();prepare(a.pdf,a.card,a.direct,a.people,a.notices,a.out)
+    p.add_argument("--engine-dir")
+    p.add_argument("--runtime-zip")
+    p.add_argument("--scratches-json")
+    p.add_argument("--final-state-json")
+    a=p.parse_args()
+    require(bool(a.engine_dir)==bool(a.runtime_zip),"Both frozen engine and parent archive are required for execution")
+    prepare(a.pdf,a.card,a.direct,a.people,a.notices,a.out)
+    if a.engine_dir:
+        out=Path(a.out).resolve()
+        command=[sys.executable,"CODE/score_current_runtime_v1_3_7.py",str(out/"pdf"),"--runtime-zip",str(Path(a.runtime_zip).resolve()),"--out",str(out/"pwin.csv"),"--receipt",str(out/"receipt.json"),"--audit-out",str(out/"audit.csv"),"--card-connections-json",str(out/"card.json"),"--connections-jsonl",str(out/"direct.jsonl"),"--person-ratings-jsonl",str(out/"people.jsonl")]
+        for option,value in [("--scratches-json",a.scratches_json),("--final-state-json",a.final_state_json)]:
+            if value:command.extend([option,str(Path(value).resolve())])
+        subprocess.run(command,cwd=Path(a.engine_dir).resolve(),check=True,env={**os.environ,"OPENBLAS_NUM_THREADS":"1","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1"})
+        receipt=json.loads((out/"receipt.json").read_text())
+        proof=receipt.get("permanent_tj_v4_role_proof",{})
+        require(receipt.get("status")=="PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME" and receipt.get("source_to_consumed_model_score_parity")=="PASS" and proof.get("permanent_policy_id")=="TRI_TJ_NEUTRAL_MEAN_V4_ALWAYS_ON" and proof.get("all_roles_complete") is True and proof.get("exact_consumed_model_matrix_verified") is True and proof.get("trainer_jockey_roles_proven")==2*receipt["starters"] and receipt.get("max_race_probability_mass_error",1)<1e-9,"Frozen scorer receipt failed")
+        print("OFFICIAL_JOCKEY_INPUT_FROZEN_SCORER_PASS",receipt["races"],receipt["starters"])
+
