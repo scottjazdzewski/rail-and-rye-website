@@ -2,6 +2,7 @@
 // V3.3 remains a reproducible baseline; scoring and customer release gates stay unchanged.
 import {exactV32Frontier,normalizeV32Legs} from "./pick-tickets-v32.js";
 import {sequenceQuality} from "./pick-tickets-sqr.js";
+import {enforceTicketFloor,PICK_CONSTRUCTION_LOCK} from "./pick-ticket-hard-floor.js";
 export const PICK_V34_ENGINE="V3.4-TRI-ONLY-LENGTH-SENSITIVE-TRIAL-A";
 export const PICK_V34_TRIAL_SCALES=Object.freeze({3:15,4:30,5:60,6:120});
 export const PICK_V34_EFFECTIVE_DATE="2026-11-24";
@@ -41,6 +42,8 @@ export function chooseV34(legs,unit){
   minimum_leg_coverage:null,frontier_points:frontier.length,marginal_opportunity_cost,
   qualified_for_publication:false};
 }
+export const PICK_BALANCED_EFFECTIVE_DATE="2026-11-29";
+export function chooseProductionTicket(legs,unit){const base=chooseV34(legs,unit);return enforceTicketFloor(legs,unit,base,sequenceQuality(legs,base).classification);}
 const pct=x=>(x*100).toFixed(1)+"%";
 export function buildV34TrialCard(review){
  if(!review?.review_only||!usesV34(review.date)||
@@ -53,15 +56,16 @@ export function buildV34TrialCard(review){
    program_number:program,pwin:s.review_probabilities[String(l.race_number)]?.[program]/100
   }))}));
   if(legs.length!==s.end_race-s.start_race+1||legs[0].race_number!==s.start_race)throw Error("Wrong sequence field");
-  const x=chooseV34(legs,old.unit_cents);
-  const quality=sequenceQuality(legs,x);
+  const base=chooseV34(legs,old.unit_cents);
+  const locked=review.date>=PICK_BALANCED_EFFECTIVE_DATE?chooseProductionTicket(legs,old.unit_cents):{ticket:base,classification:sequenceQuality(legs,base).classification};
+  const x=locked.ticket,quality={...sequenceQuality(legs,x),classification:locked.classification};
   const ticket={...old,combinations:x.combinations,total_cents:x.total_cents,
    legs:x.picks.map((programs,i)=>({race_number:legs[i].race_number,programs})),
    hit_rate_display:pct(x.hit_probability),notes:""};
   return {...s,play_status:quality.classification,recommendation:"",
    hit_rate_display:ticket.hit_rate_display,tickets:[ticket],upload_change:null,
    review_meta:{method:PICK_V34_ENGINE,soft_cost_scale_dollars:x.soft_cost_scale_dollars,
-    minimum_leg_coverage:null,selected_leg_coverage:x.leg_coverage,
+    minimum_leg_coverage:review.date>=PICK_BALANCED_EFFECTIVE_DATE?.4:null,construction_lock:review.date>=PICK_BALANCED_EFFECTIVE_DATE?PICK_CONSTRUCTION_LOCK:null,selected_leg_coverage:x.leg_coverage,
     marginal_opportunity_cost:x.marginal_opportunity_cost,frontier_points:x.frontier_points,
     stage:s.review_meta?.stage,publication_qualified:false,
     profitability_validation:"NOT_PERFORMED",sequence_quality:quality,
