@@ -1,0 +1,31 @@
+name: November 28 canonical scratch and Pick Ticket release
+on:
+  push:
+    paths:
+      - '.github/workflows/canonical-scratch01-1128.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rr-canonical-scratch-20261128
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install boto3 pynacl
+      - name: Verify and publish canonical fields, then regenerate and publish tickets
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/publish_canonical_scratch01_1128.py
