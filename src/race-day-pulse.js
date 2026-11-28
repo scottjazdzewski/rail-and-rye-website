@@ -287,6 +287,7 @@ export async function capturePublishedPulseBaselines(env,now=Date.now()){
 const confirmedNotices1128={
  'belmont-park':{at:'2026-11-28T09:50:00-05:00',races:{1:[['2','Chief Liam'],['5','Brazilian Conexao']],2:[['6','Bitter Banker']],3:[['2','Flying Hawley'],['7','Toes']],4:[['5','El Grande O']],8:[['11',"Mom's On Break"]],9:[['3','Golden Sunshine'],['10','Malibu Smart']]}},
  'laurel-park':{at:'2026-11-28T09:52:00-05:00',races:{1:[['4','Archimedes'],['10','Latin Rebel'],['14','Redacted'],['15','Gimme Two Shots']],2:[['1','Adios Buster']],3:[['5',"Doe's Lemonade"],['7','So Noble'],['9','Sugar Bush']],4:[['6','Engaged Is Better']],5:[['5','Truly Classy']],6:[['1','McCullough'],['1A','Emergence'],['5','Can Group'],['7','Wicked Prankster'],['13','Golf Cart Ryder'],['14','Hanksdiviningrod'],['15','Academy']],8:[['10','Close the Gate']]}},
+ 'gulfstream-park':{at:'2026-11-28T10:11:00-05:00',races:{1:[['1','Fib']],5:[['7','Hit Music'],['9','Adsila']],6:[['2','Swirvin'],['6','Rocketeer']],7:[['4','Brenna'],['6','Bodacious Queen']],8:[['2','Early Spark'],['5','Girvy Girl']],9:[['5','Striking Finale'],['6','Laila Bella Girl'],['8','Love and Grace']],11:[['1','Lady River Lily'],['2','Sunfish'],['5','New Life'],['9','Olivia Valentina']]}},
  'tampa-bay-downs':{at:'2026-11-28T09:29:00-05:00',races:{4:[['1','Thelastbulletsmine']],5:[['2','Loan Portfolio (GB)']],7:[['9','Black Bean Henry']],8:[['7','Final Payment']],9:[['11','Adios Buccaneer']]}}
 };
 export function confirmedFavoriteNotice(date,track,race,notice,now=Date.now()){
@@ -425,7 +426,7 @@ export async function handlePulseApi(request,env){
   const cache=globalThis.caches?.default;
   const cacheUrl=new URL('/api/race-day-pulse',request.url);
   cacheUrl.searchParams.set('et_date',newYorkCutoff(Date.now()));
-  cacheUrl.searchParams.set('narrative','3');
+  cacheUrl.searchParams.set('narrative','4');
   const cacheRequest=new Request(cacheUrl.toString(),{method:'GET'});
   if(cache){
     try{
