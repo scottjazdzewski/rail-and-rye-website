@@ -96,7 +96,7 @@ def main():
             out=json.loads(node("scripts/build_pick_production.mjs",{**payload,"prior":compact(current).decode(),"stageCard":m,"slug":k},"correction" if correction else "fresh"))
             if correction and not out["changes"]:
                 print("PICK_PRODUCTION_ALREADY_CURRENT",name,len(future),flush=True);results.append(name);continue
-            body=out["body"].encode();card=json.loads(body);meta={**out["meta"],"engine_version":"1.3.2","construction_standard":"BALANCED_40_ALL_LABELS_V1"}
+            body=out["body"].encode();card=json.loads(body);meta={**out["meta"],"engine_version":proof["ssre"]["version"],"construction_standard":"BALANCED_40_ALL_LABELS_V1"}
             need(card["revision"]==prior["revision"]+1 and [identity(q) for q in card["sequences"]]==[identity(q) for q in future] and sha(body)==meta["content_sha256"],"Candidate identity/menu")
             node("scripts/verify_pick_final_release.mjs",{**payload,"card":card})
             archive(f"pick-tickets/customer-revisions/{d}/{k}/r{prior['revision']:05d}-{sha(old)[:16]}.json",old,co["Metadata"])
