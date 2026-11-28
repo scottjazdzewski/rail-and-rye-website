@@ -48,5 +48,7 @@ def enforce(input_dir,parent,scratches,final=None):
                 row={**issue,"race_key":race_key}
                 issues.append(row)
                 if issue["program"] not in scratched.get(race_key,set()):active.append(row)
-    if active:raise RuntimeError("TRI_HISTORY_INTEGRITY_HOLD: "+json.dumps(active,ensure_ascii=False))
+    # A scratched horse is still consumed by the same-card prescratch reference.
+    # Both active and scratched contradictions require source repair, not invented figures.
+    if issues:raise RuntimeError("TRI_HISTORY_INTEGRITY_HOLD: "+json.dumps(issues,ensure_ascii=False))
     return issues
