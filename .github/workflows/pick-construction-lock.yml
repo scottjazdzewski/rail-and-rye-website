@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/pick-construction-lock.yml'
       - 'src/pick-ticket-hard-floor.js'
+      - 'src/product-tab-content.js'
       - 'src/pick-tickets-v34.js'
       - 'src/pick-tickets-output-validation.js'
       - 'src/pick-tickets-staging.js'
