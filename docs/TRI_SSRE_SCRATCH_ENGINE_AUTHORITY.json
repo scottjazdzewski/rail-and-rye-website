@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "owner_authorized_version": "1.3.1",
+  "supersedes": "1.3.0",
+  "authorization_scope": "scratch processing only; frozen base coefficients unchanged",
+  "activation_status": "BLOCKED_FAILED_CURRENT_CARD_GATE",
+  "release_drive_id": "1qNiP6n8ViUBrAx-8rmM8CQBCz9WWlKHG",
+  "release_sha256": "3c2a42cbe79f55f463f90a21a03eac987f2f3d8fbf0be3b3c51585b2ae651230",
+  "entrypoint": "production_overlay/CODE/score_current_runtime_v1_3_7.py",
+  "parent_drive_id": "102M_9DjEJZLFUIJZRQZzLIRG2RlIdz-Y",
+  "parent_sha256": "bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b",
+  "rollback": "Retain preexisting live runtime and immutable receipts; no production pointers or forecasts replaced by failed SSRE output.",
+  "mandatory_regression": "test_patched_runtime_imports_os_before_reading_scratch_environment",
+  "local_runtime_overlay_tests": {
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0
+  },
+  "current_card_execution": {
+    "date": "2026-11-28",
+    "tracks": {
+      "BEL": 10,
+      "LRL": 9,
+      "TAM": 9,
+      "GP": 11,
+      "CT": 8,
+      "FG": 9
+    },
+    "races_attempted": 56,
+    "passing_receipts": 0,
+    "f4_executed": false,
+    "error": "SCRATCH_CHANGED_STATIC_FEATURE:dr_speed_best_field_z_logdays",
+    "instruction": "Do not bypass this guard. Classify all field-dependent trained feature interactions correctly in a separately versioned corrected release and validate the full current-card matrix."
+  },
+  "future_contract": [
+    "Remove exact scratched runners before fresh feature generation and scoring.",
+    "Build same-card reference internally; preserve stable evidence and approved trainer/jockey policy.",
+    "Require SSRE receipt and record pace trigger decisions.",
+    "Require exact horse/program identity, 100% PWIN mass and matching receipt-gated F4 roster before any customer write.",
+    "Apply to all dependent products; do not publish unvalidated revisions."
+  ]
+}
