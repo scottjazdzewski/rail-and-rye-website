@@ -21,6 +21,9 @@ const trackKey=c=>DASH_PREFIX+c.race_date+'/'+slug(c.track_name)+'.json';
 const PULSE_SSRE_CUTOVER='2026-11-28';
 const PULSE_REQUIRED_SSRE='1.4.1';
 const priorEditionDay='2026-11-28';
+// Owner-supplied Nov 28 late changes: pending full SSRE 1.4.1 publication.
+const pendingNewNoticeTracks=new Set(['turf-paradise','del-mar']);
+const priorEditionHeld=(date,track,race)=>date===priorEditionDay&&(pendingNewNoticeTracks.has(slug(track))||(slug(track)==='laurel-park'&&Number(race)===6));
 const correctedBelmont=(date,track,race)=>date===priorEditionDay&&['belmont','belmont-park','belmont-at-the-big-a','belmont-at-aqueduct'].includes(slug(track))&&[2,4].includes(Number(race));
 const PULSE_REQUIRED_RELEASE='8647b43ce4c45f1d7884a53d77d99458d029f9f87cc16a5c9ff5bf1729426d2a';
 const PULSE_REQUIRED_GUARD='2452c8e45dd67538a12c95e49f5ecc612410cfad818e1f63fc3a1b1949b590d8';
@@ -465,7 +468,7 @@ export async function readRaceDayPulse(env,now=Date.now()){
         const revision=PULSE_REQUIRED_SSRE+'|'+verified.baselineHash+'|'+current.model_receipts.f4_sha256+'|'+current.model_receipts.official_changes_sha256;
         const prior=earlier.get(race.race_number);
         const post=insightForRace(date,current.track_name,prior,race,updatedAt,revision,true);
-        if(post)items.push(post);
+        if(post&&post.metric?.before!==null)items.push(post);
         // Pace alerts require both the engine's actual approval and independently
         // certified factor provenance for this same-state comparison.
         const paceApproved=(a.pace_recomputed_races||[]).some(k=>String(k).split('|').pop()===String(race.race_number));
@@ -500,10 +503,10 @@ export async function readRaceDayPulse(env,now=Date.now()){
     const earlier=new Map(original.races.map(r=>[r.race_number,r]));
     const updatedAt=object.customMetadata?.uploaded_at||reference.uploaded?.toISOString?.()||null;
     for(const race of current.races){
-      if(rosterHeld(date,current.track_name,race)||(priorEdition&&correctedBelmont(date,current.track_name,race.race_number)))continue;
+      if(rosterHeld(date,current.track_name,race)||(priorEdition&&(correctedBelmont(date,current.track_name,race.race_number)||priorEditionHeld(date,current.track_name,race.race_number))))continue;
       const revision=current.model_receipts.f4_sha256+'|'+current.model_receipts.official_changes_sha256;
       const post=insightForRace(date,current.track_name,earlier.get(race.race_number),race,updatedAt,revision,canonical);
-      if(post)items.push(priorEdition?{...post,edition_engine:'1.4.0'}:post);
+      if(post&&post.metric?.before!==null)items.push(priorEdition?{...post,edition_engine:'1.4.0'}:post);
       // Reuse the existing approved factor badge provenance from the two TRI cards.
       if(original.badge_evaluator_version==='TBS_FACTOR_BADGE_EVALUATOR_V1_2_6_FIT_CLASS_FORM_GUARDS'&&HASH.test(original.badge_source_sha256||'')&&HASH.test(object.customMetadata?.badge_sha256||'')){
         items.push(...paceInsightsForRace(date,current.track_name,earlier.get(race.race_number),race,updatedAt,revision).map(x=>priorEdition?{...x,edition_engine:'1.4.0'}:x));
@@ -570,7 +573,7 @@ export async function handlePulseApi(request,env){
   const cache=globalThis.caches?.default;
   const cacheUrl=new URL('/api/race-day-pulse',request.url);
   cacheUrl.searchParams.set('et_date',newYorkCutoff(Date.now()));
-  cacheUrl.searchParams.set('narrative','11-targeted-belmont');
+  cacheUrl.searchParams.set('narrative','12-late-notices');
   const cacheRequest=new Request(cacheUrl.toString(),{method:'GET'});
   if(cache){
     try{
