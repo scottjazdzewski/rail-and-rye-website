@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['wrangler.jsonc','src/race-day-pulse.js','public/assets/race-day-pulse.js','scripts/render-pulse-social.mjs','.github/workflows/prepare-pulse-social.yml']
+    paths: ['wrangler.jsonc','src/race-day-pulse.js','public/assets/race-day-pulse.js','scripts/render-pulse-social.mjs','scripts/audit-pulse-engine-output.py','.github/workflows/prepare-pulse-social.yml']
   schedule:
     - cron: '*/15 0-7,13-23 * * *'
 permissions:
@@ -75,6 +75,7 @@ jobs:
           }
           if(!matched)throw Error('Pulse live feed differs from canonical certified selection; retry next run');
           console.log('PULSE_CANONICAL_LIVE_PARITY_PASS',expected.date,'insights='+expected.items.length);
+          console.log('PULSE_TRACKS',JSON.stringify(Object.fromEntries([...new Set(live.items.map(i=>i.track))].map(t=>[t,live.items.filter(i=>i.track===t).map(i=>({race:i.race_number,horse:i.horse,chip:i.chip,kind:i.kind,metric:i.metric}))]))));
           const missing=[];
           for(const i of live.items){
             if(i.date!==live.date||!/^[-a-z0-9]{2,120}$/.test(i.id)||i.id.startsWith('demo-'))throw Error('Unexpected public item');
