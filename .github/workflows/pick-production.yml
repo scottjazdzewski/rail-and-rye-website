@@ -29,6 +29,8 @@ on:
       - 'src/pick-tickets-staging.js'
       - 'src/product-tab-content.js'
       - 'test-pick-production-workflow.mjs'
+      - 'src/pick-ticket-menu-completeness.js'
+      - 'test-pick-menu-completeness.mjs'
 permissions:
   contents: read
 concurrency:
@@ -49,6 +51,7 @@ jobs:
           python-version: '3.12'
       - name: Mandatory scoring and construction contract regression
         run: |
+          node test-pick-menu-completeness.mjs
           node test-pick-production-workflow.mjs
           node test-pick-hard-floor.mjs
           node test-pick-tickets-v34.mjs
