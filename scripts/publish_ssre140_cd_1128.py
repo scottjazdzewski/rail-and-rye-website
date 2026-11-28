@@ -61,6 +61,7 @@ need(sum(map(len,scr.values()))==35,"Scratch count")
 bk=f"projections/dashboard/{D}/{SLUG}.json";ok=f"projections/f4-ordered/{D}/{SLUG}.json";pk=f"projections/qa/{D}/final-fields/{SLUG}.json";ck=f"racing-intelligence/product-tabs/pick-tickets/{D}/{SLUG}.json"
 ob,bo=get(bk);of,fo=get(ok);op,po=get(pk,True);ot,to=get(ck)
 b=json.loads(ob);o=json.loads(of);prior=json.loads(ot)
+print("CD_SOURCE_READBACK",json.dumps({"projection_status":b.get("projection_status"),"race_date":b.get("race_date"),"track":b.get("track_name"),"ordered_source":o.get("source_sha256"),"dashboard_source":b.get("source_sha256"),"metadata_source":bo["Metadata"].get("source_sha256"),"proof_status":json.loads(op).get("status") if op else None,"notice":json.loads(op).get("latest_notice_received_at") if op else None}),flush=True)
 need(b["projection_status"]=="prescratch" and b["race_date"]==D and b["track_name"]==NAME and o["source_sha256"]==source,"Current initial card or source differs")
 if op:need(stamp(json.loads(op)["latest_notice_received_at"])<=stamp(OBSERVED),"Newer official notice")
 def readrows(raw):return list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
