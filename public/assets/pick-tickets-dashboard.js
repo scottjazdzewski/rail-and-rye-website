@@ -359,9 +359,14 @@
   left.append(node("h2","",activeSeq.name+" · Races "+activeSeq.start_race+"–"+activeSeq.end_race));
   const post=item.post_times_by_race?.[String(activeSeq.start_race)];
   if(post)left.append(node("span","rr-pt-sequence-post","POST TIME · "+post));
-  head.append(left,state(activeSeq.play_status));
+  const historical=activeSeq.historical_reference;
+   head.append(left,state(historical?"CLOSED":activeSeq.play_status));
   box.append(head);
-  box.append(modeControls());
+  if(historical){
+   const basis=historical.kind==="initial_stage_reference"?"Original pre-scratch reference; not the final issued ticket.":historical.kind==="archived_issued"?"Previously issued ticket.":"Issued ticket.";
+   box.append(node("p","rr-pt-pass-note",(historical.reason==="publication_window_closed"?"Publication window closed. ":"Scheduled post time passed. ")+basis+" "+(activeSeq.reference_rebuilt?"Coverage reference reconstructed from that historical field. ":"")+"Review only — not a current recommendation."));
+   activeMode="rail";
+  }else box.append(modeControls());
   if(activeMode==="builder")box.append(builder());
   else{
    const chosen=selectedTicket();
@@ -397,7 +402,7 @@
   renderSequenceTabs(selected);
  }
  function renderSequenceTabs(count){
-  const seq=availableSequences().filter(s=>numberFrom(s)===count);
+  const seq=availableSequences().filter(s=>numberFrom(s)===count).sort((a,b)=>a.start_race-b.start_race||a.end_race-b.end_race);
   const prior=activeSeq?sequenceKey(activeSeq):"";
   const selected=seq.find(s=>sequenceKey(s)===prior)||seq[0]||null;
   E.sequences.replaceChildren();
@@ -406,7 +411,7 @@
    button.type="button";button.dataset.sequenceKey=sequenceKey(s);
    button.setAttribute("aria-pressed",String(s===selected));
    button.setAttribute("aria-label",s.name+" Races "+s.start_race+"–"+s.end_race+" "+statusText(s.play_status));
-   button.append(node("span","rr-pt-seq-range","Races "+s.start_race+"–"+s.end_race),state(s.play_status));
+   button.append(node("span","rr-pt-seq-range","Races "+s.start_race+"–"+s.end_race),state(s.historical_reference?"CLOSED":s.play_status));
    button.addEventListener("click",()=>selectSequence(s));
    E.sequences.append(button);
   });
@@ -437,6 +442,7 @@
 
   if(!entry){renderIntake();return;}
   E.updated.textContent=entry.card.track+" · "+toDate(entry.card.date);
+  if(entry.card.menu_missing_upcoming?.length)E.updated.textContent+=" · "+entry.card.menu_missing_upcoming.length+" upcoming sequence(s) awaiting verified tickets";
   renderTypes();
  }
  async function call(url,opts){
