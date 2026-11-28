@@ -82,6 +82,13 @@ if __name__=="__main__":
     require(bool(a.engine_dir)==bool(a.runtime_zip),"Both frozen engine and parent archive are required for execution")
     prepare(a.pdf,a.card,a.direct,a.people,a.notices,a.out)
     if a.engine_dir:
+        # Scratch scoring must use the permanently authorized SSRE overlay, never the old V4 standalone scorer.
+        scratch_requested = bool(a.scratches_json and any(json.loads(Path(a.scratches_json).read_text()).values()))
+        if a.final_state_json:
+            scratch_requested = scratch_requested or any(v.get("scratches") for v in json.loads(Path(a.final_state_json).read_text()).values() if isinstance(v,dict))
+        if scratch_requested:
+            from tri_ssre_authorized import verify_install, validate_receipt
+            verify_install(a.engine_dir,a.runtime_zip)
         out=Path(a.out).resolve()
         command=[sys.executable,"CODE/score_current_runtime_v1_3_7.py",str(out/"pdf"),"--runtime-zip",str(Path(a.runtime_zip).resolve()),"--out",str(out/"pwin.csv"),"--receipt",str(out/"receipt.json"),"--audit-out",str(out/"audit.csv"),"--card-connections-json",str(out/"card.json"),"--connections-jsonl",str(out/"direct.jsonl"),"--person-ratings-jsonl",str(out/"people.jsonl")]
         for option,value in [("--scratches-json",a.scratches_json),("--final-state-json",a.final_state_json)]:
@@ -90,5 +97,7 @@ if __name__=="__main__":
         receipt=json.loads((out/"receipt.json").read_text())
         proof=receipt.get("permanent_tj_v4_role_proof",{})
         require(receipt.get("status")=="PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME" and receipt.get("source_to_consumed_model_score_parity")=="PASS" and proof.get("permanent_policy_id")=="TRI_TJ_NEUTRAL_MEAN_V4_ALWAYS_ON" and proof.get("all_roles_complete") is True and proof.get("exact_consumed_model_matrix_verified") is True and proof.get("trainer_jockey_roles_proven")==2*receipt["starters"] and receipt.get("max_race_probability_mass_error",1)<1e-9,"Frozen scorer receipt failed")
+        if scratch_requested:
+            validate_receipt(out/"receipt.json",out/"pwin.csv")
         print("OFFICIAL_JOCKEY_INPUT_FROZEN_SCORER_PASS",receipt["races"],receipt["starters"])
 
