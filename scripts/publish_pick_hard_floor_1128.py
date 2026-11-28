@@ -52,7 +52,7 @@ for slug,name in tracks.items():
   check("scripts/verify_pick_final_release.mjs",payload)
   out=json.loads(check("scripts/build_pick_floor_correction_1128.mjs",{**payload,"prior":compact(nxt).decode(),"stageCard":menu,"slug":slug}))
   if not out["changes"]:print("FLOOR_ALREADY_COMPLIANT",name,len(candidates),flush=True);continue
-  body=out["body"].encode();card=json.loads(body);meta={**out["meta"],"engine_version":"1.3.2","construction_standard":"HARD_35_40_ALL_LABELS"}
+  body=out["body"].encode();card=json.loads(body);meta={**out["meta"],"engine_version":"1.3.2","construction_standard":"BALANCED_40_ALL_LABELS_V1"}
   need(card["revision"]==prior["revision"]+1 and len(card["sequences"])==len(candidates) and sha(body)==meta["content_sha256"],"Candidate identity")
   check("scripts/verify_pick_final_release.mjs",{**payload,"card":card})
   need(len(upcoming(nxt))==len(candidates),"Sequence reached cutoff")
@@ -65,7 +65,7 @@ for slug,name in tracks.items():
   print("FLOOR_CUSTOMER_RELEASE_PASS",name,"corrected",len(out["changes"]),"upcoming",len(candidates),"archived",len(prior["sequences"])-len(candidates),flush=True)
   if slug=="belmont-park":
    for x in out["changes"]:
-    if x["start"]==6 and x["end"]==10:print("BEL_LATE_P5",json.dumps(x),flush=True)
+    if (x["start"],x["end"]) in ((6,10),(2,4)):print("BEL_CORRECTED_SEQUENCE",json.dumps(x),flush=True)
  except Exception as e:
   holds.append(name);print("FLOOR_HOLD",name,str(e)[:650],flush=True)
 print("FLOOR_TOTAL",total,"HOLDS",holds,flush=True)
