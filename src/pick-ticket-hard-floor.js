@@ -2,10 +2,12 @@
 // Unconstrained V3.4 is retained for research. PASS is not an exemption.
 import {normalizeV32Legs} from "./pick-tickets-v32.js";
 import {sequenceQuality} from "./pick-tickets-sqr.js";
-export const minimumCoverage=n=>n===3?.35:.40;
+export const minimumCoverage=n=>.40;
 export function enforceTicketFloor(input,unit,baseline,classification){
  const legs=normalizeV32Legs(input),floor=minimumCoverage(legs.length);
- if(baseline.leg_coverage.every(v=>v>=floor))return {ticket:baseline,classification};
+ // Avoid concentrating budget in one very wide leg while leaving a fragile anchor.
+ const imbalanced=Math.min(...baseline.leg_coverage)<.50&&Math.max(...baseline.leg_coverage)-Math.min(...baseline.leg_coverage)>.35;
+ if(!imbalanced&&baseline.leg_coverage.every(v=>v>=floor))return {ticket:baseline,classification};
  let dp=new Map([[1,{hit:1,picks:[],coverage:[]}]]),minimum=1;
  const options=legs.map(l=>{
   const e=[...l.entries].sort((a,b)=>b.pwin-a.pwin||a.program.localeCompare(b.program)),opts=[];let mass=0;
@@ -21,6 +23,7 @@ export function enforceTicketFloor(input,unit,baseline,classification){
  }
  let best=null,score=-Infinity;
  for(const [k,x] of dp){const v=Math.log(x.hit)-k*unit/100/baseline.soft_cost_scale_dollars;if(v>score){score=v;best={...baseline,picks:x.picks,leg_coverage:x.coverage,combinations:k,total_cents:k*unit,hit_probability:x.hit};}}
+ if(baseline.leg_coverage.every(v=>v>=floor)&&best&&best.hit_probability<baseline.hit_probability*.95)return {ticket:baseline,classification};
  if(!best||!best.leg_coverage.every(v=>v>=floor))throw Error("Hard coverage floor failed");
  return {ticket:best,classification:classification==="PASS"||minimum>baseline.combinations?"PASS":sequenceQuality(input,best).classification};
 }
