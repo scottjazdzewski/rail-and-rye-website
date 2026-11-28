@@ -59,6 +59,19 @@ def main():
     p.add_argument("--release-zip",required=True,type=Path);p.add_argument("--runtime-zip",required=True,type=Path)
     p.add_argument("--input-dir",required=True,type=Path);p.add_argument("--card-connections-json",required=True,type=Path);p.add_argument("--connections-jsonl",required=True,type=Path);p.add_argument("--person-ratings-jsonl",required=True,type=Path);p.add_argument("--scratches-json",required=True,type=Path);p.add_argument("--final-state-json",type=Path);p.add_argument("--out-dir",required=True,type=Path)
     x=p.parse_args();a=authority();
+    # Read-only exception queue before scoring, including profiles with blank ML.
+    from tri_supplemental_history_queue import scan as scan_supplemental_history
+    source_notices=json.loads(x.scratches_json.read_text())
+    final_notices=json.loads(x.final_state_json.read_text()) if x.final_state_json else {}
+    supplemental=[]
+    for pdf in sorted(x.input_dir.glob("*.pdf")):
+        _,_,items=scan_supplemental_history(pdf)
+        for item in items:
+            race_key=pdf.name[4:8]+pdf.name[:4]+"|"+item["track"]+"|"+str(item["race"])
+            excluded=set(map(str,source_notices.get(race_key,[])))|set(map(str,final_notices.get(race_key,{}).get("scratches") or []))
+            item["official_scratch"]=item["program"] in excluded
+            supplemental.append(item)
+    if supplemental:print("TRI_SUPPLEMENTAL_HISTORY_REQUESTS",json.dumps(supplemental,ensure_ascii=False),flush=True)
     from tri_blank_ml_roster_guard import guard_inputs
     blank_ml=guard_inputs(x.input_dir,x.runtime_zip,json.loads(x.card_connections_json.read_text())["rows"])
     if blank_ml:print("BLANK_ML_PROFILES_RETAIN_REQUIRED",len(blank_ml),flush=True)
