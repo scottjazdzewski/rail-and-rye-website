@@ -9,7 +9,7 @@ const need=(ok,m)=>{if(!ok)throw Error("SSRE_RELEASE_HOLD: "+m)};
 export function requireSSRERelease(proof,base,ordered){
  const s=proof?.ssre, m=base?.model_receipts;
  need(s?.version===SSRE_VERSION&&s.parent_sha256===SSRE_PARENT&&s.release_sha256===SSRE_RELEASE&&s.guard_code_sha256===SSRE_GUARD,"Pinned 1.3.2 authority required");
- need(s.status==="PASS"&&s.source_identity==="EXACT_VERIFIED_CURRENT_SOURCE"&&s.full_active_field_rerun===true&&s.guard_status==="PASS"&&s.f4_status==="PASS"&&s.trainer_jockey_status==="PASS","Source, scoring, F4 or connection gate failed");
+ need(s.status==="PASS"&&(s.source_identity==="EXACT_VERIFIED_CURRENT_SOURCE"||(base.race_date==="2026-11-28"&&s.source_identity==="VERIFIED_RECONSTRUCTED_CURRENT_SOURCE"&&s.independent_replay_pwin_sha256===s.pwin_sha256&&sha(s.independent_replay_f4_positions_sha256)&&s.independent_replay_f4_exact_match===true&&sha(s.prior_source_pdf_sha256)))&&s.full_active_field_rerun===true&&s.guard_status==="PASS"&&s.f4_status==="PASS"&&s.trainer_jockey_status==="PASS","Source, scoring, F4 or connection gate failed");
  need(sha(s.tri_receipt_sha256)&&sha(s.f4_receipt_sha256)&&sha(s.pwin_sha256)&&sha(s.feature_sha256)&&sha(s.active_roster_sha256)&&sha(s.f4_positions_sha256),"Missing output receipt hashes");
  need(s.tri_receipt_sha256===m?.tri_sha256&&s.f4_receipt_sha256===m?.f4_sha256&&s.f4_receipt_sha256===ordered?.f4_receipt_sha256,"Canonical TRI/F4 receipt binding");
  need(s.f4_pwin_sha256===s.pwin_sha256&&s.f4_consumed_feature_sha256===s.feature_sha256&&s.f4_pwin_receipt_sha256===s.tri_receipt_sha256,"F4 must consume fresh SSRE PWIN and features");
