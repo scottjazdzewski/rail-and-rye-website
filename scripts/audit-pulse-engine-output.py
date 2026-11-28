@@ -36,6 +36,7 @@ counts.pace_provenance_tracks=0;counts.pace_held_tracks=0;counts.race_pace_chang
 const levels=new Set(['weak','moderate','strong']);
 for(const [key,v] of map){
   if(key.startsWith('race-day-pulse/prescratch/')){counts.original_tracks++;continue;}
+  if(key.startsWith('race-day-pulse/same-state/')){counts.same_state_tracks=(counts.same_state_tracks||0)+1;continue;}
   if(!key.startsWith('projections/dashboard/'))continue;
   counts.dashboard_tracks++;
   const c=v.card;
@@ -66,17 +67,21 @@ counts.eligible_items=result.items.length;
 const releaseTracks=[];
 for(const [key,v] of map){
  if(!key.startsWith('projections/dashboard/'))continue;
- const c=v.card,t=key.split('/').pop(),original=map.get(key.replace('projections/dashboard/','race-day-pulse/prescratch/'));
+ const c=v.card,t=key.split('/').pop(),original=map.get(key.replace('projections/dashboard/',date>='2026-11-28'?'race-day-pulse/same-state/':'race-day-pulse/prescratch/'));
  const proof=map.get('projections/qa/'+date+'/final-fields/'+t);
  const ordered=map.get('projections/f4-ordered/'+date+'/'+t);
  let status='PRESCRATCH_OR_PENDING';
  if(c?.projection_status==='scratch_final'){
   status='HELD_ENGINE_OR_RECEIPT';
-  if(original&&proof&&ordered&&c.ssre_version===SSRE_VERSION&&v.metadata?.engine_version===SSRE_VERSION&&proof.metadata?.engine_version===SSRE_VERSION&&proof.metadata?.customer_publish_approved==='true'){
+  if(original&&proof&&ordered&&(date<'2026-11-28'||SSRE_VERSION==='1.4.1')&&c.ssre_version===SSRE_VERSION&&v.metadata?.engine_version===SSRE_VERSION&&proof.metadata?.engine_version===SSRE_VERSION&&proof.metadata?.customer_publish_approved==='true'){
    try{
     if(await digest(v.raw)!==proof.card.dashboard_sha256||await digest(ordered.raw)!==proof.card.ordered_sha256)throw Error('hash');
     verifyFinalFieldReceipt(proof.card,c,ordered.card,now);
     requireSSRERelease(proof.card,c,ordered.card);
+    if(date>='2026-11-28'){
+      const b=proof.card.pulse_same_state,a=proof.card.ssre;
+      if(!b||b.status!=='VERIFIED_SAME_STATE_PRESCRATCH'||b.dashboard_sha256!==await digest(original.raw)||b.tri_receipt_sha256!==a.tri_receipt_sha256||!hash.test(a.prescratch_reference_output_sha256||'')||b.prescratch_pwin_sha256!==a.prescratch_reference_output_sha256)throw Error('same-state baseline');
+    }
     status='CURRENT_ENGINE_RECEIPT_VERIFIED';
    }catch{}
   }
@@ -114,12 +119,12 @@ console.log(JSON.stringify({date,...counts,byKind}));
 """
 for day in DAYS:
     objects = []
-    for root in ("projections/dashboard/"+day+"/", "race-day-pulse/prescratch/"+day+"/", "projections/f4-ordered/"+day+"/", "projections/qa/"+day+"/final-fields/", "projections/qa/"+day+"/scratch", "projections/qa/"+day+"/ssre-1.3.2/", "projections/qa/"+day+"/ssre-1.4.0/", "projections/qa/"+day+"/staged-release.json"):
+    for root in ("projections/dashboard/"+day+"/", "race-day-pulse/prescratch/"+day+"/", "race-day-pulse/same-state/"+day+"/", "projections/f4-ordered/"+day+"/", "projections/qa/"+day+"/final-fields/", "projections/qa/"+day+"/scratch", "projections/qa/"+day+"/ssre-1.3.2/", "projections/qa/"+day+"/ssre-1.4.0/", "projections/qa/"+day+"/ssre-1.4.1/", "projections/qa/"+day+"/staged-release.json"):
         for page in client.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=root):
             for obj in page.get("Contents", []):
                 key = obj["Key"]
                 pattern = r"\d+-parent/[a-z0-9-]+-dashboard\.json" if root.endswith("/scratch") else r"[a-z0-9-]+\.json"
-                if root.endswith(("/ssre-1.3.2/", "/ssre-1.4.0/")): pattern = r"[a-z0-9-]+-before-(?:proof|dashboard)-[a-f0-9]{16}\.json"
+                if root.endswith(("/ssre-1.3.2/", "/ssre-1.4.0/", "/ssre-1.4.1/")): pattern = r"[a-z0-9-]+-before-(?:proof|dashboard)-[a-f0-9]{16}\.json"
                 if not (key == root and root.endswith("/staged-release.json")) and not re.fullmatch(pattern, key[len(root):]):
                     continue
                 response = client.get_object(Bucket=BUCKET, Key=key)
