@@ -1,67 +1,82 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "owner_authorized_version": "1.3.2",
+  "canonical_scratch_version": "1.3.2",
   "supersedes": [
     "1.3.0",
     "1.3.1"
   ],
-  "authorization_scope": "scratch processing only; frozen base coefficients unchanged",
-  "activation_status": "AUTHORIZED_LOCAL_OVERLAY_VERIFIED_HELD_RERUN_INPUTS_REQUIRED",
+  "authorization_scope": "Scratch processing only; frozen base coefficients unchanged",
+  "activation_status": "AUTHORIZED_AND_VALIDATED_HELD_BATCHES",
   "release_drive_id": "1FIbnBE6edbWu438Zpm6Sj1hdaiBKLJJG",
   "release_sha256": "24dbbbac529d60a5b17c4696bcb6e2e1b678f08165e236245333b96d65c3e4cb",
+  "overlay_manifest_sha256": "f5a9bac3b6b5bfbd7f98dc425de366c3e694703c2cac3161cd5579ce123df280",
+  "scratch_feature_guard_sha256": "dfa3e08e9c9654ab78d638e54aa02af54772ee90ff1fb8adde94d94b31378256",
   "entrypoint": "production_overlay/CODE/score_current_runtime_v1_3_7.py",
+  "canonical_launcher": "scripts/tri_ssre_authorized.py",
   "parent_drive_id": "102M_9DjEJZLFUIJZRQZzLIRG2RlIdz-Y",
   "parent_sha256": "bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b",
-  "rollback": "Retain preexisting live runtime and immutable receipts; no production pointers or forecasts replaced by failed SSRE output.",
-  "mandatory_regression": "test_patched_runtime_imports_os_before_reading_scratch_environment",
-  "local_runtime_overlay_tests": {
-    "passed": 106,
-    "failed": 0,
-    "skipped": 0,
-    "overlay_install_idempotent": true,
-    "overlay_compile_pass": true,
-    "model_artifact_byte_identical": true,
-    "model_sha256": "38eb714f6c35e1b39c336ed730ee80ec063e55b1099aaae638d1a11e38887488"
+  "rollback": {
+    "previous_authority_commit": "7c38afba90b61bc9c8117bfa64525df7ab909cfa",
+    "previous_release_drive_id": "1FIbnBE6edbWu438Zpm6Sj1hdaiBKLJJG",
+    "previous_release_sha256": "24dbbbac529d60a5b17c4696bcb6e2e1b678f08165e236245333b96d65c3e4cb",
+    "prior_live_results": "Preserve immutable previously published results and frozen parent; failed SSRE 1.3.0 and 1.3.1 are not permitted for scoring."
   },
-  "current_card_execution": {
+  "regression": {
+    "challenger_passed": 52,
+    "overlay_passed": 54,
+    "mandatory": [
+      "test_patched_runtime_imports_os_before_reading_scratch_environment",
+      "all 79 non-pace features anchored irrespective of feature name"
+    ]
+  },
+  "held_batch_execution": {
     "date": "2026-11-28",
     "tracks": {
-      "BEL": 10,
-      "LRL": 9,
-      "TAM": 9,
-      "GP": 11,
-      "CT": 8,
-      "FG": 9
+      "BEL": {
+        "races": 10,
+        "runners": 92
+      },
+      "LRL": {
+        "races": 9,
+        "runners": 66
+      },
+      "TAM": {
+        "races": 9,
+        "runners": 67
+      },
+      "GP": {
+        "races": 11,
+        "runners": 76
+      },
+      "CT": {
+        "races": 8,
+        "runners": 59
+      },
+      "FG": {
+        "races": 9,
+        "runners": 65
+      }
     },
-    "races_required": 56,
-    "races_scored": 0,
-    "passing_receipts": 0,
-    "f4_executed": false,
-    "hold_reason": "Exact previously used scratch JSON and current-card T/J sidecars not recovered in this session; original Timeform archive and engine verified. No production forecasts overwritten."
+    "races": 56,
+    "runners": 425,
+    "ssre_pass": 6,
+    "f4_pass": 6,
+    "pace_recomputed": [
+      "LRL R3",
+      "GP R1",
+      "GP R6",
+      "GP R8",
+      "GP R11"
+    ],
+    "input_provenance": "Reconstructed exact prior held scratch maps and original November 28 archive/connection evidence, not byte-identical recovered prior temporary directories. Prior reserve assumptions retained. Do not overwrite newer live rosters.",
+    "live_replacement_status": "NOT_PERFORMED_NEWER_LIVE_ROSTER_PARITY_REQUIRED"
   },
   "future_contract": [
-    "Remove exact scratched runners before fresh feature generation and scoring.",
-    "Build same-card reference internally; preserve stable evidence and approved trainer/jockey policy.",
-    "Require SSRE receipt and record pace trigger decisions.",
-    "Require exact horse/program identity, 100% PWIN mass and matching receipt-gated F4 roster before any customer write.",
-    "Apply to all dependent products; do not publish unvalidated revisions.",
-    "Anchor every non-pace input across the actual 79-feature list to same-card prescratch effective vector except field size; log raw feature drift; fail closed on T/J source changes.",
-    "Never run SSRE 1.3.0 or 1.3.1. Release only after fresh v1.3.2 PWIN and same-roster production F4 pass."
-  ],
-  "previous_failed_execution": {
-    "date": "2026-11-28",
-    "tracks": {
-      "BEL": 10,
-      "LRL": 9,
-      "TAM": 9,
-      "GP": 11,
-      "CT": 8,
-      "FG": 9
-    },
-    "races_attempted": 56,
-    "passing_receipts": 0,
-    "f4_executed": false,
-    "error": "SCRATCH_CHANGED_STATIC_FEATURE:dr_speed_best_field_z_logdays",
-    "instruction": "Do not bypass this guard. Classify all field-dependent trained feature interactions correctly in a separately versioned corrected release and validate the full current-card matrix."
-  }
+    "Use SSRE 1.3.2 for every scratch rerun, never either superseded release.",
+    "Remove scratched horses before feature generation and fresh scoring. Anchor every non-pace model input to same-card prescratch effective values; field size and receipt-approved pace interactions only.",
+    "Log raw feature drift and pace decisions; fail closed on T/J source changes.",
+    "Require SSRE PASS, exact program/horse identity, 100% PWIN mass, and F4 bound to exact fresh PWIN and roster before customer write.",
+    "Apply to Race Cards, F4, Exotic Bet Builder, Pick Tickets, Target List, Longshot Radar and Race Day Pulse; current publication roster and notice parity are mandatory."
+  ]
 }
