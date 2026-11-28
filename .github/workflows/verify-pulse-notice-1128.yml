@@ -1,4 +1,4 @@
-name: Verify November 28 independent Pulse scratch notices
+name: Verify November 28 replacement favorite Pulse
 on:
   push:
     branches: [main]
@@ -20,7 +20,7 @@ jobs:
           python-version: '3.12'
       - run: node test-race-day-pulse.mjs
       - run: pip install boto3==1.40.36
-      - name: Verify actual four-track selection using existing certified originals
+      - name: Verify actual four-track replacement favorite selection using existing certified originals
         env:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
           TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
