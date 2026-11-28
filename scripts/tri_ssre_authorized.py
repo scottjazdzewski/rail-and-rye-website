@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Canonical scratch scorer: immutable, hash-pinned SSRE 1.3.2 plus receipt gate.
+"""Canonical scratch scorer: immutable, hash-pinned SSRE 1.4.0 plus receipt gate.
 Run only on a fresh revision with verified current-card inputs. Does not publish.
 Production F4 must consume the resulting PWIN and exact consumed matrix.
 """
@@ -11,7 +11,7 @@ def require(ok,msg):
 def digest(p): return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 def authority(): 
     a=json.loads(AUTH.read_text())
-    require(a["canonical_scratch_version"]=="1.3.2","Unauthorized scratch version")
+    require(a["canonical_scratch_version"]=="1.4.0","Unauthorized scratch version")
     return a
 def verify_install(engine,parent):
     a=authority(); engine=Path(engine); parent=Path(parent)
@@ -21,11 +21,14 @@ def verify_install(engine,parent):
     m=json.loads(manifest.read_text())
     require(m["parent_sha256"]==a["parent_sha256"],"Parent manifest mismatch")
     for name,expected in m["files"].items():
-        require(digest(engine/name)==expected,"SSRE package file changed: "+name)
+        require(digest(engine/name)==a["approved_archive_manifest_overrides"].get(name,expected),"SSRE package file changed: "+name)
+    require(digest(engine.parent/"scratch_final_utility.py")==a["scratch_final_utility_sha256"],"Final utility module changed")
 def validate_receipt(receipt,pwin,features=None):
     a=authority(); r=json.loads(Path(receipt).read_text()); g=r.get("scratch_feature_guard_receipt") or {}; e=r.get("scratch_recalculation_engine") or {}; proof=r.get("permanent_tj_v4_role_proof") or {}
     require(r["status"]=="PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME" and r.get("source_to_consumed_model_score_parity")=="PASS","PWIN receipt failed")
     require(e.get("version")==a["canonical_scratch_version"] and e.get("active_on_this_run") is True and g.get("status")=="PASS","SSRE receipt absent or wrong version")
+    u=r.get("scratch_final_utility_receipt") or {}
+    require(u.get("status")=="PASS_SCRATCH_FINAL_UTILITY_REBUILD" and u.get("survivor_probability_drops_without_pace_change")==0 and set(u.get("race_receipts",{}))==set(g.get("scratched",{})),"Final utility receipt failed")
     require(r.get("frozen_runtime_archive_sha256")==a["parent_sha256"] and r.get("scratch_feature_guard_code_sha256")==a["scratch_feature_guard_sha256"],"SSRE identity mismatch")
     require(proof.get("all_roles_complete") is True and proof.get("exact_consumed_model_matrix_verified") is True and proof.get("trainer_jockey_roles_proven")==2*r["starters"],"T/J proof failed")
     require(digest(pwin)==r["scored_pwin_output_sha256"],"PWIN hash mismatch")
@@ -59,7 +62,7 @@ def main():
         for name in ("card_connections_json","connections_jsonl","person_ratings_jsonl","scratches_json","final_state_json"):
             value=getattr(x,name)
             if value:cmd+=["--"+name.replace("_","-"),str(value.resolve())]
-        subprocess.run(cmd,cwd=engine,check=True,env={**os.environ,"OPENBLAS_NUM_THREADS":"1","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1"})
+        subprocess.run(cmd,cwd=engine,check=True,env={**os.environ,"OPENBLAS_NUM_THREADS":"1","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1","TRI_INTL_CONNECTION_CARD_DATA":str(x.card_connections_json.resolve()),"TRI_INTL_CONNECTION_EVIDENCE":str(x.connections_jsonl.resolve()),"TRI_INTL_PERSON_RATINGS":str(x.person_ratings_jsonl.resolve())})
         r=validate_receipt(out/"receipt.json",out/"pwin.csv")
         card=json.loads(x.card_connections_json.read_text())["rows"]; scratches=json.loads(x.scratches_json.read_text()); final=json.loads(x.final_state_json.read_text()) if x.final_state_json else {}
         for k,v in final.items():
@@ -68,5 +71,5 @@ def main():
         expected={(str(c["date"]).replace("-","")+"|"+c["race_track"]+"|"+str(c["race"]),str(c["program"]),norm(c["horse"])) for c in card if str(c["program"]) not in scratches.get(str(c["date"]).replace("-","")+"|"+c["race_track"]+"|"+str(c["race"]),[])}
         with (out/"pwin.csv").open(newline="") as f: actual={(c["race_key"],c["program"],norm(c["horse_name"])) for c in csv.DictReader(f)}
         require(actual==expected,"Exact source surviving roster mismatch")
-        print("CANONICAL_SSRE_1_3_2_PASS",r["races"],r["starters"])
+        print("CANONICAL_SSRE_1_4_0_PASS",r["races"],r["starters"])
 if __name__=="__main__":main()
