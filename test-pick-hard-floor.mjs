@@ -15,3 +15,14 @@ const b3={picks:[Array.from({length:9},(_,i)=>String(i+1)),["1"],["1"]],leg_cove
 const fixed=enforceTicketFloor(p3,100,b3,"CONDITIONAL");
 assert(fixed.ticket.leg_coverage.every(x=>x>=.4));assert(fixed.ticket.picks[1].length>=2&&fixed.ticket.picks[2].length>=2);assert.equal(fixed.classification,"PASS");assert.equal(fixed.ticket.combinations,12);
 console.log("PICK_3_FRAGILE_SINGLE_REGRESSION_PASS");
+
+import {chooseProductionTicket} from "./src/pick-tickets-v34.js";
+import {validateLockedSelection} from "./src/pick-tickets-output-validation.js";
+for(let n=3;n<=6;n++){
+ const legs=Array.from({length:n},(_,i)=>make(i+1,i%2?[.29,.26,.2,.15,.1]:[.46,.22,.15,.1,.07]));
+ const result=chooseProductionTicket(legs,50),a=result.ticket;
+ assert(a.leg_coverage.every(p=>p>=.4));
+ const s={start_race:1,end_race:n,play_status:result.classification,review_probabilities:Object.fromEntries(legs.map(l=>[l.race_number,Object.fromEntries(l.entries.map(e=>[e.program_number,e.pwin*100]))])),hit_rate_display:(100*a.hit_probability).toFixed(1)+"%",tickets:[{unit_cents:50,combinations:a.combinations,total_cents:a.total_cents,hit_rate_display:(100*a.hit_probability).toFixed(1)+"%",legs:a.picks.map((programs,i)=>({race_number:i+1,programs}))}]};
+ validateLockedSelection(legs,s,undefined,"2026-11-29");
+}
+console.log("PICK_FORWARD_INITIAL_CONSTRUCTOR_REGRESSION_PASS");
