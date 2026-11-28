@@ -54,6 +54,7 @@
   const titleCaseWords=value=>String(value||'').replace(/(^|[\s-])([a-z])/gi,(_,separator,letter)=>separator+letter.toUpperCase());
   const ordinal=n=>{const x=Number(n);if(!Number.isInteger(x)||x<1)return 'Race '+String(n);return x+(x%100>=11&&x%100<=13?'th':({1:'st',2:'nd',3:'rd'}[x%10]||'th'));};
   const raceLabel=item=>item.track+' · '+ordinal(item.race_number);
+  const stakesLabel=item=>item.stakes_title?item.stakes_title+(item.stakes_grade?' (G'+item.stakes_grade+')':''):'';
   const raceHeader=item=>raceLabel(item)+(typeof item.post_time_et==='string'&&item.post_time_et.trim()?' · '+item.post_time_et.trim():'');
   const pulseUrl=item=>'/pulse/'+encodeURIComponent(item.date)+'/'+encodeURIComponent(item.id);
   function downloadBlob(blob,filename){
@@ -125,9 +126,9 @@
     txt('RACE-DAY PULSE',X+logoSize+18,portrait?125:83,portrait?27:19,gold,750);
     line(portrait?164:105);
     const identityY=portrait?188:118,chipSize=portrait?116:79,badgeSize=portrait?142:112;
-    txt(raceLabel(item).toUpperCase(),X,identityY+(portrait?32:24),portrait?30:23,gold,800,B-badgeSize-18);
+    txt((stakesLabel(item)?raceLabel(item)+' · '+stakesLabel(item):raceLabel(item)).toUpperCase(),X,identityY+(portrait?32:24),portrait?30:23,gold,800,B-badgeSize-18);
     await saddle(item.chip,X,identityY+(portrait?50:31),chipSize);
-    txt(item.horse||item.headline,X+chipSize+20,identityY+(portrait?121:84),portrait?53:42,ivory,700,B-chipSize-badgeSize-52,'left',serif);
+    txt(item.horse||item.headline,X+chipSize+20,identityY+(portrait?121:84),portrait?53:42,ivory,700,B-chipSize-badgeSize-52,'left','Inter,Arial,system-ui,sans-serif');
     await drawSignalMedallion(c,item,R-badgeSize,identityY+5,badgeSize);
     const m=metricText(item),py=portrait?376:239,ph=portrait?354:192;
     if(!m)throw Error('Certified probability metric required for social export');
@@ -136,7 +137,7 @@
     const aX=X+(portrait?26:24),bX=X+B*.54,barW=B*(portrait?.40:.39);
     const diff=displayDelta(item.metric),col=diff>0?'#79d4a6':diff<0?'#f0ad9e':gold;
     const captionY=py+(portrait?100:63),numberY=py+(portrait?208:132),barY=py+(portrait?228:143);
-    txt(item.metric.before===null?'NOT IN FIELD':'ORIGINAL',aX,captionY,portrait?27:19,muted,750);
+    txt(item.metric.before===null?'BASELINE UNAVAILABLE':'ORIGINAL',aX,captionY,portrait?27:19,muted,750);
     txt(item.notice_only?'SCRATCHED':'REVISED',bX,captionY,portrait?27:19,gold,750);
     txt(m.before,aX,numberY,portrait?102:67,muted,800,barW);
     txt(m.after,bX,numberY,portrait?102:67,col,800,barW);
@@ -344,14 +345,14 @@
     const top=$('div','rr-pulse-signal-row');
     top.append($('p','rr-pulse-track',raceHeader(item).toUpperCase()),signalBadge(item));
     const m=metricText(item);
-    const horseLine=$('div','rr-pulse-horse-line');horseLine.append(chip(item.chip),$('h3','rr-pulse-headline',m&&item.horse?item.horse:titleCaseWords(item.headline)));const identity=$('div','rr-pulse-identity');identity.append(top.firstChild,horseLine);const header=$('div','rr-pulse-card-header');header.append(identity,top.lastChild);body.append(header);
+    const horseLine=$('div','rr-pulse-horse-line');horseLine.append(chip(item.chip),$('h3','rr-pulse-headline',m&&item.horse?item.horse:titleCaseWords(item.headline)));const identity=$('div','rr-pulse-identity');identity.append(top.firstChild);if(stakesLabel(item))identity.append($('p','rr-pulse-stakes-title',stakesLabel(item)));identity.append(horseLine);const header=$('div','rr-pulse-card-header');header.append(identity,top.lastChild);body.append(header);
     if(m){
       const numbers=$('div','rr-pulse-numbers');
       const diff=displayDelta(item.metric);
       const movement=diff>0?'rr-pulse-up':diff<0?'rr-pulse-down':'rr-pulse-flat';
       const delta=$('span','rr-pulse-delta '+movement);
       delta.append($('span','rr-pulse-prob-value',diff===null?'—':(diff>0?'+':'')+diff.toFixed(1)),$('span','rr-pulse-prob-caption','PTS'));
-      numbers.append($('span','rr-pulse-metric-label',m.label),probabilityColumn(item.metric.before===null?'NOT IN FIELD':'ORIGINAL',item.metric.before,'rr-pulse-before'),$('span','rr-pulse-arrow-mark','→'),probabilityColumn(item.notice_only?'SCRATCHED':'REVISED',item.metric.after,movement),...(item.notice_only||diff===null?[]:[delta]));
+      numbers.append($('span','rr-pulse-metric-label',m.label),probabilityColumn(item.metric.before===null?'BASELINE UNAVAILABLE':'ORIGINAL',item.metric.before,'rr-pulse-before'),$('span','rr-pulse-arrow-mark','→'),probabilityColumn(item.notice_only?'SCRATCHED':'REVISED',item.metric.after,movement),...(item.notice_only||diff===null?[]:[delta]));
       body.append(numbers);
       const context=selectedContext(item);if(context.length){const row=$('div','rr-pulse-context');for(const [label,value] of context){const cell=$('span','rr-pulse-context-cell');cell.append($('span','rr-pulse-prob-caption',label),$('strong','rr-pulse-context-value',value));row.append(cell);}body.append(row);}
       const pace=paceComparison(item);if(pace)body.append(pace);
