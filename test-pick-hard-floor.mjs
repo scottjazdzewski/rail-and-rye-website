@@ -28,7 +28,26 @@ for(let n=3;n<=6;n++){
 console.log("PICK_FORWARD_INITIAL_CONSTRUCTOR_REGRESSION_PASS");
 
 import {publicPick} from "./src/product-tab-content.js";
-const delivered={date:"2026-11-28",track:"Synthetic",sequences:[{name:"Pick 3",start_race:1,end_race:3,tickets:[{legs:[{race_number:1,programs:["1"]},{race_number:2,programs:["1"]},{race_number:3,programs:["1"]}]}],review_probabilities:{"1":{"1":29},"2":{"1":90},"3":{"1":90}}},{name:"Pick 3",start_race:2,end_race:4,tickets:[{legs:[{race_number:2,programs:["1"]},{race_number:3,programs:["1"]},{race_number:4,programs:["1"]}]}],review_probabilities:{"2":{"1":40},"3":{"1":55},"4":{"1":60}}}]};
-assert.equal(publicPick(delivered).sequences.length,1);assert.equal(publicPick(delivered).construction_hold_count,1);
-const dup=structuredClone(delivered.sequences[1]);dup.tickets[0].legs[0].programs=["1","1"];assert.throws(()=>assertTicketFloor(dup),/PICK_HARD_FLOOR/);
-console.log("PICK_CUSTOMER_DELIVERY_FAILSAFE_PASS");
+import {buildPassReference} from "./src/pick-ticket-hard-floor.js";
+const mk=(start,probs,classification="CONDITIONAL")=>{
+ const entries=probs.map((p,i)=>make(start+i,p)),n=entries.length,unit=50;
+ return {name:"Pick "+n,start_race:start,end_race:start+n-1,play_status:classification,race_fields:entries.map(l=>({race_number:l.race_number,programs:l.entries.map(e=>e.program_number)})),review_probabilities:Object.fromEntries(entries.map(l=>[l.race_number,Object.fromEntries(l.entries.map(e=>[e.program_number,e.pwin*100]))])),tickets:[{title:"Rail & Rye Ticket",unit_cents:unit,combinations:1,total_cents:unit,legs:entries.map(l=>({race_number:l.race_number,programs:["1"]}))}]};
+};
+const weakRef=mk(1,[[.29,.25,.24,.22],[.40,.35,.25],[.45,.35,.20]]);
+const validRef=mk(2,[[.40,.35,.25],[.55,.25,.20],[.60,.25,.15]],"PASS");
+const delivered={date:"2026-11-28",track:"Synthetic",sequences:[weakRef,validRef]};
+const safe=publicPick(delivered);
+assert.equal(safe.sequences.length,2);assert.equal(safe.construction_hold_count,0);assert.equal(safe.reference_rebuilt_count,1);
+assert.equal(safe.sequences[0].play_status,"PASS");assert.equal(safe.sequences[0].tickets[0].combinations,2);assert.equal(safe.sequences[0].tickets[0].total_cents,100);
+assertTicketFloor(safe.sequences[0]);assertTicketFloor(safe.sequences[1]);
+assert.deepEqual(safe.sequences[0].review_probabilities,weakRef.review_probabilities);
+assert.equal(weakRef.play_status,"CONDITIONAL");assert.equal(weakRef.tickets[0].combinations,1);
+const invalid=structuredClone(weakRef);delete invalid.review_probabilities["1"]["2"];
+const mixed=publicPick({...delivered,sequences:[invalid,validRef]});assert.equal(mixed.sequences.length,1);assert.equal(mixed.construction_hold_count,1);
+const dup=structuredClone(validRef);dup.tickets[0].legs[0].programs=["1","1"];assert.throws(()=>assertTicketFloor(dup),/PICK_HARD_FLOOR/);assertTicketFloor(buildPassReference(dup));
+for(let n=3;n<=6;n++){
+ const q=mk(1,Array.from({length:n},()=>[.25,.25,.25,.25]),"PASS");
+ const out=publicPick({...delivered,sequences:[q]});
+ assert.equal(out.sequences.length,1);assert.equal(out.sequences[0].play_status,"PASS");assert.equal(out.sequences[0].tickets[0].combinations,2**n);assertTicketFloor(out.sequences[0]);
+}
+console.log("PICK_EVERY_VERIFIED_SEQUENCE_REFERENCE_PASS");
