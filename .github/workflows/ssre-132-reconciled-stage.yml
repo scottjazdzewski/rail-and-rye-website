@@ -1,0 +1,84 @@
+name: SSRE 1.3.2 reconciled private stage
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ssre-132-reconciled-stage.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3==1.40.36 pynacl==1.5.0
+      - name: Validate sealed rerun package against canonical live fields and stage privately
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import sys,os,json,hashlib,boto3,io,zipfile,csv,base64,urllib.request,urllib.parse,math,subprocess
+          from datetime import datetime,timezone
+          from nacl.public import SealedBox
+          from botocore.exceptions import ClientError
+          sys.path.insert(0,'scripts')
+          from pick_private_score_bridge import BUCKET,REPO,private_key
+          def need(ok,message):
+              if not ok: raise RuntimeError(message)
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          def compact(v):return json.dumps(v,separators=(',',':'),ensure_ascii=False).encode()
+          need(os.environ['GITHUB_REPOSITORY']==REPO and os.environ['GITHUB_REF']=='refs/heads/main','Wrong repository')
+          url=SealedBox(private_key()).decrypt(base64.b64decode('Uj53tSeYqRhYRnDKV1yaNV7bClXDFjiuki8+9YHld2MAgkzFH7jrrqyL7kflGbOtBahLD2rrADRivSkRZX1QXNosiY0DDv7qazuamOliwvb94eeO73z9A5TL1pOBjX7QxlqH31fBui+eQqy48URuuLRPnD0aN9+pRJVV7QsP9K8PlJhNbh1wKGh+u3IucDpgjf7kfM6eN/jrw2z/lv/6cTqShvK0LNh6vyqFAYhvh3QjNtI1RWqOslB8fW1q75oQ49jHN1JPsnNgUzx0zh0ggpH60pvz81ZajOgdD9q/y54NDVi5ZMmAeZ3GNAqnML2raSD0g9nPRXSQn0KF6rmWYGb32jkhe/V48RgzkRuuxxVKmByvHYMD1ET/kEOi/s5TfXeh404kLA2gTwlLlFc3MH54H+XNnbUyFrcvIgS+Uxc3H3YUOUeEJo3jnWM1WiSyST4CDJfdWfD56GHhcn11NEi75FQQ43C43KcmmY36EjO0kktstdWyX/7rTLnR02TsK6KcRYo3uRFjo11aaLtGeCLdCMj1SqTEfTb+5l0MUfL+JQlCGLQdr69h8vqv9KLiAB/KGBPbgT+SQaqIAAeNJg==',validate=True)).decode()
+          need(urllib.parse.urlparse(url).hostname=='sdmntpreastus2.oaiusercontent.com','Wrong source host')
+          try:
+              with urllib.request.urlopen(url,timeout=45) as resp: blob=resp.read(6500000)
+          except Exception as e:
+              raise RuntimeError('Private transfer unavailable: '+type(e).__name__) from None
+          need(len(blob)==6323851 and sha(blob)=='507187f410a98d385b63d2211519cd7344f72e73b0ae6e06d8655d1576578344','Package checksum failed')
+          z=zipfile.ZipFile(io.BytesIO(blob));need(z.testzip() is None,'Archive damaged'); m=json.loads(z.read('manifest.json'));need(m['version']=='1.3.2' and m['races']==56 and m['runners']==435,'Wrong release')
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          slugs={'BEL':'belmont-park','LRL':'laurel-park','TAM':'tampa-bay-downs','GP':'gulfstream-park','CT':'charles-town','FG':'fair-grounds'}
+          def get(k): return s.get_object(Bucket=BUCKET,Key=k)['Body'].read()
+          holds=[]; snapshots={}
+          for row in m['tracks']:
+              t=row['track'];slug=slugs[t];d=m['date'];p=z.read(f'out/{t}/pwin.csv');r=z.read(f'out/{t}/receipt.json');f=z.read(f'out/{t}/f4/TRI_F4_V2_20261128_SCRATCH_FINAL_SCORING_RECEIPT.json')
+              need(sha(p)==row['pwin_sha256'] and sha(r)==row['receipt_sha256'] and sha(f)==row['f4_sha256'],'Receipt checksum')
+              a=json.loads(r);b=json.loads(f);need(a['scratch_recalculation_engine']['version']=='1.3.2' and a['scratch_feature_guard_receipt']['status']=='PASS' and b['status'].startswith('PASS'),'Missing model pass')
+              need(a['scored_pwin_output_sha256']==sha(p) and a['frozen_runtime_archive_sha256']=='bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b','PWIN lineage')
+              p_rows=list(csv.DictReader(io.StringIO(p.decode())));fr=list(csv.DictReader(io.StringIO(z.read(f'out/{t}/f4/TRI_F4_V2_20261128_SCRATCH_FINAL_RUNNER_POSITIONS.csv').decode())))
+              identities=lambda rows:{(x['race_key'],x['program'],x['horse_name']):x for x in rows}
+              pp=identities(p_rows);ff=identities(fr);need(len(pp)==len(p_rows)==len(ff)==len(fr) and set(pp)==set(ff),'F4 identity mismatch')
+              mass={}
+              for k,x in pp.items():
+                  v=float(x['tri_v137_pwin']);need(math.isfinite(v) and 0<=v<=1 and abs(v-float(ff[k]['exact_p1']))<1e-12,'F4 PWIN mismatch')
+                  mass[k[0]]=mass.get(k[0],0)+v
+              need(len(mass)==row['races'] and len(pp)==row['runners'] and max(abs(v-1) for v in mass.values())<1e-9,'PWIN mass')
+              live=get(f'projections/dashboard/{d}/{slug}.json');ordered=get(f'projections/f4-ordered/{d}/{slug}.json');proof=get(f'projections/qa/{d}/final-fields/{slug}.json');doc=json.loads(live);pr=json.loads(proof)
+              roster=sorted([[r['race_number'],str(e['program_number']),e['horse_name']] for r in doc['races'] for e in r['entries']])
+              need(sha(compact(roster))==row['roster_sha256'],'Live roster mismatch '+t)
+              need(pr['status']=='VERIFIED_FINAL_FIELD' and pr['dashboard_sha256']==sha(live) and pr['ordered_sha256']==sha(ordered),'Live canonical proof mismatch '+t)
+              snapshots[t]={'dashboard':sha(live),'ordered':sha(ordered),'field_proof':sha(proof),'latest_notice':pr['latest_notice_sha256']}
+              test=subprocess.run(['node','scripts/verify_pick_final_release.mjs'],input=compact({'proof':pr,'dashboard':live.decode(),'ordered':ordered.decode()}),capture_output=True)
+              if test.returncode:
+                  reason='STALE_OR_UNVERIFIED_OFFICIAL_RELEASE_EVIDENCE' if b'Official source must be rechecked' in test.stderr else 'CURRENT_FIELD_RELEASE_CHECK_FAILED'
+                  holds.append([t,reason])
+              print('SSRE_132_STAGE_ROSTER_PASS',t,row['races'],row['runners'],flush=True)
+          key='projections/qa/2026-11-28/ssre-1.3.2/435-runner-reconciled.zip'
+          meta={'content_sha256':sha(blob),'customer_publish_approved':'false','engine_version':'1.3.2','stage':'PRIVATE_RECONCILED'}
+          try:s.put_object(Bucket=BUCKET,Key=key,Body=blob,ContentType='application/zip',CacheControl='private,no-store',Metadata=meta,IfNoneMatch='*')
+          except ClientError as e:
+              if e.response['Error']['Code'] not in ('PreconditionFailed','412'):raise
+          need(get(key)==blob,'Private package readback failed')
+          result=compact({'status':'PRIVATE_STAGE_VERIFIED','races':56,'runners':435,'package_sha256':sha(blob),'current_fields':snapshots,'release_holds':holds,'customer_publish_approved':False})
+          rkey='projections/qa/2026-11-28/ssre-1.3.2/435-runner-stage-receipt.json'
+          try:s.put_object(Bucket=BUCKET,Key=rkey,Body=result,ContentType='application/json',CacheControl='private,no-store',Metadata={'content_sha256':sha(result),'customer_publish_approved':'false'},IfNoneMatch='*')
+          except ClientError as e:
+              if e.response['Error']['Code'] not in ('PreconditionFailed','412'):raise
+          need(get(rkey)==result,'Private stage receipt readback mismatch')
+          print('SSRE_132_PRIVATE_STAGE_VERIFIED',56,435,'RELEASE_HOLDS',json.dumps(holds),flush=True)
+          PY
