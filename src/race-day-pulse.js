@@ -1,3 +1,4 @@
+import '../public/assets/rr-race-titles.js';
 import {verifyFinalFieldReceipt,digest} from './pick-final-field-gate.js';
 import {requireSSRERelease,SSRE_VERSION} from './ssre-release-gate.js';
 import {requireSSRERelease as verifyPriorEdition,SSRE_VERSION as PRIOR_VERSION} from './pulse-prior-edition-gate.js';
@@ -30,6 +31,10 @@ const PULSE_REQUIRED_GUARD='2452c8e45dd67538a12c95e49f5ecc612410cfad818e1f63fc3a
 const sameStateKey=c=>'race-day-pulse/same-state/'+c.race_date+'/'+slug(c.track_name)+'.json';
 const archiveKey=date=>PUBLIC_ARCHIVE_PREFIX+date+(date>=PULSE_SSRE_CUTOVER?'-ssre141':'')+'.json';
 const pct=n=>n.toFixed(1)+'%';
+function stakesIdentity(race){
+  const d=globalThis.RRRaceTitles.describe(race);
+  return d.stakes&&!d.missingStakesName&&d.title!=='Race projections'?{stakes_title:clean(d.title,110),...(d.grade?{stakes_grade:d.grade}:{})}:{};
+}
 // Documented incomplete historical roster: CD Nov 27 R9 omitted confirmed AE #13.
 // No later reconstruction may masquerade as a contemporaneous forecast.
 const historicalRosterHolds=new Set(['2026-11-27|churchill-downs|9']);
@@ -131,7 +136,7 @@ export function insightForRace(date,track,initial,revised,updatedAt,sourceVersio
   // active horse. Never leak the complete runner field or private score vector.
   const common={id:slug(track)+'-race-'+revised.race_number+revisionToken(sourceVersion),
     date,track:clean(track,90),race_number:revised.race_number,
-    updated_at:updatedAt,post_time_et:clean(revised.post_time_et,38),
+    updated_at:updatedAt,post_time_et:clean(revised.post_time_et,38),...stakesIdentity(revised),
     hub_url:'/intelligence/race-cards/?date='+encodeURIComponent(date)+
       '&track='+encodeURIComponent(track)+'&race='+encodeURIComponent(String(revised.race_number)),
     chip:newLead.program,scratches};
@@ -225,7 +230,7 @@ export function paceInsightsForRace(date,track,initial,revised,updatedAt,sourceV
     candidates.push({
       id:slug(track)+'-race-'+revised.race_number+'-pace-'+slug(key)+revisionToken(sourceVersion),
       date,track:clean(track,90),race_number:revised.race_number,updated_at:updatedAt,
-      post_time_et:clean(revised.post_time_et,38),
+      post_time_et:clean(revised.post_time_et,38),...stakesIdentity(revised),
       hub_url:'/intelligence/race-cards/?date='+encodeURIComponent(date)+'&track='+encodeURIComponent(track)+'&race='+encodeURIComponent(String(revised.race_number)),
       kind:'PACE_ADVANTAGE',headline:racePaceChanged?'Projected Pace Change':'Pace Fit Change',chip:key,horse,
       metric:{label:'WIN',before:prev.win,after:runner.win},pace_fit:{before:a,after:b},...(racePaceChanged?{race_pace:{before:oldPace,after:newPace}}:{}),
@@ -573,7 +578,7 @@ export async function handlePulseApi(request,env){
   const cache=globalThis.caches?.default;
   const cacheUrl=new URL('/api/race-day-pulse',request.url);
   cacheUrl.searchParams.set('et_date',newYorkCutoff(Date.now()));
-  cacheUrl.searchParams.set('narrative','12-late-notices');
+  cacheUrl.searchParams.set('narrative','13-stakes-and-late-notices');
   const cacheRequest=new Request(cacheUrl.toString(),{method:'GET'});
   if(cache){
     try{
