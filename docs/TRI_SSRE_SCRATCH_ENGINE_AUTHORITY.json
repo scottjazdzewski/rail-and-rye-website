@@ -108,5 +108,22 @@
   },
   "release_manifest_sha256": "6bcda8e708e32413f16dd39ace88f5bd3b2cebf729c85d93d40712edb5bbd04a",
   "canonical_pointer_status": "Drive base pointer retrieved still identifies 1.4.0; superseded by explicit owner instruction for website scratch processing.",
-  "prior_authority_commit": "d0ae4a6145902957d9f4f3b30b388baf1fb145c7"
+  "prior_authority_commit": "d0ae4a6145902957d9f4f3b30b388baf1fb145c7",
+  "trainer_jockey_missing_rating_policy": {
+    "status": "OWNER_REAFFIRMED_PERMANENT",
+    "policy_id": "TRI_TJ_NEUTRAL_MEAN_V4_ALWAYS_ON",
+    "neutral_fallback_policy": "FROZEN_MODEL_FEATURE_MEANS_UNIVERSAL_V4",
+    "roles": [
+      "trainer",
+      "jockey"
+    ],
+    "treatment": "Verified missing role rating and rating-known features use their frozen training means before scaling; zero standardized contribution. No invented rating, missingness penalty, or hold solely for verified unavailable ratings. Preserve genuine observed zero and other verified role. Verified unassigned identity uses existing source-proof neutral path.",
+    "acceptance_gate": "scripts/tri_tj_neutral_receipt.py",
+    "applies_to": [
+      "daily prescratch",
+      "SSRE scratch-final",
+      "all derivative products"
+    ],
+    "frozen_model_changed": false
+  }
 }
