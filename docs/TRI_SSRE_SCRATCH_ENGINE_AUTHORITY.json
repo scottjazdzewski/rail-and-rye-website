@@ -78,5 +78,45 @@
     "Log raw feature drift and pace decisions; fail closed on T/J source changes.",
     "Require SSRE PASS, exact program/horse identity, 100% PWIN mass, and F4 bound to exact fresh PWIN and roster before customer write.",
     "Apply to Race Cards, F4, Exotic Bet Builder, Pick Tickets, Target List, Longshot Radar and Race Day Pulse; current publication roster and notice parity are mandatory."
-  ]
+  ],
+  "current_field_execution": {
+    "date": "2026-11-28",
+    "status": "ALL_56_SSRE_F4_PASS__PRODUCTION_ROSTER_IDENTITY_PASS__PUBLICATION_HOLD",
+    "races": 56,
+    "runners": 435,
+    "tracks": {
+      "BEL": 92,
+      "LRL": 76,
+      "TAM": 67,
+      "GP": 76,
+      "CT": 59,
+      "FG": 65
+    },
+    "roster_readback_run": 46166202664,
+    "roster_comparison": "Exact sorted race/program/horse SHA-256 equality for every track; supersedes earlier 425-runner historical held replay for current-field coverage, which had 66 Laurel runners.",
+    "rerun_archive_drive_id": "12vsO3LEHcE1SyVVJul87e3_6HN8o_Bq9",
+    "private_pick_ticket_candidates_drive_id": "1KaPxqZ6DJuHNlN3Bf2uoqbWrETfaAs5c",
+    "ticket_counts": {
+      "total": 80,
+      "play": 23,
+      "conditional": 38,
+      "pass": 19
+    },
+    "source_provenance": {
+      "exact_prior_bytes": [
+        "TAM",
+        "CT"
+      ],
+      "reconstructed_pdf_binaries": [
+        "BEL",
+        "LRL",
+        "GP",
+        "FG"
+      ]
+    },
+    "publication_gate": "scripts/verify_pick_final_release.mjs",
+    "attestation_builder": "scripts/ssre_release_attest.py",
+    "publication_contract_test_run": 46166502685,
+    "live_replacement_status": "NOT_PERFORMED: source provenance and fresh official-field proof still required; do not overwrite started sequences."
+  }
 }
