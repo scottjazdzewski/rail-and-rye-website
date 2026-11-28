@@ -1,5 +1,6 @@
 import {readMemberProjectionCards} from './projections.js';
 import {readPublishedPickTicketCards} from './pick-tickets.js';
+import {restoreDailyPickMenus} from './pick-ticket-menu-completeness.js';
 import {assertTicketFloor,buildPassReference,PICK_CONSTRUCTION_LOCK,PICK_REFERENCE_POLICY} from './pick-ticket-hard-floor.js';
 import {readLongshotRadarEdition} from './longshot-radar.js';
 import {readTargetListEdition} from './target-list.js';
@@ -39,12 +40,13 @@ export function publicPick(item){
  if(!safe.length)return null;
  return {date:card.date,track:card.track,
   ...(guarded?{construction_standard:PICK_CONSTRUCTION_LOCK,reference_policy:PICK_REFERENCE_POLICY,reference_rebuilt_count:safe.filter(s=>s.reference_rebuilt).length,construction_hold_count:card.sequences.length-safe.length}:{}),
+  ...(card.menu_policy?{menu_policy:card.menu_policy,menu_expected_count:card.menu_expected_count,menu_restored_count:card.menu_restored_count,menu_missing_upcoming:card.menu_missing_upcoming}:{}),
   ...(card.scratches_by_race?{scratches_by_race:card.scratches_by_race}:{}),
   ...(card.post_times_by_race?{post_times_by_race:card.post_times_by_race}:{}),
   ...(card.stakes_by_race?{stakes_by_race:card.stakes_by_race}:{}),
   sequences:safe.map(sequence=>({
    name:sequence.name,start_race:sequence.start_race,end_race:sequence.end_race,
-   play_status:sequence.play_status,hit_rate_display:sequence.hit_rate_display,...(sequence.reference_rebuilt?{reference_rebuilt:true}:{}),
+   play_status:sequence.play_status,hit_rate_display:sequence.hit_rate_display,...(sequence.reference_rebuilt?{reference_rebuilt:true}:{}),...(sequence.historical_reference?{historical_reference:sequence.historical_reference}:{}),
    recommendation:text(sequence.recommendation,1500),
    ...(Array.isArray(sequence.race_fields)?{race_fields:sequence.race_fields.map(f=>({race_number:f.race_number,programs:f.programs}))}:{}),
    ...(sequence.review_probabilities?{review_probabilities:sequence.review_probabilities}:{}),
@@ -103,7 +105,8 @@ export async function readProductTabEdition(env,category,raceDate,products=[]){
   return matching.length?{category,race_date:raceDate,cards:matching}:null;
  }
  if(category==='Pick Tickets'){
-  const cards=(await readPublishedPickTicketCards(env,raceDate)).map(publicPick).filter(card=>card&&trackCovered(products,category,card.track));
+  const approved=(await readPublishedPickTicketCards(env,raceDate)).filter(card=>trackCovered(products,category,card.track));
+  const cards=(await restoreDailyPickMenus(env,raceDate,approved)).map(publicPick).filter(Boolean);
   return cards.length?{category,race_date:raceDate,cards}:null;
  }
  if(category==='Longshot Radar'){
