@@ -1,4 +1,5 @@
 import {verifyFinalFieldReceipt,digest} from './pick-final-field-gate.js';
+import {requireSSRERelease} from './ssre-release-gate.js';
 // Race-Day Pulse: release-safe public insights derived from private, certified
 // prescratch / scratch-final TRI + F4 cards. NO scoring engine or private API.
 const BASE_PREFIX='race-day-pulse/prescratch/';
@@ -289,9 +290,8 @@ export async function capturePublishedPulseBaselines(env,now=Date.now()){
 // dashboard and ordered output to an approved official roster receipt.
 async function canonicalReplayReceipt(env,original,current,object,date,now){
   try{
-    const parent=current.parent_replay_proof||{},stored=parent.stored_parent_receipts;
+    const isSSRE=current.ssre_version!==undefined;
     const receipts=original.model_receipts||{};
-    if(!stored||Object.keys(stored).length!==Object.keys(receipts).length||!Object.entries(receipts).every(([k,v])=>stored[k]===v)||parent.replay_f4_sha256!==current.model_receipts.prescratch_parent_sha256)return false;
     const t=slug(current.track_name),root='projections/qa/'+date+'/';
     const [cert,ordered,immutable,freshDashboard]=await Promise.all([
       env.CARDS_BUCKET.get(root+'final-fields/'+t+'.json'),
@@ -301,15 +301,45 @@ async function canonicalReplayReceipt(env,original,current,object,date,now){
     ]);
     if(!cert||!ordered||!immutable||!freshDashboard||freshDashboard.etag!==object.etag||cert.customMetadata?.customer_publish_approved!=='true')return false;
     const [ct,ft,bt,it]=await Promise.all([cert.text(),ordered.text(),freshDashboard.text(),immutable.text()]);
+    const proof=JSON.parse(ct),orderedCard=JSON.parse(ft);
+    if(await digest(bt)!==proof.dashboard_sha256||await digest(ft)!==proof.ordered_sha256)return false;
+    verifyFinalFieldReceipt(proof,current,orderedCard,now);
+    let lineage=current;
+    if(isSSRE){
+      requireSSRERelease(proof,current,orderedCard);
+      if(current.ssre_version!=='1.3.2'||object.customMetadata?.engine_version!=='1.3.2'||cert.customMetadata?.engine_version!=='1.3.2')return false;
+      // The model-only migration archives the previously approved field and
+      // binds it in the new proof. Verify that chain, rather than expecting
+      // the older replay's F4 hash to equal the new engine's parent hash.
+      const priorHash=proof.prior_official_field_proof_sha256;
+      if(!HASH.test(priorHash||''))return false;
+      const listing=await env.CARDS_BUCKET.list({prefix:root+'ssre-1.3.2/',limit:1000});
+      if(listing.truncated)return false;
+      const readArchive=async(label,hash)=>{
+        const refs=(listing.objects||[]).filter(x=>x.key.endsWith('-before-'+label+'-'+hash.slice(0,16)+'.json'));
+        for(const ref of refs){
+          const o=await env.CARDS_BUCKET.get(ref.key);
+          if(!o||o.customMetadata?.customer_publish_approved!=='true')continue;
+          const raw=await o.text();if(await digest(raw)===hash)return JSON.parse(raw);
+        }
+        return null;
+      };
+      const priorProof=await readArchive('proof',priorHash);
+      if(!priorProof||priorProof.status!=='VERIFIED_FINAL_FIELD'||priorProof.unresolved_fields!==0||priorProof.track!==current.track_name||priorProof.race_date!==date||priorProof.latest_notice_sha256!==proof.latest_notice_sha256||!HASH.test(priorProof.dashboard_sha256||''))return false;
+      if(!proof.races.every(r=>{const p=priorProof.races?.find(x=>x.race_number===r.race_number);return p&&p.source_sha256===r.source_sha256&&r.prior_official_evidence_sha256===p.official_evidence_sha256;}))return false;
+      lineage=await readArchive('dashboard',priorProof.dashboard_sha256);
+      if(!verifiedFinal(lineage)||lineage.track_name!==current.track_name||lineage.race_date!==date)return false;
+    }
+    const parent=lineage.parent_replay_proof||{},stored=parent.stored_parent_receipts;
+    const direct=HASH.test(receipts.f4_sha256||'')&&receipts.f4_sha256===lineage.model_receipts.prescratch_parent_sha256;
+    const replay=stored&&Object.keys(stored).length===Object.keys(receipts).length&&Object.entries(receipts).every(([k,v])=>stored[k]===v)&&parent.replay_f4_sha256===lineage.model_receipts.prescratch_parent_sha256;
+    if(!direct&&!replay)return false;
     const originalHash=await digest(it);
     const archived=await env.CARDS_BUCKET.list({prefix:root+'scratch',limit:100});
     if(archived.truncated)return false;
     let parentMatched=false;
     for(const ref of archived.objects||[]){if(!ref.key.endsWith('-parent/'+t+'-dashboard.json'))continue;const archive=await env.CARDS_BUCKET.get(ref.key);if(archive&&await digest(await archive.text())===originalHash){parentMatched=true;break;}}
     if(!parentMatched)return false;
-    const proof=JSON.parse(ct);
-    if(await digest(bt)!==proof.dashboard_sha256||await digest(ft)!==proof.ordered_sha256)return false;
-    verifyFinalFieldReceipt(proof,current,JSON.parse(ft),now);
     const again=await env.CARDS_BUCKET.get(root+'final-fields/'+t+'.json');
     return !!again&&again.customMetadata?.customer_publish_approved==='true'&&await again.text()===ct;
   }catch{return false;}
@@ -351,7 +381,8 @@ export async function readRaceDayPulse(env,now=Date.now()){
     const certifiedReplay=!!storedMatches&&HASH.test(parent.replay_tri_sha256||'')&&
       parent.replay_f4_sha256===current.model_receipts.prescratch_parent_sha256;
     const canonical=await canonicalReplayReceipt(env,original,current,object,date,now);
-    if(!directParent&&!certifiedReplay&&!canonical)continue;
+    if(current.ssre_version!==undefined){if(!canonical)continue;}
+    else if(!directParent&&!certifiedReplay&&!canonical)continue;
     const earlier=new Map(original.races.map(r=>[r.race_number,r]));
     const updatedAt=object.customMetadata?.uploaded_at||reference.uploaded?.toISOString?.()||null;
     for(const race of current.races){
