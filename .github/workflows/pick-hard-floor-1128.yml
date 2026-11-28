@@ -1,0 +1,31 @@
+name: Pick Ticket hard floor customer correction
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-hard-floor-1128.yml','scripts/publish_pick_hard_floor_1128.py','scripts/build_pick_floor_correction_1128.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pick-hard-floor-1128
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node test-pick-hard-floor.mjs && node test-ssre-release-gate.mjs
+      - run: pip install boto3==1.40.36
+      - name: Correct upcoming verified scratch tickets
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/publish_pick_hard_floor_1128.py
