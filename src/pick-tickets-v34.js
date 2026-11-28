@@ -43,7 +43,7 @@ export function chooseV34(legs,unit){
   qualified_for_publication:false};
 }
 export const PICK_BALANCED_EFFECTIVE_DATE="2026-11-29";
-export function chooseProductionTicket(legs,unit){const base=chooseV34(legs,unit);return enforceTicketFloor(legs,unit,base,sequenceQuality(legs,base).classification);}
+export function chooseProductionTicket(legs,unit){const base=chooseV34(legs,unit);return {...enforceTicketFloor(legs,unit,base,sequenceQuality(legs,base).classification),baseline:base};}
 const pct=x=>(x*100).toFixed(1)+"%";
 // One production constructor for initial editions, fresh scratch revisions and
 // construction-only corrections. The original V3.4 remains research-only.
@@ -58,7 +58,7 @@ export function constructProductionSequence(sequence,legs,{mode="fresh"}={}){
   base={picks,leg_coverage:coverage,combinations:old.combinations,total_cents:old.total_cents,hit_probability:coverage.reduce((a,b)=>a*b,1),soft_cost_scale_dollars:PICK_V34_TRIAL_SCALES[legs.length]};
   locked=enforceTicketFloor(legs,unit,base,sequence.play_status);
  }else if(mode==="fresh"){
-  base=chooseV34(legs,unit);locked=enforceTicketFloor(legs,unit,base,sequenceQuality(legs,base).classification);
+  locked=chooseProductionTicket(legs,unit);base=locked.baseline;
  }else throw Error("Unsupported production construction mode");
  const a=locked.ticket;
  if(a.leg_coverage.some(v=>v<.4)||a.total_cents>base.total_cents&&locked.classification!=="PASS")throw Error("Production construction lock failed");
