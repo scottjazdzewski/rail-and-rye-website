@@ -12,12 +12,14 @@ const out=resolve(args.includes('--out')?arg('--out'):'public/assets/pulse-socia
 const fixture=isDemo?{preview:true,items:(await import('../staging/pulse-preview-worker.js')).demo}:JSON.parse(readFileSync(arg('--feed'),'utf8'));
 assert.ok(Array.isArray(fixture.items),'Only a public Pulse feed is accepted');
 if(!isDemo)assert.equal(fixture.status,'ok','Only a released public feed is accepted');
-const allowed=new Set(['id','date','track','race_number','updated_at','post_time_et','kind','chip','horse','headline','message','short_message','metric','summary','pace_fit','scratches','hub_url']);
+const allowed=new Set(['id','date','track','race_number','updated_at','post_time_et','kind','chip','horse','headline','message','short_message','metric','summary','pace_fit','race_pace','notice_only','scratches','hub_url']);
 for(const item of fixture.items){
  assert.match(item.id,/^[a-z0-9-]{2,120}$/);assert.match(item.date,/^\d{4}-\d{2}-\d{2}$/);
  assert.equal(item.id.startsWith('demo-'),isDemo);
  assert.ok(Object.keys(item).every(key=>allowed.has(key)),'Unexpected data: refuse to render a private/source payload');
  assert.ok(typeof item.message==='string'&&typeof item.track==='string');
+ if(Object.hasOwn(item,'notice_only'))assert.ok(item.notice_only===true&&item.kind==='FAVORITE_SCRATCHED'&&item.metric?.label==='WIN'&&item.metric.after===0,'Invalid factual scratch notice');
+ if(Object.hasOwn(item,'race_pace'))assert.ok(item.kind==='PACE_ADVANTAGE'&&['Weak','Moderate','Strong'].includes(item.race_pace?.before)&&['Weak','Moderate','Strong'].includes(item.race_pace?.after)&&Object.keys(item.race_pace).every(k=>['before','after'].includes(k)),'Invalid public pace transition');
  if(!isDemo)assert.equal(item.date,fixture.date,'Current released race day only');
 }
 const root=resolve('public');
