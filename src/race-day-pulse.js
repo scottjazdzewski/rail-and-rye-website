@@ -293,14 +293,15 @@ async function canonicalReplayReceipt(env,original,current,object,date,now){
     const receipts=original.model_receipts||{};
     if(!stored||Object.keys(stored).length!==Object.keys(receipts).length||!Object.entries(receipts).every(([k,v])=>stored[k]===v)||parent.replay_f4_sha256!==current.model_receipts.prescratch_parent_sha256)return false;
     const t=slug(current.track_name),root='projections/qa/'+date+'/';
-    const [cert,ordered,originalArchive,immutable]=await Promise.all([
+    const [cert,ordered,originalArchive,immutable,freshDashboard]=await Promise.all([
       env.CARDS_BUCKET.get(root+'final-fields/'+t+'.json'),
       env.CARDS_BUCKET.get('projections/f4-ordered/'+date+'/'+t+'.json'),
       env.CARDS_BUCKET.get(root+'scratch01-parent/'+t+'-dashboard.json'),
-      env.CARDS_BUCKET.get(baseKey(original))
+      env.CARDS_BUCKET.get(baseKey(original)),
+      env.CARDS_BUCKET.get(trackKey(current))
     ]);
-    if(!cert||!ordered||!originalArchive||!immutable||cert.customMetadata?.customer_publish_approved!=='true')return false;
-    const [ct,ft,bt,at,it]=await Promise.all([cert.text(),ordered.text(),object.text(),originalArchive.text(),immutable.text()]);
+    if(!cert||!ordered||!originalArchive||!immutable||!freshDashboard||freshDashboard.etag!==object.etag||cert.customMetadata?.customer_publish_approved!=='true')return false;
+    const [ct,ft,bt,at,it]=await Promise.all([cert.text(),ordered.text(),freshDashboard.text(),originalArchive.text(),immutable.text()]);
     const proof=JSON.parse(ct);
     if(await digest(at)!==await digest(it)||await digest(bt)!==proof.dashboard_sha256||await digest(ft)!==proof.ordered_sha256)return false;
     verifyFinalFieldReceipt(proof,current,JSON.parse(ft),now);
