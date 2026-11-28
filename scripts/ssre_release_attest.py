@@ -32,6 +32,8 @@ def attest(run,expected,proof):
     need(t["frozen_runtime_archive_sha256"]==PARENT and t["scratch_feature_guard_code_sha256"]==GUARD and t["frozen_runtime_modified"] is False and t["pre_post_source_immutability"]=="PASS","Pinned parent or source integrity")
     actual={Path(k).name:v for k,v in t["full_source_input_hashes"].items()}
     need(len(actual)==len(t["full_source_input_hashes"]) and actual==expected,"Input hash manifest differs")
+    from tri_tj_neutral_lock import verify_receipt
+    verify_receipt(t)
     role=t["permanent_tj_v4_role_proof"]
     need(role["all_roles_complete"] and role["exact_consumed_model_matrix_verified"] and role["trainer_jockey_roles_proven"]==2*t["starters"],"Incomplete T/J proof")
     p=run/"pwin.csv";ft=run/"features.csv";ph=sha(p);fh=sha(ft);th=sha(tpath)
