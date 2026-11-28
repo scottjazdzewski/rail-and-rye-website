@@ -26,3 +26,9 @@ for(let n=3;n<=6;n++){
  validateLockedSelection(legs,s,undefined,"2026-11-29");
 }
 console.log("PICK_FORWARD_INITIAL_CONSTRUCTOR_REGRESSION_PASS");
+
+import {publicPick} from "./src/product-tab-content.js";
+const delivered={date:"2026-11-28",track:"Synthetic",sequences:[{name:"Pick 3",start_race:1,end_race:3,tickets:[{legs:[{race_number:1,programs:["1"]},{race_number:2,programs:["1"]},{race_number:3,programs:["1"]}]}],review_probabilities:{"1":{"1":29},"2":{"1":90},"3":{"1":90}}},{name:"Pick 3",start_race:2,end_race:4,tickets:[{legs:[{race_number:2,programs:["1"]},{race_number:3,programs:["1"]},{race_number:4,programs:["1"]}]}],review_probabilities:{"2":{"1":40},"3":{"1":55},"4":{"1":60}}}]};
+assert.equal(publicPick(delivered).sequences.length,1);assert.equal(publicPick(delivered).construction_hold_count,1);
+const dup=structuredClone(delivered.sequences[1]);dup.tickets[0].legs[0].programs=["1","1"];assert.throws(()=>assertTicketFloor(dup),/PICK_HARD_FLOOR/);
+console.log("PICK_CUSTOMER_DELIVERY_FAILSAFE_PASS");
