@@ -15,6 +15,9 @@ on:
         description: Optional exact track slug (blank covers all staged tracks)
         required: false
         type: string
+  schedule:
+    # 03:15 Eastern in either DST season, plus an independent midday check.
+    - cron: '15 7,8,17,18 * * *'
   push:
     branches: [main]
     paths:
@@ -31,6 +34,10 @@ on:
       - 'test-pick-production-workflow.mjs'
       - 'src/pick-ticket-menu-completeness.js'
       - 'test-pick-menu-completeness.mjs'
+      - 'scripts/audit_pick_customer_menu.py'
+      - 'scripts/audit_pick_customer_menu.mjs'
+      - 'src/commerce.js'
+      - 'public/assets/pick-tickets-dashboard.js'
 permissions:
   contents: read
 concurrency:
@@ -73,3 +80,14 @@ jobs:
           if [ -n "$RACE_DATE" ]; then args+=(--date "$RACE_DATE"); fi
           if [ -n "$TRACK" ]; then args+=(--track "$TRACK"); fi
           python scripts/publish_pick_production.py "${args[@]}"
+      - name: Verify complete customer menu after publication or audit
+        if: always()
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+          RACE_DATE: ${{ inputs.race_date || '' }}
+        run: |
+          args=()
+          if [ -n "$RACE_DATE" ]; then args+=("$RACE_DATE"); fi
+          python scripts/audit_pick_customer_menu.py "${args[@]}"
