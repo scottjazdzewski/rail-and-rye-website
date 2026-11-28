@@ -22,6 +22,7 @@ on:
       - 'scripts/publish_pick_production.py'
       - 'scripts/build_pick_production.mjs'
       - 'scripts/verify_pick_production.mjs'
+      - 'scripts/pick_final_field_receipt_bridge.py'
       - 'src/pick-tickets-v34.js'
       - 'src/pick-ticket-hard-floor.js'
       - 'src/pick-tickets-output-validation.js'
@@ -54,7 +55,7 @@ jobs:
           node test-pick-final-field-gate.mjs
           node test-pick-initial-rollover.mjs
           node test-ssre-release-gate.mjs
-          python -m py_compile scripts/publish_pick_production.py scripts/tri_ssre_authorized.py scripts/ssre_release_attest.py
+          python -m py_compile scripts/publish_pick_production.py scripts/tri_ssre_authorized.py scripts/ssre_release_attest.py scripts/pick_final_field_receipt_bridge.py
       - run: pip install boto3==1.40.36
       - name: Audit approved initial stage and deliver or publish certified revisions
         env:
