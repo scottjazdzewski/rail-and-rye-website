@@ -1,218 +1,35 @@
 {
   "schema_version": 3,
-  "owner_authorized_version": "1.4.0",
-  "canonical_scratch_version": "1.4.0",
+  "owner_authorized_version": "1.4.1",
+  "canonical_scratch_version": "1.4.1",
   "supersedes": [
     "1.3.0",
     "1.3.1",
-    "1.3.2"
+    "1.3.2",
+    "1.4.0"
   ],
-  "activation_status": "OWNER_AUTHORIZED_CANONICAL_POINTER_CONFIRMED",
-  "release_drive_id": "1aYB0tZqU--ht4vZpVbTKlD3_tGkBsa8r",
-  "release_sha256": "67e53d91c917c004be14f0261b0438f832bb20a86cec647c8d29e707563d73dc",
-  "overlay_manifest_sha256": "f5a9bac3b6b5bfbd7f98dc425de366c3e694703c2cac3161cd5579ce123df280",
-  "scratch_feature_guard_sha256": "0bd0cf72e5b7aaae4efff3d324aaf74e47e4cf1aa7aeac41b7e522b7156e44c5",
+  "activation_status": "OWNER_AUTHORIZED_PACKAGE_AND_MANIFEST_VERIFIED",
+  "release_drive_id": "1QeiLBesf7maHQkWjDBKkQhQnN_eekJM1",
+  "release_sha256": "8647b43ce4c45f1d7884a53d77d99458d029f9f87cc16a5c9ff5bf1729426d2a",
+  "overlay_manifest_sha256": "c3e744a61a3702a86cbde0adc9fb407662248ab6d1b079557da0d617d9ce031a",
+  "scratch_feature_guard_sha256": "2452c8e45dd67538a12c95e49f5ecc612410cfad818e1f63fc3a1b1949b590d8",
   "entrypoint": "production_overlay/CODE/score_current_runtime_v1_3_7.py",
   "canonical_launcher": "scripts/tri_ssre_authorized.py",
   "parent_drive_id": "102M_9DjEJZLFUIJZRQZzLIRG2RlIdz-Y",
   "parent_sha256": "bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b",
   "canonical_pointer_drive_id": "1f_BDIN3DhdwVPjKlHFHvwQNzSoemLBfK",
-  "approved_archive_manifest_overrides": {
-    "CODE/run_tri_tj_scoring.py": "4afa59bc78af7d929afd4900bbefe5f3338c841105690aaaeb9a8fb6453b0ec2",
-    "INTL001_PATCH/scratch_feature_guard.py": "0bd0cf72e5b7aaae4efff3d324aaf74e47e4cf1aa7aeac41b7e522b7156e44c5",
-    "README_FIRST.md": "d2e507e4be3045e9feb8565e489a98ea2312c55f4aea49360387addad7e09147",
-    "runtime_parent_pointer.json": "3ceae211071d67a680fd876212b2e6d44e340c330aedfaf5c36113b28cfd26d5"
-  },
+  "approved_archive_manifest_overrides": {},
   "scratch_final_utility_sha256": "bba64a0813ae6d5390a331f8fb214757b979d9d5f3f92331fbb1a0e3d8128567",
-  "manifest_note": "Complete owner-approved ZIP hash is authoritative. Four entries in embedded prior manifest are stale; exact actual hashes pinned from that ZIP. No release package code changed.",
+  "manifest_note": "116 release manifest entries and embedded overlay manifest verified against immutable owner-supplied archive; no exceptions.",
   "launcher_note": "Pass the exact current source sidecars both in CLI and environment to the internal prescratch subprocess; no bypass or engine modification.",
   "regression": {
-    "package_tests_passed": 111
+    "package_manifest_entries_verified": 116
   },
   "future_contract": [
-    "Use only SSRE 1.4.0 for final scratch scoring.",
-    "Require feature and final-utility PASS receipts, zero non-pace survivor drops, exact source identity, full active roster, 100% PWIN and matching F4 before any customer replacement.",
-    "Retain prior editions for rollback, never rescore with superseded engines."
+    "Use only SSRE 1.4.1 for new final scratch scoring.",
+    "Require exact active roster, feature and final utility PASS, no unexplained survivor drops, PWIN mass and F4 linkage; reject stale runs.",
+    "Preserve prior released audit records; replace active product revisions only after full validation."
   ],
-  "prior_authority": {
-    "schema_version": 2,
-    "owner_authorized_version": "1.3.2",
-    "canonical_scratch_version": "1.3.2",
-    "supersedes": [
-      "1.3.0",
-      "1.3.1"
-    ],
-    "authorization_scope": "Scratch processing only; frozen base coefficients unchanged",
-    "activation_status": "AUTHORIZED_AND_VALIDATED_HELD_BATCHES",
-    "release_drive_id": "1FIbnBE6edbWu438Zpm6Sj1hdaiBKLJJG",
-    "release_sha256": "24dbbbac529d60a5b17c4696bcb6e2e1b678f08165e236245333b96d65c3e4cb",
-    "overlay_manifest_sha256": "f5a9bac3b6b5bfbd7f98dc425de366c3e694703c2cac3161cd5579ce123df280",
-    "scratch_feature_guard_sha256": "dfa3e08e9c9654ab78d638e54aa02af54772ee90ff1fb8adde94d94b31378256",
-    "entrypoint": "production_overlay/CODE/score_current_runtime_v1_3_7.py",
-    "canonical_launcher": "scripts/tri_ssre_authorized.py",
-    "parent_drive_id": "102M_9DjEJZLFUIJZRQZzLIRG2RlIdz-Y",
-    "parent_sha256": "bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b",
-    "rollback": {
-      "previous_authority_commit": "7c38afba90b61bc9c8117bfa64525df7ab909cfa",
-      "previous_release_drive_id": "1FIbnBE6edbWu438Zpm6Sj1hdaiBKLJJG",
-      "previous_release_sha256": "24dbbbac529d60a5b17c4696bcb6e2e1b678f08165e236245333b96d65c3e4cb",
-      "prior_live_results": "Preserve immutable previously published results and frozen parent; failed SSRE 1.3.0 and 1.3.1 are not permitted for scoring."
-    },
-    "regression": {
-      "challenger_passed": 52,
-      "overlay_passed": 54,
-      "mandatory": [
-        "test_patched_runtime_imports_os_before_reading_scratch_environment",
-        "all 79 non-pace features anchored irrespective of feature name"
-      ]
-    },
-    "held_batch_execution": {
-      "date": "2026-11-28",
-      "tracks": {
-        "BEL": {
-          "races": 10,
-          "runners": 92
-        },
-        "LRL": {
-          "races": 9,
-          "runners": 66
-        },
-        "TAM": {
-          "races": 9,
-          "runners": 67
-        },
-        "GP": {
-          "races": 11,
-          "runners": 76
-        },
-        "CT": {
-          "races": 8,
-          "runners": 59
-        },
-        "FG": {
-          "races": 9,
-          "runners": 65
-        }
-      },
-      "races": 56,
-      "runners": 425,
-      "ssre_pass": 6,
-      "f4_pass": 6,
-      "pace_recomputed": [
-        "LRL R3",
-        "GP R1",
-        "GP R6",
-        "GP R8",
-        "GP R11"
-      ],
-      "input_provenance": "Reconstructed exact prior held scratch maps and original November 28 archive/connection evidence, not byte-identical recovered prior temporary directories. Prior reserve assumptions retained. Do not overwrite newer live rosters.",
-      "live_replacement_status": "NOT_PERFORMED_NEWER_LIVE_ROSTER_PARITY_REQUIRED"
-    },
-    "future_contract": [
-      "Use SSRE 1.3.2 for every scratch rerun, never either superseded release.",
-      "Remove scratched horses before feature generation and fresh scoring. Anchor every non-pace model input to same-card prescratch effective values; field size and receipt-approved pace interactions only.",
-      "Log raw feature drift and pace decisions; fail closed on T/J source changes.",
-      "Require SSRE PASS, exact program/horse identity, 100% PWIN mass, and F4 bound to exact fresh PWIN and roster before customer write.",
-      "Apply to Race Cards, F4, Exotic Bet Builder, Pick Tickets, Target List, Longshot Radar and Race Day Pulse; current publication roster and notice parity are mandatory."
-    ],
-    "current_field_execution": {
-      "date": "2026-11-28",
-      "status": "FIVE_TRACK_CUSTOMER_RELEASE_VERIFIED__BEL_STARTED_PRESERVED",
-      "races": 56,
-      "runners": 435,
-      "tracks": {
-        "BEL": 92,
-        "LRL": 76,
-        "TAM": 67,
-        "GP": 76,
-        "CT": 59,
-        "FG": 65
-      },
-      "roster_readback_run": 46166202664,
-      "roster_comparison": "Exact sorted race/program/horse SHA-256 equality for every track; supersedes earlier 425-runner historical held replay for current-field coverage, which had 66 Laurel runners.",
-      "rerun_archive_drive_id": "12vsO3LEHcE1SyVVJul87e3_6HN8o_Bq9",
-      "private_pick_ticket_candidates_drive_id": "1KaPxqZ6DJuHNlN3Bf2uoqbWrETfaAs5c",
-      "ticket_counts": {
-        "total": 80,
-        "play": 23,
-        "conditional": 38,
-        "pass": 19
-      },
-      "source_provenance": {
-        "exact_prior_bytes": [
-          "TAM",
-          "CT"
-        ],
-        "reconstructed_pdf_binaries": [
-          "BEL",
-          "LRL",
-          "GP",
-          "FG"
-        ]
-      },
-      "publication_gate": "scripts/verify_pick_final_release.mjs",
-      "attestation_builder": "scripts/ssre_release_attest.py",
-      "publication_contract_test_run": 46166502685,
-      "live_replacement_status": "Verified CT, LRL, GP, FG, TAM before first post. BEL original release preserved because first post passed.",
-      "private_reconciled_stage": {
-        "status": "PRIVATE_R2_STAGE_VERIFIED",
-        "run_id": 46166619840,
-        "package_key": "projections/qa/2026-11-28/ssre-1.3.2/435-runner-reconciled.zip",
-        "receipt_key": "projections/qa/2026-11-28/ssre-1.3.2/435-runner-stage-receipt.json",
-        "package_sha256": "507187f410a98d385b63d2211519cd7344f72e73b0ae6e06d8655d1576578344",
-        "drive_id": "18ABS01Tl-8UDib6jdB_FQrI1OkEJFrKw",
-        "exact_live_roster_parity_tracks": 6,
-        "release_gate_rejected_tracks": 6,
-        "customer_publish_approved": false
-      },
-      "customer_release_verified": {
-        "CT": {
-          "run_id": 46167008767,
-          "races": 8,
-          "runners": 59,
-          "sequences": 11
-        },
-        "LRL": {
-          "run_id": 46167212316,
-          "races": 9,
-          "runners": 76,
-          "sequences": 13
-        },
-        "GP": {
-          "run_id": 46167212316,
-          "races": 11,
-          "runners": 76,
-          "sequences": 16
-        },
-        "FG": {
-          "run_id": 46167212316,
-          "races": 9,
-          "runners": 65,
-          "sequences": 12
-        },
-        "TAM": {
-          "run_id": 46167740351,
-          "races": 9,
-          "runners": 62,
-          "sequences": 13
-        }
-      },
-      "tampa_final": {
-        "races": 9,
-        "runners": 62,
-        "package_drive_id": "1fNklzualgIEE_0UD_tRAc3lnzA1hK0Kc",
-        "package_sha256": "ba1a6cabe738cf13a595bac2c7f6b50b9c690318ed22d0d5e67291029491a13b",
-        "run_id": 46167740351,
-        "status": "CUSTOMER_RELEASE_READBACK_PASS"
-      },
-      "customer_release_totals": {
-        "tracks": 5,
-        "races": 46,
-        "runners": 338,
-        "sequences": 65
-      }
-    }
-  },
   "current_field_execution": {
     "date": "2026-11-28",
     "status": "ALL_NINE_AFFECTED_TRACKS_CUSTOMER_RELEASE_READBACK_PASS",
@@ -288,5 +105,8 @@
     ],
     "other_products": "Target List, Longshot Radar and Race Day Pulse not independently verified by these release receipts.",
     "historical_editions": "Prior pre-race editions retained in immutable archive; only upcoming Pick sequences rebuilt."
-  }
+  },
+  "release_manifest_sha256": "6bcda8e708e32413f16dd39ace88f5bd3b2cebf729c85d93d40712edb5bbd04a",
+  "canonical_pointer_status": "Drive base pointer retrieved still identifies 1.4.0; superseded by explicit owner instruction for website scratch processing.",
+  "prior_authority_commit": "d0ae4a6145902957d9f4f3b30b388baf1fb145c7"
 }

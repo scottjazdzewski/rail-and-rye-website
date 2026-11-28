@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Canonical scratch scorer: immutable, hash-pinned SSRE 1.4.0 plus receipt gate.
+"""Canonical scratch scorer: immutable, hash-pinned SSRE 1.4.1 plus receipt gate.
 Run only on a fresh revision with verified current-card inputs. Does not publish.
 Production F4 must consume the resulting PWIN and exact consumed matrix.
 """
@@ -11,7 +11,7 @@ def require(ok,msg):
 def digest(p): return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 def authority(): 
     a=json.loads(AUTH.read_text())
-    require(a["canonical_scratch_version"]=="1.4.0","Unauthorized scratch version")
+    require(a["canonical_scratch_version"]=="1.4.1","Unauthorized scratch version")
     return a
 def verify_install(engine,parent):
     a=authority(); engine=Path(engine); parent=Path(parent)
@@ -21,7 +21,13 @@ def verify_install(engine,parent):
     m=json.loads(manifest.read_text())
     require(m["parent_sha256"]==a["parent_sha256"],"Parent manifest mismatch")
     for name,expected in m["files"].items():
-        require(digest(engine/name)==a["approved_archive_manifest_overrides"].get(name,expected),"SSRE package file changed: "+name)
+        require(digest(engine/name)==expected,"SSRE package file changed: "+name)
+    root=engine.parent
+    require(digest(root/"RELEASE_MANIFEST.json")==a["release_manifest_sha256"],"Release manifest changed")
+    release=json.loads((root/"RELEASE_MANIFEST.json").read_text())
+    require(release["engine_version"]==a["canonical_scratch_version"],"Release manifest version mismatch")
+    for row in release["files"]:
+        require(digest(root/row["path"])==row["sha256"] and (root/row["path"]).stat().st_size==row["size_bytes"],"Release file changed: "+row["path"])
     require(digest(engine.parent/"scratch_final_utility.py")==a["scratch_final_utility_sha256"],"Final utility module changed")
 def validate_receipt(receipt,pwin,features=None):
     a=authority(); r=json.loads(Path(receipt).read_text()); g=r.get("scratch_feature_guard_receipt") or {}; e=r.get("scratch_recalculation_engine") or {}; proof=r.get("permanent_tj_v4_role_proof") or {}
@@ -71,5 +77,5 @@ def main():
         expected={(str(c["date"]).replace("-","")+"|"+c["race_track"]+"|"+str(c["race"]),str(c["program"]),norm(c["horse"])) for c in card if str(c["program"]) not in scratches.get(str(c["date"]).replace("-","")+"|"+c["race_track"]+"|"+str(c["race"]),[])}
         with (out/"pwin.csv").open(newline="") as f: actual={(c["race_key"],c["program"],norm(c["horse_name"])) for c in csv.DictReader(f)}
         require(actual==expected,"Exact source surviving roster mismatch")
-        print("CANONICAL_SSRE_1_4_0_PASS",r["races"],r["starters"])
+        print("CANONICAL_SSRE_1_4_1_PASS",r["races"],r["starters"])
 if __name__=="__main__":main()
