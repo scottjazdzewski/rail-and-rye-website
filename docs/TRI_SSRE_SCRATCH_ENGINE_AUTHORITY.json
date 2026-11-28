@@ -212,5 +212,81 @@
         "sequences": 65
       }
     }
+  },
+  "current_field_execution": {
+    "date": "2026-11-28",
+    "status": "ALL_NINE_AFFECTED_TRACKS_CUSTOMER_RELEASE_READBACK_PASS",
+    "engine_version": "1.4.0",
+    "races": 89,
+    "runners": 709,
+    "no_unexplained_survivor_pwin_drops": 0,
+    "package_tests_passed": 111,
+    "customer_release_verified": {
+      "CT": {
+        "run_id": 46172574995,
+        "races": 8,
+        "runners": 59,
+        "upcoming_sequences": 11
+      },
+      "CD": {
+        "run_id": 46173203299,
+        "races": 12,
+        "runners": 106,
+        "upcoming_sequences": 17
+      },
+      "WO": {
+        "run_id": 46173551191,
+        "races": 11,
+        "runners": 75,
+        "upcoming_sequences": 13
+      },
+      "FG": {
+        "run_id": 46173551191,
+        "races": 9,
+        "runners": 65,
+        "upcoming_sequences": 12
+      },
+      "TAM": {
+        "run_id": 46174121830,
+        "races": 9,
+        "runners": 62,
+        "upcoming_sequences": 9
+      },
+      "LRL": {
+        "run_id": 46174121830,
+        "races": 9,
+        "runners": 76,
+        "upcoming_sequences": 7
+      },
+      "OP": {
+        "run_id": 46174121830,
+        "races": 10,
+        "runners": 98,
+        "upcoming_sequences": 15
+      },
+      "BEL": {
+        "run_id": 46174121830,
+        "races": 10,
+        "runners": 92,
+        "upcoming_sequences": 7
+      },
+      "GP": {
+        "run_id": 46174121830,
+        "races": 11,
+        "runners": 76,
+        "upcoming_sequences": 12
+      }
+    },
+    "upcoming_pick_sequences_rebuilt": 103,
+    "final_five_release_drive_id": "1UBs5745vaClzqwdIchMUm66pl_V9E_zf",
+    "final_five_release_sha256": "7bf1c4991db5c5784d44da323c25d0d8d9b3a95199468df8941e348cca7735ce",
+    "published_products": [
+      "Race Cards",
+      "F4",
+      "Exotic Bet Builder",
+      "Pick Tickets"
+    ],
+    "other_products": "Target List, Longshot Radar and Race Day Pulse not independently verified by these release receipts.",
+    "historical_editions": "Prior pre-race editions retained in immutable archive; only upcoming Pick sequences rebuilt."
   }
 }
