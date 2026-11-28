@@ -1,6 +1,6 @@
 import {readMemberProjectionCards} from './projections.js';
 import {readPublishedPickTicketCards} from './pick-tickets.js';
-import {assertTicketFloor,PICK_CONSTRUCTION_LOCK} from './pick-ticket-hard-floor.js';
+import {assertTicketFloor,buildPassReference,PICK_CONSTRUCTION_LOCK,PICK_REFERENCE_POLICY} from './pick-ticket-hard-floor.js';
 import {readLongshotRadarEdition} from './longshot-radar.js';
 import {readTargetListEdition} from './target-list.js';
 
@@ -35,16 +35,16 @@ export function publicPick(item){
  const card=item?.card||item;
  if(!card||card.date==null||!Array.isArray(card.sequences))return null;
  const guarded=card.date>='2026-11-28';
- const safe=guarded?card.sequences.filter(sequence=>{try{assertTicketFloor(sequence);return true;}catch(error){console.warn('Pick delivery held noncompliant sequence',card.date,card.track,sequence.start_race,sequence.end_race);return false;}}):card.sequences;
+ const safe=guarded?card.sequences.flatMap(sequence=>{try{assertTicketFloor(sequence);return [sequence];}catch(error){try{return [buildPassReference(sequence)];}catch(sourceError){console.warn('Pick reference held: invalid source data',card.date,card.track,sequence.start_race,sequence.end_race);return [];}}}):card.sequences;
  if(!safe.length)return null;
  return {date:card.date,track:card.track,
-  ...(guarded?{construction_standard:PICK_CONSTRUCTION_LOCK,construction_hold_count:card.sequences.length-safe.length}:{}),
+  ...(guarded?{construction_standard:PICK_CONSTRUCTION_LOCK,reference_policy:PICK_REFERENCE_POLICY,reference_rebuilt_count:safe.filter(s=>s.reference_rebuilt).length,construction_hold_count:card.sequences.length-safe.length}:{}),
   ...(card.scratches_by_race?{scratches_by_race:card.scratches_by_race}:{}),
   ...(card.post_times_by_race?{post_times_by_race:card.post_times_by_race}:{}),
   ...(card.stakes_by_race?{stakes_by_race:card.stakes_by_race}:{}),
   sequences:safe.map(sequence=>({
    name:sequence.name,start_race:sequence.start_race,end_race:sequence.end_race,
-   play_status:sequence.play_status,hit_rate_display:sequence.hit_rate_display,
+   play_status:sequence.play_status,hit_rate_display:sequence.hit_rate_display,...(sequence.reference_rebuilt?{reference_rebuilt:true}:{}),
    recommendation:text(sequence.recommendation,1500),
    ...(Array.isArray(sequence.race_fields)?{race_fields:sequence.race_fields.map(f=>({race_number:f.race_number,programs:f.programs}))}:{}),
    ...(sequence.review_probabilities?{review_probabilities:sequence.review_probabilities}:{}),
