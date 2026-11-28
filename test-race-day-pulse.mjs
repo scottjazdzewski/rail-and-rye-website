@@ -293,6 +293,6 @@ console.log('RACE-DAY PULSE TESTS PASS: certified feed, no-leak, cutoff, share c
 // Official favorite scratch can be reported before the revised field is scored.
 const officialNotice={at:'2026-11-28T09:29:00-05:00',races:{6:[['1','Horse 1']]}};
 const fact=pulse.confirmedFavoriteNotice('2026-11-28','Churchill Downs',prescratch().races[0],officialNotice,Date.parse('2026-11-28T15:00:00Z'));
-assert.equal(fact.kind,'FAVORITE_SCRATCHED');assert.equal(fact.notice_only,true);assert.equal(fact.metric.before,45);assert.equal(fact.metric.after,0);assert.match(fact.message,/Revised field projections are pending/);
+assert.equal(fact.kind,'FAVORITE_SCRATCHED');assert.equal(fact.notice_only,true);assert.equal(fact.metric.before,45);assert.equal(fact.metric.after,0);assert.match(fact.message,/Revised Pulse comparison pending/);
 assert.equal(pulse.confirmedFavoriteNotice('2026-11-28','Churchill Downs',prescratch().races[0],{...officialNotice,races:{6:[['1','Wrong Horse']]}},Date.parse('2026-11-28T15:00:00Z')),null);
 assert.equal(pulse.confirmedFavoriteNotice('2026-11-28','Churchill Downs',prescratch().races[0],officialNotice,Date.parse('2026-11-28T13:00:00Z')),null);
