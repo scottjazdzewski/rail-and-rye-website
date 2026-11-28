@@ -74,6 +74,13 @@ def run(args):
             continue
         from tri_tj_neutral_receipt import require_neutral_tj_receipt
         require_neutral_tj_receipt(receipt)
+        from tri_tj_neutral_lock import verify_matrix
+        try:
+            neutral=verify_matrix(receipt,Path(str(prefix)+'-pwin.csv.consumed_79.csv'),sidecar/'card_connections.json')
+        except (RuntimeError,ValueError,KeyError,OSError) as exc:
+            held.append({'track':code,'reason':'TJ_NEUTRAL_LOCK: '+str(exc)})
+            continue
+        print("TJ_NEUTRAL_LOCK_PASS",code,json.dumps(neutral),flush=True)
         accepted.append(code)
         scorer_results[code]={'runners':track['runners'],'roles':proof['trainer_jockey_roles_proven'],
              'pwin_sha256':hashlib.sha256(Path(str(prefix)+'-pwin.csv').read_bytes()).hexdigest(),
