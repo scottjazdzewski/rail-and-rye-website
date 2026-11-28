@@ -58,7 +58,11 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--release-zip",required=True,type=Path);p.add_argument("--runtime-zip",required=True,type=Path)
     p.add_argument("--input-dir",required=True,type=Path);p.add_argument("--card-connections-json",required=True,type=Path);p.add_argument("--connections-jsonl",required=True,type=Path);p.add_argument("--person-ratings-jsonl",required=True,type=Path);p.add_argument("--scratches-json",required=True,type=Path);p.add_argument("--final-state-json",type=Path);p.add_argument("--out-dir",required=True,type=Path)
-    x=p.parse_args();a=authority();require(digest(x.release_zip)==a["release_sha256"],"Wrong release archive");require(not x.out_dir.exists(),"Fresh revision directory required")
+    x=p.parse_args();a=authority();
+    from tri_blank_ml_roster_guard import guard_inputs
+    blank_ml=guard_inputs(x.input_dir,x.runtime_zip,json.loads(x.card_connections_json.read_text())["rows"])
+    if blank_ml:print("BLANK_ML_PROFILES_RETAIN_REQUIRED",len(blank_ml),flush=True)
+    require(digest(x.release_zip)==a["release_sha256"],"Wrong release archive");require(not x.out_dir.exists(),"Fresh revision directory required")
     with tempfile.TemporaryDirectory() as work:
         root=Path(work)
         with zipfile.ZipFile(x.release_zip) as z:z.extractall(root)
