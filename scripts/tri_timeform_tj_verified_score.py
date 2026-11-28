@@ -72,6 +72,8 @@ def run(args):
            receipt.get('source_to_consumed_model_score_parity')!='PASS':
             held.append({'track':code,'reason':'Frozen scoring receipt did not reconcile full 79-feature trainer/jockey input.'})
             continue
+        from tri_tj_neutral_receipt import require_neutral_tj_receipt
+        require_neutral_tj_receipt(receipt)
         accepted.append(code)
         scorer_results[code]={'runners':track['runners'],'roles':proof['trainer_jockey_roles_proven'],
              'pwin_sha256':hashlib.sha256(Path(str(prefix)+'-pwin.csv').read_bytes()).hexdigest(),
