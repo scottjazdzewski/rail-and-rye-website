@@ -1,5 +1,6 @@
 // CLI for every direct R2 Pick Tickets publisher. Inputs remain private.
 import fs from "node:fs";
+import {assertTicketFloor} from "../src/pick-ticket-hard-floor.js";
 import {requireSSRERelease} from "../src/ssre-release-gate.js";
 import {normalizePickTickets,requireCustomerPickPwin} from "../src/pick-tickets.js";
 import {verifyFinalFieldReceipt,requireFinalPickField,finalFieldReceiptKey,digest} from "../src/pick-final-field-gate.js";
@@ -11,6 +12,7 @@ requireSSRERelease(p,b,f);
 if(Date.now()-field.oldestOfficialAt>30*60*1000)throw Error("Official source must be rechecked before release");
 if(x.card){
  const card=requireCustomerPickPwin(normalizePickTickets(x.card));
+ for(const seq of card.sequences)assertTicketFloor(seq);
  const key=finalFieldReceiptKey(card.date,card.track);
  const obj=text=>({text:async()=>text,customMetadata:{customer_publish_approved:"true"}});
  const env={CARDS_BUCKET:{get:async k=>k===key?obj(JSON.stringify(p)):k.includes("/dashboard/")?obj(x.dashboard):obj(x.ordered)}};
