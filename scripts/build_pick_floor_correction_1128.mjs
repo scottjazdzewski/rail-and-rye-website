@@ -1,0 +1,35 @@
+import fs from 'node:fs';
+import {createHash,webcrypto} from 'node:crypto';
+import {PICK_V34_TRIAL_SCALES,chooseV34} from '../src/pick-tickets-v34.js';
+import {sequenceQuality} from '../src/pick-tickets-sqr.js';
+import {verifyFinalFieldReceipt,verifyPickAgainstFinalField,requireFinalPickField,finalFieldReceiptKey} from '../src/pick-final-field-gate.js';
+import {normalizePickTickets,requireCustomerPickPwin,readPublishedPickTicketCards} from '../src/pick-tickets.js';
+globalThis.crypto??=webcrypto;
+const need=(v,m)=>{if(!v)throw Error(m)},sha=s=>createHash('sha256').update(s).digest('hex');
+import {enforceTicketFloor,assertTicketFloor} from '../src/pick-ticket-hard-floor.js';
+const x=JSON.parse(fs.readFileSync(0,'utf8')),p=x.proof,b=JSON.parse(x.dashboard),f=JSON.parse(x.ordered);
+need(sha(x.dashboard)===p.dashboard_sha256&&sha(x.ordered)===p.ordered_sha256,'Canonical hash mismatch');
+const field=verifyFinalFieldReceipt(p,b,f),prior=normalizePickTickets(JSON.parse(x.prior)),stage=normalizePickTickets(x.stageCard);
+need(prior.date==='2026-11-28'&&prior.track===b.track_name&&prior.date===b.race_date,'Customer identity');
+const menu=c=>JSON.stringify(c.sequences.map(s=>[s.name,s.start_race,s.end_race,s.tickets[0].unit_cents]));
+need(menu(prior)===menu(stage),'Wager menu changed');
+verifyPickAgainstFinalField(prior,field);
+const c=structuredClone(prior);c.revision=prior.revision+1;c.status='scratch_updated';c.source_input_sha256=p.dashboard_sha256;c.scratch_verified_at=p.verified_at;c.scratches_by_race=Object.fromEntries([...field.scratches].map(([n,s])=>[String(n),[...s]]).filter(([,s])=>s.length));
+let classes={PLAY:0,CONDITIONAL:0,PASS:0},changes=[];
+for(const s of c.sequences){
+ const t=s.tickets[0],legs=Array.from({length:s.end_race-s.start_race+1},(_,i)=>{const n=s.start_race+i;return {race_number:n,entries:[...field.fields.get(n)].map(([program_number,v])=>({program_number,pwin:v/100}))};});
+ const picks=t.legs.map(l=>l.programs),coverage=legs.map((l,i)=>picks[i].reduce((v,k)=>v+l.entries.find(e=>e.program_number===k).pwin,0));
+ const base={picks,leg_coverage:coverage,combinations:t.combinations,total_cents:t.total_cents,hit_probability:coverage.reduce((a,b)=>a*b,1),soft_cost_scale_dollars:PICK_V34_TRIAL_SCALES[legs.length]};
+ const {ticket:a,classification}=enforceTicketFloor(legs,t.unit_cents,base,s.play_status);
+ need(a.total_cents<=base.total_cents||classification==='PASS','Only a compliant PASS reference may exceed baseline budget');need(a.leg_coverage.every(v=>v>=(legs.length===3?.35:.4)),'Minimum leg coverage');
+ if(JSON.stringify(a.picks)!==JSON.stringify(picks))changes.push({name:s.name,start:s.start_race,end:s.end_race,old:coverage,new:a.leg_coverage,cost_before:t.total_cents,cost_after:a.total_cents,classification});
+ s.race_fields=legs.map(l=>({race_number:l.race_number,programs:l.entries.map(e=>e.program_number)}));
+ s.review_probabilities=Object.fromEntries(legs.map(l=>[String(l.race_number),Object.fromEntries(field.fields.get(l.race_number))]));
+ t.legs=a.picks.map((programs,i)=>({race_number:legs[i].race_number,programs}));t.combinations=a.combinations;t.total_cents=a.total_cents;t.hit_rate_display=s.hit_rate_display=(100*a.hit_probability).toFixed(1)+'%';s.play_status=classification;classes[classification]++;assertTicketFloor(s);
+}
+const card=requireCustomerPickPwin(normalizePickTickets(c));need(menu(card)===menu(stage),'Revised menu changed');
+const k=finalFieldReceiptKey(card.date,card.track),ck='racing-intelligence/product-tabs/pick-tickets/'+card.date+'/'+x.slug+'.json',obj=text=>({text:async()=>text,customMetadata:{customer_publish_approved:'true'}}),now=new Date().toISOString();
+const body=JSON.stringify(card),meta={customer_publish_approved:'true',publication_mode:'owner-approved-gpt',revision:String(card.revision),source_sha256:card.source_input_sha256,content_sha256:sha(body),published_at:now};
+const env={CARDS_BUCKET:{list:async()=>({objects:[{key:ck}]}),get:async key=>key===ck?{text:async()=>body,customMetadata:meta}:key===k?obj(JSON.stringify(p)):key.includes('/dashboard/')?obj(x.dashboard):key.includes('/f4-ordered/')?obj(x.ordered):null}};
+await requireFinalPickField(env,card,{publishedAt:now});need((await readPublishedPickTicketCards(env,card.date)).length===1,'Actual reader rejected final scratch card');
+console.log(JSON.stringify({body,meta,classes,changes}));
