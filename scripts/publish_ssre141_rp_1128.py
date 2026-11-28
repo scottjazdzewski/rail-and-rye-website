@@ -110,7 +110,7 @@ with tempfile.TemporaryDirectory() as td:
  (run/"card.json").write_bytes(z.read("inputs/card.json"))
  neutral=verify_matrix(tr,run/"features.csv",run/"card.json");print("TJ_NEUTRAL_LOCK_PASS",neutral,flush=True)
  att=attest(run,EXPECTED,p)
-need(att["races"]==m["races"] and att["active_runners"]==m["active_runners"] and att["no_pace_survivor_drops"]==0 and att["pace_recomputed_races"]==m["pace_recomputed"],"Receipt scope")
+need(att["races"]==m["races"] and att["active_runners"]==m["active_runners"] and att["no_pace_survivor_drops"]==0 and att["pace_recomputed_races"]==m["pace_recomputed_races"],"Receipt scope")
 need(att["pwin_sha256"]==m["pwin_sha256"] and att["f4_positions_sha256"]==m["f4_positions_sha256"],"Replay identity")
 need(m["pwin_sha256"]==m["independent_replay_pwin_sha256"] and m["feature_sha256"]==m["independent_replay_feature_sha256"] and m["feature_sha256"]==att["feature_sha256"],"Independent replay differs")
 line={**b["model_receipts"],"tri_sha256":sha(tri),"f4_sha256":sha(f4),"prescratch_parent_sha256":f["parent_prescratch_receipt_sha256"],"official_changes_sha256":nh}
