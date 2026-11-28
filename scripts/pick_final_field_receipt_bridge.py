@@ -3,7 +3,9 @@ Run only in the existing scoped R2 secret environment:
   python scripts/pick_final_field_receipt_bridge.py pending DATE SLUG NOTICE_SHA256 NOTICE_RECEIVED_AT
   python scripts/pick_final_field_receipt_bridge.py verify PATH_TO_PRIVATE_PROOF_JSON
   python scripts/pick_final_field_receipt_bridge.py preflight PATH_TO_PRIVATE_CUSTOMER_CARD_JSON
-The verify command publishes only the field receipt, not tickets.
+For racing dates from 2026-11-29 onward, verify publishes the field receipt and
+invokes the permanent Pick production coordinator for that certified track.
+Historical repair callers retain their original behavior.
 The preflight command checks the current receipt and canonical data immediately
 before a separately authorized Pick Ticket writer. Recheck before customer put.
 For encrypted transfers use the existing output-only SealedBox route.
@@ -64,6 +66,9 @@ def main():
     b,_=get(bk);f,_=get(fk)
     subprocess.run(["node","scripts/verify_pick_final_release.mjs"],input=compact({"proof":proof,"dashboard":b.decode(),"ordered":f.decode(),**({"card":card} if card else {})}),check=True)
     need(get(k)[0]==old and get(bk)[0]==b and get(fk)[0]==f,"Concurrent field/notice update")
-    if not card:write(k,compact(proof),prior,True);print("PICK_FINAL_FIELD_RECEIPT_READBACK_PASS",d,t)
+    if not card:
+        write(k,compact(proof),prior,True);print("PICK_FINAL_FIELD_RECEIPT_READBACK_PASS",d,t,flush=True)
+        if d>="2026-11-29":
+            subprocess.run(["python","scripts/publish_pick_production.py","--mode","publish","--date",d,"--track",t],check=True)
     else:print("PICK_FINAL_FIELD_CUSTOMER_PREFLIGHT_PASS",d,t)
 if __name__=="__main__":main()
