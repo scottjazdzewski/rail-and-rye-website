@@ -1,5 +1,6 @@
 import {verifyFinalFieldReceipt,digest} from './pick-final-field-gate.js';
 import {requireSSRERelease,SSRE_VERSION} from './ssre-release-gate.js';
+import {requireSSRERelease as verifyPriorEdition,SSRE_VERSION as PRIOR_VERSION} from './pulse-prior-edition-gate.js';
 // Race-Day Pulse: release-safe public insights derived from private, certified
 // prescratch / scratch-final TRI + F4 cards. NO scoring engine or private API.
 const BASE_PREFIX='race-day-pulse/prescratch/';
@@ -19,6 +20,8 @@ const trackKey=c=>DASH_PREFIX+c.race_date+'/'+slug(c.track_name)+'.json';
 // but are no longer reachable through public pages or social image routes.
 const PULSE_SSRE_CUTOVER='2026-11-28';
 const PULSE_REQUIRED_SSRE='1.4.1';
+const priorEditionDay='2026-11-28';
+const correctedBelmont=(date,track,race)=>date===priorEditionDay&&['belmont','belmont-park','belmont-at-the-big-a','belmont-at-aqueduct'].includes(slug(track))&&[2,4].includes(Number(race));
 const PULSE_REQUIRED_RELEASE='8647b43ce4c45f1d7884a53d77d99458d029f9f87cc16a5c9ff5bf1729426d2a';
 const PULSE_REQUIRED_GUARD='2452c8e45dd67538a12c95e49f5ecc612410cfad818e1f63fc3a1b1949b590d8';
 const sameStateKey=c=>'race-day-pulse/same-state/'+c.race_date+'/'+slug(c.track_name)+'.json';
@@ -295,9 +298,11 @@ export async function capturePublishedPulseBaselines(env,now=Date.now()){
 // Canonical scratch publisher v2 independently verifies exact original
 // runner PWIN/F4, then archives the original bytes and binds the final
 // dashboard and ordered output to an approved official roster receipt.
-async function canonicalReplayReceipt(env,original,current,object,date,now){
+async function canonicalReplayReceipt(env,original,current,object,date,now,priorEdition=false){
   try{
     const isSSRE=current.ssre_version!==undefined;
+    const requiredVersion=priorEdition?PRIOR_VERSION:SSRE_VERSION;
+    const verifyRelease=priorEdition?verifyPriorEdition:requireSSRERelease;
     const receipts=original.model_receipts||{};
     const t=slug(current.track_name),root='projections/qa/'+date+'/';
     const [cert,ordered,immutable,freshDashboard]=await Promise.all([
@@ -317,9 +322,9 @@ async function canonicalReplayReceipt(env,original,current,object,date,now){
     // the current publisher source archive, and every originally scored runner.
     const originalHash=await digest(it);
     let stageBound=false;
-    if(isSSRE&&current.ssre_version===SSRE_VERSION){
-      requireSSRERelease(proof,current,orderedCard);
-      if(object.customMetadata?.engine_version!==SSRE_VERSION||cert.customMetadata?.engine_version!==SSRE_VERSION)return false;
+    if(isSSRE&&current.ssre_version===requiredVersion){
+      verifyRelease(proof,current,orderedCard);
+      if(object.customMetadata?.engine_version!==requiredVersion||cert.customMetadata?.engine_version!==requiredVersion)return false;
       const stage=await env.CARDS_BUCKET.get(root+'staged-release.json');
       if(stage?.customMetadata?.customer_publish_approved==='true'){
         const st=await stage.json(),row=st.tracks?.find(x=>x.slug===t);
@@ -347,11 +352,11 @@ async function canonicalReplayReceipt(env,original,current,object,date,now){
     if(isSSRE){
       // Current release requires the actual pinned engine and its final utility gate.
       // Older approved editions are ancestry only, never a new projection authority.
-      requireSSRERelease(proof,current,orderedCard);
-      if(current.ssre_version!==SSRE_VERSION||object.customMetadata?.engine_version!==SSRE_VERSION||cert.customMetadata?.engine_version!==SSRE_VERSION)return false;
+      verifyRelease(proof,current,orderedCard);
+      if(current.ssre_version!==requiredVersion||object.customMetadata?.engine_version!==requiredVersion||cert.customMetadata?.engine_version!==requiredVersion)return false;
       if(!matchesOriginal(lineage)){
         const archives=[];
-        for(const version of [SSRE_VERSION,'1.3.2']){
+        for(const version of [requiredVersion,'1.3.2']){
           const listing=await env.CARDS_BUCKET.list({prefix:root+'ssre-'+version+'/',limit:1000});
           if(listing.truncated)return false;
           archives.push(...(listing.objects||[]));
@@ -448,7 +453,8 @@ export async function readRaceDayPulse(env,now=Date.now()){
     try{current=await object.json();}catch{continue;}
     if(current?.race_date!==date)continue;
     if(!verifiedFinal(current))continue;
-    if(date>=PULSE_SSRE_CUTOVER){
+    const priorEdition=date===priorEditionDay&&current.ssre_version===PRIOR_VERSION;
+    if(date>=PULSE_SSRE_CUTOVER&&!priorEdition){
       const verified=await certifiedSameState(env,current,object,date,now);
       if(!verified)continue;
       const earlier=new Map(verified.original.races.map(r=>[r.race_number,r]));
@@ -487,20 +493,20 @@ export async function readRaceDayPulse(env,now=Date.now()){
       Object.entries(originalReceipts).every(([key,value])=>stored[key]===value);
     const certifiedReplay=!!storedMatches&&HASH.test(parent.replay_tri_sha256||'')&&
       parent.replay_f4_sha256===current.model_receipts.prescratch_parent_sha256;
-    const canonical=await canonicalReplayReceipt(env,original,current,object,date,now);
+    const canonical=await canonicalReplayReceipt(env,original,current,object,date,now,priorEdition);
     // From the SSRE 1.4.0 cutover, no new Pulse projection is sourced from an older engine.
-    if(date>='2026-11-28'||current.ssre_version!==undefined){if(current.ssre_version!==SSRE_VERSION||!canonical)continue;}
+    if(date>='2026-11-28'||current.ssre_version!==undefined){if(current.ssre_version!==(priorEdition?PRIOR_VERSION:SSRE_VERSION)||!canonical)continue;}
     else if(!directParent&&!certifiedReplay&&!canonical)continue;
     const earlier=new Map(original.races.map(r=>[r.race_number,r]));
     const updatedAt=object.customMetadata?.uploaded_at||reference.uploaded?.toISOString?.()||null;
     for(const race of current.races){
-      if(rosterHeld(date,current.track_name,race))continue;
+      if(rosterHeld(date,current.track_name,race)||(priorEdition&&correctedBelmont(date,current.track_name,race.race_number)))continue;
       const revision=current.model_receipts.f4_sha256+'|'+current.model_receipts.official_changes_sha256;
       const post=insightForRace(date,current.track_name,earlier.get(race.race_number),race,updatedAt,revision,canonical);
-      if(post)items.push(post);
+      if(post)items.push(priorEdition?{...post,edition_engine:'1.4.0'}:post);
       // Reuse the existing approved factor badge provenance from the two TRI cards.
       if(original.badge_evaluator_version==='TBS_FACTOR_BADGE_EVALUATOR_V1_2_6_FIT_CLASS_FORM_GUARDS'&&HASH.test(original.badge_source_sha256||'')&&HASH.test(object.customMetadata?.badge_sha256||'')){
-        items.push(...paceInsightsForRace(date,current.track_name,earlier.get(race.race_number),race,updatedAt,revision));
+        items.push(...paceInsightsForRace(date,current.track_name,earlier.get(race.race_number),race,updatedAt,revision).map(x=>priorEdition?{...x,edition_engine:'1.4.0'}:x));
       }
     }
   }
@@ -513,7 +519,7 @@ export async function readRaceDayPulse(env,now=Date.now()){
     try{await preservePublicPulseArchive(env,date,publicItems);}
     catch(error){console.warn('Pulse public-archive preservation deferred',String(error).slice(0,120));return {date,items:[],status:'unavailable'};}
   }
-  return {date,items:publicItems,status:'ok',...(date>=PULSE_SSRE_CUTOVER?{engine_version:PULSE_REQUIRED_SSRE}:{})};
+  return {date,items:publicItems,status:'ok',...(date>=PULSE_SSRE_CUTOVER?{engine_version:PULSE_REQUIRED_SSRE,prior_edition_restored:publicItems.some(x=>x.edition_engine==='1.4.0')}:{})};
 }
 async function preservePublicPulseArchive(env,date,items){
   const key=archiveKey(date);
@@ -564,7 +570,7 @@ export async function handlePulseApi(request,env){
   const cache=globalThis.caches?.default;
   const cacheUrl=new URL('/api/race-day-pulse',request.url);
   cacheUrl.searchParams.set('et_date',newYorkCutoff(Date.now()));
-  cacheUrl.searchParams.set('narrative','10-ssre141');
+  cacheUrl.searchParams.set('narrative','11-targeted-belmont');
   const cacheRequest=new Request(cacheUrl.toString(),{method:'GET'});
   if(cache){
     try{
