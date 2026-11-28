@@ -20,7 +20,7 @@ jobs:
           python-version: '3.12'
       - run: node test-race-day-pulse.mjs
       - run: pip install boto3==1.40.36
-      - name: Verify actual three-track selection using existing certified originals
+      - name: Verify actual four-track selection using existing certified originals
         env:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
           TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
@@ -33,7 +33,7 @@ jobs:
           python - <<'PY'
           import json
           f=json.load(open('/tmp/pulse-verified/2026-11-28.json'))
-          tracks={'Belmont Park','Laurel Park','Tampa Bay Downs'}
+          tracks={'Belmont Park','Laurel Park','Tampa Bay Downs','Gulfstream Park'}
           items=[{k:i.get(k) for k in ['track','race_number','kind','horse','chip','metric','notice_only','id']} for i in f['items'] if i['track'] in tracks]
           print('NOV28_PULSE_QUALIFIED '+json.dumps(items))
           PY
