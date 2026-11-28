@@ -2,7 +2,8 @@
 // The owner-authorized private source transfer authenticates the audit and frozen model receipt.
 // The public Worker independently checks V3.4 baseline, at most one explicitly approved add,
 // complete unchanged TRI fields, ticket arithmetic and unchanged SQR. All evidence stays private.
-import {chooseV34} from "./pick-tickets-v34.js";
+import {chooseV34,chooseProductionTicket,PICK_BALANCED_EFFECTIVE_DATE} from "./pick-tickets-v34.js";
+import {assertTicketFloor} from "./pick-ticket-hard-floor.js";
 import {sequenceQuality} from "./pick-tickets-sqr.js";
 const check=(ok,msg)=>{if(!ok)throw Error(msg)};
 const hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
@@ -27,8 +28,9 @@ export function approvedPrivateAdditions(row,sourceArchiveSha256){
  }
  return additions;
 }
-export function validateLockedSelection(legs,s,addition){
- const t=s.tickets[0],base=chooseV34(legs,t.unit_cents);
+export function validateLockedSelection(legs,s,addition,date=""){
+ const t=s.tickets[0],locked=date>=PICK_BALANCED_EFFECTIVE_DATE?chooseProductionTicket(legs,t.unit_cents):null,base=locked?.ticket??chooseV34(legs,t.unit_cents);
+ if(locked)assertTicketFloor(s);
  let expected=base.picks.map(p=>[...p]);
  if(addition){
   const i=legs.findIndex(l=>l.race_number===addition.race_number);
@@ -42,6 +44,6 @@ export function validateLockedSelection(legs,s,addition){
   n*=expected[i].length;h*=expected[i].reduce((p,k)=>p+by.get(k),0);
  }
  const cents=n*t.unit_cents,q=sequenceQuality(legs,{hit_probability:h,total_cents:cents}),shown=(100*h).toFixed(1)+"%";
- check(n===t.combinations&&cents===t.total_cents&&shown===t.hit_rate_display&&shown===s.hit_rate_display&&q.classification===s.play_status,"Ticket cost/hit/SQR mismatch");
+ check(n===t.combinations&&cents===t.total_cents&&shown===t.hit_rate_display&&shown===s.hit_rate_display&&(locked?.classification==="PASS"?"PASS":q.classification)===s.play_status,"Ticket cost/hit/SQR mismatch");
  return {combinations:n,total_cents:cents,hit_probability:h,quality:q,added:!!addition};
 }
