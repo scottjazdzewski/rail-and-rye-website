@@ -362,11 +362,8 @@
   const historical=activeSeq.historical_reference;
    head.append(left,state(historical?"CLOSED":activeSeq.play_status));
   box.append(head);
-  if(historical){
-   const basis=historical.kind==="initial_stage_reference"?"Original pre-scratch reference; not the final issued ticket.":historical.kind==="archived_issued"?"Previously issued ticket.":"Issued ticket.";
-   box.append(node("p","rr-pt-pass-note",(historical.reason==="publication_window_closed"?"Publication window closed. ":"Scheduled post time passed. ")+basis+" "+(activeSeq.reference_rebuilt?"Coverage reference reconstructed from that historical field. ":"")+"Review only — not a current recommendation."));
-   activeMode="rail";
-  }else box.append(modeControls());
+  if(historical)activeMode="rail";
+  else box.append(modeControls());
   if(activeMode==="builder")box.append(builder());
   else{
    const chosen=selectedTicket();
@@ -376,8 +373,6 @@
    const meta=node("div","rr-pt-wager-meta");
    meta.append(node("span","rr-pt-wager-name",displayTicketName(chosen)));
    box.append(meta,ticketRows(chosen),stats(chosen));
-   if(activeSeq.play_status==="PASS")box.append(node("p","rr-pt-pass-note",
-    "PASS — not recommended. Best available ticket shown for reference."));
   }
   E.current.append(box);
  }
