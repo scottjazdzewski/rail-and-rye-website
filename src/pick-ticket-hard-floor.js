@@ -41,8 +41,12 @@ export function enforceTicketFloor(input,unit,baseline,classification){
 }
 export function assertTicketFloor(s){
  const floor=40;
- for(const t of s.tickets||[])for(const leg of t.legs||[]){
-  const p=s.review_probabilities?.[String(leg.race_number)];
-  if(!p||!leg.programs?.length||leg.programs.some(k=>typeof p[k]!=="number")||leg.programs.reduce((a,k)=>a+p[k],0)<floor-1e-9)throw Error("PICK_HARD_FLOOR: R"+leg.race_number+" below "+floor+"%");
+ if(!Number.isInteger(s.start_race)||!Number.isInteger(s.end_race)||![3,4,5,6].includes(s.end_race-s.start_race+1)||!Array.isArray(s.tickets)||!s.tickets.length)throw Error("PICK_HARD_FLOOR: missing sequence");
+ for(const t of s.tickets){
+  if(!Array.isArray(t.legs)||t.legs.length!==s.end_race-s.start_race+1)throw Error("PICK_HARD_FLOOR: incomplete legs");
+  for(const [i,leg] of t.legs.entries()){
+   const p=s.review_probabilities?.[String(leg.race_number)],field=s.race_fields?.find(f=>f.race_number===leg.race_number)?.programs;
+   if(leg.race_number!==s.start_race+i||!p||!Array.isArray(leg.programs)||!leg.programs.length||new Set(leg.programs).size!==leg.programs.length||leg.programs.some(k=>!Number.isFinite(p[k])||p[k]<0||p[k]>100||(field&&!field.includes(k)))||leg.programs.reduce((a,k)=>a+p[k],0)<floor-1e-9)throw Error("PICK_HARD_FLOOR: R"+leg.race_number+" below "+floor+"% or invalid");
+  }
  }
 }
