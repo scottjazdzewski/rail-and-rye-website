@@ -469,7 +469,12 @@
       const data=await response.json(),raw=Array.isArray(data.items)?data.items:[];
       const valid=raw.filter(x=>x&&typeof x.id==='string'&&/^[a-z0-9-]+$/.test(x.id)&&
         typeof x.message==='string'&&typeof x.track==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date));
-      if(!valid.length){collapseInsight(false);closeShare?.();shell.hidden=true;events=[];revision='';return;}
+      if(!valid.length){
+        collapseInsight(false);closeShare?.();events=[];revision='';
+        if(data.status==='disabled'){shell.hidden=true;rail.replaceChildren();return;}
+        rail.replaceChildren($('p','rr-pulse-empty','No verified race-day insights are available yet.'));
+        status.textContent='Awaiting verified updates';prev.disabled=next.disabled=true;shell.hidden=false;return;
+      }
       const key=JSON.stringify(valid);
       if(key===revision)return;
       const activeId=events[selected]?.id;const wasExpanded=!!expanded;collapseInsight(false);closeShare?.();revision=key;events=valid;rail.replaceChildren(...valid.map(buildCard));
@@ -478,7 +483,7 @@
       const focus=new URL(location.href).searchParams.get('pulse');
       const idx=valid.findIndex(item=>item.id===focus);
       const retained=valid.findIndex(item=>item.id===activeId);if(retained>=0){scrollToIndex(retained,'instant');if(wasExpanded&&matchMedia('(min-width:641px)').matches)expandInsight(rail.children[retained]);}else if(idx>=0)scrollToIndex(idx,'instant');
-    }catch{if(!events.length)shell.hidden=true;}
+    }catch{if(!events.length){rail.replaceChildren($('p','rr-pulse-empty','Race Day Pulse is temporarily unavailable.'));status.textContent='Temporarily unavailable';prev.disabled=next.disabled=true;shell.hidden=false;}}
     finally{pending=false;}
   }
   const liveLogo=shell.querySelector('.rr-pulse-logo');if(liveLogo)transparentLogo().then(art=>{liveLogo.src=art.toDataURL('image/png');}).catch(()=>{});
