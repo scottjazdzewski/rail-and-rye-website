@@ -76,8 +76,9 @@ export function buildV34TrialCard(review){
    program_number:program,pwin:s.review_probabilities[String(l.race_number)]?.[program]/100
   }))}));
   if(legs.length!==s.end_race-s.start_race+1||legs[0].race_number!==s.start_race)throw Error("Wrong sequence field");
-  const base=chooseV34(legs,old.unit_cents);
-  const locked=review.date>=PICK_BALANCED_EFFECTIVE_DATE?chooseProductionTicket(legs,old.unit_cents):{ticket:base,classification:sequenceQuality(legs,base).classification};
+  const production=review.date>=PICK_BALANCED_EFFECTIVE_DATE?constructProductionSequence(s,legs):null;
+  const base=production?production.baseline:chooseV34(legs,old.unit_cents);
+  const locked=production??{ticket:base,classification:sequenceQuality(legs,base).classification};
   const x=locked.ticket,quality={...sequenceQuality(legs,x),classification:locked.classification};
   const ticket={...old,combinations:x.combinations,total_cents:x.total_cents,
    legs:x.picks.map((programs,i)=>({race_number:legs[i].race_number,programs})),
