@@ -304,6 +304,33 @@ async function canonicalReplayReceipt(env,original,current,object,date,now){
     const proof=JSON.parse(ct),orderedCard=JSON.parse(ft);
     if(await digest(bt)!==proof.dashboard_sha256||await digest(ft)!==proof.ordered_sha256)return false;
     verifyFinalFieldReceipt(proof,current,orderedCard,now);
+    // A certified independent 1.4.0 replay can originate from the exact
+    // staged Timeform archive instead of the legacy scratch-parent namespace.
+    // Authenticate the immutable original against the approved stage receipt,
+    // the current publisher source archive, and every originally scored runner.
+    const originalHash=await digest(it);
+    let stageBound=false;
+    if(isSSRE&&current.ssre_version===SSRE_VERSION){
+      requireSSRERelease(proof,current,orderedCard);
+      if(object.customMetadata?.engine_version!==SSRE_VERSION||cert.customMetadata?.engine_version!==SSRE_VERSION)return false;
+      const stage=await env.CARDS_BUCKET.get(root+'staged-release.json');
+      if(stage?.customMetadata?.customer_publish_approved==='true'){
+        const st=await stage.json(),row=st.tracks?.find(x=>x.slug===t);
+        const source=st.source_sha256;
+        const pdf=proof.ssre?.prior_source_pdf_sha256;
+        const sourceBound=HASH.test(source||'')&&source===object.customMetadata?.source_sha256&&source===orderedCard.source_sha256;
+        const rosterBound=original.races.length===proof.races.length&&original.races.every(r=>{
+          const pr=proof.races.find(x=>x.race_number===r.race_number);
+          return pr&&r.entries.every(e=>pr.original.some(x=>x.program===String(e.program_number)&&x.horse===e.horse_name));
+        });
+        const replayBound=proof.ssre?.source_identity==='VERIFIED_RECONSTRUCTED_CURRENT_SOURCE'&&HASH.test(pdf||'')&&proof.races.every(r=>r.source_sha256===pdf);
+        stageBound=st.status==='VERIFIED_STAGED'&&st.scope==='VERIFIED_COMPLETE_SLATE'&&st.race_date===date&&row?.name===current.track_name&&row.dashboard_sha256===originalHash&&sourceBound&&rosterBound&&replayBound;
+      }
+      if(stageBound){
+        const again=await env.CARDS_BUCKET.get(root+'final-fields/'+t+'.json');
+        return !!again&&again.customMetadata?.customer_publish_approved==='true'&&await again.text()===ct;
+      }
+    }
     let lineage=current, lineageProof=proof;
     const matchesOriginal=card=>{
       const parent=card.parent_replay_proof||{},stored=parent.stored_parent_receipts;
@@ -346,7 +373,6 @@ async function canonicalReplayReceipt(env,original,current,object,date,now){
       }
     }
     if(!matchesOriginal(lineage))return false;
-    const originalHash=await digest(it);
     const archived=await env.CARDS_BUCKET.list({prefix:root+'scratch',limit:100});
     if(archived.truncated)return false;
     let parentMatched=false;
