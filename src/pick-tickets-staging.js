@@ -68,7 +68,7 @@ export function validateStagedPickBatch(batch){
    check(s.tickets.length===1&&s.tickets[0].role==="BEST_POSSIBLE","Expected one complete ticket, including PASS");
    const legs=s.race_fields.map(f=>({race_number:f.race_number,entries:f.programs.map(program=>({program_number:program,pwin:s.review_probabilities[String(f.race_number)][program]/100}))}));
    for(const l of legs){const canonical=l.entries.map(e=>[e.program_number,e.pwin]).sort((a,b)=>a[0].localeCompare(b[0]));if(races.has(l.race_number))check(equal(races.get(l.race_number),canonical),"Repeated race has different PWIN");else races.set(l.race_number,canonical)}
-   validateLockedSelection(legs,s,approved.get(sequenceIndex));
+   validateLockedSelection(legs,s,approved.get(sequenceIndex),date);
   }
   // Coupled wagering interests are one selectable program but may contain multiple scored runners.
   // Require the complete receipt-linked runner vector for any coupled race; verify exact summed mass.
