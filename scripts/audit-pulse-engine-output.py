@@ -88,11 +88,12 @@ console.log(JSON.stringify({date,...counts,byKind}));
 """
 for day in DAYS:
     objects = []
-    for root in ("projections/dashboard/"+day+"/", "race-day-pulse/prescratch/"+day+"/", "projections/f4-ordered/"+day+"/", "projections/qa/"+day+"/final-fields/", "projections/qa/"+day+"/scratch01-parent/", "projections/qa/"+day+"/scratch02-parent/"):
+    for root in ("projections/dashboard/"+day+"/", "race-day-pulse/prescratch/"+day+"/", "projections/f4-ordered/"+day+"/", "projections/qa/"+day+"/final-fields/", "projections/qa/"+day+"/scratch"):
         for page in client.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=root):
             for obj in page.get("Contents", []):
                 key = obj["Key"]
-                if not re.fullmatch(r"[a-z0-9-]+\.json", key[len(root):]):
+                pattern = r"\d+-parent/[a-z0-9-]+-dashboard\.json" if root.endswith("/scratch") else r"[a-z0-9-]+\.json"
+                if not re.fullmatch(pattern, key[len(root):]):
                     continue
                 response = client.get_object(Bucket=BUCKET, Key=key)
                 body = response["Body"].read(2_000_001)
