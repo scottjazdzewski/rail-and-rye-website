@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "race_date": "2026-11-28",
+  "engine": "1.4.1",
+  "source": "Owner-supplied Equibase screenshots; complete visible notices, not independent final-field certification",
+  "tracks": [
+    {
+      "track": "Turf Paradise",
+      "slug": "turf-paradise",
+      "as_of": "2026-11-28T13:39:00-05:00",
+      "scratches": {
+        "2": [
+          "11",
+          "12"
+        ],
+        "3": [
+          "2"
+        ],
+        "5": [
+          "4"
+        ],
+        "6": [
+          "6"
+        ],
+        "7": [
+          "1"
+        ],
+        "8": [
+          "7"
+        ]
+      },
+      "gelding_notices": {
+        "3": [
+          "1"
+        ]
+      }
+    },
+    {
+      "track": "Del Mar",
+      "slug": "del-mar",
+      "as_of": "2026-11-28T13:34:00-05:00",
+      "scratches": {
+        "2": [
+          "3"
+        ],
+        "3": [
+          "2",
+          "9"
+        ],
+        "5": [
+          "6",
+          "12"
+        ],
+        "7": [
+          "6"
+        ],
+        "8": [
+          "1"
+        ],
+        "9": [
+          "12"
+        ]
+      },
+      "gelding_notices": {
+        "5": [
+          "1",
+          "5"
+        ]
+      },
+      "temporary_rail_feet": {
+        "1": 12,
+        "3": 12,
+        "5": 12,
+        "7": 12,
+        "9": 12
+      }
+    }
+  ],
+  "release_status": "PENDING_CANONICAL_SSRE_F4_AND_OFFICIAL_ROSTER",
+  "scope": "Race Cards producer must verify source inputs and exact active roster; Pulse reads approved output only."
+}
