@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['wrangler.jsonc','src/race-day-pulse.js','src/ssre-release-gate.js','test-race-day-pulse.mjs','public/assets/race-day-pulse.js','scripts/render-pulse-social.mjs','scripts/audit-pulse-engine-output.py','.github/workflows/prepare-pulse-social.yml']
+    paths: ['wrangler.jsonc','src/race-day-pulse.js','src/ssre-release-gate.js','src/pulse-prior-edition-gate.js','test-race-day-pulse.mjs','public/assets/race-day-pulse.js','scripts/render-pulse-social.mjs','scripts/audit-pulse-engine-output.py','.github/workflows/prepare-pulse-social.yml']
   schedule:
     - cron: '*/15 0-7,13-23 * * *'
 permissions:
@@ -89,7 +89,7 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT,'missing='+missing.length+'\n');
           console.log('PULSE_SOCIAL_MISSING',missing.length);
           JS
-      - name: Withdraw superseded November 28 public archive and images
+      - name: Confirm obsolete Belmont race 2 and 4 routes are withdrawn
         if: steps.parity.outcome == 'success'
         env:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
@@ -97,52 +97,33 @@ jobs:
           TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
         run: |
           python - <<'PY'
-          import boto3, json, os, re, urllib.request
+          import boto3, json, os, re, urllib.request, urllib.error
           from botocore.exceptions import ClientError
           day='2026-11-28'
-          url='https://railandryeracing.com/api/race-day-pulse'
           req=lambda u: urllib.request.Request(u,headers={'User-Agent':'RailRyeReleaseQA/1.0','Cache-Control':'no-cache'})
-          with urllib.request.urlopen(req(url),timeout=20) as response: live=json.load(response)
-          if live.get('date')!=day or live.get('status')!='ok' or live.get('engine_version')!='1.4.1':
-              print('PULSE_STALE_CLEANUP_SKIPPED: current cutover not verified')
-              raise SystemExit(0)
+          with urllib.request.urlopen(req('https://railandryeracing.com/api/race-day-pulse'),timeout=20) as response: live=json.load(response)
+          if live.get('date')!=day or live.get('status')!='ok' or live.get('engine_version')!='1.4.1': raise SystemExit(0)
           s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID']+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'],aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'])
           bucket='rail-and-rye-private-cards'
-          oldkey='race-day-pulse/public/'+day+'.json'
-          newkey='race-day-pulse/public/'+day+'-ssre141.json'
-          def get(key):
-              try:
-                  o=s.get_object(Bucket=bucket,Key=key)
+          active={x['id'] for x in live['items']}
+          obsolete=set()
+          for key in ('race-day-pulse/public/'+day+'.json','race-day-pulse/public/'+day+'-ssre141.json'):
+              try: obj=s.get_object(Bucket=bucket,Key=key)
               except ClientError as e:
-                  if e.response['Error']['Code'] in ('NoSuchKey','404','NotFound'): return None,None
+                  if e.response['Error']['Code'] in ('NoSuchKey','404','NotFound'): continue
                   raise
-              assert o['Metadata'].get('public_safe_derived')=='true'
-              d=json.loads(o['Body'].read(2_000_001))
-              assert d['schema_version']==1 and d['date']==day and isinstance(d['items'],list)
-              return d,o
-          old,meta=get(oldkey)
-          if old is None:
-              print('PULSE_STALE_CLEANUP_PASS legacy_archive_absent')
-              raise SystemExit(0)
-          new,_=get(newkey)
-          protected={x['id'] for x in live['items']}|{x['id'] for x in (new or {}).get('items',[])}
-          ids={x['id'] for x in old['items'] if x.get('date')==day and re.fullmatch(r'[a-z0-9-]{2,120}',x.get('id',''))}
-          assert len(ids)==len(old['items'])
-          stale=sorted(ids-protected)
-          # The live Worker must reject every obsolete permalink and image before deletion.
-          for i in stale:
+              assert obj['Metadata'].get('public_safe_derived')=='true'
+              data=json.loads(obj['Body'].read(2_000_001))
+              for i in data['items']:
+                  if i.get('date')==day and re.fullmatch(r'belmont(?:-[a-z0-9]+)*-race-(?:2|4)(?:-|$).*',i.get('id','')) and i.get('race_number') in (2,4) and i['id'] not in active: obsolete.add(i['id'])
+          for i in sorted(obsolete):
               for suffix in ('','/card-v1.png'):
                   try:
-                      with urllib.request.urlopen(req('https://railandryeracing.com/pulse/'+day+'/'+i+suffix),timeout=20): raise RuntimeError('Stale Pulse route still live')
+                      with urllib.request.urlopen(req('https://railandryeracing.com/pulse/'+day+'/'+i+suffix),timeout=20): raise RuntimeError('Obsolete Belmont route still live')
                   except urllib.error.HTTPError as e:
                       if e.code!=404: raise
-          current,current_meta=get(oldkey)
-          assert current==old and current_meta['ETag']==meta['ETag'],'Legacy archive concurrently modified'
-          # Only derived public objects; no TRI, official source or rollback records.
-          for i in stale: s.delete_object(Bucket=bucket,Key='race-day-pulse/social/v1/'+day+'/'+i+'.png')
-          s.delete_object(Bucket=bucket,Key=oldkey)
-          assert get(oldkey)[0] is None
-          print('PULSE_STALE_CLEANUP_PASS legacy_archive_removed stale_images='+str(len(stale)))
+              s.delete_object(Bucket=bucket,Key='race-day-pulse/social/v1/'+day+'/'+i+'.png')
+          print('PULSE_TARGETED_BELMONT_CLEANUP_PASS',len(obsolete))
           PY
       - name: Render only new public insights
         if: steps.parity.outputs.missing != '0'
