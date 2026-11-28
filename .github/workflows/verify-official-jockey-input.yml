@@ -1,0 +1,59 @@
+name: Verify permanent official jockey input adapter
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/tri_official_jockey_input.py'
+      - '.github/workflows/verify-official-jockey-input.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pymupdf==1.26.5
+      - name: Check replacement, unassigned and unchanged source geometry
+        run: |
+          python - <<'PY'
+          import hashlib,json,tempfile,sys
+          from pathlib import Path
+          import fitz
+          sys.path.insert(0,'scripts')
+          from tri_official_jockey_input import prepare,sha
+          with tempfile.TemporaryDirectory() as tmp:
+              root=Path(tmp)
+              pdf=root/'fixture.pdf'
+              doc=fitz.open();page=doc.new_page()
+              for x,y,label in [(30,100,'Test Horse'),(415,120,'Jockey Old Rider'),(490,120,'35'),(520,120,'109'),(415,128,'T/J Combo'),(490,128,'50'),(30,200,'Other Horse'),(415,220,'Jockey Other Rider'),(490,220,'88')]:
+                  page.insert_text((x,y),label,fontsize=6)
+              doc.save(pdf);doc.close()
+              original=sha(pdf)
+              row=dict(date='2026-11-28',race=1,race_track='TEST',program='1',horse='Test Horse',page=1,jockey_person='Old Rider',jockey_rating=35)
+              (root/'card.json').write_text(json.dumps(dict(asof='2026-11-28',rows=[row])))
+              (root/'direct.jsonl').write_text(json.dumps(dict(row,role='Jockey',person='Old Rider'))+'\n')
+              (root/'people.jsonl').write_text('')
+              notice=dict(date='2026-11-28',race=1,program='1',horse='Test Horse',track_code='TEST',source_pdf_sha256=original,pdf_page=1,official_evidence_sha256='a'*64,official_url='https://example.org/official',checked_at='2026-11-28T09:00:00-05:00',observation='Synthetic test fixture only',old_jockey='Old Rider',status='VERIFIED_REPLACEMENT',new_jockey='New Rider')
+              for tag,status,person in [('replacement','VERIFIED_REPLACEMENT','New Rider'),('unassigned','VERIFIED_UNASSIGNED',None)]:
+                  n=dict(notice,status=status,new_jockey=person)
+                  (root/'notices.json').write_text(json.dumps([n]))
+                  target=root/tag
+                  prepare(pdf,root/'card.json',root/'direct.jsonl',root/'people.jsonl',root/'notices.json',target)
+                  assert sha(pdf)==original
+                  with fitz.open(target/'pdf'/pdf.name) as derived:
+                      text=derived[0].get_text()
+                      assert 'Old Rider' not in text and '35' not in text and 'T/J Combo' not in text
+                      assert 'Other Rider' in text and '88' in text and 'Test Horse' in text
+                  r=json.loads((target/'card.json').read_text())['rows'][0]
+                  assert r['jockey_person']==(person or '') and r['jockey_rating'] is None and r['jockey_resolution_disposition']=='VERIFIED_UNRATED'
+              (root/'notices.json').write_text(json.dumps([dict(notice,source_pdf_sha256='b'*64)]))
+              try:
+                  prepare(pdf,root/'card.json',root/'direct.jsonl',root/'people.jsonl',root/'notices.json',root/'bad')
+              except ValueError: pass
+              else: raise AssertionError('Mismatched evidence must fail')
+          print('OFFICIAL_JOCKEY_ADAPTER_REGRESSION_PASS')
+          PY
