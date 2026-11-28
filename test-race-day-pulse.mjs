@@ -293,3 +293,6 @@ console.log('RACE-DAY PULSE TESTS PASS: certified feed, no-leak, cutoff, share c
 // A certified revised field must feature the replacement, never the scratched horse.
 const replacement=pulse.insightForRace(before.race_date,before.track_name,{...before.races[0],surface:'Turf',entries:[run(1,45),run(2,35),run(3,20)]},{...after.races[0],surface:'Dirt',scratches:[{program_number:'1',horse_name:'Horse 1'}],scratch_count:1,entries:[run(2,65),run(3,35)]},null,'',true);
 assert.equal(replacement.kind,'FAVORITE_SCRATCHED');assert.equal(replacement.chip,'2');assert.equal(replacement.metric.before,35);assert.equal(replacement.metric.after,65);assert.match(replacement.message,/surface change from Turf to Dirt/);
+
+const drawn=pulse.insightForRace(before.race_date,before.track_name,{...before.races[0],entries:[run(1,45),run(2,35),run(3,20)]},{...after.races[0],scratch_count:1,scratches:[{program_number:'1',horse_name:'Horse 1'}],entries:[run(2,20),run(3,20),run(4,60)]},null,'',true);
+assert.equal(drawn.kind,'FAVORITE_SCRATCHED');assert.equal(drawn.chip,'4');assert.equal(drawn.metric.before,null);assert.equal(drawn.metric.after,60);assert.match(drawn.message,/no original active-field projection/);

@@ -126,8 +126,8 @@ export function insightForRace(date,track,initial,revised,updatedAt,sourceVersio
   if(oldLead.program!==newLead.program){
     const earlier=before.get(newLead.program);
     const stayed=after.has(oldLead.program);
-    if(!earlier)return null; // Activated horse lacks an original comparable probability.
-    const moved=newLead.win-earlier.win;
+    if(!earlier&&!certifiedField)return null;
+    const moved=earlier?newLead.win-earlier.win:0;
     // A scratched top choice creates an obvious new favorite by elimination.
     // Rank that routine change below genuine survivor-vs-survivor reversals.
     // Do not force publication of trivial elimination effects.
@@ -136,12 +136,12 @@ export function insightForRace(date,track,initial,revised,updatedAt,sourceVersio
         headline:stayed?'New Projected Favorite':'New Leader After Favorite Scratched',
         chip:newLead.program,horse:newLead.horse,
         priority:(stayed?100:120)+Math.max(0,moved),
-        metric:{label:'WIN',before:earlier.win,after:newLead.win},summary:publicSummary(newLead,after),
+        metric:{label:'WIN',before:earlier?.win??null,after:newLead.win},summary:publicSummary(newLead,after),
         short_message:stayed?'#'+newLead.program+' '+newLead.horse+' moves to the top of our projections.':'Projected favorite '+oldLead.horse+' scratched; '+newLead.horse+' now leads.',
         message:context+'#'+newLead.program+' '+newLead.horse+
           ' moves to the top of our projections for the '+raceName+'. '+
           'The revised win chance is '+pct(newLead.win)+
-          (earlier?movementPhrase(earlier.win,newLead.win):'.')};
+          (earlier?movementPhrase(earlier.win,newLead.win):'. Newly active runner; no original active-field projection.')};
     }
   }
   if(surfaceChanged)return null; // Mixed change is not a scratch-only fair odds alert.
@@ -425,7 +425,7 @@ export async function handlePulseApi(request,env){
   const cache=globalThis.caches?.default;
   const cacheUrl=new URL('/api/race-day-pulse',request.url);
   cacheUrl.searchParams.set('et_date',newYorkCutoff(Date.now()));
-  cacheUrl.searchParams.set('narrative','7');
+  cacheUrl.searchParams.set('narrative','8');
   const cacheRequest=new Request(cacheUrl.toString(),{method:'GET'});
   if(cache){
     try{

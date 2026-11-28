@@ -136,14 +136,14 @@
     const aX=X+(portrait?26:24),bX=X+B*.54,barW=B*(portrait?.40:.39);
     const diff=displayDelta(item.metric),col=diff>0?'#79d4a6':diff<0?'#f0ad9e':gold;
     const captionY=py+(portrait?100:63),numberY=py+(portrait?208:132),barY=py+(portrait?228:143);
-    txt('ORIGINAL',aX,captionY,portrait?27:19,muted,750);
+    txt(item.metric.before===null?'NOT IN FIELD':'ORIGINAL',aX,captionY,portrait?27:19,muted,750);
     txt(item.notice_only?'SCRATCHED':'REVISED',bX,captionY,portrait?27:19,gold,750);
     txt(m.before,aX,numberY,portrait?102:67,muted,800,barW);
     txt(m.after,bX,numberY,portrait?102:67,col,800,barW);
     txt('→',X+B*.5,numberY-3,portrait?59:42,gold,700,55,'center');
     bar(aX,barY,barW,item.metric.before,muted,portrait?13:7);
     bar(bX,barY,barW,item.metric.after,col,portrait?13:7);
-    txt(item.notice_only?'Revised projections pending':(diff>0?'+':'')+diff.toFixed(1)+' Percentage Points',W/2,py+ph-(portrait?30:13),portrait?37:23,col,800,B-36,'center');
+    txt(diff===null?'Newly active runner':item.notice_only?'Revised projections pending':(diff>0?'+':'')+diff.toFixed(1)+' Percentage Points',W/2,py+ph-(portrait?30:13),portrait?37:23,col,800,B-36,'center');
     const context=selectedContext(item),cy=portrait?754:444,ch=portrait?86:42;
     if(context.length){panel(X,cy,B,ch,12);context.forEach(([k,v],i)=>{const cx=X+B*(i+.5)/context.length;txt(k+'  '+v,cx,cy+(portrait?54:28),portrait?31:20,ivory,700,B/context.length-18,'center');});}
     const takeawayY=portrait?895:508;
@@ -307,8 +307,8 @@
   function signalBadge(item){const el=$('span','rr-pulse-signal rr-pulse-signal--'+signalType(item));el.setAttribute('role','img');el.setAttribute('aria-label',signal(item));el.title=signal(item);el.append(signalIcon(item));return el;}
   function probabilityColumn(label,value,cls){
     const col=$('span','rr-pulse-prob-col '+cls),bar=$('span','rr-pulse-prob-bar'),fill=$('span','rr-pulse-prob-fill');
-    fill.style.width=value+'%';bar.append(fill);
-    col.append($('span','rr-pulse-prob-caption',label),$('span','rr-pulse-prob-value',value.toFixed(1)+'%'),bar);return col;
+    fill.style.width=(value??0)+'%';bar.append(fill);
+    col.append($('span','rr-pulse-prob-caption',label),$('span','rr-pulse-prob-value',value===null?'—':value.toFixed(1)+'%'),bar);return col;
   }
   function paceComparison(item){
     const m=item.pace_fit;
@@ -317,11 +317,11 @@
     const names={red:'Negative',gray:'Neutral',green:'Positive'},el=$('div','rr-pulse-pace-comparison');
     el.append($('span','rr-pulse-pace-label','PACE FIT'),$('span','rr-pulse-fit rr-pulse-fit--'+m.before,names[m.before]),$('span','rr-pulse-arrow-mark','→'),$('span','rr-pulse-fit rr-pulse-fit--'+m.after,names[m.after]));return el;
   }
-  function displayDelta(m){return Math.round((Number(m.after.toFixed(1))-Number(m.before.toFixed(1)))*10)/10;}
+  function displayDelta(m){if(m.before===null)return null;return Math.round((Number(m.after.toFixed(1))-Number(m.before.toFixed(1)))*10)/10;}
   function metricText(item){
     const m=item.metric;
-    if(!m||!Number.isFinite(m.before)||!Number.isFinite(m.after)||m.before<0||m.after<0||m.before>100||m.after>100)return null;
-    return {before:m.before.toFixed(1)+'%',after:m.after.toFixed(1)+'%',label:m.label==='SECOND_OR_THIRD'?'2ND OR 3RD PROBABILITY':'WIN PROBABILITY',up:m.after>m.before};
+    if(!m||(!Number.isFinite(m.before)&&!(m.before===null&&['FAVORITE_SCRATCHED','NEW_FAVORITE'].includes(item.kind)))||!Number.isFinite(m.after)||m.before<0||m.after<0||m.before>100||m.after>100)return null;
+    return {before:m.before===null?'—':m.before.toFixed(1)+'%',after:m.after.toFixed(1)+'%',label:m.label==='SECOND_OR_THIRD'?'2ND OR 3RD PROBABILITY':'WIN PROBABILITY',up:m.after>m.before};
   }
   function selectedContext(item){
     const info=item.summary, out=[];
@@ -329,7 +329,7 @@
     if(Number.isFinite(info?.win_probability)&&info.win_probability>0&&globalThis.RRRaceTitles?.formatFairOdds){
       const odds=globalThis.RRRaceTitles.formatFairOdds({win_probability_exact:info.win_probability});
       if(odds&&odds!=='—'){
-        const old=item.metric?.label==='WIN'?globalThis.RRRaceTitles.formatFairOdds({win_probability_exact:item.metric.before}):null;
+        const old=item.metric?.label==='WIN'&&item.metric.before!==null?globalThis.RRRaceTitles.formatFairOdds({win_probability_exact:item.metric.before}):null;
         out.push(old&&old!=='—'&&old!==odds?['Fair Odds',old+' → '+odds]:['Revised Fair Odds',odds]);
       }
     }
@@ -350,8 +350,8 @@
       const diff=displayDelta(item.metric);
       const movement=diff>0?'rr-pulse-up':diff<0?'rr-pulse-down':'rr-pulse-flat';
       const delta=$('span','rr-pulse-delta '+movement);
-      delta.append($('span','rr-pulse-prob-value',(diff>0?'+':'')+diff.toFixed(1)),$('span','rr-pulse-prob-caption','PTS'));
-      numbers.append($('span','rr-pulse-metric-label',m.label),probabilityColumn('ORIGINAL',item.metric.before,'rr-pulse-before'),$('span','rr-pulse-arrow-mark','→'),probabilityColumn(item.notice_only?'SCRATCHED':'REVISED',item.metric.after,movement),...(item.notice_only?[]:[delta]));
+      delta.append($('span','rr-pulse-prob-value',diff===null?'—':(diff>0?'+':'')+diff.toFixed(1)),$('span','rr-pulse-prob-caption','PTS'));
+      numbers.append($('span','rr-pulse-metric-label',m.label),probabilityColumn(item.metric.before===null?'NOT IN FIELD':'ORIGINAL',item.metric.before,'rr-pulse-before'),$('span','rr-pulse-arrow-mark','→'),probabilityColumn(item.notice_only?'SCRATCHED':'REVISED',item.metric.after,movement),...(item.notice_only||diff===null?[]:[delta]));
       body.append(numbers);
       const context=selectedContext(item);if(context.length){const row=$('div','rr-pulse-context');for(const [label,value] of context){const cell=$('span','rr-pulse-context-cell');cell.append($('span','rr-pulse-prob-caption',label),$('strong','rr-pulse-context-value',value));row.append(cell);}body.append(row);}
       const pace=paceComparison(item);if(pace)body.append(pace);
