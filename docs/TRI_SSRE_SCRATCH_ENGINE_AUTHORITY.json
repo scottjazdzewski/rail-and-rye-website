@@ -81,7 +81,7 @@
   ],
   "current_field_execution": {
     "date": "2026-11-28",
-    "status": "PARTIAL_CUSTOMER_RELEASE_VERIFIED",
+    "status": "FIVE_TRACK_CUSTOMER_RELEASE_VERIFIED__BEL_STARTED_PRESERVED",
     "races": 56,
     "runners": 435,
     "tracks": {
@@ -117,7 +117,7 @@
     "publication_gate": "scripts/verify_pick_final_release.mjs",
     "attestation_builder": "scripts/ssre_release_attest.py",
     "publication_contract_test_run": 46166502685,
-    "live_replacement_status": "Verified customer replacement of CT, LRL, GP, FG; BEL first post passed; TAM fresh changed field release submitted, readback not yet verified.",
+    "live_replacement_status": "Verified CT, LRL, GP, FG, TAM before first post. BEL original release preserved because first post passed.",
     "private_reconciled_stage": {
       "status": "PRIVATE_R2_STAGE_VERIFIED",
       "run_id": 46166619840,
@@ -153,6 +153,12 @@
         "races": 9,
         "runners": 65,
         "sequences": 12
+      },
+      "TAM": {
+        "run_id": 46167740351,
+        "races": 9,
+        "runners": 62,
+        "sequences": 13
       }
     },
     "tampa_final": {
@@ -161,7 +167,13 @@
       "package_drive_id": "1fNklzualgIEE_0UD_tRAc3lnzA1hK0Kc",
       "package_sha256": "ba1a6cabe738cf13a595bac2c7f6b50b9c690318ed22d0d5e67291029491a13b",
       "run_id": 46167740351,
-      "status": "FRESH_SSRE_F4_BADGES_PASS_RELEASE_SUBMITTED"
+      "status": "CUSTOMER_RELEASE_READBACK_PASS"
+    },
+    "customer_release_totals": {
+      "tracks": 5,
+      "races": 46,
+      "runners": 338,
+      "sequences": 65
     }
   }
 }
