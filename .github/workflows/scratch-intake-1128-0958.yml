@@ -1,0 +1,28 @@
+name: November 28 three-track scratch intake gate
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/scratch-intake-1128-0958.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pending:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3==1.40.36 pynacl==1.5.0
+      - name: Invalidate prior final-field receipts for newly supplied changes
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          rc=0
+          python scripts/pick_final_field_receipt_bridge.py pending 2026-11-28 belmont-park 4e57dc415cbfec02ba73813fb0db28fbcb0d10d2200bbb35ea513f0237e647d0 2026-11-28T09:58:00-05:00 || rc=1
+          python scripts/pick_final_field_receipt_bridge.py pending 2026-11-28 laurel-park fde649b721660b64038748d4356d05c4434538f456875ff5252d0b40d3485fd3 2026-11-28T09:58:00-05:00 || rc=1
+          python scripts/pick_final_field_receipt_bridge.py pending 2026-11-28 tampa-bay-downs 30ee5656097d4927bb5e8f5db8d0927013c7d7a61b351c950199576b0333dfb9 2026-11-28T09:58:00-05:00 || rc=1
+          exit "$rc"
