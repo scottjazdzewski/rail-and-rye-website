@@ -297,8 +297,8 @@ export function confirmedFavoriteNotice(date,track,race,notice,now=Date.now()){
   const top=winner(field),match=rows.find(([p,h])=>p===top.program&&clean(h,95).toLowerCase()===top.horse.toLowerCase());
   if(!match||top.win<=0)return null;
   const scratches=rows.filter(([p,h])=>field.get(p)?.horse.toLowerCase()===clean(h,95).toLowerCase()).map(([program,horse])=>({program,horse}));
-  const message='#'+top.program+' '+top.horse+' was our original projected favorite at '+pct(top.win)+' and is officially scratched. Revised field projections are pending.';
-  return {id:slug(track)+'-race-'+race.race_number+'-favorite-notice'+revisionToken(notice.at+'|'+top.program),date,track,race_number:race.race_number,updated_at:notice.at,post_time_et:clean(race.post_time_et,38),hub_url:'/intelligence/race-cards/?date='+encodeURIComponent(date)+'&track='+encodeURIComponent(track)+'&race='+race.race_number,kind:'FAVORITE_SCRATCHED',notice_only:true,headline:'Projected Favorite Scratched',chip:top.program,horse:top.horse,scratches,metric:{label:'WIN',before:top.win,after:0},short_message:'Officially scratched. Revised projections pending.',message,priority:125};
+  const message='#'+top.program+' '+top.horse+' was our original projected favorite at '+pct(top.win)+' and is officially scratched. Revised Pulse comparison pending.';
+  return {id:slug(track)+'-race-'+race.race_number+'-favorite-notice'+revisionToken(notice.at+'|'+top.program),date,track,race_number:race.race_number,updated_at:notice.at,post_time_et:clean(race.post_time_et,38),hub_url:'/intelligence/race-cards/?date='+encodeURIComponent(date)+'&track='+encodeURIComponent(track)+'&race='+race.race_number,kind:'FAVORITE_SCRATCHED',notice_only:true,headline:'Projected Favorite Scratched',chip:top.program,horse:top.horse,scratches,metric:{label:'WIN',before:top.win,after:0},short_message:'Officially scratched. Revised Pulse comparison pending.',message,priority:125};
 }
 export async function readRaceDayPulse(env,now=Date.now()){
   const date=newYorkCutoff(now),items=[];
@@ -317,18 +317,20 @@ export async function readRaceDayPulse(env,now=Date.now()){
     let current,original;
     try{current=await object.json();}catch{continue;}
     if(current?.race_date!==date)continue;
-    // A confirmed favorite scratch needs no estimate of the replacement field.
-    // Use only immutable original projections, and stop this factual lane
-    // when the canonical scratch-final edition takes over.
-    if(current.projection_status==='prescratch'&&date==='2026-11-28'){
+    // The immutable original and a verified official scratch are independent
+    // facts. Retain factual notices when a new canonical revision is present
+    // but cannot yet be paired or interpreted by Pulse.
+    const trackNotices=[];
+    if(date==='2026-11-28'){
       const notice=confirmedNotices1128[slug(current.track_name)];
       if(notice){
         const archived=await env.CARDS_BUCKET.get(baseKey(current));
         let original;try{original=await archived?.json();}catch{}
-        if(cardValid(original)&&original.race_date===date&&original.projection_status==='prescratch'&&original.track_name===current.track_name&&['tri_sha256','f4_sha256'].every(k=>HASH.test(original.model_receipts?.[k]||'')&&original.model_receipts[k]===current.model_receipts?.[k])){
+        if(cardValid(original)&&original.race_date===date&&original.projection_status==='prescratch'&&original.track_name===current.track_name&&['tri_sha256','f4_sha256'].every(k=>HASH.test(original.model_receipts?.[k]||''))&&
+           (current.projection_status!=='prescratch'||['tri_sha256','f4_sha256'].every(k=>original.model_receipts[k]===current.model_receipts?.[k]))){
           for(const race of original.races){
             const item=confirmedFavoriteNotice(date,current.track_name,race,notice,now);
-            if(item)items.push(item);
+            if(item){trackNotices.push(item);items.push(item);}
           }
         }
       }
@@ -359,7 +361,11 @@ export async function readRaceDayPulse(env,now=Date.now()){
       if(rosterHeld(date,current.track_name,race))continue;
       const revision=current.model_receipts.f4_sha256+'|'+current.model_receipts.official_changes_sha256;
       const post=insightForRace(date,current.track_name,earlier.get(race.race_number),race,updatedAt,revision);
-      if(post)items.push(post);
+      if(post){
+        const notice=trackNotices.find(n=>n.race_number===race.race_number);
+        if(notice&&post.kind==='FAVORITE_SCRATCHED')items.splice(items.indexOf(notice),1);
+        items.push(post);
+      }
       // Reuse the existing approved factor badge provenance from the two TRI cards.
       if(original.badge_evaluator_version==='TBS_FACTOR_BADGE_EVALUATOR_V1_2_6_FIT_CLASS_FORM_GUARDS'&&HASH.test(original.badge_source_sha256||'')&&HASH.test(object.customMetadata?.badge_sha256||'')){
         items.push(...paceInsightsForRace(date,current.track_name,earlier.get(race.race_number),race,updatedAt,revision));
@@ -426,7 +432,7 @@ export async function handlePulseApi(request,env){
   const cache=globalThis.caches?.default;
   const cacheUrl=new URL('/api/race-day-pulse',request.url);
   cacheUrl.searchParams.set('et_date',newYorkCutoff(Date.now()));
-  cacheUrl.searchParams.set('narrative','4');
+  cacheUrl.searchParams.set('narrative','5');
   const cacheRequest=new Request(cacheUrl.toString(),{method:'GET'});
   if(cache){
     try{
