@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "race_date": "2026-11-28",
+  "engine": "1.4.1",
+  "source": "Owner-supplied Equibase screenshot at 4:33 PM ET; visible changes posted at 4:19 PM ET. Not independent final-field certification.",
+  "tracks": [
+    {
+      "track": "Remington Park",
+      "slug": "remington-park",
+      "as_of": "2026-11-28T16:19:00-05:00",
+      "scratches": {
+        "2": [
+          "7"
+        ],
+        "3": [
+          "1"
+        ],
+        "9": [
+          "3"
+        ]
+      },
+      "scratch_identities": [
+        {
+          "race": 2,
+          "program": "7",
+          "horse": "Mor Lana Spirit"
+        },
+        {
+          "race": 3,
+          "program": "1",
+          "horse": "Beverly Diner"
+        },
+        {
+          "race": 9,
+          "program": "3",
+          "horse": "Lady America"
+        }
+      ],
+      "gelding_notices": {
+        "6": [
+          "3"
+        ]
+      },
+      "gelding_identity": "Braken Luke"
+    }
+  ],
+  "release_status": "PENDING_CANONICAL_SSRE_F4_AND_OFFICIAL_ROSTER",
+  "scope": "Use existing approved TRI entry point and SSRE 1.4.1, not unapproved IRP candidate. Reconcile final roster and current T/J before release. Pulse uses approved output only."
+}
