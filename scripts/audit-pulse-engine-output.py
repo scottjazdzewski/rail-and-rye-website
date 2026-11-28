@@ -26,6 +26,8 @@ JS = """
 import fs from 'node:fs';
 import path from 'node:path';
 import {readRaceDayPulse,paceInsightsForRace} from './src/race-day-pulse.js';
+import {SSRE_VERSION,requireSSRERelease} from './src/ssre-release-gate.js';
+import {digest,verifyFinalFieldReceipt} from './src/pick-final-field-gate.js';
 const {date,now,objects}=JSON.parse(fs.readFileSync(0,'utf8'));
 const map=new Map(objects.map(x=>[x.key,x]));
 const counts={dashboard_tracks:0,original_tracks:0,final_tracks:0,paired_tracks:0,final_without_baseline:0,unverified_lineage:0,certified_lineage:0,active_field_changes:0,eligible_items:0};
@@ -61,6 +63,30 @@ if(result.date!==date||result.status!=='ok')throw Error('Worker integration audi
 const byKind={};
 for(const item of result.items){if(item.date!==date||item.id.startsWith('demo-')||!item.hub_url?.startsWith('/intelligence/race-cards/'))throw Error('Invalid public output');if(/model_receipts|f4_probabilities|parent_replay_proof|win_probability_exact/.test(JSON.stringify(item)))throw Error('Private field leak');byKind[item.kind]=(byKind[item.kind]||0)+1;}
 counts.eligible_items=result.items.length;
+const releaseTracks=[];
+for(const [key,v] of map){
+ if(!key.startsWith('projections/dashboard/'))continue;
+ const c=v.card,t=key.split('/').pop(),original=map.get(key.replace('projections/dashboard/','race-day-pulse/prescratch/'));
+ const proof=map.get('projections/qa/'+date+'/final-fields/'+t);
+ const ordered=map.get('projections/f4-ordered/'+date+'/'+t);
+ let status='PRESCRATCH_OR_PENDING';
+ if(c?.projection_status==='scratch_final'){
+  status='HELD_ENGINE_OR_RECEIPT';
+  if(original&&proof&&ordered&&c.ssre_version===SSRE_VERSION&&v.metadata?.engine_version===SSRE_VERSION&&proof.metadata?.engine_version===SSRE_VERSION&&proof.metadata?.customer_publish_approved==='true'){
+   try{
+    if(await digest(v.raw)!==proof.card.dashboard_sha256||await digest(ordered.raw)!==proof.card.ordered_sha256)throw Error('hash');
+    verifyFinalFieldReceipt(proof.card,c,ordered.card,now);
+    requireSSRERelease(proof.card,c,ordered.card);
+    status='CURRENT_ENGINE_RECEIPT_VERIFIED';
+   }catch{}
+  }
+ }
+ const eligible=result.items.filter(i=>i.track===c?.track_name).length;
+ if(eligible&&date>='2026-11-28'&&status!=='CURRENT_ENGINE_RECEIPT_VERIFIED')throw Error('Uncertified current-engine Pulse output');
+ releaseTracks.push({track:c?.track_name||t,status,eligible});
+}
+counts.release_tracks=releaseTracks.sort((a,b)=>a.track.localeCompare(b.track));
+
 if(process.env.PULSE_FAVORITE_QA==='true'){
  const held=[];
  for(const [key,v] of map){
