@@ -27,6 +27,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {readRaceDayPulse,paceInsightsForRace} from './src/race-day-pulse.js';
 import {SSRE_VERSION,requireSSRERelease} from './src/ssre-release-gate.js';
+import {SSRE_VERSION as PRIOR_VERSION,requireSSRERelease as verifyPriorEdition} from './src/pulse-prior-edition-gate.js';
 import {digest,verifyFinalFieldReceipt} from './src/pick-final-field-gate.js';
 const {date,now,objects}=JSON.parse(fs.readFileSync(0,'utf8'));
 const map=new Map(objects.map(x=>[x.key,x]));
@@ -67,27 +68,30 @@ counts.eligible_items=result.items.length;
 const releaseTracks=[];
 for(const [key,v] of map){
  if(!key.startsWith('projections/dashboard/'))continue;
- const c=v.card,t=key.split('/').pop(),original=map.get(key.replace('projections/dashboard/',date>='2026-11-28'?'race-day-pulse/same-state/':'race-day-pulse/prescratch/'));
+ const c=v.card,t=key.split('/').pop(),priorEdition=date==='2026-11-28'&&c.ssre_version===PRIOR_VERSION;
+ const original=map.get(key.replace('projections/dashboard/',date>='2026-11-28'&&!priorEdition?'race-day-pulse/same-state/':'race-day-pulse/prescratch/'));
  const proof=map.get('projections/qa/'+date+'/final-fields/'+t);
  const ordered=map.get('projections/f4-ordered/'+date+'/'+t);
  let status='PRESCRATCH_OR_PENDING';
  if(c?.projection_status==='scratch_final'){
   status='HELD_ENGINE_OR_RECEIPT';
-  if(original&&proof&&ordered&&(date<'2026-11-28'||SSRE_VERSION==='1.4.1')&&c.ssre_version===SSRE_VERSION&&v.metadata?.engine_version===SSRE_VERSION&&proof.metadata?.engine_version===SSRE_VERSION&&proof.metadata?.customer_publish_approved==='true'){
+  const version=priorEdition?PRIOR_VERSION:SSRE_VERSION;
+  if(original&&proof&&ordered&&(date<'2026-11-28'||SSRE_VERSION==='1.4.1')&&c.ssre_version===version&&v.metadata?.engine_version===version&&proof.metadata?.engine_version===version&&proof.metadata?.customer_publish_approved==='true'){
    try{
     if(await digest(v.raw)!==proof.card.dashboard_sha256||await digest(ordered.raw)!==proof.card.ordered_sha256)throw Error('hash');
     verifyFinalFieldReceipt(proof.card,c,ordered.card,now);
-    requireSSRERelease(proof.card,c,ordered.card);
-    if(date>='2026-11-28'){
+    (priorEdition?verifyPriorEdition:requireSSRERelease)(proof.card,c,ordered.card);
+    if(date>='2026-11-28'&&!priorEdition){
       const b=proof.card.pulse_same_state,a=proof.card.ssre;
       if(!b||b.status!=='VERIFIED_SAME_STATE_PRESCRATCH'||b.dashboard_sha256!==await digest(original.raw)||b.tri_receipt_sha256!==a.tri_receipt_sha256||!hash.test(a.prescratch_reference_output_sha256||'')||b.prescratch_pwin_sha256!==a.prescratch_reference_output_sha256)throw Error('same-state baseline');
     }
-    status='CURRENT_ENGINE_RECEIPT_VERIFIED';
+    status=priorEdition?'OWNER_RESTORED_PRIOR_EDITION_VERIFIED':'CURRENT_ENGINE_RECEIPT_VERIFIED';
    }catch{}
   }
  }
  const eligible=result.items.filter(i=>i.track===c?.track_name).length;
- if(eligible&&date>='2026-11-28'&&status!=='CURRENT_ENGINE_RECEIPT_VERIFIED')throw Error('Uncertified current-engine Pulse output');
+ if(eligible&&date>='2026-11-28'&&!['CURRENT_ENGINE_RECEIPT_VERIFIED','OWNER_RESTORED_PRIOR_EDITION_VERIFIED'].includes(status))throw Error('Uncertified Pulse output');
+ if(priorEdition&&result.items.some(i=>i.track===c.track_name&&(/^belmont/i.test(i.track))&&[2,4].includes(i.race_number)))throw Error('Superseded Belmont insight survived');
  releaseTracks.push({track:c?.track_name||t,status,eligible});
 }
 counts.release_tracks=releaseTracks.sort((a,b)=>a.track.localeCompare(b.track));
