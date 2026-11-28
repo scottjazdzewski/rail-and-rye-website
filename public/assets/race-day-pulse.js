@@ -137,19 +137,19 @@
     const diff=displayDelta(item.metric),col=diff>0?'#79d4a6':diff<0?'#f0ad9e':gold;
     const captionY=py+(portrait?100:63),numberY=py+(portrait?208:132),barY=py+(portrait?228:143);
     txt('ORIGINAL',aX,captionY,portrait?27:19,muted,750);
-    txt('REVISED',bX,captionY,portrait?27:19,gold,750);
+    txt(item.notice_only?'SCRATCHED':'REVISED',bX,captionY,portrait?27:19,gold,750);
     txt(m.before,aX,numberY,portrait?102:67,muted,800,barW);
     txt(m.after,bX,numberY,portrait?102:67,col,800,barW);
     txt('→',X+B*.5,numberY-3,portrait?59:42,gold,700,55,'center');
     bar(aX,barY,barW,item.metric.before,muted,portrait?13:7);
     bar(bX,barY,barW,item.metric.after,col,portrait?13:7);
-    txt((diff>0?'+':'')+diff.toFixed(1)+' Percentage Points',W/2,py+ph-(portrait?30:13),portrait?37:23,col,800,B-36,'center');
+    txt(item.notice_only?'Revised projections pending':(diff>0?'+':'')+diff.toFixed(1)+' Percentage Points',W/2,py+ph-(portrait?30:13),portrait?37:23,col,800,B-36,'center');
     const context=selectedContext(item),cy=portrait?754:444,ch=portrait?86:42;
     if(context.length){panel(X,cy,B,ch,12);context.forEach(([k,v],i)=>{const cx=X+B*(i+.5)/context.length;txt(k+'  '+v,cx,cy+(portrait?54:28),portrait?31:20,ivory,700,B/context.length-18,'center');});}
     const takeawayY=portrait?895:508;
     const concise=()=>{
       if(item.kind==='NEW_FAVORITE')return 'New projected favorite';
-      if(item.kind==='FAVORITE_SCRATCHED')return 'New leader after favorite scratched';
+      if(item.kind==='FAVORITE_SCRATCHED')return item.notice_only?'Original projected favorite scratched':'New leader after favorite scratched';
       if(item.kind==='F4_SHIFT')return diff>0?'Second-or-third probability rises':diff<0?'Second-or-third probability falls':'Second-or-third outlook changes';
       if(item.kind==='PACE_ADVANTAGE')return item.race_pace?'Projected pace: '+item.race_pace.before+' → '+item.race_pace.after:item.pace_fit?.before===item.pace_fit?.after?'Projected pace changes':'Pace Fit changes';
       return diff>0?'Projected fair odds shorten':diff<0?'Projected fair odds lengthen':'Projection changes';
@@ -351,7 +351,7 @@
       const movement=diff>0?'rr-pulse-up':diff<0?'rr-pulse-down':'rr-pulse-flat';
       const delta=$('span','rr-pulse-delta '+movement);
       delta.append($('span','rr-pulse-prob-value',(diff>0?'+':'')+diff.toFixed(1)),$('span','rr-pulse-prob-caption','PTS'));
-      numbers.append($('span','rr-pulse-metric-label',m.label),probabilityColumn('ORIGINAL',item.metric.before,'rr-pulse-before'),$('span','rr-pulse-arrow-mark','→'),probabilityColumn('REVISED',item.metric.after,movement),delta);
+      numbers.append($('span','rr-pulse-metric-label',m.label),probabilityColumn('ORIGINAL',item.metric.before,'rr-pulse-before'),$('span','rr-pulse-arrow-mark','→'),probabilityColumn(item.notice_only?'SCRATCHED':'REVISED',item.metric.after,movement),...(item.notice_only?[]:[delta]));
       body.append(numbers);
       const context=selectedContext(item);if(context.length){const row=$('div','rr-pulse-context');for(const [label,value] of context){const cell=$('span','rr-pulse-context-cell');cell.append($('span','rr-pulse-prob-caption',label),$('strong','rr-pulse-context-value',value));row.append(cell);}body.append(row);}
       const pace=paceComparison(item);if(pace)body.append(pace);
