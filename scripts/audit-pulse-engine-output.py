@@ -61,6 +61,23 @@ if(result.date!==date||result.status!=='ok')throw Error('Worker integration audi
 const byKind={};
 for(const item of result.items){if(item.date!==date||item.id.startsWith('demo-')||!item.hub_url?.startsWith('/intelligence/race-cards/'))throw Error('Invalid public output');if(/model_receipts|f4_probabilities|parent_replay_proof|win_probability_exact/.test(JSON.stringify(item)))throw Error('Private field leak');byKind[item.kind]=(byKind[item.kind]||0)+1;}
 counts.eligible_items=result.items.length;
+if(process.env.PULSE_FAVORITE_QA==='true'){
+ const held=[];
+ for(const [key,v] of map){
+   if(!key.startsWith('projections/dashboard/')||v.card?.projection_status!=='scratch_final')continue;
+   const old=map.get(key.replace('projections/dashboard/','race-day-pulse/prescratch/'))?.card;
+   if(!old)continue;
+   for(const race of v.card.races){
+     const prior=old.races.find(r=>r.race_number===race.race_number);if(!prior)continue;
+     const a=[...prior.entries].sort((a,b)=>b.win_probability_exact-a.win_probability_exact)[0],b=[...race.entries].sort((a,b)=>b.win_probability_exact-a.win_probability_exact)[0];
+     if(!a||!b||!race.scratches?.some(e=>String(e.program_number)===String(a.program_number)))continue;
+     if(result.items.some(i=>i.track===v.card.track_name&&i.race_number===race.race_number&&i.kind==='FAVORITE_SCRATCHED'))continue;
+     const priorNew=prior.entries.find(e=>String(e.program_number)===String(b.program_number));
+     held.push({track:v.card.track_name,race:race.race_number,original:a.horse_name,originalProgram:a.program_number,replacement:b.horse_name,replacementProgram:b.program_number,originalPwin:priorNew?.win_probability_exact??null,revisedPwin:b.win_probability_exact,surfaceBefore:prior.surface,surfaceAfter:race.surface,added:race.entries?.filter(e=>!prior.entries.some(o=>String(o.program_number)===String(e.program_number))).length});
+   }
+ }
+ counts.held_favorite_diagnostics=held;
+}
 // Explicit private rehearsal only: ephemeral, sanitized output for browser rendering.
 // Never export the source objects, receipts, or full runner matrices.
 if(process.env.PULSE_PRIVATE_REHEARSAL_DIR){
