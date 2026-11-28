@@ -84,5 +84,9 @@ def main():
         expected={(str(c["date"]).replace("-","")+"|"+c["race_track"]+"|"+str(c["race"]),str(c["program"]),norm(c["horse"])) for c in card if str(c["program"]) not in scratches.get(str(c["date"]).replace("-","")+"|"+c["race_track"]+"|"+str(c["race"]),[])}
         with (out/"pwin.csv").open(newline="") as f: actual={(c["race_key"],c["program"],norm(c["horse_name"])) for c in csv.DictReader(f)}
         require(actual==expected,"Exact source surviving roster mismatch")
+        from tri_history_integrity_guard import verify_consumed_history
+        count=verify_consumed_history(x.input_dir,x.runtime_zip,out/"pwin.csv.consumed_79.csv")
+        require(count==r["starters"],"Incomplete source history reconciliation")
+        print("TRI_CONSUMED_HISTORY_PASS",count,flush=True)
         print("CANONICAL_SSRE_1_4_1_PASS",r["races"],r["starters"])
 if __name__=="__main__":main()
