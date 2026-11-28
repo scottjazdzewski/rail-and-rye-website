@@ -1,0 +1,22 @@
+name: November 28 Charles Town scratch intake
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/scratch-intake-1128-ct.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pending:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3==1.40.36 pynacl==1.5.0
+      - env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/pick_final_field_receipt_bridge.py pending 2026-11-28 charles-town 8214a197139bcb6ebe54ab7cc1eda8d432f2a7f5ef6cd7a45bebb66116849af3 2026-11-28T10:49:50-05:00
