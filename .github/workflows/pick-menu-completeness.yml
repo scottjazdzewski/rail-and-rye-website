@@ -1,0 +1,53 @@
+name: Pick Tickets — complete daily wager menu audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-menu-completeness.yml','src/pick-ticket-menu-completeness.js','test-pick-menu-completeness.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3==1.40.36
+      - name: Compare approved daily menu with current ticket storage (read only)
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib,re
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          d=datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+          s=boto3.client("s3",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"].strip()+".r2.cloudflarestorage.com",region_name="auto",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"].strip(),aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"].strip())
+          B="rail-and-rye-private-cards"
+          def get(k,optional=False):
+              try:
+                  o=s.get_object(Bucket=B,Key=k);return o["Body"].read(),o["Metadata"]
+              except s.exceptions.NoSuchKey:
+                  if optional:return None,None
+                  raise
+          def identity(q):return (q["name"],q["start_race"],q["end_race"],q["tickets"][0]["unit_cents"])
+          st,sm=get("pick-tickets/staging/"+d+"/revision-0001.json")
+          assert sm["stage_only"]=="true" and hashlib.sha256(st).hexdigest()==sm["sha256"]
+          stage=json.loads(st);assert stage["date"]==d
+          total=present=0
+          for row in stage["tracks"]:
+              menu=row["card"];k=re.sub(r"[^a-z0-9]+","-",menu["track"].lower()).strip("-")
+              b,m=get("racing-intelligence/product-tabs/pick-tickets/"+d+"/"+k+".json",True)
+              if b:
+                  assert m["customer_publish_approved"]=="true" and hashlib.sha256(b).hexdigest()==m["content_sha256"]
+                  card=json.loads(b);assert card["track"]==menu["track"] and card["date"]==d
+              else:card={"sequences":[]}
+              expected={identity(q) for q in menu["sequences"]};actual={identity(q) for q in card["sequences"]}
+              print("MENU_AUDIT",json.dumps({"track":menu["track"],"expected":len(expected),"stored":len(actual),"missing":sorted(expected-actual),"unexpected":sorted(actual-expected)}),flush=True)
+              total+=len(expected);present+=len(expected&actual)
+          print("MENU_TOTAL",len(stage["tracks"]),total,present,total-present)
+          PY
