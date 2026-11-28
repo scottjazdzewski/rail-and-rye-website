@@ -62,6 +62,9 @@ def main():
     from tri_blank_ml_roster_guard import guard_inputs
     blank_ml=guard_inputs(x.input_dir,x.runtime_zip,json.loads(x.card_connections_json.read_text())["rows"])
     if blank_ml:print("BLANK_ML_PROFILES_RETAIN_REQUIRED",len(blank_ml),flush=True)
+    from tri_history_integrity_guard import enforce
+    history_issues=enforce(x.input_dir,x.runtime_zip,json.loads(x.scratches_json.read_text()),json.loads(x.final_state_json.read_text()) if x.final_state_json else {})
+    if history_issues:print("HISTORY_CONTRADICTIONS_SCRATCHED_ONLY",len(history_issues),flush=True)
     require(digest(x.release_zip)==a["release_sha256"],"Wrong release archive");require(not x.out_dir.exists(),"Fresh revision directory required")
     with tempfile.TemporaryDirectory() as work:
         root=Path(work)
