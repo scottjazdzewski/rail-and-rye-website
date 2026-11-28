@@ -293,17 +293,22 @@ async function canonicalReplayReceipt(env,original,current,object,date,now){
     const receipts=original.model_receipts||{};
     if(!stored||Object.keys(stored).length!==Object.keys(receipts).length||!Object.entries(receipts).every(([k,v])=>stored[k]===v)||parent.replay_f4_sha256!==current.model_receipts.prescratch_parent_sha256)return false;
     const t=slug(current.track_name),root='projections/qa/'+date+'/';
-    const [cert,ordered,originalArchive,immutable,freshDashboard]=await Promise.all([
+    const [cert,ordered,immutable,freshDashboard]=await Promise.all([
       env.CARDS_BUCKET.get(root+'final-fields/'+t+'.json'),
       env.CARDS_BUCKET.get('projections/f4-ordered/'+date+'/'+t+'.json'),
-      env.CARDS_BUCKET.get(root+'scratch01-parent/'+t+'-dashboard.json'),
       env.CARDS_BUCKET.get(baseKey(original)),
       env.CARDS_BUCKET.get(trackKey(current))
     ]);
-    if(!cert||!ordered||!originalArchive||!immutable||!freshDashboard||freshDashboard.etag!==object.etag||cert.customMetadata?.customer_publish_approved!=='true')return false;
-    const [ct,ft,bt,at,it]=await Promise.all([cert.text(),ordered.text(),freshDashboard.text(),originalArchive.text(),immutable.text()]);
+    if(!cert||!ordered||!immutable||!freshDashboard||freshDashboard.etag!==object.etag||cert.customMetadata?.customer_publish_approved!=='true')return false;
+    const [ct,ft,bt,it]=await Promise.all([cert.text(),ordered.text(),freshDashboard.text(),immutable.text()]);
+    const originalHash=await digest(it);
+    const archived=await env.CARDS_BUCKET.list({prefix:root+'scratch',limit:100});
+    if(archived.truncated)return false;
+    let parentMatched=false;
+    for(const ref of archived.objects||[]){if(!ref.key.endsWith('-parent/'+t+'-dashboard.json'))continue;const archive=await env.CARDS_BUCKET.get(ref.key);if(archive&&await digest(await archive.text())===originalHash){parentMatched=true;break;}}
+    if(!parentMatched)return false;
     const proof=JSON.parse(ct);
-    if(await digest(at)!==await digest(it)||await digest(bt)!==proof.dashboard_sha256||await digest(ft)!==proof.ordered_sha256)return false;
+    if(await digest(bt)!==proof.dashboard_sha256||await digest(ft)!==proof.ordered_sha256)return false;
     verifyFinalFieldReceipt(proof,current,JSON.parse(ft),now);
     const again=await env.CARDS_BUCKET.get(root+'final-fields/'+t+'.json');
     return !!again&&again.customMetadata?.customer_publish_approved==='true'&&await again.text()===ct;
@@ -420,7 +425,7 @@ export async function handlePulseApi(request,env){
   const cache=globalThis.caches?.default;
   const cacheUrl=new URL('/api/race-day-pulse',request.url);
   cacheUrl.searchParams.set('et_date',newYorkCutoff(Date.now()));
-  cacheUrl.searchParams.set('narrative','6');
+  cacheUrl.searchParams.set('narrative','7');
   const cacheRequest=new Request(cacheUrl.toString(),{method:'GET'});
   if(cache){
     try{
