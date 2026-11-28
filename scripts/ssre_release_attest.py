@@ -7,8 +7,8 @@ The existing official-source and freshness checks remain mandatory.
 import csv, hashlib, json, math, sys
 from pathlib import Path
 PARENT="bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b"
-RELEASE="24dbbbac529d60a5b17c4696bcb6e2e1b678f08165e236245333b96d65c3e4cb"
-GUARD="dfa3e08e9c9654ab78d638e54aa02af54772ee90ff1fb8adde94d94b31378256"
+RELEASE="67e53d91c917c004be14f0261b0438f832bb20a86cec647c8d29e707563d73dc"
+GUARD="0bd0cf72e5b7aaae4efff3d324aaf74e47e4cf1aa7aeac41b7e522b7156e44c5"
 def need(ok,m):
     if not ok: raise ValueError("SSRE_ATTEST_HOLD: "+m)
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -25,7 +25,10 @@ def attest(run,expected,proof):
     tpath=run/"ssre_receipt.json";t=read(tpath);g=t["scratch_feature_guard_receipt"]
     fpaths=list((run/"f4").glob("*SCRATCH_FINAL_SCORING_RECEIPT.json"));need(len(fpaths)==1,"F4 receipt count")
     fpath=fpaths[0];f=read(fpath)
-    need(t["status"].startswith("PASS") and t["scratch_recalculation_engine"]["version"]=="1.3.2" and t["scratch_recalculation_engine"]["active_on_this_run"] and t["scratch_full_active_field_rerun"] and g["status"]=="PASS" and g["engine_version"]=="1.3.2","Wrong or failed SSRE run")
+    need(t["status"].startswith("PASS") and t["scratch_recalculation_engine"]["version"]=="1.4.0" and t["scratch_recalculation_engine"]["active_on_this_run"] and t["scratch_full_active_field_rerun"] and g["status"]=="PASS" and g["engine_version"]=="1.4.0","Wrong or failed SSRE run")
+    u=t["scratch_final_utility_receipt"]
+    need(u["status"]=="PASS_SCRATCH_FINAL_UTILITY_REBUILD" and u["survivor_probability_drops_without_pace_change"]==0 and set(u["race_receipts"])==set(g["scratched"]),"Final utility receipt failed")
+    need({k for k,v in u["race_receipts"].items() if v["pace_delta_applied"]}==set(g["pace_recomputed_races"]),"Pace approval differs")
     need(t["frozen_runtime_archive_sha256"]==PARENT and t["scratch_feature_guard_code_sha256"]==GUARD and t["frozen_runtime_modified"] is False and t["pre_post_source_immutability"]=="PASS","Pinned parent or source integrity")
     actual={Path(k).name:v for k,v in t["full_source_input_hashes"].items()}
     need(len(actual)==len(t["full_source_input_hashes"]) and actual==expected,"Input hash manifest differs")
@@ -56,7 +59,7 @@ def attest(run,expected,proof):
             if row["status"]=="ACTIVE":
                 ident=(k,row["program"],row["horse"]);need(ident not in off,"Duplicate official runner");off.add(ident)
     need(off==set(a),"Official active roster differs")
-    return dict(version="1.3.2",parent_sha256=PARENT,release_sha256=RELEASE,guard_code_sha256=GUARD,status="PASS",source_identity="EXACT_VERIFIED_CURRENT_SOURCE",full_active_field_rerun=True,guard_status="PASS",f4_status="PASS",trainer_jockey_status="PASS",tri_receipt_sha256=th,f4_receipt_sha256=sha(fpath),pwin_sha256=ph,feature_sha256=fh,active_roster_sha256=g["active_roster_sha256"],f4_positions_sha256=sha(fp),f4_pwin_sha256=f["pwin_output_sha256"],f4_consumed_feature_sha256=f["consumed_feature_matrix_sha256"],f4_pwin_receipt_sha256=f["pwin_receipt_sha256"],races=len(mass),active_runners=len(a),exact_f4_roster=True,exact_official_roster=True,max_pwin_mass_error=err,pace_recomputed_races=g["pace_recomputed_races"],anchored_recomputed_feature_cells=g["anchored_recomputed_feature_cells"])
+    return dict(version="1.4.0",parent_sha256=PARENT,release_sha256=RELEASE,guard_code_sha256=GUARD,status="PASS",source_identity="EXACT_VERIFIED_CURRENT_SOURCE",full_active_field_rerun=True,guard_status="PASS",final_utility_status=u["status"],no_pace_survivor_drops=u["survivor_probability_drops_without_pace_change"],no_pace_survivors_checked=u["survivors_checked_without_pace_change"],f4_status="PASS",trainer_jockey_status="PASS",tri_receipt_sha256=th,f4_receipt_sha256=sha(fpath),pwin_sha256=ph,feature_sha256=fh,active_roster_sha256=g["active_roster_sha256"],f4_positions_sha256=sha(fp),f4_pwin_sha256=f["pwin_output_sha256"],f4_consumed_feature_sha256=f["consumed_feature_matrix_sha256"],f4_pwin_receipt_sha256=f["pwin_receipt_sha256"],races=len(mass),active_runners=len(a),exact_f4_roster=True,exact_official_roster=True,max_pwin_mass_error=err,pace_recomputed_races=g["pace_recomputed_races"],anchored_recomputed_feature_cells=g["anchored_recomputed_feature_cells"])
 if __name__=="__main__":
     if len(sys.argv)!=4:raise SystemExit(__doc__)
     print(json.dumps(attest(Path(sys.argv[1]),read(Path(sys.argv[2])),read(Path(sys.argv[3]))),allow_nan=False,indent=2))
