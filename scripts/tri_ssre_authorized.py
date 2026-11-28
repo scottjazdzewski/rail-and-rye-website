@@ -53,6 +53,8 @@ def validate_receipt(receipt,pwin,features=None):
         k=x["race_key"]; v=float(x["tri_v137_pwin"]); require(math.isfinite(v) and 0<=v<=1,"Invalid PWIN"); require(x["program"] not in g["scratched"].get(k,[]),"Scratched runner scored")
         mass[k]=mass.get(k,0)+v
     require(len(rows)==r["starters"] and len(mass)==r["races"] and all(abs(v-1)<1e-9 for v in mass.values()),"Race mass or count failed")
+    from tri_tj_neutral_receipt import require_neutral_tj_receipt
+    require_neutral_tj_receipt(r)
     return r
 def main():
     p=argparse.ArgumentParser()
