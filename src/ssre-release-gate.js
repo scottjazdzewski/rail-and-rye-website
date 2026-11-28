@@ -1,0 +1,19 @@
+// Owner-authorized SSRE 1.3.2 release contract. No raw model features in R2.
+// Existing published reads are not invalidated; new scratch publication must pass.
+export const SSRE_VERSION="1.3.2";
+export const SSRE_PARENT="bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b";
+export const SSRE_RELEASE="24dbbbac529d60a5b17c4696bcb6e2e1b678f08165e236245333b96d65c3e4cb";
+export const SSRE_GUARD="dfa3e08e9c9654ab78d638e54aa02af54772ee90ff1fb8adde94d94b31378256";
+const sha=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+const need=(ok,m)=>{if(!ok)throw Error("SSRE_RELEASE_HOLD: "+m)};
+export function requireSSRERelease(proof,base,ordered){
+ const s=proof?.ssre, m=base?.model_receipts;
+ need(s?.version===SSRE_VERSION&&s.parent_sha256===SSRE_PARENT&&s.release_sha256===SSRE_RELEASE&&s.guard_code_sha256===SSRE_GUARD,"Pinned 1.3.2 authority required");
+ need(s.status==="PASS"&&s.source_identity==="EXACT_VERIFIED_CURRENT_SOURCE"&&s.full_active_field_rerun===true&&s.guard_status==="PASS"&&s.f4_status==="PASS"&&s.trainer_jockey_status==="PASS","Source, scoring, F4 or connection gate failed");
+ need(sha(s.tri_receipt_sha256)&&sha(s.f4_receipt_sha256)&&sha(s.pwin_sha256)&&sha(s.feature_sha256)&&sha(s.active_roster_sha256)&&sha(s.f4_positions_sha256),"Missing output receipt hashes");
+ need(s.tri_receipt_sha256===m?.tri_sha256&&s.f4_receipt_sha256===m?.f4_sha256&&s.f4_receipt_sha256===ordered?.f4_receipt_sha256,"Canonical TRI/F4 receipt binding");
+ need(s.f4_pwin_sha256===s.pwin_sha256&&s.f4_consumed_feature_sha256===s.feature_sha256&&s.f4_pwin_receipt_sha256===s.tri_receipt_sha256,"F4 must consume fresh SSRE PWIN and features");
+ need(s.races===base.races?.length&&s.active_runners===base.races.reduce((n,r)=>n+r.entries.length,0)&&s.exact_f4_roster===true&&s.exact_official_roster===true&&typeof s.max_pwin_mass_error==="number"&&Number.isFinite(s.max_pwin_mass_error)&&s.max_pwin_mass_error>=0&&s.max_pwin_mass_error<=1e-8,"Exact field, roster and mass required");
+ need(Array.isArray(s.pace_recomputed_races)&&s.pace_recomputed_races.length<=s.races&&Number.isSafeInteger(s.anchored_recomputed_feature_cells)&&s.anchored_recomputed_feature_cells>=0,"Missing scratch guard summary");
+ return true;
+}
