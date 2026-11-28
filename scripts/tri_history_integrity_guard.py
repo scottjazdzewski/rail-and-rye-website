@@ -52,3 +52,46 @@ def enforce(input_dir,parent,scratches,final=None):
     # Both active and scratched contradictions require source repair, not invented figures.
     if issues:raise RuntimeError("TRI_HISTORY_INTEGRITY_HOLD: "+json.dumps(issues,ensure_ascii=False))
     return issues
+
+def verify_consumed_history(input_dir,parent,feature_path):
+    """Cross-check the effective model vector against direct, own-profile history.
+    A past start without a speed rating is experienced, not unraced.
+    Missing figures are allowed only when no own printed figure can be established.
+    """
+    import csv,math
+    from tri_blank_ml_roster_guard import load_parsers
+    _,parser=load_parsers(parent)
+    def identity(race,program,horse):
+        # Keep country suffix in exact runner binding (unlike candidate result lookup).
+        return (race,str(program),re.sub(r"\s+"," ",str(horse)).strip().casefold())
+    with Path(feature_path).open(newline="",encoding="utf-8") as f:
+        rows=list(csv.DictReader(f))
+    consumed={identity(r["race_key"],r["program"],r["horse_name"]):r for r in rows}
+    if len(consumed)!=len(rows):raise RuntimeError("Duplicate consumed history identity")
+    checked=0;issues=[]
+    for pdf in sorted(Path(input_dir).glob("*.pdf")):
+        track=re.search(r"TFUS([A-Z]+)",pdf.name,re.I)
+        if not track:raise RuntimeError("Unknown source track")
+        date=datetime.datetime.strptime(pdf.name[:8],"%m%d%Y").strftime("%Y%m%d")
+        for c in parser.split_timeform_races(parser.extract_pdf_text_runtime_equivalent(pdf),"",pdf.name):
+            rk=date+"|"+track.group(1).upper()+"|"+str(int(c["raceNo"]))
+            for b in parser.split_horse_blocks(c["lines"],c["track"]):
+                k=identity(rk,b["num"],b["name"]);r=consumed.get(k)
+                if r is None:continue # Exact final roster gate owns missing identities.
+                checked+=1
+                lines=b["lines"]
+                starts=[int(m.group(1)) for x in lines[:18] if (m:=re.match(r"^Career\s+(\d+)\s+\d+\s+\d+\s+\d+\b",x,re.I))]
+                own_pp=any(re.match(r"^\d+\s+Days\b",x,re.I) for x in lines)
+                fts=float(r["he_fts"]);obs=float(r["he_speed_obs_n"])
+                if not math.isfinite(fts) or not math.isfinite(obs) or fts not in (0,1) or obs<0:
+                    issues.append({"identity":k,"reason":"INVALID_HISTORY_FLAGS"});continue
+                experienced=own_pp or any(n>0 for n in starts)
+                if experienced and fts==1:
+                    issues.append({"identity":k,"reason":"KNOWN_PRIOR_STARTS_SCORED_AS_DEBUT","observed_figures":obs})
+                # Career Top Fig in the horse's own profile is explicit numeric figure evidence,
+                # not an opponent's figure or an imputed model field.
+                top_fig=any(re.match(r"^Career\s+[1-9]\d*\s+\d+\s+\d+\s+\d+\s+\$[\d,]+\s+[1-9]\d{1,2}(?:[a-z])?(?:\s|$)",x,re.I) for x in lines[:18])
+                if top_fig and obs==0:
+                    issues.append({"identity":k,"reason":"PRINTED_OWN_TOP_FIG_WITH_ZERO_OBSERVED_SPEED"})
+    if issues:raise RuntimeError("TRI_CONSUMED_HISTORY_HOLD: "+json.dumps(issues,ensure_ascii=False))
+    return checked
