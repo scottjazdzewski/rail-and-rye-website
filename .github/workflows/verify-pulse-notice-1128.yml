@@ -26,6 +26,7 @@ jobs:
           TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
           TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
           PULSE_ENGINE_AUDIT_DATES: '2026-11-28'
+          PULSE_FAVORITE_QA: 'true'
           PULSE_PRIVATE_REHEARSAL_DIR: /tmp/pulse-verified
         run: |
           mkdir -p /tmp/pulse-verified
