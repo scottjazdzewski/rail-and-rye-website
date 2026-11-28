@@ -21,7 +21,7 @@ for(const s of c.sequences){
  const picks=t.legs.map(l=>l.programs),coverage=legs.map((l,i)=>picks[i].reduce((v,k)=>v+l.entries.find(e=>e.program_number===k).pwin,0));
  const base={picks,leg_coverage:coverage,combinations:t.combinations,total_cents:t.total_cents,hit_probability:coverage.reduce((a,b)=>a*b,1),soft_cost_scale_dollars:PICK_V34_TRIAL_SCALES[legs.length]};
  const {ticket:a,classification}=enforceTicketFloor(legs,t.unit_cents,base,s.play_status);
- need(a.total_cents<=base.total_cents||classification==='PASS','Only a compliant PASS reference may exceed baseline budget');need(a.leg_coverage.every(v=>v>=(legs.length===3?.35:.4)),'Minimum leg coverage');
+ need(a.total_cents<=base.total_cents||classification==='PASS','Only a compliant PASS reference may exceed baseline budget');need(a.leg_coverage.every(v=>v>=.4),'Minimum leg coverage');
  if(JSON.stringify(a.picks)!==JSON.stringify(picks))changes.push({name:s.name,start:s.start_race,end:s.end_race,old:coverage,new:a.leg_coverage,cost_before:t.total_cents,cost_after:a.total_cents,classification});
  s.race_fields=legs.map(l=>({race_number:l.race_number,programs:l.entries.map(e=>e.program_number)}));
  s.review_probabilities=Object.fromEntries(legs.map(l=>[String(l.race_number),Object.fromEntries(field.fields.get(l.race_number))]));
