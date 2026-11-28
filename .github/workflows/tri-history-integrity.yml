@@ -6,6 +6,9 @@ on:
       - 'scripts/tri_history_integrity_guard.py'
       - 'scripts/test_tri_history_integrity_guard.py'
       - 'scripts/tri_ssre_authorized.py'
+      - 'scripts/tri_timeform_tj_verified_score.py'
+      - 'scripts/tri_tj_neutral_receipt.py'
+      - 'scripts/test_tri_tj_neutral_receipt.py'
       - '.github/workflows/tri-history-integrity.yml'
   workflow_dispatch:
 permissions:
@@ -19,4 +22,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python scripts/test_tri_history_integrity_guard.py
+      - run: python scripts/test_tri_tj_neutral_receipt.py
       - run: python -m py_compile scripts/tri_history_integrity_guard.py scripts/tri_ssre_authorized.py
