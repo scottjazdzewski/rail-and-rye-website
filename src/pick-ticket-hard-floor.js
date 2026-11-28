@@ -50,3 +50,42 @@ export function assertTicketFloor(s){
   }
  }
 }
+
+// Customer reference fallback: the upstream reader has already authenticated
+// the published edition. Never fabricate a field or edit its source probabilities.
+export const PICK_REFERENCE_POLICY="EVERY_VERIFIED_SEQUENCE_V1";
+export function buildPassReference(sequence){
+ const n=sequence.end_race-sequence.start_race+1;
+ if(![3,4,5,6].includes(n)||!Array.isArray(sequence.race_fields)||sequence.race_fields.length!==n)throw Error("PICK_REFERENCE_HOLD: full field required");
+ const legs=sequence.race_fields.map((f,i)=>{
+  const p=sequence.review_probabilities?.[String(f.race_number)],ps=f.programs;
+  if(f.race_number!==sequence.start_race+i||!p||!Array.isArray(ps)||!ps.length||new Set(ps).size!==ps.length||Object.keys(p).length!==ps.length||ps.some(k=>!Object.prototype.hasOwnProperty.call(p,k)||!Number.isFinite(p[k])||p[k]<0||p[k]>100)||Math.abs(ps.reduce((a,k)=>a+p[k],0)-100)>1e-6)throw Error("PICK_REFERENCE_HOLD: incomplete or invalid PWIN field");
+  return {race_number:f.race_number,entries:ps.map(program_number=>({program_number,pwin:p[program_number]/100}))};
+ });
+ const old=sequence.tickets?.[0],unit=old?.unit_cents;
+ if(!Number.isSafeInteger(unit)||unit<=0)throw Error("PICK_REFERENCE_HOLD: verified denomination required");
+ // A minimum-cost compliant rectangle always exists with a complete field.
+ const minimal=legs.map(l=>{
+  const sorted=[...l.entries].sort((a,b)=>b.pwin-a.pwin||a.program_number.localeCompare(b.program_number));let mass=0;const picks=[];
+  for(const e of sorted){mass+=e.pwin;picks.push(e.program_number);if(mass>=.4)break;}
+  if(mass<.4)throw Error("PICK_REFERENCE_HOLD: invalid field coverage");
+  return {picks,mass};
+ });
+ const minPicks=minimal.map(x=>x.picks),minCoverage=minimal.map(x=>x.mass),minCombos=minPicks.reduce((a,x)=>a*x.length,1);
+ const scale={3:15,4:30,5:60,6:120}[n];
+ let selected={picks:minPicks,leg_coverage:minCoverage,combinations:minCombos,total_cents:minCombos*unit,hit_probability:minCoverage.reduce((a,v)=>a*v,1),soft_cost_scale_dollars:scale};
+ // Rebalance within the original verified budget when the prior selections
+ // are structurally sound; otherwise retain the cheapest safe reference.
+ const picks=old?.legs?.map(l=>l.programs);
+ if(Array.isArray(picks)&&picks.length===n&&old.legs.every((l,i)=>l.race_number===legs[i].race_number&&Array.isArray(l.programs)&&l.programs.length&&new Set(l.programs).size===l.programs.length&&l.programs.every(k=>legs[i].entries.some(e=>e.program_number===k)))){
+  const coverage=legs.map((l,i)=>picks[i].reduce((a,k)=>a+l.entries.find(e=>e.program_number===k).pwin,0)),combos=picks.reduce((a,x)=>a*x.length,1);
+  if(Number.isSafeInteger(combos)&&Number.isSafeInteger(combos*unit)&&combos===old.combinations&&combos*unit===old.total_cents){
+   const baseline={picks,leg_coverage:coverage,combinations:combos,total_cents:combos*unit,hit_probability:coverage.reduce((a,v)=>a*v,1),soft_cost_scale_dollars:scale};
+   selected=enforceTicketFloor(legs,unit,baseline,"PASS").ticket;
+  }
+ }
+ const hit=(100*selected.hit_probability).toFixed(1)+"%";
+ const reference={...sequence,play_status:"PASS",hit_rate_display:hit,recommendation:"PASS — not recommended. Compliant reference rebuilt from the verified published field.",reference_rebuilt:true,tickets:[{...old,title:"Rail & Rye Ticket",notes:"Reference only — not recommended.",combinations:selected.combinations,total_cents:selected.total_cents,hit_rate_display:hit,legs:selected.picks.map((programs,i)=>({race_number:legs[i].race_number,programs}))}]};
+ assertTicketFloor(reference);
+ return reference;
+}
