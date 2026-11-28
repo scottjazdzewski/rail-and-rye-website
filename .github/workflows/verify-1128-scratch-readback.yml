@@ -1,0 +1,78 @@
+name: November 28 scratch publication independent readback
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-1128-scratch-readback.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  readback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install boto3==1.40.36
+      - name: Validate today’s current private release and public Pulse
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+          PULSE_ENGINE_AUDIT_DATES: '2026-11-28'
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,subprocess,boto3,urllib.request
+          from botocore.exceptions import ClientError
+          d='2026-11-28'; bucket='rail-and-rye-private-cards'
+          c=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID']+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'],aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'])
+          expected={
+            'belmont-park':('4e57dc415cbfec02ba73813fb0db28fbcb0d10d2200bbb35ea513f0237e647d0',10,{1:['2','5'],2:['6'],3:['2','7'],4:['5'],6:['2'],8:['11'],9:['3','10']},[]),
+            'laurel-park':('fde649b721660b64038748d4356d05c4434538f456875ff5252d0b40d3485fd3',9,{1:['4','10','14','15'],2:['1'],3:['5','7','9'],4:['6'],5:['5'],6:['1','1A','5','7','13','14','15'],8:['10']},[1,3,6]),
+            'tampa-bay-downs':('30ee5656097d4927bb5e8f5db8d0927013c7d7a61b351c950199576b0333dfb9',9,{4:['1'],5:['2'],7:['9'],8:['7'],9:['11']},[5,7,9])}
+          def get(k):
+              try:
+                  v=c.get_object(Bucket=bucket,Key=k)
+                  return v['Body'].read(),v.get('Metadata',{})
+              except ClientError as e:
+                  if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None,{}
+                  raise
+          def sha(x):return hashlib.sha256(x).hexdigest()
+          totals={}
+          for slug,(notice,n,scr,off) in expected.items():
+              b,bm=get(f'projections/dashboard/{d}/{slug}.json')
+              f,fm=get(f'projections/f4-ordered/{d}/{slug}.json')
+              p,pm=get(f'projections/qa/{d}/final-fields/{slug}.json')
+              original,_=get(f'race-day-pulse/prescratch/{d}/{slug}.json')
+              t,tm=get(f'racing-intelligence/product-tabs/pick-tickets/{d}/{slug}.json')
+              row={'original_preserved':bool(original),'dashboard_present':bool(b),'f4_present':bool(f),'pick_present':bool(t)}
+              if b:
+                  card=json.loads(b);rs={r['race_number']:r for r in card['races']}
+                  row.update(dashboard_state=card.get('projection_status'),races=len(rs),runners=sum(len(r['entries']) for r in rs.values()),visible_scratches_expected=sum(map(len,scr.values())),visible_scratches_reflected=sum(x in {str(e['program_number']) for e in rs[k].get('scratches',[])} and x not in {str(e['program_number']) for e in rs[k]['entries']} for k,ps in scr.items() for x in ps),off_turf_expected=len(off),off_turf_reflected=sum(rs[k].get('surface','').lower()=='dirt' for k in off),probability_mass_ok=all(abs(sum(e['win_probability_exact'] for e in r['entries'])-100)<1e-6 for r in rs.values()))
+              row['field_receipt']=json.loads(p).get('status') if p else 'MISSING'
+              row['receipt_approved']=pm.get('customer_publish_approved')=='true'
+              row['latest_notice_matches']=bool(p and json.loads(p).get('latest_notice_sha256')==notice)
+              row['canonical_hashes_match']=bool(p and b and f and json.loads(p).get('dashboard_sha256')==sha(b) and json.loads(p).get('ordered_sha256')==sha(f))
+              row['canonical_final_gate_pass']=False
+              row['pick_final_gate_pass']=False
+              if row['receipt_approved'] and row['canonical_hashes_match']:
+                  x={'proof':json.loads(p),'dashboard':b.decode(),'ordered':f.decode()}
+                  row['canonical_final_gate_pass']=subprocess.run(['node','scripts/verify_pick_final_release.mjs'],input=json.dumps(x),text=True,capture_output=True).returncode==0
+                  if t:
+                      row['pick_final_gate_pass']=subprocess.run(['node','scripts/verify_pick_final_release.mjs'],input=json.dumps({**x,'card':json.loads(t)}),text=True,capture_output=True).returncode==0
+              totals[slug]=row
+          print('NOV28_SCRATCH_READBACK '+json.dumps(totals,sort_keys=True))
+          request=urllib.request.Request('https://railandryeracing.com/api/race-day-pulse',headers={'User-Agent':'RailRyeReleaseQA/1.0'})
+          try:
+              with urllib.request.urlopen(request,timeout=20) as res: feed=json.load(res)
+              print('NOV28_PUBLIC_PULSE '+json.dumps({'date':feed.get('date'),'status':feed.get('status'),'insights':len(feed.get('items',[]))}))
+          except Exception as e:print('NOV28_PUBLIC_PULSE_UNAVAILABLE '+type(e).__name__)
+          PY
+          python scripts/audit-pulse-engine-output.py
