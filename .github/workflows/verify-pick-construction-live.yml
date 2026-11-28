@@ -20,8 +20,8 @@ jobs:
               try:
                   req=urllib.request.Request("https://railandryeracing.com/api/products?qa=final-field-"+str(attempt),headers={"Cache-Control":"no-cache","User-Agent":"RailRyeReleaseQA/1"})
                   with urllib.request.urlopen(req,timeout=25) as r: data=json.load(r)
-                  if data.get("pick_construction_lock")=="BALANCED_40_ALL_LABELS_V1":
-                      print("PICK_CONSTRUCTION_LIVE_VERSION_PASS",flush=True);break
+                  if data.get("pick_construction_lock")=="BALANCED_40_ALL_LABELS_V1" and data.get("pick_reference_policy")=="EVERY_VERIFIED_SEQUENCE_V1":
+                      print("PICK_REFERENCE_POLICY_LIVE_PASS",flush=True);break
                   print("Guard version not yet present",flush=True)
               except Exception as e: print("Live check retry",type(e).__name__,flush=True)
               time.sleep(5)
