@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const src=fs.readFileSync('src/race-day-pulse.js','utf8');
-const pulse=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+const pulse=await import('./src/race-day-pulse.js');
 const fingerprint='a'.repeat(64);
 const f4=(win,p2=.15,p3=.15)=>({exact_p1:win/100,exact_p2:p2,exact_p3:p3});
 function run(n,pwin,extra={}){
@@ -290,9 +290,6 @@ assert.ok(fs.readFileSync('public/assets/race-day-pulse.js','utf8').includes('Do
 assert.ok(!fs.readFileSync('src/race-day-pulse.js','utf8').includes('Equibase'));
 console.log('RACE-DAY PULSE TESTS PASS: certified feed, no-leak, cutoff, share controls, immutable snapshot');
 
-// Official favorite scratch can be reported before the revised field is scored.
-const officialNotice={at:'2026-11-28T09:29:00-05:00',races:{6:[['1','Horse 1']]}};
-const fact=pulse.confirmedFavoriteNotice('2026-11-28','Churchill Downs',prescratch().races[0],officialNotice,Date.parse('2026-11-28T15:00:00Z'));
-assert.equal(fact.kind,'FAVORITE_SCRATCHED');assert.equal(fact.notice_only,true);assert.equal(fact.metric.before,45);assert.equal(fact.metric.after,0);assert.match(fact.message,/Revised Pulse comparison pending/);
-assert.equal(pulse.confirmedFavoriteNotice('2026-11-28','Churchill Downs',prescratch().races[0],{...officialNotice,races:{6:[['1','Wrong Horse']]}},Date.parse('2026-11-28T15:00:00Z')),null);
-assert.equal(pulse.confirmedFavoriteNotice('2026-11-28','Churchill Downs',prescratch().races[0],officialNotice,Date.parse('2026-11-28T13:00:00Z')),null);
+// A certified revised field must feature the replacement, never the scratched horse.
+const replacement=pulse.insightForRace(before.race_date,before.track_name,{...before.races[0],surface:'Turf',entries:[run(1,45),run(2,35),run(3,20)]},{...after.races[0],surface:'Dirt',scratches:[{program_number:'1',horse_name:'Horse 1'}],scratch_count:1,entries:[run(2,65),run(3,35)]},null,'',true);
+assert.equal(replacement.kind,'FAVORITE_SCRATCHED');assert.equal(replacement.chip,'2');assert.equal(replacement.metric.before,35);assert.equal(replacement.metric.after,65);assert.match(replacement.message,/surface change from Turf to Dirt/);

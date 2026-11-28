@@ -1,3 +1,4 @@
+import {verifyFinalFieldReceipt,digest} from './pick-final-field-gate.js';
 // Race-Day Pulse: release-safe public insights derived from private, certified
 // prescratch / scratch-final TRI + F4 cards. NO scoring engine or private API.
 const BASE_PREFIX='race-day-pulse/prescratch/';
@@ -47,7 +48,7 @@ function publicSummary(runner,field){
   return {projected_rank:rank,win_probability:runner.win};
 }
 function winner(map){return [...map.values()].sort((a,b)=>b.win-a.win||a.program.localeCompare(b.program))[0];}
-function compareRaces(previous,current){
+function compareRaces(previous,current,certifiedField=false){
   if(!current?.scratches?.length||current.scratch_count!==current.scratches.length)return null;
   const before=runners(previous),after=runners(current);
   if(!before||!after||after.size<2)return null;
@@ -59,12 +60,12 @@ function compareRaces(previous,current){
   const activeScratches=current.scratches.filter(x=>before.has(clean(x.program_number,8).toUpperCase()));
   const removed=new Set(activeScratches.map(s=>clean(s.program_number,8).toUpperCase()));
   if(!removed.size||[...removed].some(p=>after.has(p)))return null;
-  if([...after.keys()].some(p=>!before.has(p))||
+  if((!certifiedField&&[...after.keys()].some(p=>!before.has(p)))||
      [...before.keys()].some(p=>!removed.has(p)&&!after.has(p)))return null;
   if(current.scratches.some(x=>after.has(clean(x.program_number,8).toUpperCase())))return null;
   // Names matter for customer-facing chip identity. Suppress any race where
   // scorer/card source identity drifted, rather than printing the wrong horse.
-  if([...after].some(([program,runner])=>runner.horse.toLocaleLowerCase('en')!==before.get(program)?.horse.toLocaleLowerCase('en')))return null;
+  if([...after].some(([program,runner])=>before.has(program)&&runner.horse.toLocaleLowerCase('en')!==before.get(program)?.horse.toLocaleLowerCase('en')))return null;
   if(activeScratches.some(x=>{
     const program=clean(x.program_number,8).toUpperCase(),previous=before.get(program);
     return !previous?.horse||!clean(x.horse_name,95)||
@@ -98,15 +99,15 @@ export function correctPulseNarrative(item){
   const message=String(item.message||'').replace(/, (?:up|down) from \d+(?:\.\d+)?% on the original card\./,movementPhrase(item.metric.before,item.metric.after));
   return {...item,message};
 }
-export function insightForRace(date,track,initial,revised,updatedAt,sourceVersion=''){
-  const pair=compareRaces(initial,revised);
+export function insightForRace(date,track,initial,revised,updatedAt,sourceVersion='',certifiedField=false){
+  const pair=compareRaces(initial,revised,certifiedField);
   if(!pair)return null;
   const {before,after,activeScratches}=pair,oldLead=winner(before),newLead=winner(after);
   const initialSurface=clean(initial?.surface,28),finalSurface=clean(revised?.surface,28);
   const surfaceChanged=!!initialSurface&&!!finalSurface&&
     initialSurface.toLowerCase()!==finalSurface.toLowerCase();
   const raceName=ordinalRace(revised.race_number);
-  const context=lead(activeScratches);
+  const context=surfaceChanged?'Following the confirmed surface change from '+initialSurface+' to '+finalSurface+' and the scratches, ':lead(activeScratches);
   const beforeSurface=initialSurface.toLowerCase(),afterSurface=finalSurface.toLowerCase();
   const scratches=activeScratches.map(x=>({
     program:clean(x.program_number,8).toUpperCase(),
@@ -121,11 +122,12 @@ export function insightForRace(date,track,initial,revised,updatedAt,sourceVersio
       '&track='+encodeURIComponent(track)+'&race='+encodeURIComponent(String(revised.race_number)),
     chip:newLead.program,scratches};
   // Hold mixed surface/scratch changes pending validated condition modeling.
-  if(surfaceChanged)return null;
+  if(surfaceChanged&&!certifiedField)return null;
   if(oldLead.program!==newLead.program){
     const earlier=before.get(newLead.program);
     const stayed=after.has(oldLead.program);
-    const moved=earlier?newLead.win-earlier.win:0;
+    if(!earlier)return null; // Activated horse lacks an original comparable probability.
+    const moved=newLead.win-earlier.win;
     // A scratched top choice creates an obvious new favorite by elimination.
     // Rank that routine change below genuine survivor-vs-survivor reversals.
     // Do not force publication of trivial elimination effects.
@@ -142,7 +144,8 @@ export function insightForRace(date,track,initial,revised,updatedAt,sourceVersio
           (earlier?movementPhrase(earlier.win,newLead.win):'.')};
     }
   }
-  const changed=[...after.values()].map(h=>({h,old:before.get(h.program),delta:h.win-before.get(h.program).win}))
+  if(surfaceChanged)return null; // Mixed change is not a scratch-only fair odds alert.
+  const changed=[...after.values()].filter(h=>before.has(h.program)).map(h=>({h,old:before.get(h.program),delta:h.win-before.get(h.program).win}))
     .sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
   if(changed[0]&&Math.abs(changed[0].delta)>=4){
     const x=changed[0];
@@ -281,24 +284,29 @@ export async function capturePublishedPulseBaselines(env,now=Date.now()){
   }
   return {status:'checked',date,captured,existing,unverified};
 }
-// Owner-supplied official change sheets, November 28. Only factual named
-// scratches; no private source PDFs or model probabilities in this list.
-// The intake IDs match the separate official-notice receipt. Date scoped.
-const confirmedNotices1128={
- 'belmont-park':{at:'2026-11-28T09:50:00-05:00',races:{1:[['2','Chief Liam'],['5','Brazilian Conexao']],2:[['6','Bitter Banker']],3:[['2','Flying Hawley'],['7','Toes']],4:[['5','El Grande O']],8:[['11',"Mom's On Break"]],9:[['3','Golden Sunshine'],['10','Malibu Smart']]}},
- 'laurel-park':{at:'2026-11-28T09:52:00-05:00',races:{1:[['4','Archimedes'],['10','Latin Rebel'],['14','Redacted'],['15','Gimme Two Shots']],2:[['1','Adios Buster']],3:[['5',"Doe's Lemonade"],['7','So Noble'],['9','Sugar Bush']],4:[['6','Engaged Is Better']],5:[['5','Truly Classy']],6:[['1','McCullough'],['1A','Emergence'],['5','Can Group'],['7','Wicked Prankster'],['13','Golf Cart Ryder'],['14','Hanksdiviningrod'],['15','Academy']],8:[['10','Close the Gate']]}},
- 'gulfstream-park':{at:'2026-11-28T10:11:00-05:00',races:{1:[['1','Fib']],5:[['7','Hit Music'],['9','Adsila']],6:[['2','Swirvin'],['6','Rocketeer']],7:[['4','Brenna'],['6','Bodacious Queen']],8:[['2','Early Spark'],['5','Girvy Girl']],9:[['5','Striking Finale'],['6','Laila Bella Girl'],['8','Love and Grace']],11:[['1','Lady River Lily'],['2','Sunfish'],['5','New Life'],['9','Olivia Valentina']]}},
- 'tampa-bay-downs':{at:'2026-11-28T09:29:00-05:00',races:{4:[['1','Thelastbulletsmine']],5:[['2','Loan Portfolio (GB)']],7:[['9','Black Bean Henry']],8:[['7','Final Payment']],9:[['11','Adios Buccaneer']]}}
-};
-export function confirmedFavoriteNotice(date,track,race,notice,now=Date.now()){
-  const field=runners(race);
-  if(!field||field.size<2||Math.abs([...field.values()].reduce((a,h)=>a+h.win,0)-100)>0.00001||!notice||Date.parse(notice.at)>now)return null;
-  const rows=notice.races?.[race.race_number];if(!rows)return null;
-  const top=winner(field),match=rows.find(([p,h])=>p===top.program&&clean(h,95).toLowerCase()===top.horse.toLowerCase());
-  if(!match||top.win<=0)return null;
-  const scratches=rows.filter(([p,h])=>field.get(p)?.horse.toLowerCase()===clean(h,95).toLowerCase()).map(([program,horse])=>({program,horse}));
-  const message='#'+top.program+' '+top.horse+' was our original projected favorite at '+pct(top.win)+' and is officially scratched. Revised Pulse comparison pending.';
-  return {id:slug(track)+'-race-'+race.race_number+'-favorite-notice'+revisionToken(notice.at+'|'+top.program),date,track,race_number:race.race_number,updated_at:notice.at,post_time_et:clean(race.post_time_et,38),hub_url:'/intelligence/race-cards/?date='+encodeURIComponent(date)+'&track='+encodeURIComponent(track)+'&race='+race.race_number,kind:'FAVORITE_SCRATCHED',notice_only:true,headline:'Projected Favorite Scratched',chip:top.program,horse:top.horse,scratches,metric:{label:'WIN',before:top.win,after:0},short_message:'Officially scratched. Revised Pulse comparison pending.',message,priority:125};
+// Canonical scratch publisher v2 independently verifies exact original
+// runner PWIN/F4, then archives the original bytes and binds the final
+// dashboard and ordered output to an approved official roster receipt.
+async function canonicalReplayReceipt(env,original,current,object,date,now){
+  try{
+    const parent=current.parent_replay_proof||{},stored=parent.stored_parent_receipts;
+    const receipts=original.model_receipts||{};
+    if(!stored||Object.keys(stored).length!==Object.keys(receipts).length||!Object.entries(receipts).every(([k,v])=>stored[k]===v)||parent.replay_f4_sha256!==current.model_receipts.prescratch_parent_sha256)return false;
+    const t=slug(current.track_name),root='projections/qa/'+date+'/';
+    const [cert,ordered,originalArchive,immutable]=await Promise.all([
+      env.CARDS_BUCKET.get(root+'final-fields/'+t+'.json'),
+      env.CARDS_BUCKET.get('projections/f4-ordered/'+date+'/'+t+'.json'),
+      env.CARDS_BUCKET.get(root+'scratch01-parent/'+t+'-dashboard.json'),
+      env.CARDS_BUCKET.get(baseKey(original))
+    ]);
+    if(!cert||!ordered||!originalArchive||!immutable||cert.customMetadata?.customer_publish_approved!=='true')return false;
+    const [ct,ft,bt,at,it]=await Promise.all([cert.text(),ordered.text(),object.text(),originalArchive.text(),immutable.text()]);
+    const proof=JSON.parse(ct);
+    if(await digest(at)!==await digest(it)||await digest(bt)!==proof.dashboard_sha256||await digest(ft)!==proof.ordered_sha256)return false;
+    verifyFinalFieldReceipt(proof,current,JSON.parse(ft),now);
+    const again=await env.CARDS_BUCKET.get(root+'final-fields/'+t+'.json');
+    return !!again&&again.customMetadata?.customer_publish_approved==='true'&&await again.text()===ct;
+  }catch{return false;}
 }
 export async function readRaceDayPulse(env,now=Date.now()){
   const date=newYorkCutoff(now),items=[];
@@ -317,24 +325,6 @@ export async function readRaceDayPulse(env,now=Date.now()){
     let current,original;
     try{current=await object.json();}catch{continue;}
     if(current?.race_date!==date)continue;
-    // The immutable original and a verified official scratch are independent
-    // facts. Retain factual notices when a new canonical revision is present
-    // but cannot yet be paired or interpreted by Pulse.
-    const trackNotices=[];
-    if(date==='2026-11-28'){
-      const notice=confirmedNotices1128[slug(current.track_name)];
-      if(notice){
-        const archived=await env.CARDS_BUCKET.get(baseKey(current));
-        let original;try{original=await archived?.json();}catch{}
-        if(cardValid(original)&&original.race_date===date&&original.projection_status==='prescratch'&&original.track_name===current.track_name&&['tri_sha256','f4_sha256'].every(k=>HASH.test(original.model_receipts?.[k]||''))&&
-           (current.projection_status!=='prescratch'||['tri_sha256','f4_sha256'].every(k=>original.model_receipts[k]===current.model_receipts?.[k]))){
-          for(const race of original.races){
-            const item=confirmedFavoriteNotice(date,current.track_name,race,notice,now);
-            if(item){trackNotices.push(item);items.push(item);}
-          }
-        }
-      }
-    }
     if(!verifiedFinal(current))continue;
     const old=await env.CARDS_BUCKET.get(baseKey(current));
     if(!old)continue;
@@ -354,18 +344,15 @@ export async function readRaceDayPulse(env,now=Date.now()){
       Object.entries(originalReceipts).every(([key,value])=>stored[key]===value);
     const certifiedReplay=!!storedMatches&&HASH.test(parent.replay_tri_sha256||'')&&
       parent.replay_f4_sha256===current.model_receipts.prescratch_parent_sha256;
-    if(!directParent&&!certifiedReplay)continue;
+    const canonical=await canonicalReplayReceipt(env,original,current,object,date,now);
+    if(!directParent&&!certifiedReplay&&!canonical)continue;
     const earlier=new Map(original.races.map(r=>[r.race_number,r]));
     const updatedAt=object.customMetadata?.uploaded_at||reference.uploaded?.toISOString?.()||null;
     for(const race of current.races){
       if(rosterHeld(date,current.track_name,race))continue;
       const revision=current.model_receipts.f4_sha256+'|'+current.model_receipts.official_changes_sha256;
-      const post=insightForRace(date,current.track_name,earlier.get(race.race_number),race,updatedAt,revision);
-      if(post){
-        const notice=trackNotices.find(n=>n.race_number===race.race_number);
-        if(notice&&post.kind==='FAVORITE_SCRATCHED')items.splice(items.indexOf(notice),1);
-        items.push(post);
-      }
+      const post=insightForRace(date,current.track_name,earlier.get(race.race_number),race,updatedAt,revision,canonical);
+      if(post)items.push(post);
       // Reuse the existing approved factor badge provenance from the two TRI cards.
       if(original.badge_evaluator_version==='TBS_FACTOR_BADGE_EVALUATOR_V1_2_6_FIT_CLASS_FORM_GUARDS'&&HASH.test(original.badge_source_sha256||'')&&HASH.test(object.customMetadata?.badge_sha256||'')){
         items.push(...paceInsightsForRace(date,current.track_name,earlier.get(race.race_number),race,updatedAt,revision));
@@ -415,7 +402,7 @@ async function archivedPulse(env,date,id){
   const data=await o.json();
   if(data?.schema_version!==1||data.date!==date||!Array.isArray(data.items))return null;
   const item=data.items.find(x=>x?.date===date&&x.id===id);
-  if(!item||!/^[-a-z0-9]{2,120}$/.test(String(item.id))||
+  if(!item||item.notice_only===true||!/^[-a-z0-9]{2,120}$/.test(String(item.id))||
      !['NEW_FAVORITE','FAVORITE_SCRATCHED','WIN_SHIFT','F4_SHIFT','SURFACE_SWITCH','PACE_ADVANTAGE'].includes(item.kind))return null;
   return correctPulseNarrative(item);
 }
@@ -432,7 +419,7 @@ export async function handlePulseApi(request,env){
   const cache=globalThis.caches?.default;
   const cacheUrl=new URL('/api/race-day-pulse',request.url);
   cacheUrl.searchParams.set('et_date',newYorkCutoff(Date.now()));
-  cacheUrl.searchParams.set('narrative','5');
+  cacheUrl.searchParams.set('narrative','6');
   const cacheRequest=new Request(cacheUrl.toString(),{method:'GET'});
   if(cache){
     try{

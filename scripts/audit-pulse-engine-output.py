@@ -53,7 +53,7 @@ for(const [key,v] of map){
 }
 const bucket={
   async list({prefix}){return {objects:[...map.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key,uploaded:new Date(map.get(key).uploaded||now)})),truncated:false};},
-  async get(key){const o=map.get(key);return o?{etag:o.etag,customMetadata:o.metadata||{},async json(){return o.card;}}:null;},
+  async get(key){const o=map.get(key);return o?{etag:o.etag,customMetadata:o.metadata||{},async json(){return o.card;},async text(){return o.raw??JSON.stringify(o.card);}}:null;},
   async put(key,body,options){if(!key.startsWith('race-day-pulse/public/'))throw Error('Unexpected simulated write');map.set(key,{card:JSON.parse(body),metadata:options.customMetadata,etag:'memory-only'});return {etag:'memory-only'};}
 };
 const result=await readRaceDayPulse({CARDS_BUCKET:bucket},now);
@@ -71,8 +71,7 @@ console.log(JSON.stringify({date,...counts,byKind}));
 """
 for day in DAYS:
     objects = []
-    for prefix in ("projections/dashboard/", "race-day-pulse/prescratch/"):
-        root = prefix + day + "/"
+    for root in ("projections/dashboard/"+day+"/", "race-day-pulse/prescratch/"+day+"/", "projections/f4-ordered/"+day+"/", "projections/qa/"+day+"/final-fields/", "projections/qa/"+day+"/scratch01-parent/"):
         for page in client.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=root):
             for obj in page.get("Contents", []):
                 key = obj["Key"]
@@ -81,7 +80,7 @@ for day in DAYS:
                 response = client.get_object(Bucket=BUCKET, Key=key)
                 body = response["Body"].read(2_000_001)
                 if len(body)>2_000_000: raise RuntimeError("Source object exceeds QA budget")
-                objects.append({"key":key,"card":json.loads(body),"metadata":response.get("Metadata",{}),"etag":response.get("ETag","").strip('"'),"uploaded":obj["LastModified"].isoformat()})
+                objects.append({"key":key,"card":json.loads(body),"raw":body.decode("utf-8"),"metadata":response.get("Metadata",{}),"etag":response.get("ETag","").strip('"'),"uploaded":obj["LastModified"].isoformat()})
     # Replay at end of historical racing day, not after the next 3am rollover.
     instant = NOW if day == DAY else datetime.datetime.combine(datetime.date.fromisoformat(day),datetime.time(23,59),tzinfo=NOW.tzinfo)
     p = subprocess.run(["node","--input-type=module","-e",JS],input=json.dumps({"date":day,"now":int(instant.timestamp()*1000),"objects":objects}),text=True,capture_output=True)
