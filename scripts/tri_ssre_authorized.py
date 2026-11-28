@@ -92,6 +92,9 @@ def main():
             if value:cmd+=["--"+name.replace("_","-"),str(value.resolve())]
         subprocess.run(cmd,cwd=engine,check=True,env={**os.environ,"OPENBLAS_NUM_THREADS":"1","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1","TRI_INTL_CONNECTION_CARD_DATA":str(x.card_connections_json.resolve()),"TRI_INTL_CONNECTION_EVIDENCE":str(x.connections_jsonl.resolve()),"TRI_INTL_PERSON_RATINGS":str(x.person_ratings_jsonl.resolve())})
         r=validate_receipt(out/"receipt.json",out/"pwin.csv")
+        from tri_tj_neutral_lock import verify_matrix
+        neutral=verify_matrix(r,out/"pwin.csv.consumed_79.csv",x.card_connections_json)
+        print("TJ_NEUTRAL_LOCK_PASS",json.dumps(neutral),flush=True)
         card=json.loads(x.card_connections_json.read_text())["rows"]; scratches=json.loads(x.scratches_json.read_text()); final=json.loads(x.final_state_json.read_text()) if x.final_state_json else {}
         for k,v in final.items():
             if v.get("scratches"):scratches[k]=list(set(scratches.get(k,[]))|set(v["scratches"]))
