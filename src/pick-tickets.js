@@ -1,3 +1,4 @@
+import {assertTicketFloor} from "./pick-ticket-hard-floor.js";
 import {requireFinalPickField,requiresFinalPickField} from "./pick-final-field-gate.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
 import {pickPostTimes} from "./pick-tickets-post-times.js";
@@ -407,6 +408,7 @@ export async function publishGPTPickTicketReviews(env){
    const prior=await env.CARDS_BUCKET.get(customerKey);
    const priorText=prior?await prior.text():null;
    const customerCard=prepareVerifiedCustomerPick(row,priorText?JSON.parse(priorText):null);
+   if(customerCard.date>="2026-11-28")for(const seq of customerCard.sequences)assertTicketFloor(seq);
    await requireFinalPickField(env,customerCard);
    const customerJson=JSON.stringify(customerCard),customerHash=await sha256(customerJson);
    if(prior&&priorText!==customerJson){
@@ -667,6 +669,7 @@ export async function handleAdminPickTickets(request,env){
   const customerJson=JSON.stringify(customerCard),customerHash=await sha256(customerJson);
   const publishedAt=new Date().toISOString();
   try{
+   if(customerCard.date>="2026-11-28")for(const seq of customerCard.sequences)assertTicketFloor(seq);
    await requireFinalPickField(env,customerCard);
    await env.CARDS_BUCKET.put(customerKey,customerJson,{
     httpMetadata:{contentType:"application/json; charset=utf-8",cacheControl:"private, no-store"},
