@@ -45,6 +45,26 @@ export function chooseV34(legs,unit){
 export const PICK_BALANCED_EFFECTIVE_DATE="2026-11-29";
 export function chooseProductionTicket(legs,unit){const base=chooseV34(legs,unit);return enforceTicketFloor(legs,unit,base,sequenceQuality(legs,base).classification);}
 const pct=x=>(x*100).toFixed(1)+"%";
+// One production constructor for initial editions, fresh scratch revisions and
+// construction-only corrections. The original V3.4 remains research-only.
+export function constructProductionSequence(sequence,legs,{mode="fresh"}={}){
+ const old=sequence.tickets?.[0],unit=old?.unit_cents;
+ if(!Number.isSafeInteger(unit)||unit<=0||![3,4,5,6].includes(legs.length)||legs.length!==sequence.end_race-sequence.start_race+1||legs.some((l,i)=>l.race_number!==sequence.start_race+i))throw Error("Incomplete sequence menu");
+ normalizeV32Legs(legs);
+ let base,locked;
+ if(mode==="correction"){
+  const picks=old.legs.map(l=>l.programs);
+  const coverage=legs.map((l,i)=>picks[i].reduce((v,k)=>v+l.entries.find(e=>e.program_number===k).pwin,0));
+  base={picks,leg_coverage:coverage,combinations:old.combinations,total_cents:old.total_cents,hit_probability:coverage.reduce((a,b)=>a*b,1),soft_cost_scale_dollars:PICK_V34_TRIAL_SCALES[legs.length]};
+  locked=enforceTicketFloor(legs,unit,base,sequence.play_status);
+ }else if(mode==="fresh"){
+  base=chooseV34(legs,unit);locked=enforceTicketFloor(legs,unit,base,sequenceQuality(legs,base).classification);
+ }else throw Error("Unsupported production construction mode");
+ const a=locked.ticket;
+ if(a.leg_coverage.some(v=>v<.4)||a.total_cents>base.total_cents&&locked.classification!=="PASS")throw Error("Production construction lock failed");
+ const hit=pct(a.hit_probability);
+ return {sequence:{...sequence,play_status:locked.classification,recommendation:"",hit_rate_display:hit,race_fields:legs.map(l=>({race_number:l.race_number,programs:l.entries.map(e=>e.program_number)})),review_probabilities:Object.fromEntries(legs.map(l=>[String(l.race_number),Object.fromEntries(l.entries.map(e=>[e.program_number,e.pwin*100]))])),tickets:[{...old,notes:"",combinations:a.combinations,total_cents:a.total_cents,hit_rate_display:hit,legs:a.picks.map((programs,i)=>({race_number:legs[i].race_number,programs}))}]},ticket:a,baseline:base,classification:locked.classification};
+}
 export function buildV34TrialCard(review){
  if(!review?.review_only||!usesV34(review.date)||
     review.formula_version!=="V3.3-TRI-ONLY-SINGLE-RECTANGLE-COVER50")
