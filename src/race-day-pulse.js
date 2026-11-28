@@ -513,7 +513,7 @@ export async function readRaceDayPulse(env,now=Date.now()){
     try{await preservePublicPulseArchive(env,date,publicItems);}
     catch(error){console.warn('Pulse public-archive preservation deferred',String(error).slice(0,120));return {date,items:[],status:'unavailable'};}
   }
-  return {date,items:publicItems,status:'ok'};
+  return {date,items:publicItems,status:'ok',...(date>=PULSE_SSRE_CUTOVER?{engine_version:PULSE_REQUIRED_SSRE}:{})};
 }
 async function preservePublicPulseArchive(env,date,items){
   const key=archiveKey(date);
@@ -564,7 +564,7 @@ export async function handlePulseApi(request,env){
   const cache=globalThis.caches?.default;
   const cacheUrl=new URL('/api/race-day-pulse',request.url);
   cacheUrl.searchParams.set('et_date',newYorkCutoff(Date.now()));
-  cacheUrl.searchParams.set('narrative','9-ssre141');
+  cacheUrl.searchParams.set('narrative','10-ssre141');
   const cacheRequest=new Request(cacheUrl.toString(),{method:'GET'});
   if(cache){
     try{
