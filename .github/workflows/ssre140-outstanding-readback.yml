@@ -1,0 +1,38 @@
+name: SSRE 1.4.0 outstanding field readback
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ssre140-outstanding-readback.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3==1.40.36
+      - name: Read existing approved source and field identities
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,boto3
+          from botocore.exceptions import ClientError
+          d='2026-11-28';b='rail-and-rye-private-cards'
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              try:
+                  o=s.get_object(Bucket=b,Key=k);v=o['Body'].read();return json.loads(v),o['Metadata'],hashlib.sha256(v).hexdigest()
+              except ClientError as e:
+                  if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None,{},None
+                  raise
+          for t,slug in {'BEL':'belmont-park','LRL':'laurel-park','GP':'gulfstream-park','TAM':'tampa-bay-downs','OP':'oaklawn-park','WO':'woodbine','FG':'fair-grounds','CT':'charles-town','CD':'churchill-downs'}.items():
+              a,am,ah=get(f'projections/dashboard/{d}/{slug}.json');f,fm,fh=get(f'projections/f4-ordered/{d}/{slug}.json');p,pm,ph=get(f'projections/qa/{d}/final-fields/{slug}.json');c,cm,ch=get(f'racing-intelligence/product-tabs/pick-tickets/{d}/{slug}.json')
+              print('SSRE140_READBACK',json.dumps({'track':t,'status':a.get('projection_status'),'version':a.get('ssre_version'),'source':am.get('source_sha256'),'ordered_source':f.get('source_sha256'),'runners':sum(len(r['entries']) for r in a['races']),'proof_status':p.get('status') if p else None,'proof_version':p.get('ssre',{}).get('version') if p else None,'proof_match':p.get('dashboard_sha256')==ah and p.get('ordered_sha256')==fh if p else False,'notice_at':p.get('latest_notice_received_at') if p else None,'oldest_official_at':min(r['official_retrieved_at'] for r in p.get('races',[])) if p and p.get('races') else None,'scratch_map':{str(r['race_number']):[e['program_number'] for e in r.get('scratches',[])] for r in a['races'] if r.get('scratches')},'post_times':{str(r['race_number']):r.get('post_time_et') for r in a['races']},'pick_version':cm.get('engine_version'),'pick_count':len(c['sequences']) if c else 0}),flush=True)
+          PY
