@@ -296,3 +296,25 @@ assert.equal(replacement.kind,'FAVORITE_SCRATCHED');assert.equal(replacement.chi
 
 const drawn=pulse.insightForRace(before.race_date,before.track_name,{...before.races[0],entries:[run(1,45),run(2,35),run(3,20)]},{...after.races[0],scratch_count:1,scratches:[{program_number:'1',horse_name:'Horse 1'}],entries:[run(2,20),run(3,20),run(4,60)]},null,'',true);
 assert.equal(drawn.kind,'FAVORITE_SCRATCHED');assert.equal(drawn.chip,'4');assert.equal(drawn.metric.before,null);assert.equal(drawn.metric.after,60);assert.match(drawn.message,/no original active-field projection/);
+
+// Owner-directed 1.4.1 cutover: stale run and its prior public archive must
+// remain inaccessible even when the old archive and dashboard still exist.
+{
+ const day='2026-11-28',clock=Date.now,stale=final(day);
+ stale.ssre_version='1.4.0';
+ const staleEnv={CARDS_BUCKET:new R2(),PULSE_PUBLICATION_ENABLED:'true'};
+ await staleEnv.CARDS_BUCKET.put('race-day-pulse/prescratch/'+day+'/churchill-downs.json',JSON.stringify(prescratch(day)),{customMetadata:{customer_publish_approved:'true'}});
+ await staleEnv.CARDS_BUCKET.put('projections/dashboard/'+day+'/churchill-downs.json',JSON.stringify(stale),{customMetadata:{customer_publish_approved:'true',engine_version:'1.4.0'}});
+ const oldItem={...historicalBody.items[0],date:day};
+ await staleEnv.CARDS_BUCKET.put('race-day-pulse/public/'+day+'.json',JSON.stringify({schema_version:1,date:day,items:[oldItem]}),{customMetadata:{public_safe_derived:'true'}});
+ try{
+  Date.now=()=>Date.parse(day+'T18:00:00Z');
+  assert.equal((await pulse.readRaceDayPulse(staleEnv)).items.length,0,'Superseded 1.4.0 cannot create current Pulse stories');
+  const url='https://railandryeracing.com/pulse/'+day+'/'+oldItem.id,route=[null,day,oldItem.id];
+  assert.equal((await pulse.handlePulsePage(new Request(url),staleEnv,route)).status,404,'Legacy shared page revoked');
+  assert.equal((await pulse.handlePulseImage(new Request(url+'/card-v1.png'),staleEnv,route)).status,404,'Legacy social image revoked');
+  Date.now=()=>Date.parse('2026-11-29T18:00:00Z');
+  assert.equal((await pulse.handlePulsePage(new Request(url),staleEnv,route)).status,404,'Rollover does not resurrect superseded archive');
+ }finally{Date.now=clock;}
+}
+console.log('PULSE_SSRE141_STALE_REVOCATION_REGRESSION_PASS');
