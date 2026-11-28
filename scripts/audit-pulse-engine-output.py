@@ -88,12 +88,12 @@ console.log(JSON.stringify({date,...counts,byKind}));
 """
 for day in DAYS:
     objects = []
-    for root in ("projections/dashboard/"+day+"/", "race-day-pulse/prescratch/"+day+"/", "projections/f4-ordered/"+day+"/", "projections/qa/"+day+"/final-fields/", "projections/qa/"+day+"/scratch", "projections/qa/"+day+"/ssre-1.3.2/"):
+    for root in ("projections/dashboard/"+day+"/", "race-day-pulse/prescratch/"+day+"/", "projections/f4-ordered/"+day+"/", "projections/qa/"+day+"/final-fields/", "projections/qa/"+day+"/scratch", "projections/qa/"+day+"/ssre-1.3.2/", "projections/qa/"+day+"/ssre-1.4.0/"):
         for page in client.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=root):
             for obj in page.get("Contents", []):
                 key = obj["Key"]
                 pattern = r"\d+-parent/[a-z0-9-]+-dashboard\.json" if root.endswith("/scratch") else r"[a-z0-9-]+\.json"
-                if root.endswith("/ssre-1.3.2/"): pattern = r"[a-z0-9-]+-before-(?:proof|dashboard)-[a-f0-9]{16}\.json"
+                if root.endswith(("/ssre-1.3.2/", "/ssre-1.4.0/")): pattern = r"[a-z0-9-]+-before-(?:proof|dashboard)-[a-f0-9]{16}\.json"
                 if not re.fullmatch(pattern, key[len(root):]):
                     continue
                 response = client.get_object(Bucket=BUCKET, Key=key)
