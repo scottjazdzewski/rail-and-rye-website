@@ -125,5 +125,19 @@
       "all derivative products"
     ],
     "frozen_model_changed": false
+  },
+  "mandatory_tj_neutral_lock": {
+    "policy": "TRI_TJ_NEUTRAL_MEAN_V4_ALWAYS_ON",
+    "guard": "scripts/tri_tj_neutral_lock.py",
+    "frozen_mean_fingerprint_sha256": "bf7b79995ae527f7d16f941e914163abab38c19ab8af87302512f1584fce2592",
+    "missing_rating": "Both rating and rating-known frozen training means; never negative, zero or arbitrary 50",
+    "verified_true_zero": "preserve",
+    "applies_to": [
+      "initial daily cards",
+      "all scratch reruns",
+      "late rider changes",
+      "all derivative products"
+    ],
+    "regression": "tests/test_tri_tj_neutral_lock.py"
   }
 }
