@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Canonical scratch scorer: immutable, hash-pinned SSRE 1.3.2 plus receipt gate.
+Run only on a fresh revision with verified current-card inputs. Does not publish.
+Production F4 must consume the resulting PWIN and exact consumed matrix.
+"""
+import argparse,csv,hashlib,json,math,os,re,subprocess,sys,tempfile,zipfile
+from pathlib import Path
+AUTH=Path(__file__).resolve().parents[1]/"docs/TRI_SSRE_SCRATCH_ENGINE_AUTHORITY.json"
+def require(ok,msg):
+    if not ok: raise RuntimeError(msg)
+def digest(p): return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+def authority(): 
+    a=json.loads(AUTH.read_text())
+    require(a["canonical_scratch_version"]=="1.3.2","Unauthorized scratch version")
+    return a
+def verify_install(engine,parent):
+    a=authority(); engine=Path(engine); parent=Path(parent)
+    manifest=engine/"SHA256_FILE_MANIFEST.json"
+    require(digest(manifest)==a["overlay_manifest_sha256"],"Wrong SSRE overlay manifest")
+    require(digest(parent)==a["parent_sha256"],"Wrong frozen parent")
+    m=json.loads(manifest.read_text())
+    require(m["parent_sha256"]==a["parent_sha256"],"Parent manifest mismatch")
+    for name,expected in m["files"].items():
+        require(digest(engine/name)==expected,"SSRE package file changed: "+name)
+def validate_receipt(receipt,pwin,features=None):
+    a=authority(); r=json.loads(Path(receipt).read_text()); g=r.get("scratch_feature_guard_receipt") or {}; e=r.get("scratch_recalculation_engine") or {}; proof=r.get("permanent_tj_v4_role_proof") or {}
+    require(r["status"]=="PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME" and r.get("source_to_consumed_model_score_parity")=="PASS","PWIN receipt failed")
+    require(e.get("version")==a["canonical_scratch_version"] and e.get("active_on_this_run") is True and g.get("status")=="PASS","SSRE receipt absent or wrong version")
+    require(r.get("frozen_runtime_archive_sha256")==a["parent_sha256"] and r.get("scratch_feature_guard_code_sha256")==a["scratch_feature_guard_sha256"],"SSRE identity mismatch")
+    require(proof.get("all_roles_complete") is True and proof.get("exact_consumed_model_matrix_verified") is True and proof.get("trainer_jockey_roles_proven")==2*r["starters"],"T/J proof failed")
+    require(digest(pwin)==r["scored_pwin_output_sha256"],"PWIN hash mismatch")
+    features=features or str(pwin)+".consumed_79.csv"
+    require(digest(features)==r["scored_79_feature_matrix_sha256"],"Consumed matrix hash mismatch")
+    def read(p):
+        with open(p,newline="",encoding="utf-8") as f:return list(csv.DictReader(f))
+    def keys(rows):
+        k={(x["race_key"],x["program"],re.sub(r"[^a-z0-9]","",x["horse_name"].lower())) for x in rows}
+        require(len(k)==len(rows),"Duplicate identity")
+        require(len({(a,b) for a,b,_ in k})==len(rows),"Duplicate program")
+        return k
+    rows=read(pwin); require(keys(rows)==keys(read(features)),"Feature roster mismatch")
+    mass={}
+    for x in rows:
+        k=x["race_key"]; v=float(x["tri_v137_pwin"]); require(math.isfinite(v) and 0<=v<=1,"Invalid PWIN"); require(x["program"] not in g["scratched"].get(k,[]),"Scratched runner scored")
+        mass[k]=mass.get(k,0)+v
+    require(len(rows)==r["starters"] and len(mass)==r["races"] and all(abs(v-1)<1e-9 for v in mass.values()),"Race mass or count failed")
+    return r
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--release-zip",required=True,type=Path);p.add_argument("--runtime-zip",required=True,type=Path)
+    p.add_argument("--input-dir",required=True,type=Path);p.add_argument("--card-connections-json",required=True,type=Path);p.add_argument("--connections-jsonl",required=True,type=Path);p.add_argument("--person-ratings-jsonl",required=True,type=Path);p.add_argument("--scratches-json",required=True,type=Path);p.add_argument("--final-state-json",type=Path);p.add_argument("--out-dir",required=True,type=Path)
+    x=p.parse_args();a=authority();require(digest(x.release_zip)==a["release_sha256"],"Wrong release archive");require(not x.out_dir.exists(),"Fresh revision directory required")
+    with tempfile.TemporaryDirectory() as work:
+        root=Path(work)
+        with zipfile.ZipFile(x.release_zip) as z:z.extractall(root)
+        engine=root/"tri_scratch_challenger/production_overlay";verify_install(engine,x.runtime_zip)
+        out=x.out_dir.resolve();out.mkdir(parents=True)
+        cmd=[sys.executable,"CODE/score_current_runtime_v1_3_7.py",str(x.input_dir.resolve()),"--runtime-zip",str(x.runtime_zip.resolve()),"--out",str(out/"pwin.csv"),"--receipt",str(out/"receipt.json"),"--audit-out",str(out/"audit.csv")]
+        for name in ("card_connections_json","connections_jsonl","person_ratings_jsonl","scratches_json","final_state_json"):
+            value=getattr(x,name)
+            if value:cmd+=["--"+name.replace("_","-"),str(value.resolve())]
+        subprocess.run(cmd,cwd=engine,check=True,env={**os.environ,"OPENBLAS_NUM_THREADS":"1","OMP_NUM_THREADS":"1","MKL_NUM_THREADS":"1"})
+        r=validate_receipt(out/"receipt.json",out/"pwin.csv")
+        card=json.loads(x.card_connections_json.read_text())["rows"]; scratches=json.loads(x.scratches_json.read_text()); final=json.loads(x.final_state_json.read_text()) if x.final_state_json else {}
+        for k,v in final.items():
+            if v.get("scratches"):scratches[k]=list(set(scratches.get(k,[]))|set(v["scratches"]))
+        def norm(v):return re.sub(r"[^a-z0-9]","",str(v).lower())
+        expected={(str(c["date"]).replace("-","")+"|"+c["race_track"]+"|"+str(c["race"]),str(c["program"]),norm(c["horse"])) for c in card if str(c["program"]) not in scratches.get(str(c["date"]).replace("-","")+"|"+c["race_track"]+"|"+str(c["race"]),[])}
+        with (out/"pwin.csv").open(newline="") as f: actual={(c["race_key"],c["program"],norm(c["horse_name"])) for c in csv.DictReader(f)}
+        require(actual==expected,"Exact source surviving roster mismatch")
+        print("CANONICAL_SSRE_1_3_2_PASS",r["races"],r["starters"])
+if __name__=="__main__":main()
