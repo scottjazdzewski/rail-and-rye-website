@@ -16,7 +16,7 @@ PACKAGE_SHA="8983e809b11497d12d5a43ecfe940469c3c2da438455e21bb0aec04170fb31c5"
 # (semantic equality), byte-identical direct/person evidence, and exact scratch set.
 EXPECTED={"card.json":"83ab99405023b41c1d4d24e79e608bfc2739c9a5ab166f1cd497f148e82a0e44","direct.jsonl":"58942f9f9b8fd35a7c33e2de8b2852bd79eeab4177c863e3b32c72b92c96034d","state.json":"b8661bc126e026305da2db7810ebd5dbd1f64c689410a154edeca35500ccf36c","11282026TFUSBEL99.pdf":"b4e8b3be7b24d9bec0f2854c5563bca8b7775c97fd9d4ef8c586b21e8639ae87","people.jsonl":"91505ed76bdd3d0a892fef3578891804a1b2198d13f9e4aa931d93ff892d7304","scratches.json":"37ec676833f6f02586e15cf38fb42c91dc0c432f7b6fc8c556d74db1c8f78554"}
 ORIGINAL_PDF="73e1353f58c09a32ab15a3fb11a9d6f240c62686fe06c76dd0dfc41911605ed0"
-PRIOR_DERIVED="bed18ce559ce95bee1dafcc876bf7312ef1efe48840d78b754de18f35aab6e64"
+PRIOR_DERIVED="25307674a9ce0dbd038d80751e7e51850e60e698db57d59adc9dec273b9930ad" # Exact archived canonical scratch01 QA proof source hash
 NOTICE={"url":"https://tr-cdn.nyra.com/direct/scratches/BELscratch.html","report_asof":"2026-11-28T10:44:41-05:00","retrieved_at":"2026-11-28T16:57:00Z","scratches":{"1":["2","5"],"2":["6"],"3":["2","7"],"4":["5","8"],"6":["2"],"8":["11"],"9":["3","10"]},"jockey_changes":{"2|5":"L. Machado","2|8":"R. Bowen","4|6":"R. Bowen"},"first_post":"11:40 AM","prior_field_basis":"Previously verified official fields retained. Current NYRA report confirms unchanged scratch set and three rider assignments. Original Timeform PDF retained; newly derived scoring copy removes outgoing rider ratings and records exact official replacement identities. Weight notices do not trigger separate scratch rerun."}
 def need(x,m):
  if not x:raise RuntimeError(m)
@@ -48,10 +48,14 @@ def check(script,payload):
 import base64,urllib.request
 from nacl.public import SealedBox
 from pick_private_score_bridge import private_key
-try:
- url=SealedBox(private_key()).decrypt(base64.b64decode("TGvA83U/MO9GrGFPfoB7NRG/OrS9aT6Wcjq6eTvUwVusUmY55LY7VOltFQ9eC2YYBZU090HRm8cMhmsUr8qA1F5g8gbdRT88d0RbrFyscUHn2T2e7ajarYevLVnaxKdhomgx4kuCIEtSP8eUneNA99vK8KUBp+6MN8y3b8qTrB5P0F4NRBGY/SwB/924eW2f8g3pNXO/gYxtYNOx+GoAYvzuL/QbxHvQkz5/g9cFQsCrJPZAxHY+2aVtNIYkZ7b6oMMy1V9IdyWBJlz8EmVeo8UlbEy6vLzeXYHrm2zX2JIN3j/POLg391RakEC4FoclSRfX4ZvW79LcJUKgUtYjx+AmRfJK98EUo96KHMtLpZ1EesIT3jPfsZaJ6npvEzr7Kp4vcFowe0sjKDJp7cOkbXTHoSW9KccuPZTEwhxYSu/t0fnBVn2AEGzFvktTngUqnPOPcsSxN3nIk0lB30rdFRMx5cBRGMZ/tnGyNSICyWSyjGrzs7jxC34tgRVCY9N4/0TX6vhILr/ZNBhNsbeJlU16UPNjgh2iuVPH+naCqiOff71vXFbb1BBJWof5PAAmEqVkWqjcHow/qQjAcwM=",validate=True)).decode()
- with urllib.request.urlopen(url,timeout=45) as response:blob=response.read(850000)
-except Exception as e:raise RuntimeError("Private package retrieval failed: "+type(e).__name__) from None
+existing,_=get(STAGE,True)
+if existing is not None:
+ blob=existing
+else:
+ try:
+  url=SealedBox(private_key()).decrypt(base64.b64decode("TGvA83U/MO9GrGFPfoB7NRG/OrS9aT6Wcjq6eTvUwVusUmY55LY7VOltFQ9eC2YYBZU090HRm8cMhmsUr8qA1F5g8gbdRT88d0RbrFyscUHn2T2e7ajarYevLVnaxKdhomgx4kuCIEtSP8eUneNA99vK8KUBp+6MN8y3b8qTrB5P0F4NRBGY/SwB/924eW2f8g3pNXO/gYxtYNOx+GoAYvzuL/QbxHvQkz5/g9cFQsCrJPZAxHY+2aVtNIYkZ7b6oMMy1V9IdyWBJlz8EmVeo8UlbEy6vLzeXYHrm2zX2JIN3j/POLg391RakEC4FoclSRfX4ZvW79LcJUKgUtYjx+AmRfJK98EUo96KHMtLpZ1EesIT3jPfsZaJ6npvEzr7Kp4vcFowe0sjKDJp7cOkbXTHoSW9KccuPZTEwhxYSu/t0fnBVn2AEGzFvktTngUqnPOPcsSxN3nIk0lB30rdFRMx5cBRGMZ/tnGyNSICyWSyjGrzs7jxC34tgRVCY9N4/0TX6vhILr/ZNBhNsbeJlU16UPNjgh2iuVPH+naCqiOff71vXFbb1BBJWof5PAAmEqVkWqjcHow/qQjAcwM=",validate=True)).decode()
+  with urllib.request.urlopen(url,timeout=45) as response:blob=response.read(850000)
+ except Exception as e:raise RuntimeError("Private package retrieval failed: "+type(e).__name__) from None
 need(sha(blob)==PACKAGE_SHA and len(blob)==782154,"Stage bytes")
 existing,_=get(STAGE,True)
 if existing is None:s.put_object(Bucket=BUCKET,Key=STAGE,Body=blob,ContentType="application/zip",CacheControl="private,no-store",Metadata={"content_sha256":PACKAGE_SHA,"customer_publish_approved":"false"},IfNoneMatch="*")
