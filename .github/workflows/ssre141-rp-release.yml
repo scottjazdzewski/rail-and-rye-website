@@ -23,3 +23,5 @@ jobs:
           TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
           TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
         run: python scripts/publish_ssre141_rp_1128.py
+
+# Retry corrected manifest binding.
