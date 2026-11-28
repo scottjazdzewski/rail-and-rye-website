@@ -1,4 +1,4 @@
-name: Verify November 28 replacement favorite Pulse
+name: Verify November 28 replacement favorite Pulse with draw-ins
 on:
   push:
     branches: [main]
