@@ -10,6 +10,62 @@ function dates(now){
  const day=Date.UTC(+p.year,+p.month-1,+p.day);
  return [day,day+86400000].map(x=>new Date(x).toISOString().slice(0,10));
 }
+// Owner authorized the independently certified Nov 30 Radar stage. Keep this
+// exception bound to that exact immutable edition and complete TRI/F4 evidence.
+export async function verifyIndependentNovember30Radar(edition,env,meta,digest){
+ const date="2026-11-30",due="2026-11-30T08:00:00Z";
+ const approved="8922b04f5664b980c4cfa748cb26b1aa2428a6959efe8ae1e142c34995d71419";
+ const source="60021a9621fda24a748802c16cad0d55f75070e3d0d5eb0a4edb68ee669050a1";
+ const H=/^[0-9a-f]{64}$/;
+ check(edition.race_date===date&&edition.revision===1&&edition.status==="prescratch"&&digest===approved&&meta.independent_tri_f4==="true"&&meta.source_sha256===source&&meta.release_at===due,"Independent Radar authorization mismatch");
+ const base=prefix+date+"/";
+ const [sf,qf]=await Promise.all([env.CARDS_BUCKET.get(base+"independent-source-0001.json"),env.CARDS_BUCKET.get(base+"qa-0001.json")]);
+ check(sf&&qf,"Independent Radar full-field evidence unavailable");
+ const sr=await sf.text(),qr=await qf.text(),sh=await sha(sr),qh=await sha(qr);
+ check(sh===meta.independent_source_sha256&&sh===sf.customMetadata?.sha256&&qh===edition.receipts.editorial_qa_sha256&&qh===qf.customMetadata?.sha256,"Independent Radar proof checksum mismatch");
+ for(const f of [sf,qf])check(f.customMetadata?.stage_only==="true"&&f.customMetadata?.release_at===due&&f.customMetadata?.source_sha256===source,"Independent Radar proof metadata mismatch");
+ const s=JSON.parse(sr),q=JSON.parse(qr),expected=[4,35,282,280,2,20,7,13];
+ check(s.schema_version===1&&s.date===date&&s.release_at===due&&s.source_sha256===source&&JSON.stringify(s.counts)===JSON.stringify(expected)&&q.status==="PASS"&&q.mode==="INDEPENDENT_TRI_F4"&&q.date===date&&q.source_sha256===source&&q.independent_source_sha256===sh&&JSON.stringify(q.counts)===JSON.stringify(expected)&&JSON.stringify(q.receipts)===JSON.stringify(s.receipts),"Independent Radar certified scope mismatch");
+ check(q.packet_sha256==="8ab38dec07ddb1f7632fda9fc1dd2597df6ec0c9f52fd3f8b7113d803dad2fd3"&&q.parent==="bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b"&&q.ssre==="8647b43ce4c45f1d7884a53d77d99458d029f9f87cc16a5c9ff5bf1729426d2a"&&q.f4_package==="b338773ca34bf5f5cb5efc52bc246c3edc040f05a547ceb5ae056ad05ba3182a"&&q.model===edition.receipts.model_sha256,"Independent Radar runtime lineage mismatch");
+ const tracks={"Mountaineer":["MNR",8,68],"Mahoning Valley":["MVR",8,64],"Parx Racing":["PRX",9,66],"Zia Park":["ZIA",10,82]};
+ check(Array.isArray(s.cards)&&s.cards.length===4&&Object.keys(s.receipts).length===4,"Independent Radar track coverage");
+ const seenTracks=new Set(),all=new Set(),eligible=new Set(),selected=new Set(),byTrack=new Map();
+ let roles=0,neutral=0,runners=0,races=0;
+ for(const card of s.cards){
+  const t=tracks[card.track_name];check(t&&!seenTracks.has(card.track_name)&&card.race_date===date&&card.projection_status==="prescratch","Independent Radar track identity");
+  seenTracks.add(card.track_name);byTrack.set(card.track_name,t[0]);
+  const [code,nr,nh]=t,r=s.receipts[code];
+  check(r&&r.races===nr&&r.runners===nh&&r.roles===2*nh&&r.gamma===0.925&&Number.isSafeInteger(r.neutral)&&r.neutral>=0&&["pwin_sha256","matrix_sha256","pwin_receipt_sha256","f4_receipt_sha256","f4_positions_sha256","source_pdf_sha256"].every(k=>H.test(r[k])),"Independent Radar model receipt mismatch");
+  roles+=r.roles;neutral+=r.neutral;
+  check(card.races.length===nr,"Independent Radar race count");
+  const fieldNums=new Set();let n=0;
+  for(const race of card.races){
+   check(Number.isInteger(race.race_number)&&race.race_number>=1&&race.race_number<=nr&&!fieldNums.has(race.race_number),"Independent Radar race identity");fieldNums.add(race.race_number);races++;
+   let mass=0;
+   for(const e of race.entries){
+    const k=code+"|"+race.race_number+"|"+e.program_number;check(!all.has(k)&&e.horse_name&&e.trainer&&e.jockey,"Independent Radar runner identity");all.add(k);n++;runners++;
+    const v=e.win_probability_exact/100,m=String(e.morning_line).match(/^(\d+)[-/](\d+)$/);
+    check(Number.isFinite(v)&&v>0&&v<1&&Math.abs(v-e.f4_probabilities?.exact_p1)<1e-10&&m&&Number(m[2])>0,"Independent Radar exact PWIN/F4 or morning line");mass+=v;
+    const net=Number(m[1])/Number(m[2]);if(net>=6&&v>=1/7&&v*(1+net)-1>=.5)eligible.add(k);
+   }
+   check(Math.abs(mass-1)<1e-9,"Independent Radar probability mass");
+  }
+  check(n===nh,"Independent Radar field count");
+ }
+ check(races===35&&runners===280&&roles===560&&neutral===14&&eligible.size===20,"Independent Radar slate totals");
+ check(Array.isArray(s.conditional_exclusions)&&s.conditional_exclusions.length===2&&s.conditional_exclusions.every(x=>x[4]==="NOT_DRAWN_AE"&&!all.has(x.slice(0,3).join("|"))),"Independent Radar conditional roster");
+ check(Array.isArray(q.decisions)&&JSON.stringify(q.decisions.map(x=>x.slice(0,4)))===JSON.stringify(s.decisions),"Independent Radar editorial proof mismatch");
+ const decisions=new Set();
+ for(const d of s.decisions){const k=d.slice(0,3).join("|");check(eligible.has(k)&&!decisions.has(k)&&["PASS","HOLD"].includes(d[3]),"Independent Radar qualifier decision mismatch");decisions.add(k);if(d[3]==="PASS")selected.add(k);}
+ check(decisions.size===eligible.size&&selected.size===edition.candidates.length,"Independent Radar editorial coverage");
+ for(const c of edition.candidates)check(selected.delete(byTrack.get(c.track)+"|"+c.race_number+"|"+c.program_number),"Independent Radar candidate decision mismatch");
+ check(selected.size===0,"Independent Radar missing editorial approval");
+ // Exercise the unchanged full-field TRI/PWIN/F4 and candidate identity gate
+ // against the actual isolated, checksum-bound source, not another product.
+ const sourceCards=new Map(s.cards.map((card,i)=>["projections/dashboard/"+date+"/"+i+".json",JSON.stringify(card)]));
+ await verifyRadarAgainstStoredTri(edition,{CARDS_BUCKET:{list:async()=>({objects:[...sourceCards.keys()].map(key=>({key})),truncated:false}),get:async key=>sourceCards.has(key)?{text:async()=>sourceCards.get(key)}:null}});
+}
+
 export async function prepareScheduledRadarStages(env,now=Date.now()){
  if(!env?.CARDS_BUCKET||!env?.STORE_DB)return {prepared:0};
  let prepared=0;
@@ -26,7 +82,8 @@ export async function prepareScheduledRadarStages(env,now=Date.now()){
   if(done){const d=await done.json();if(d.sha256===digest&&d.release_at===meta.release_at)continue;}
   const edition=validateLongshotEdition(JSON.parse(raw));
   check(edition.race_date===date&&edition.revision===1&&edition.status==="prescratch"&&edition.receipts.source_sha256===meta.source_sha256,"Radar stage identity mismatch");
-  await verifyRadarAgainstStoredTri(edition,env);
+  if(meta.independent_tri_f4==="true")await verifyIndependentNovember30Radar(edition,env,meta,digest);
+  else await verifyRadarAgainstStoredTri(edition,env);
   await ensureReleaseSchedule(env);
   const existing=await env.STORE_DB.prepare("SELECT s.release_at FROM products p JOIN product_release_schedule s ON s.product_id=p.id WHERE p.category=? AND p.race_date=? AND p.status<>'archived'").bind("Longshot Radar",date).all();
   check((existing.results||[]).every(r=>r.release_at===due),"Existing Radar release schedule differs");
