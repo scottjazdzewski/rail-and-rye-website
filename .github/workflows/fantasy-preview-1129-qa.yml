@@ -41,6 +41,15 @@ jobs:
           assert.equal(sort(runners,'salary-desc').map(r=>r.salary).join(','),'10400,5700,700');
           assert.equal(sort(runners,'salary-asc').map(r=>r.salary).join(','),'700,5700,10400');
           assert.equal(sort(runners,'program').map(r=>r.program).join(','),'1,2,10');
+          const timed=[{id:'past',program:'1',race:{post:100}},{id:'later',program:'2',race:{post:400}},{id:'next',program:'3',race:{post:300}},{id:'scratch',program:'4',race:{post:250},scratched:true}];
+          assert.equal(sort(timed,'post-time',200).map(r=>r.id).join(','),'next,later,past,scratch');
+          const statusCode=text.slice(text.indexOf('function rosterPostStatus('),text.indexOf('function rows('));
+          const status=vm.runInNewContext(statusCode+';rosterPostStatus');
+          assert.equal(status({race:{post:600000}},0,true).kind,'soon');
+          assert.equal(status({race:{post:100}},200,true).kind,'locked');
+          assert.equal(status({race:{post:100}},200,false).kind,'hold');
+          assert.equal(status({race:{post:100},scratched:true},200,true).kind,'scratch');
+          console.log('ROSTER_POST_TIME_PASS');
           console.log('SALARY_SORT_PASS');
           const searchCode=text.slice(text.indexOf('function normalizeHorseName('),text.indexOf('function render()'));
           const search=vm.runInNewContext(searchCode+';matchingHorses');
@@ -52,7 +61,7 @@ jobs:
           assert.equal(search(all,'not-a-real-horse-xyz').length,0);
           assert.equal(search([{name:"L’Arc"}],'larc').length,1);
           const rowCode=text.slice(text.indexOf('function rows('),text.indexOf('function raceCard('));
-          const fixture={mode:'stable',SLOTS:15,activeSort:()=> 'program',changeSort(){},node:(tag,cls,txt)=>({tag,cls,txt,children:[],dataset:{},classList:{add(){}},append(...items){this.children.push(...items)},setAttribute(){}}),chip:()=>({}),selected:[],entered:[],complete:true,locked:()=>false,frozen:()=>false,watchButton:()=>({}),money:n=>String(n),add(){},q(){},render(){}};
+          const fixture={mode:'stable',SLOTS:15,activeSort:()=> 'program',changeSort(){},node:(tag,cls,txt)=>({tag,cls,txt,children:[],dataset:{},classList:{add(){}},append(...items){this.children.push(...items)},setAttribute(){}}),chip:()=>({}),selected:[],entered:[],clockOffset:0,rosterPostStatus:status,complete:true,locked:()=>false,frozen:()=>false,watchButton:()=>({}),money:n=>String(n),add(){},q(){},render(){}};
           const makeRows=vm.runInNewContext(rowCode+';rows',fixture);
           const filled=all.slice(0,3).map((h,i)=>({...h,id:i,salary:1000,race:{track:'Test',num:1,time:'1:00 PM'}}));
           for(const count of [0,3,15]){
@@ -168,7 +177,8 @@ jobs:
                   print('LIVE_RACE_METADATA',json.dumps({'races_with_pace':sum(bool(m.get('pace')) for m in d['raceMetadata'].values()),'certified_races':sum(bool(m.get('scratchCertified')) for m in d['raceMetadata'].values()),'scratches':sum(len(m.get('scratches',[])) for m in d['raceMetadata'].values()),'field_exceptions':sum(len(m.get('unrecognized',[]))+len(m.get('added',[])) for m in d['raceMetadata'].values())}),flush=True)
                   assert sum(len(r['scratches']) for r in d['manualRaceChanges'].values())==48
                   assert 'const frozen=h=>!h.scratched' in html
-                  print('LIVE_OFFICIAL_48_SCRATCHES_PASS',flush=True)
+                  assert "sortStable='post-time'" in html and 'function rosterPostStatus' in html
+                  print('LIVE_ROSTER_POST_TIME_PASS',flush=True)
                   break
               except Exception as e:
                   print('Endpoint not ready:',str(e),flush=True)
