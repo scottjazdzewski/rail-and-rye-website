@@ -1,4 +1,4 @@
-import {settleBeta,BETA_CLOSE} from "./fantasy-settlement.js";
+import {settleContest,settleRecentContests,BETA_DATE} from "./fantasy-settlement.js";
 import {fantasyPreviewResponse} from "./fantasy-beta-slate.js";
 import {handleFantasyAccount} from "./fantasy-accounts.js";
 import {prepareScheduledPickStages} from "./pick-tickets-staging.js";
@@ -332,7 +332,7 @@ export default {
       if(path==="/sitemap.xml")return handleSitemap(env,request.method);
       if(path.startsWith("/api/admin/")||path==="/admin"||path.startsWith("/admin/")) {
         const auth=await verifyAdmin(request,env); if(!auth.ok)return auth.response;
-        if(path==="/api/admin/fantasy-settlement"&&request.method==="POST"){if(!trustedOrigin(request))return fail("Same-origin request required",403);return json(await settleBeta(env,url,Date.now(),true));}
+        if(path==="/api/admin/fantasy-settlement"&&request.method==="POST"){if(!trustedOrigin(request))return fail("Same-origin request required",403);return json(await settleContest(env,url,url.searchParams.get("date")||BETA_DATE,Date.now(),true));}
         if(path==="/admin/owner-access"||path==="/admin/owner-access/")return openVerifiedOwnerHub(request,env,auth.email);
         if(path==="/api/admin/gpt-product-catalog"){
           const result=await handleAdminGPTProductCatalog(request,env,(bundleRequest,bundlePath)=>handleAdminBundles(bundleRequest,env,bundlePath),syncExistingGPTProductCatalog);
@@ -466,7 +466,7 @@ export default {
       return;
     }
     // Separate, bounded beta close job; does not change existing production rollover.
-    if(controller.scheduledTime>=BETA_CLOSE&&controller.scheduledTime<BETA_CLOSE+7*86400000)ctx.waitUntil(settleBeta(env,new URL("https://railandryeracing.com"),controller.scheduledTime).catch(e=>console.warn("Fantasy beta settlement deferred",String(e).slice(0,140))));
+    ctx.waitUntil(settleRecentContests(env,new URL("https://railandryeracing.com"),controller.scheduledTime).catch(e=>console.warn("Fantasy daily settlement deferred",String(e).slice(0,140))));
     ctx.waitUntil(capturePublishedPulseBaselines(env,controller.scheduledTime).then(out=>{
       if(out.captured)console.info('Private Pulse original-field snapshots preserved',out.captured);
     }).catch(e=>console.warn('Pulse baseline safety net deferred',String(e).slice(0,130))));
