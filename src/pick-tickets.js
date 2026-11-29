@@ -172,10 +172,11 @@ export function normalizePickTickets(input){
  if(ownerRelease&&!/^[a-f0-9]{64}$/.test(source_input_sha256))throw Error("Owner-released GPT tickets must identify the source field.");
  if(formula_version===PICK_V33_ENGINE&&input.date==="2026-11-23"&&PICK_MENU_1123.some(x=>x.track===track)&&!source_input_sha256)
   throw Error("Certified V3.3 Pick Tickets must identify the exact uploaded TRI field.");
+ if(input.source_scope!==undefined&&(input.source_scope!=="pick-certified-field-v1"||status!=="scratch_updated"||!ownerRelease))throw Error("Invalid independent Pick Tickets source scope.");
  const scratches=publicScratches(input.scratches_by_race);
  const postTimes=normalizedPostTimes(input.post_times_by_race);
  return {schema_version:1,product_type:"pick_tickets",date:input.date,track,revision,status,
-  formula_version,source_input_sha256,...(sourceReceipt?{source_receipt:sourceReceipt}:{}),
+  formula_version,source_input_sha256,...(input.source_scope?{source_scope:input.source_scope}:{}),...(sourceReceipt?{source_receipt:sourceReceipt}:{}),
   ...(ownerRelease?{publication_mode:"owner-approved-gpt"}:{}),scratch_verified_at,sequences,
   ...(scratches?{scratches_by_race:scratches}:{}),...(postTimes?{post_times_by_race:postTimes}:{})};
 }

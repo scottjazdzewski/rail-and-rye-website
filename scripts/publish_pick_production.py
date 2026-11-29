@@ -75,6 +75,13 @@ def main():
             view=json.loads(node("scripts/verify_pick_production.mjs",{"mode":"reference","card":prior}))
             print("PICK_PRODUCTION_REFERENCE",name,json.dumps(view),flush=True)
             b,bo=get(bk,True);o,oo=get(ok,True);p,po=get(pk,True)
+            ik=f"pick-tickets/certified-fields/{d}/{k}.json";ib,io=get(ik,True); independent=False
+            shared_notice=p
+            if ib is not None:
+                v=json.loads(ib); ip=v["proof"]; notice=json.loads(p) if p else {}
+                if ip.get("latest_notice_sha256")==notice.get("latest_notice_sha256") and ip.get("latest_notice_received_at")==notice.get("latest_notice_received_at") and (notice.get("status")!="VERIFIED_FINAL_FIELD" or prior.get("source_scope")=="pick-certified-field-v1"):
+                    need(io["Metadata"].get("customer_publish_approved")=="true" and io["Metadata"].get("content_sha256")==sha(ib) and v["schema_version"]==1 and v["scope"]=="PICK_TICKETS_ONLY","Independent field approval/hash")
+                    b=v["dashboard"].encode();o=v["ordered"].encode();p=compact(ip);po=io;independent=True
             if p is None or json.loads(p).get("status")!="VERIFIED_FINAL_FIELD":
                 if p is not None or (b is not None and json.loads(b).get("projection_status")=="scratch_final"):raise RuntimeError("Official scratch-final proof pending")
                 print("PICK_PRODUCTION_INITIAL_CURRENT",name,flush=True);continue
@@ -92,7 +99,7 @@ def main():
             chosen=[old_by[identity(q)] for q in future] if correction else future
             current={**prior,"sequences":chosen,"post_times_by_race":menu["post_times_by_race"]}
             m={**menu,"sequences":future}
-            payload={"proof":proof,"dashboard":b.decode(),"ordered":o.decode()}
+            payload={"proof":proof,"dashboard":b.decode(),"ordered":o.decode(),"independent":independent}
             out=json.loads(node("scripts/build_pick_production.mjs",{**payload,"prior":compact(current).decode(),"stageCard":m,"slug":k},"correction" if correction else "fresh"))
             if correction and not out["changes"]:
                 print("PICK_PRODUCTION_ALREADY_CURRENT",name,len(future),flush=True);results.append(name);continue
@@ -100,7 +107,8 @@ def main():
             need(card["revision"]==prior["revision"]+1 and [identity(q) for q in card["sequences"]]==[identity(q) for q in future] and sha(body)==meta["content_sha256"],"Candidate identity/menu")
             node("scripts/verify_pick_final_release.mjs",{**payload,"card":card})
             archive(f"pick-tickets/customer-revisions/{d}/{k}/r{prior['revision']:05d}-{sha(old)[:16]}.json",old,co["Metadata"])
-            for key,v in [(stkey,stage),(bk,b),(ok,o),(pk,p),(ck,old)]:need(get(key)[0]==v,"Concurrent source/notice change")
+            bindings=[(ik,ib),(pk,shared_notice)] if independent else [(bk,b),(ok,o),(pk,p)]
+            for key,v in [(stkey,stage),(ck,old),*bindings]:need(get(key)[0]==v,"Concurrent source/notice change")
             need(len(remaining(m))==len(future),"Sequence reached post cutoff")
             s.put_object(Bucket=B,Key=ck,Body=body,Metadata=meta,ContentType="application/json",CacheControl="private,no-store",IfMatch=co["ETag"])
             saved,so=get(ck);need(saved==body and all(so["Metadata"].get(a)==v for a,v in meta.items()),"Customer readback")
