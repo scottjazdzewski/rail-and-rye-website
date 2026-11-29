@@ -39,7 +39,7 @@ async function readDashboardCards(env,products=[],onlyCurrent=false){
    if(!file)return null;
    const raw=JSON.parse(await file.text());
    const prior=await readHistoricalRaceSnapshot(env,raw);
-   if(prior){if(!verifyCertifiedScratchFinalTrack(prior.base,prior.source))throw Error("Original forecast certification");raw.races=raw.races.map(r=>prior.numbers.has(r.race_number)?prior.base.races.find(v=>v.race_number===r.race_number):r);}
+   if(prior){if(!verifyCertifiedScratchFinalTrack(prior.base,prior.source))throw Error("Original forecast certification");raw.races=raw.races.map(r=>({...r,retrospective_recalculation:prior.numbers.has(r.race_number)}));}
    const card=enrichRaceInformation(normalizeCard(restoreVerifiedDailyDoubleMetadata(raw)));
    if(onlyCurrent&&!currentProjection(card))return null;
    const matched=productForCard(card,products);
@@ -206,7 +206,7 @@ function normalizeCard(input){
    throw Error("Stakes grade must be Grade 1, Grade 2 or Grade 3.");
   if(race.is_stakes!=null&&typeof race.is_stakes!=="boolean")
    throw Error("Stakes classification must be a boolean.");
-  return {race_number:number,post_time_et:text(race.post_time_et,"Post time",40),timeform_wagers:text(race.timeform_wagers,"Timeform WAGERS",500),
+  return {race_number:number,...(race.retrospective_recalculation===true?{retrospective_recalculation:true}:{}),post_time_et:text(race.post_time_et,"Post time",40),timeform_wagers:text(race.timeform_wagers,"Timeform WAGERS",500),
    surface:text(race.surface,"Surface",50),distance:text(race.distance,"Distance",60),
    conditions:text(race.conditions,"Race conditions",240),
    ...(sourceMaidenClass(race)?{display_race_class:sourceMaidenClass(race)}:{}),
