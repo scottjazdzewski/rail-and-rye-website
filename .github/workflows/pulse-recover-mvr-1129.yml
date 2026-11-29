@@ -50,7 +50,7 @@ jobs:
               o=s.get_object(Bucket=BUCKET,Key=k);return o['Body'].read(),o['Metadata']
           dk=f'projections/dashboard/{d}/{slug}.json'; fk=f'projections/f4-ordered/{d}/{slug}.json'; pk=f'projections/qa/{d}/final-fields/{slug}.json'
           db,dm=get(dk); fb,fm=get(fk); pb,pm=get(pk); c=json.loads(db); proof=json.loads(pb); a=proof['ssre']
-          need(pm.get('customer_publish_approved')=='true' and pm.get('engine_version')=='1.4.1' and dm.get('engine_version')=='1.4.1','canonical final approval')
+          need(pm.get('customer_publish_approved')=='true' and pm.get('content_sha256')==sha(pb) and a['version']=='1.4.1' and dm.get('engine_version')=='1.4.1','canonical final approval')
           need(sha(db)==proof['dashboard_sha256'] and sha(fb)==proof['ordered_sha256'],'canonical final bytes')
           subprocess.run(['node','scripts/verify_pick_final_release.mjs'],input=compact({'proof':proof,'dashboard':db.decode(),'ordered':fb.decode()}),check=True)
           checks={'pwin':a['pwin_sha256']==x['pwin_sha256'],'matrix':a['feature_sha256']==x['feature_sha256'],'roster':a['active_roster_sha256']==x['roster_sha256'],'pdf':all(r['source_sha256']==x['source_sha256'] for r in proof['races']),'pace':not a['pace_recomputed_races'],'field':a['races']==8 and a['active_runners']==57}
