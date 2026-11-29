@@ -1,0 +1,51 @@
+name: Fantasy preview QA
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/fantasy-preview-1129-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify script and live preview
+        run: |
+          python - <<'PY'
+          import pathlib,re
+          s=pathlib.Path('public/fantasy/index.html').read_text()
+          a=re.findall(r'<script>(.*?)</script>',s,re.S)
+          assert len(a)==1
+          pathlib.Path('/tmp/fantasy-check.js').write_text(a[0])
+          assert 'grid-area:program!important' in s
+          assert 'grid-area:horse!important' in s
+          assert 'grid-area:salary!important' in s
+          PY
+          node --check /tmp/fantasy-check.js
+          node --check src/index.js
+          python - <<'PY'
+          import urllib.request,json,time
+          for i in range(8):
+              try:
+                  req=urllib.request.Request('https://railandryeracing.com/api/fantasy-preview?qa=1',headers={'User-Agent':'Rail-Rye-preview-QA'})
+                  with urllib.request.urlopen(req,timeout=10) as f: d=json.load(f)
+                  assert d['date']=='2026-11-29'
+                  break
+              except Exception as e:
+                  print('Endpoint not ready:',str(e),flush=True)
+                  if i==7: raise
+                  time.sleep(5)
+          allowed={'program','name','ml','jockey','trainer'}
+          races=d['races']
+          assert all(set(h)==allowed for r in races for h in r['horses'])
+          print('SLATE',json.dumps({'tracks':len(set(r['track'] for r in races)),'races':len(races),'horses':sum(len(r['horses']) for r in races),'missing':d['missing'],'issues':d['issues'],'complete':d['complete']}),flush=True)
+          if d['complete']:
+              assert len(races)==76
+              print('TOTAL_NATIVE_PURSES',sum(r['purse'] for r in races),flush=True)
+          PY
