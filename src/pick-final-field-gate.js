@@ -2,6 +2,8 @@
 // Verified initial rollover editions use the separate stage-bound reader lane.
 // No model changes. Official evidence is supplied by the private Race Cards run.
 import {verifyCertifiedScratchFinalTrack} from "./f4-exotics.js";
+import {requireSSRERelease} from "./ssre-release-gate.js";
+export const independentPickFieldKey=(date,track)=>"pick-tickets/certified-fields/"+date+"/"+slug(track)+".json";
 export const PICK_FINAL_FIELD_GATE_VERSION="2026-11-28-initial-then-scratch-v2";
 export const requiresFinalPickField=date=>typeof date==="string"&&date>="2026-11-28";
 const need=(ok,msg)=>{if(!ok)throw Error("PICK_SCRATCH_HOLD: "+msg)};
@@ -72,6 +74,22 @@ export async function requireFinalPickField(env,card,{publishedAt=null,now=Date.
  if(!requiresFinalPickField(card.date))return;
  need(env?.CARDS_BUCKET,"private field storage unavailable");
  const key=finalFieldReceiptKey(card.date,card.track),baseKey="projections/dashboard/"+card.date+"/"+slug(card.track)+".json",f4Key="projections/f4-ordered/"+card.date+"/"+slug(card.track)+".json";
+ if(card.source_scope==="pick-certified-field-v1"){
+  const ik=independentPickFieldKey(card.date,card.track);
+  const [bundle,notice]=await Promise.all([env.CARDS_BUCKET.get(ik),env.CARDS_BUCKET.get(key)]);
+  need(bundle&&notice&&bundle.customMetadata?.customer_publish_approved==="true","Independent Pick field approval missing");
+  const [raw,nt]=await Promise.all([bundle.text(),notice.text()]);
+  need(await digest(raw)===bundle.customMetadata.content_sha256,"Independent field checksum differs");
+  const x=JSON.parse(raw),p=x.proof,n=JSON.parse(nt),base=JSON.parse(x.dashboard),ordered=JSON.parse(x.ordered);
+  need(x.schema_version===1&&x.scope==="PICK_TICKETS_ONLY"&&p.latest_notice_sha256===n.latest_notice_sha256&&clock(p.latest_notice_received_at)===clock(n.latest_notice_received_at),"Independent field does not match latest official notice");
+  need(card.source_input_sha256===p.dashboard_sha256&&await digest(x.dashboard)===p.dashboard_sha256&&await digest(x.ordered)===p.ordered_sha256&&base.race_date===card.date&&base.track_name===card.track,"Independent source identity differs");
+  const field=verifyFinalFieldReceipt(p,base,ordered,now);requireSSRERelease(p,base,ordered);
+  const released=publishedAt===null?now:clock(publishedAt);
+  need(Number.isFinite(released)&&released>=field.verifiedAt&&released-field.oldestOfficialAt<=30*60*1000&&released<=now+60000,"official field must be rechecked within 30 minutes before publication");
+  verifyPickAgainstFinalField(card,field);
+  const [again,current]=await Promise.all([env.CARDS_BUCKET.get(ik),env.CARDS_BUCKET.get(key)]);
+  need(again&&current&&again.customMetadata?.customer_publish_approved==="true"&&await again.text()===raw&&await current.text()===nt,"Independent field or notice changed during gate");return;
+ }
  const [cert,b,f]=await Promise.all([env.CARDS_BUCKET.get(key),env.CARDS_BUCKET.get(baseKey),env.CARDS_BUCKET.get(f4Key)]);
  need(cert&&b&&f&&cert.customMetadata?.customer_publish_approved==="true","canonical final-field approval missing");
  const [ct,bt,ft]=await Promise.all([cert.text(),b.text(),f.text()]);
