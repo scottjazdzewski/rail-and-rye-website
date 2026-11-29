@@ -1,0 +1,37 @@
+name: Fantasy canonical Race Cards metadata audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/fantasy-race-header-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet boto3==1.40.36
+      - name: Inspect only race-level public facts and receipt status
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import json,os,boto3,hashlib
+          from botocore.exceptions import ClientError
+          s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          bucket='rail-and-rye-private-cards';day='2026-11-29'
+          def read(k):
+              try:
+                  o=s.get_object(Bucket=bucket,Key=k);b=o['Body'].read();return json.loads(b),hashlib.sha256(b).hexdigest(),o.get('Metadata',{})
+              except ClientError as e:
+                  if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return {},'',{}
+                  raise
+          for o in s.list_objects_v2(Bucket=bucket,Prefix=f'projections/dashboard/{day}/').get('Contents',[]):
+              k=o['Key'];slug=k.rsplit('/',1)[-1].removesuffix('.json')
+              c,sha,m=read(k);p,_,pm=read(f'projections/qa/{day}/final-fields/{slug}.json')
+              print('FANTASY_HEADER_AUDIT',json.dumps({'track':c.get('track_name'),'slug':slug,'projectionStatus':c.get('projection_status'),'approved':m.get('customer_publish_approved'),'receiptStatus':p.get('status'),'receiptMatches':sha==p.get('dashboard_sha256'),'receiptApproved':pm.get('customer_publish_approved'),'races':[{'n':r['race_number'],'pace':r.get('pace'),'active':len(r.get('entries',[])),'scratches':[h['program_number'] for h in r.get('scratches',[])],'surface':r.get('surface'),'distance':r.get('distance')} for r in c.get('races',[])]}),flush=True)
+          PY
