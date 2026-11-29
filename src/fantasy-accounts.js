@@ -1,0 +1,100 @@
+// Free Fantasy beta identity and private drafts. No membership entitlement or contest submission.
+import {verifiedFantasyMemberEmail} from "./memberships.js";
+const SCHEMA=["CREATE TABLE IF NOT EXISTS fantasy_accounts (id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,username TEXT COLLATE NOCASE UNIQUE,created_at INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_sessions (token_hash TEXT PRIMARY KEY,account_id TEXT NOT NULL REFERENCES fantasy_accounts(id),expires_at INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_codes (email TEXT PRIMARY KEY,salt TEXT NOT NULL,code_hash TEXT NOT NULL,expires_at INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0)","CREATE TABLE IF NOT EXISTS fantasy_rate_limits (key TEXT PRIMARY KEY,window_start INTEGER NOT NULL,count INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_drafts (account_id TEXT NOT NULL REFERENCES fantasy_accounts(id),race_date TEXT NOT NULL,selected_json TEXT NOT NULL,watched_json TEXT NOT NULL,revision INTEGER NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(account_id,race_date))","CREATE INDEX IF NOT EXISTS fantasy_session_expiry ON fantasy_sessions(expires_at)"];
+const COOKIE="__Host-rr_fantasy",DAY="2026-11-29",TTL=30*86400;
+const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow"};
+const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{...headers,...extra}});
+const fail=(error,status)=>json({error},status);
+const now=()=>Math.floor(Date.now()/1000);
+const emailOf=s=>String(s||"").trim().toLowerCase();
+const validEmail=s=>s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+const randomHex=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
+const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,"0")).join("");
+const cookie=(token,age)=>COOKIE+"="+token+"; Path=/; Max-Age="+age+"; Secure; HttpOnly; SameSite=Lax";
+const rawCookie=req=>(req.headers.get("cookie")||"").match(/(?:^|;\s*)__Host-rr_fantasy=([a-f0-9]{64})(?:;|$)/)?.[1];
+const originOK=req=>req.headers.get("origin")===new URL(req.url).origin;
+async function body(req){const t=await req.text();if(t.length>16000)throw Error("Invalid request");return JSON.parse(t);}
+async function schema(db){await db.batch(SCHEMA.map(s=>db.prepare(s)));}
+async function account(db,email){await db.prepare("INSERT OR IGNORE INTO fantasy_accounts(id,email,created_at) VALUES(?,?,?)").bind(crypto.randomUUID(),email,now()).run();return db.prepare("SELECT id,username FROM fantasy_accounts WHERE email=?").bind(email).first();}
+async function user(req,env){
+ const token=rawCookie(req);
+ if(token){const row=await env.STORE_DB.prepare("SELECT a.id,a.username FROM fantasy_sessions s JOIN fantasy_accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>?").bind(await digest(token),now()).first();if(row)return row;}
+ // Existing verified paid sessions may bootstrap a free profile; never reverse the direction.
+ const email=await verifiedFantasyMemberEmail(req,env);return email?account(env.STORE_DB,emailOf(email)):null;
+}
+async function throttle(db,key,limit){
+ const t=now(),row=await db.prepare("INSERT INTO fantasy_rate_limits(key,window_start,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN window_start<=? THEN 1 ELSE count+1 END,window_start=CASE WHEN window_start<=? THEN excluded.window_start ELSE window_start END RETURNING count").bind(key,t,t-900,t-900).first();
+ return Number(row?.count)<=limit;
+}
+async function issue(req,env){
+ const {email:input}=await body(req),email=emailOf(input);
+ if(!validEmail(email))return fail("Enter a valid email address.",400);
+ const db=env.STORE_DB,ip=req.headers.get("CF-Connecting-IP")||"unknown";
+ if(!await throttle(db,"ip:"+await digest(ip),12)||!await throttle(db,"email:"+await digest(email),3))return json({sent:true});
+ if(!env.RESEND_API_KEY?.startsWith("re_"))return fail("Email sign-in temporarily unavailable.",503);
+ // Uniform eight-digit code; single use and a maximum of five attempts per issue.
+ let n;do{n=crypto.getRandomValues(new Uint32Array(1))[0];}while(n>=4200000000);
+ const code=String(n%100000000).padStart(8,"0"),salt=randomHex(),hash=await digest(salt+":"+code);
+ await db.prepare("INSERT INTO fantasy_codes(email,salt,code_hash,expires_at,attempts) VALUES(?,?,?,?,0) ON CONFLICT(email) DO UPDATE SET salt=excluded.salt,code_hash=excluded.code_hash,expires_at=excluded.expires_at,attempts=0").bind(email,salt,hash,now()+600).run();
+ const result=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":"rr-fantasy-"+salt},body:JSON.stringify({from:"Rail & Rye Racing <orders@railandryeracing.com>",to:[email],subject:"Rail & Rye Fantasy sign-in code",text:"Your Rail & Rye Fantasy sign-in code is "+code+". It expires in 10 minutes. If you did not request this, ignore this message."})});
+ if(!result.ok){await db.prepare("DELETE FROM fantasy_codes WHERE email=? AND salt=?").bind(email,salt).run();return fail("Unable to send code. Try again later.",503);}
+ return json({sent:true});
+}
+async function verify(req,env){
+ const input=await body(req),email=emailOf(input.email),code=String(input.code||"");
+ if(!validEmail(email)||!/^\d{8}$/.test(code))return fail("Invalid or expired code.",403);
+ const db=env.STORE_DB,t=now();
+ const row=await db.prepare("UPDATE fantasy_codes SET attempts=attempts+1 WHERE email=? AND expires_at>? AND attempts<5 RETURNING salt,code_hash").bind(email,t).first();
+ if(!row||await digest(row.salt+":"+code)!==row.code_hash)return fail("Invalid or expired code.",403);
+ const claimed=await db.prepare("DELETE FROM fantasy_codes WHERE email=? AND salt=? AND code_hash=? AND expires_at>? RETURNING email").bind(email,row.salt,row.code_hash,t).first();
+ if(!claimed)return fail("Invalid or expired code.",403);
+ const a=await account(db,email),token=randomHex();
+ await db.prepare("INSERT INTO fantasy_sessions(token_hash,account_id,expires_at) VALUES(?,?,?)").bind(await digest(token),a.id,t+TTL).run();
+ return json({account:a},200,{"Set-Cookie":cookie(token,TTL)});
+}
+export function validateDraft(input,allowed){
+ const s=input.selected,w=input.watched;
+ if(!Array.isArray(s)||!Array.isArray(w)||s.length>15||w.length>allowed.size||!Number.isSafeInteger(input.revision)||input.revision<0)return false;
+ if([...s,...w].some(id=>typeof id!=="string"||!allowed.has(id)))return false;
+ return new Set([...s,...w]).size===s.length+w.length;
+}
+async function draft(req,env,a){
+ const db=env.STORE_DB;
+ const read=()=>db.prepare("SELECT selected_json,watched_json,revision FROM fantasy_drafts WHERE account_id=? AND race_date=?").bind(a.id,DAY).first();
+ const current=await read();
+ const unpack=r=>({selected:r?JSON.parse(r.selected_json):[],watched:r?JSON.parse(r.watched_json):[],revision:r?.revision||0,date:DAY});
+ if(req.method==="GET")return json({draft:unpack(current)});
+ const input=await body(req);
+ if(input.date!==DAY)return fail("Wrong contest date.",400);
+ const asset=await env.ASSETS.fetch(new Request(new URL("/fantasy/slate-"+DAY+".json",req.url)));
+ if(!asset.ok)return fail("Slate unavailable.",503);
+ const slate=await asset.json(),allowed=new Set(slate.races.flatMap(r=>r.horses.map(h=>r.track+"-"+r.num+"-"+h.program)));
+ if(slate.date!==DAY||!validateDraft(input,allowed))return fail("Invalid draft.",400);
+ if(input.revision!==(current?.revision||0))return json({error:"Draft changed on another device.",draft:unpack(current)},409);
+ const vals=[JSON.stringify(input.selected),JSON.stringify(input.watched),now()];
+ const result=current?await db.prepare("UPDATE fantasy_drafts SET selected_json=?,watched_json=?,updated_at=?,revision=revision+1 WHERE account_id=? AND race_date=? AND revision=? RETURNING revision").bind(...vals,a.id,DAY,input.revision).first():await db.prepare("INSERT INTO fantasy_drafts(account_id,race_date,selected_json,watched_json,updated_at,revision) VALUES(?,?,?,?,?,1) ON CONFLICT(account_id,race_date) DO NOTHING RETURNING revision").bind(a.id,DAY,...vals).first();
+ if(!result)return json({error:"Draft changed on another device.",draft:unpack(await read())},409);
+ return json({draft:{selected:input.selected,watched:input.watched,revision:result.revision,date:DAY}});
+}
+export async function handleFantasyAccount(req,env,url){
+ if(!env.STORE_DB)return fail("Fantasy accounts unavailable.",503);
+ if(req.method!=="GET"&&!originOK(req))return fail("Same-origin request required.",403);
+ try{
+  const p=url.pathname,m=req.method,db=env.STORE_DB;
+  await schema(db);
+  if(p.endsWith("/code")&&m==="POST")return await issue(req,env);
+  if(p.endsWith("/verify")&&m==="POST")return await verify(req,env);
+  if(p.endsWith("/logout")&&m==="POST"){const token=rawCookie(req);if(token)await db.prepare("DELETE FROM fantasy_sessions WHERE token_hash=?").bind(await digest(token)).run();return json({ok:true},200,{"Set-Cookie":cookie("",0)});}
+  const a=await user(req,env);
+  if(p.endsWith("/me")&&m==="GET")return json({account:a});
+  if(!a)return fail("Sign in to Fantasy.",401);
+  if(p.endsWith("/username")&&m==="POST"){
+   const input=await body(req),name=String(input.username||"").trim();
+   if(!/^[A-Za-z0-9_]{3,24}$/.test(name)||/^(admin|support|rail_?and_?rye|moderator)/i.test(name))return fail("Choose 3–24 letters, digits or underscores.",400);
+   if(a.username)return fail("Username already set.",409);
+   try{const r=await db.prepare("UPDATE fantasy_accounts SET username=? WHERE id=? AND username IS NULL RETURNING id,username").bind(name,a.id).first();return r?json({account:r}):fail("Username already set.",409);}catch{return fail("Username unavailable.",409);}
+  }
+  if(p.endsWith("/draft")&&["GET","PUT"].includes(m))return await draft(req,env,a);
+  return fail("Not found.",404);
+ }catch(e){console.warn("Fantasy account request failed",String(e).slice(0,100));return fail("Fantasy account service unavailable or invalid request.",503);}
+}
