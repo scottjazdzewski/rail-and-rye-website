@@ -323,6 +323,32 @@ export default {
   async fetch(request,env,ctx) {
     const url=new URL(request.url),path=url.pathname;
     try{
+      if(path==="/api/fantasy-preview"&&request.method==="GET"){
+        // Unlisted design preview: only non-proprietary fields, never scorer order, metrics or TRI probabilities.
+        const date="2026-11-29",expected={"belmont-park":10,"churchill-downs":12,"del-mar":9,"gulfstream-park":10,"laurel-park":9,"mountaineer":8,"mahoning-valley":8,"woodbine":10};
+        const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","X-Content-Type-Options":"nosniff"}});
+        if(!env.CARDS_BUCKET)return response({date,races:[],missing:Object.keys(expected),complete:false,serverTime:Date.now()},503);
+        const prefix="projections/dashboard/"+date+"/",listed=await env.CARDS_BUCKET.list({prefix,limit:100});
+        const cards=[],missing=[],issues=[];
+        for(const [slug,count] of Object.entries(expected)){
+          const key=listed.objects.find(o=>o.key===prefix+slug+".json")?.key;
+          if(!key){missing.push(slug);continue;}
+          try{
+            const obj=await env.CARDS_BUCKET.get(key);if(!obj){missing.push(slug);continue;}
+            const card=await obj.json();if(card.race_date!==date||!Array.isArray(card.races)||card.races.length!==count||new Set(card.races.map(r=>Number(r.race_number))).size!==count||card.races.some(r=>!Number.isInteger(Number(r.race_number))||Number(r.race_number)<1||Number(r.race_number)>count)){missing.push(slug);continue;}
+            const projected=card.races.map(r=>{
+              const purseText=String(r.purse||"").trim(),purse=/^\$[\d,]+(?:\.00)?$/.test(purseText)?Number(purseText.replace(/[$,]/g,"")):null;
+              const postText=String(r.post_time_et||"").trim(),match=postText.match(/\b(\d{1,2}):(\d{2})\s*(AM|PM)\b/i);
+              const post=match?Date.parse(date+"T"+String((Number(match[1])%12)+(match[3].toUpperCase()==="PM"?12:0)).padStart(2,"0")+":"+match[2]+":00-05:00"):null;
+              const horses=(r.entries||[]).map(e=>({program:String(e.program_number||""),name:String(e.horse_name||""),ml:String(e.morning_line||""),jockey:String(e.jockey||""),trainer:String(e.trainer||"")})).sort((a,b)=>a.program.localeCompare(b.program,"en",{numeric:true}));
+              if(!(purse>0)||!Number.isFinite(post)||!horses.length||horses.some(h=>!h.program||!h.name||!/^\d+(?:[-/]\d+)?$/.test(h.ml.trim())&&!/^even$/i.test(h.ml.trim())))issues.push(slug+" R"+r.race_number);
+              return {track:String(card.track_name||slug),num:Number(r.race_number),time:match?match[1]+":"+match[2]+" "+match[3].toUpperCase():postText,post,purse,condition:String(r.stakes_name||r.race_name||r.display_race_class||r.conditions||"Race"),grade:String(r.stakes_grade||""),surface:String(r.surface||""),distance:String(r.distance||""),currency:slug==="woodbine"?"CAD":"USD",horses};
+            });
+            cards.push(...projected);
+          }catch{missing.push(slug);}
+        }
+        return response({date,races:cards,missing,issues,complete:missing.length===0&&issues.length===0&&cards.length===76,serverTime:Date.now()});
+      }
       if(path==="/api/health"&&request.method==="GET") return json({website:"Rail & Rye",status:"online",storage:env.CARDS_BUCKET?"connected":"not connected",database:env.STORE_DB?"bound":"not bound"});
       if(path==="/sitemap.xml")return handleSitemap(env,request.method);
       if(path.startsWith("/api/admin/")||path==="/admin"||path.startsWith("/admin/")) {
