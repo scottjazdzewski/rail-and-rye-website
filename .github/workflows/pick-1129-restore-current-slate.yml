@@ -1,0 +1,41 @@
+name: Restore current November 29 Pick Tickets slate
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-1129-restore-current-slate.yml']
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Publish fresh certified fields only
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python scripts/publish_pick_production.py --mode publish --date 2026-11-29 --track mahoning-valley
+          python scripts/audit_pick_customer_menu.py 2026-11-29
+      - name: Check customer browser asset
+        if: always()
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 2 --max-time 20 'https://railandryeracing.com/intelligence/pick-tickets/?date=2026-11-29' -o /tmp/customer.html
+          curl -fLsS --retry 2 --max-time 20 'https://railandryeracing.com/assets/pick-tickets-dashboard.js?v=scratch-labels-20261129' -o /tmp/customer.js
+          python - <<'PY'
+          from pathlib import Path
+          h=Path("/tmp/customer.html").read_text();j=Path("/tmp/customer.js").read_text()
+          assert "scratch-labels-20261129" in h
+          assert all(x not in j for x in ['historical?"PASS":activeSeq.play_status','historical_reference?"PASS":s.play_status'])
+          print("LIVE_PICK_LABELS_PASS")
+          PY
