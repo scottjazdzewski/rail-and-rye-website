@@ -19,8 +19,7 @@ async function account(db,email){await db.prepare("INSERT OR IGNORE INTO fantasy
 async function user(req,env){
  const token=rawCookie(req);
  if(token){const row=await env.STORE_DB.prepare("SELECT a.id,a.username FROM fantasy_sessions s JOIN fantasy_accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>?").bind(await digest(token),now()).first();if(row)return row;}
- // Existing verified paid sessions may bootstrap a free profile; never reverse the direction.
- const email=await verifiedFantasyMemberEmail(req,env);return email?account(env.STORE_DB,emailOf(email)):null;
+ return null;
 }
 async function throttle(db,key,limit){
  const t=now(),row=await db.prepare("INSERT INTO fantasy_rate_limits(key,window_start,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN window_start<=? THEN 1 ELSE count+1 END,window_start=CASE WHEN window_start<=? THEN excluded.window_start ELSE window_start END RETURNING count").bind(key,t,t-900,t-900).first();
@@ -84,6 +83,7 @@ export async function handleFantasyAccount(req,env,url){
   await schema(db);
   if(p.endsWith("/code")&&m==="POST")return await issue(req,env);
   if(p.endsWith("/verify")&&m==="POST")return await verify(req,env);
+  if(p.endsWith("/member")&&m==="POST"){const email=await verifiedFantasyMemberEmail(req,env);if(!email)return fail("No active member session. Use email sign-in.",401);const a=await account(db,emailOf(email)),token=randomHex();await db.prepare("INSERT INTO fantasy_sessions(token_hash,account_id,expires_at) VALUES(?,?,?)").bind(await digest(token),a.id,now()+TTL).run();return json({account:a},200,{"Set-Cookie":cookie(token,TTL)});}
   if(p.endsWith("/logout")&&m==="POST"){const token=rawCookie(req);if(token)await db.prepare("DELETE FROM fantasy_sessions WHERE token_hash=?").bind(await digest(token)).run();return json({ok:true},200,{"Set-Cookie":cookie("",0)});}
   const a=await user(req,env);
   if(p.endsWith("/me")&&m==="GET")return json({account:a});
