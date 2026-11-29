@@ -40,6 +40,11 @@ export function careerAggregate(snapshots,period,date){
  for(const s of snapshots){if(s.date<start||s.date>date)continue;for(const e of s.entries){const a=map.get(e.accountId)||{username:e.username,days:0,earnedCents:0,chargedSalary:0,rostered:0,winners:0,firsts:0,top10:0,lateTestDays:0,effSum:0,effDays:0,capSum:0};a.days++;a.earnedCents+=e.earnedCents;a.chargedSalary+=e.chargedSalary;a.rostered+=e.rostered;a.winners+=e.winners;a.firsts+=Number(e.rank===1);a.top10+=Number(e.rank<=10);a.lateTestDays+=Number(e.lateException);if(e.salaryEfficiency!=null){a.effSum+=e.salaryEfficiency;a.effDays++;}a.capSum+=e.fullCapEfficiency;map.set(e.accountId,a);}}
  return [...map.values()].map(({effSum,effDays,capSum,...a})=>({...a,salaryEfficiency:effDays?effSum/effDays:null,fullCapEfficiency:capSum/a.days,winRate:100*a.firsts/a.days,top10Rate:100*a.top10/a.days})).sort((a,b)=>b.earnedCents-a.earnedCents||a.username.localeCompare(b.username));
 }
+export async function readLatestBetaSettlement(db){
+ await ensureSettlementSchema(db);
+ const r=await db.prepare("SELECT snapshot_json FROM fantasy_settlements WHERE race_date=? ORDER BY revision DESC LIMIT 1").bind(BETA_DATE).first();
+ return r?JSON.parse(r.snapshot_json):null;
+}
 export async function readBetaCareer(db,period,date=BETA_DATE){
  await ensureSettlementSchema(db);
  const r=await db.prepare("SELECT s.snapshot_json FROM fantasy_settlements s JOIN (SELECT race_date,MAX(revision) AS revision FROM fantasy_settlements GROUP BY race_date) latest ON s.race_date=latest.race_date AND s.revision=latest.revision").all();
