@@ -50,6 +50,18 @@ jobs:
           assert.ok(s.includes('if(automatic&&!mayAutoConnect(a,guestSnapshot(),preferredAccountId()))'));
           console.log('GUEST_STABLE_ASYNC_SWITCH_GUARD_PASS');
           console.log('GUEST_STABLE_MIGRATION_PASS');
+          const receipt=vm.runInNewContext(s.slice(s.indexOf('function entryReceiptState('),s.indexOf('function renderEntryReceipt('))+';entryReceiptState');
+          const base={ready:true,busy:false,revision:3,at:Date.parse('2026-11-29T19:30:00Z'),official:['A','B'],selection:['A','B'],closed:false};
+          assert.equal(receipt(base).state,'saved');
+          assert.ok(receipt(base).label.includes('2:30:00 PM ET'));
+          assert.equal(receipt({...base,busy:true}).state,'pending');
+          assert.equal(receipt({...base,selection:['A','C']}).state,'review');
+          assert.equal(receipt({...base,revision:0}).state,'review');
+          assert.equal(receipt({...base,ready:false}).state,'pending');
+          const load=s.slice(s.indexOf('async function loadBetaEntry(){'),s.indexOf('let lineupHistory='));
+          assert.ok(!load.includes('selected=[...entered]'));
+          assert.ok(!load.includes('queueAccountSave()'));
+          console.log('OFFICIAL_RECEIPT_AND_NONDESTRUCTIVE_RELOAD_PASS');
           JS
           node --check src/index.js
       - name: Read-only live endpoint verification
