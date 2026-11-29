@@ -414,11 +414,12 @@ export async function certifiedSameState(env,current,object,date,now){
       env.CARDS_BUCKET.get(key),env.CARDS_BUCKET.get('projections/f4-ordered/'+date+'/'+t+'.json'),
       env.CARDS_BUCKET.get(sameStateKey(current)),env.CARDS_BUCKET.get(trackKey(current))
     ]);
-    if(!cert||!ordered||!baseline||!fresh||fresh.etag!==object.etag||cert.customMetadata?.customer_publish_approved!=='true'||cert.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE||baseline.customMetadata?.customer_publish_approved!=='true'||baseline.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE)return null;
+    if(!cert||!ordered||!baseline||!fresh||fresh.etag!==object.etag||cert.customMetadata?.customer_publish_approved!=='true'||baseline.customMetadata?.customer_publish_approved!=='true'||baseline.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE)return null;
     const [ct,ft,bt,it]=await Promise.all([cert.text(),ordered.text(),fresh.text(),baseline.text()]);
     const proof=JSON.parse(ct),orderedCard=JSON.parse(ft),original=JSON.parse(it),a=proof.ssre;
     let b=proof.pulse_same_state, replayObject=null,replayText=null;
     if(await digest(bt)!==proof.dashboard_sha256||await digest(ft)!==proof.ordered_sha256)return null;
+    if(cert.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE&&!(cert.customMetadata?.engine_version===undefined&&cert.customMetadata?.content_sha256===await digest(ct)))return null;
     verifyFinalFieldReceipt(proof,current,orderedCard,now);
     requireSSRERelease(proof,current,orderedCard);
     if(a.version!==PULSE_REQUIRED_SSRE||a.release_sha256!==PULSE_REQUIRED_RELEASE||a.guard_code_sha256!==PULSE_REQUIRED_GUARD)return null;
