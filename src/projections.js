@@ -2,6 +2,7 @@ import {hasTimeformDailyDouble,restoreVerifiedDailyDoubleMetadata} from "./daily
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
 import {enrichRaceInformation,requireProductionPurses,requireProductionStakesNames,sourceMaidenClass} from "./projection-race-information.js";
 import {verifyCertifiedScratchFinalTrack} from "./f4-exotics.js";
+import {readHistoricalRaceSnapshot} from "./historical-race-snapshot.js";
 import {captureInitialPulseSnapshot} from "./race-day-pulse.js";
 import {auditV33FieldUpload,pickUploadAuditKey,isPickV33Field}
  from "./pick-tickets-field-audit.js";
@@ -36,7 +37,10 @@ async function readDashboardCards(env,products=[],onlyCurrent=false){
   try{
    const file=await env.CARDS_BUCKET.get(object.key);
    if(!file)return null;
-   const card=enrichRaceInformation(normalizeCard(restoreVerifiedDailyDoubleMetadata(JSON.parse(await file.text()))));
+   const raw=JSON.parse(await file.text());
+   const prior=await readHistoricalRaceSnapshot(env,raw);
+   if(prior){if(!verifyCertifiedScratchFinalTrack(prior.base,prior.source))throw Error("Original forecast certification");raw.races=raw.races.map(r=>prior.numbers.has(r.race_number)?prior.base.races.find(v=>v.race_number===r.race_number):r);}
+   const card=enrichRaceInformation(normalizeCard(restoreVerifiedDailyDoubleMetadata(raw)));
    if(onlyCurrent&&!currentProjection(card))return null;
    const matched=productForCard(card,products);
    return {product_id:matched?.id||null,title:matched?.title||card.track_name,track:matched?.track||card.track_name,race_date:card.race_date,pdf_expires_at:matched?.pdf_expires_at||null,uploaded_at:file.customMetadata?.uploaded_at||null,card};

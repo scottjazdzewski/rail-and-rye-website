@@ -1,3 +1,4 @@
+import {readHistoricalRaceSnapshot} from "./historical-race-snapshot.js";
 // Protected frozen-F4 exotic source. Private R2 objects only. Nothing is
 // published in public assets, and no tote data or wager placement is used.
 const HEADERS={"Content-Type":"application/json; charset=utf-8",
@@ -121,7 +122,8 @@ export async function readCertifiedF4Exotics(env,url){
   if(!f4Obj)return fail("Certified F4 ordered probabilities are not yet published.",404);
   const [base,source]=await Promise.all([cardObj.json(),f4Obj.json()]);
   const metadata=cardObj.customMetadata||{};
-  const payload=validate(base,source,metadata,expected);
+  const prior=await readHistoricalRaceSnapshot(env,base);
+  const payload=prior?.numbers.has(expected.race)?validate(prior.base,prior.source,{},expected):validate(base,source,metadata,expected);
   if(!payload)return fail("Certified F4 results do not match the current race.",409);
   return ok({f4:payload});
  }catch(error){
