@@ -36,6 +36,16 @@ jobs:
           assert.equal(shouldImport({revision:1,selected:[],watched:[]},guest),false);
           assert.equal(shouldImport({revision:0,selected:['D'],watched:[]},guest),false);
           assert.equal(shouldImport({revision:0,selected:[],watched:[]},{selected:[],watched:[]}),false);
+          const choice=s.slice(s.indexOf('function hasGuestSelections('),s.indexOf('async function connectAccount('));
+          const mayAutoConnect=vm.runInNewContext(choice+';mayAutoConnect');
+          assert.equal(mayAutoConnect({id:'a'},guest,''),false);
+          assert.equal(mayAutoConnect({id:'a'},guest,'b'),false);
+          assert.equal(mayAutoConnect({id:'a'},guest,'a'),true);
+          assert.equal(mayAutoConnect({id:'a'},{selected:[],watched:[],entered:[]},''),true);
+          assert.equal(mayAutoConnect({id:'a'},{selected:[],watched:['C'],entered:[]},''),false);
+          assert.ok(s.includes('if(account)await connectAccount(account,true)'));
+          assert.ok(s.includes('if(automatic&&!mayAutoConnect(a,guestSnapshot(),preferredAccountId()))'));
+          console.log('GUEST_STABLE_ASYNC_SWITCH_GUARD_PASS');
           console.log('GUEST_STABLE_MIGRATION_PASS');
           JS
           node --check src/index.js
