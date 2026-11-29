@@ -71,3 +71,19 @@ Separate full listed-slate affordability-only audit (5,000 seeded draws per date
 | Nov 29 |98.74% / 54400|75.76% / 82300|98.76%|53000|
 | Nov 30 |99.86% / 54500|81.34% / 81900|99.94%|25200|
 Source slate blob SHA: Nov29 fe5a73b410375469b26332aa1c7e9ad111a2085e; Nov30 dee5dd44392cae05a05e69d1b464ee1905e1d5bb. The $1000/1.2 candidate remains research-only; high-purse favorites may become costly, and there is no approved change. No production pricing modified. Fresh evidence archive rail_rye_salary_calibration_20261129.zip contains run.py, strategies.py, results.json with source hashes, reconciliation holds, runner rows, simulations and strategy selections. 
+
+
+## Owner-directed purse concentration calibration — November 29, 2026
+Supersedes random-lineup affordability as the decision objective. Maintain the $100,000 cap, 1–15 distinct horses, no per-race or track restriction, public morning line only, and no TRI exposure. A player may concentrate in one stakes race if salary allows, but the cap should force a real tradeoff when acquiring several likely earners across the richest races. Compare (1) cost of the top three expected purse earners in each rich race, (2) total salary of the highest expected earner in each of the five largest races, (3) maximum count purchasable from the 15 top-three earners of those races and (4) cheapest access to those races (longshot concentration). Use complete listed, pre-scratch fields to audit frozen price exposure; actual availability can be lower after scratches. No random rosters or actual finish data are needed for this price exposure audit.
+
+Recomputed V0.3 expected purse model from canonical dated slate files using all listed fields, coupled-entry ML weights, current track-specific payout rules, frozen native currency conversion. November 29: 76 races / 697 listed / USD $5,012,368; November 30: 35 races / 282 listed / USD $932,100. Stage blob hashes are in the preceding audit.
+| Date | Floor / scale | Cost of five richest-race highest expected earners | Maximum top-three horses affordable | Maximum cheapest rich-race horses affordable |
+|---|---|---:|---:|---:|
+| Nov 29 | $100 / 1.8 current | $119,000 | 7 | 15 ($65,200) |
+| Nov 29 | $1,000 / 1.2 | $178,500 | 5 | 15 ($97,400) |
+| Nov 29 | $1,000 / 1.0 | $214,200 | 4 | 13 ($97,100) |
+| Nov 30 | $100 / 1.8 current | $78,500 | 9 | 15 ($79,700) |
+| Nov 30 | $1,000 / 1.2 | $117,900 | 6 | 13 ($99,100) |
+| Nov 30 | $1,000 / 1.0 | $141,300 | 5 | 11 ($96,100) |
+
+Examples: Churchill R11 $300,000 purse, top three cost $76,400 current versus $137,400 at 1.0; Del Mar R7 $300,000, $57,500 versus $103,500. Zia R8 $62,000 on Nov 30, $40,100 versus $72,100. A 25%-of-race-average-purse floor added to the 1.0 or 1.2 scenarios did not affect these displayed concentration metrics. The 1.0 scale / $1,000 floor is the stronger next research candidate for the owner's actual objective, not a promoted salary version; retain longshot affordability and ability to select multiple horses in one race. Exact counts are cheapest-first cardinality under the cap, not an optimization of actual results or a forecast of player behavior. November 29 and staged November 30 prices remain unchanged. Future release requires explicit pricing approval and a dated version before the competition opens.
