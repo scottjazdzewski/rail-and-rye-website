@@ -99,6 +99,11 @@ async function betaEntry(req,env,a,url,DAY){
  if(!response.ok)return fail("Current slate unavailable.",503);
  const {horses}=frozenBetaSlate(await response.json());
  const priceSha=await digest(JSON.stringify([...horses.values()].map(h=>[h.id,h.name,h.post,h.salary])));
+ // Pin the first submitted dated pricing ledger across all accounts, not just this entry.
+ await db.prepare("CREATE TABLE IF NOT EXISTS fantasy_price_locks (race_date TEXT PRIMARY KEY,price_sha TEXT NOT NULL,locked_at INTEGER NOT NULL)").run();
+ await db.prepare("INSERT INTO fantasy_price_locks(race_date,price_sha,locked_at) VALUES(?,?,?) ON CONFLICT(race_date) DO NOTHING").bind(DAY,priceSha,Date.now()).run();
+ const priceLock=await db.prepare("SELECT price_sha FROM fantasy_price_locks WHERE race_date=?").bind(DAY).first();
+ if(priceLock?.price_sha!==priceSha)return fail("Frozen daily salary ledger mismatch. Entry held.",409);
  if(current&&current.price_sha!==priceSha)return fail("Frozen slate differs from saved entry. Manual reconciliation required.",409);
  const prior=current?JSON.parse(current.roster_json).map(h=>h.id):[];
  const at=Date.now(),allowedLateIds=DAY===FIRST_BETA_DATE?ownerBetaException(a,current?.revision||0,at):[],lateIds=allowedLateIds.filter(id=>input.selected?.includes(id)&&horses.get(id)?.name==="Cassiar"),problem=betaEntryProblem(input.selected,[...prior,...lateIds],horses,at);
