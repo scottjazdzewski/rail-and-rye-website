@@ -2,7 +2,8 @@
 """Permanent Pick Tickets release coordinator. No per-track or per-date code.
 Consumes the authenticated initial stage and independently certified canonical
 SSRE/F4 scratch-final snapshots. Never edits projections or source evidence.
-Audit is read-only. Publish revises only upcoming sequences on verified tracks.
+Audit is read-only. Publish refreshes every daily display sequence on verified tracks.
+Original issued copies stay immutable in private archives; display revisions are not historical picks.
 """
 import argparse,hashlib,json,os,re,subprocess,sys
 from datetime import datetime
@@ -90,18 +91,24 @@ def main():
             need(sha(b)==proof["dashboard_sha256"] and sha(o)==proof["ordered_sha256"],"Canonical source changed")
             if x.mode=="audit":
                 results.append(name);print("PICK_PRODUCTION_CANONICAL_BOUND",name,flush=True);continue
-            menu=menus[k];future=remaining(menu)
-            if not future:print("PICK_PRODUCTION_NO_UPCOMING",name,flush=True);continue
+            menu=menus[k];future=menu["sequences"]
             old_by={identity(q):q for q in prior["sequences"]}
             need(len(old_by)==len(prior["sequences"]),"Duplicate prior sequence")
             same=prior.get("status")=="scratch_updated" and prior.get("source_input_sha256")==sha(b)
             correction=same and all(identity(q) in old_by for q in future)
+            # A display-only completion of the already approved exact field is not a new
+            # official field release. Reuse its certified field-release clock, recording
+            # the actual display write separately; fresh fields still need fresh proof.
+            same_scope=(prior.get("source_scope")=="pick-certified-field-v1")==independent
+            complete_display=same and same_scope and len(prior["sequences"])<len(future)
+            field_release_at=co["Metadata"].get("published_at") if complete_display else None
+            if complete_display:need(field_release_at and co["Metadata"].get("source_sha256")==sha(b),"Prior exact certified field publication required")
             chosen=[old_by[identity(q)] for q in future] if correction else future
             current={**prior,"sequences":chosen,"post_times_by_race":menu["post_times_by_race"]}
             m={**menu,"sequences":future}
-            payload={"proof":proof,"dashboard":b.decode(),"ordered":o.decode(),"independent":independent}
+            payload={"proof":proof,"dashboard":b.decode(),"ordered":o.decode(),"independent":independent,**({"field_release_at":field_release_at} if field_release_at else {})}
             out=json.loads(node("scripts/build_pick_production.mjs",{**payload,"prior":compact(current).decode(),"stageCard":m,"slug":k},"correction" if correction else "fresh"))
-            if correction and not out["changes"]:
+            if correction and not out["changes"] and not complete_display:
                 print("PICK_PRODUCTION_ALREADY_CURRENT",name,len(future),flush=True);results.append(name);continue
             body=out["body"].encode();card=json.loads(body);meta={**out["meta"],"engine_version":proof["ssre"]["version"],"construction_standard":"BALANCED_40_ALL_LABELS_V1"}
             need(card["revision"]==prior["revision"]+1 and [identity(q) for q in card["sequences"]]==[identity(q) for q in future] and sha(body)==meta["content_sha256"],"Candidate identity/menu")
@@ -109,7 +116,7 @@ def main():
             archive(f"pick-tickets/customer-revisions/{d}/{k}/r{prior['revision']:05d}-{sha(old)[:16]}.json",old,co["Metadata"])
             bindings=[(ik,ib),(pk,shared_notice)] if independent else [(bk,b),(ok,o),(pk,p)]
             for key,v in [(stkey,stage),(ck,old),*bindings]:need(get(key)[0]==v,"Concurrent source/notice change")
-            need(len(remaining(m))==len(future),"Sequence reached post cutoff")
+            need(len(card["sequences"])==len(menu["sequences"]),"Full scratch-adjusted display menu required")
             s.put_object(Bucket=B,Key=ck,Body=body,Metadata=meta,ContentType="application/json",CacheControl="private,no-store",IfMatch=co["ETag"])
             saved,so=get(ck);need(saved==body and all(so["Metadata"].get(a)==v for a,v in meta.items()),"Customer readback")
             print("PICK_PRODUCTION_PUBLISHED",name,len(future),out["classes"],flush=True);results.append(name)

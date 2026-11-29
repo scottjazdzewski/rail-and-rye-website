@@ -32,7 +32,7 @@ export function completePickMenu(card,menu,archives=[],now=Date.now()){
   const closed=closure(card.date,post,now);
   if(current.has(k)){
    const q=current.get(k);
-   sequences.push(closed?{...q,historical_reference:{kind:"current_issued",reason:closed}}:q);continue;
+   sequences.push(closed?{...q,historical_reference:{kind:card.status==="scratch_updated"?"scratch_adjusted_display":"current_issued",reason:closed}}:q);continue;
   }
   // Old publisher froze updates 5 minutes before scheduled post. Do not offer
   // an older source as a current recommendation, even in that final window.
@@ -53,7 +53,7 @@ export function completePickMenu(card,menu,archives=[],now=Date.now()){
 async function readVerifiedArchive(bucket,object){
  try{
   const f=await bucket.get(object.key),md=f?.customMetadata;
-  if(md?.customer_publish_approved!=="true"||!md.content_sha256||!md.published_at)return null;
+  if(md?.customer_publish_approved!=="true"||!md.content_sha256||!md.published_at||md.display_only_revision==="true")return null;
   const raw=await f.text();if(await hash(raw)!==md.content_sha256)return null;
   const c=requireCustomerPickPwin(normalizePickTickets(JSON.parse(raw)));
   if(c.publication_mode!=="owner-approved-gpt")return null;
