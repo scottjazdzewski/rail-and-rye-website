@@ -86,6 +86,16 @@ jobs:
           assert.equal(board[2].visible.length,0);
           assert.equal(visibility(fixtureEntries,300)[2].visible[0].ownership,100);
           console.log('LEADERBOARD_LOCK_VISIBILITY_PASS');
+          const careerCode=text.slice(text.indexOf('function careerPeriodStart('),text.indexOf('function careerPeriodTabs('));
+          const career=vm.runInNewContext(careerCode+';({aggregateCareer,careerPeriodStart})');
+          assert.equal(career.careerPeriodStart('week','2026-11-29'),'2026-11-23');
+          const careerRows=career.aggregateCareer([['2026-11-23',2,[['A',50000,100000]]],['2026-11-28',1,[['A',100000,100000]]],['2026-11-20',1,[['A',100000,500000]]]],'week','2026-11-29',100000);
+          assert.equal(careerRows[0].days,2);
+          assert.equal(careerRows[0].earned,200000);
+          assert.equal(careerRows[0].efficiency,100);
+          assert.equal(careerRows[0].capEfficiency,75);
+          assert.ok(!text.includes("program.classList.add('ff-slot-chip')"));
+          console.log('CAREER_PERIOD_AND_NORMALIZATION_PASS');
           JS
           node --check src/index.js
           python - <<'PY'
@@ -101,7 +111,8 @@ jobs:
                   assert 'id="ff-search-input"' in html and 'for(let i=slot+1;i<=SLOTS;i++)' in html
                   assert 'purseRulesV03' in html and 'Preliminary salaries · V0.3' in html
                   assert 'data-mode="leaderboard"' in html and 'function leaderboardVisibility' in html
-                  print('LIVE_LEADERBOARD_PASS',flush=True)
+                  assert 'function aggregateCareer' in html and 'Calendar Year' in html and "program.classList.add('ff-slot-chip')" not in html
+                  print('LIVE_CAREER_PERIODS_PASS',flush=True)
                   break
               except Exception as e:
                   print('Endpoint not ready:',str(e),flush=True)
