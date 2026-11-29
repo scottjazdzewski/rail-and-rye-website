@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
     paths: ['wrangler.jsonc','src/race-day-pulse.js','src/ssre-release-gate.js','src/pulse-prior-edition-gate.js','test-race-day-pulse.mjs','public/assets/race-day-pulse.js','scripts/render-pulse-social.mjs','scripts/audit-pulse-engine-output.py','.github/workflows/prepare-pulse-social.yml']
+  workflow_run:
+    workflows: ['Recover exact race-level Pulse insights', 'November 29 Pulse independent track recovery', 'Pulse-only Mahoning Valley paired SSRE recovery']
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '*/15 0-7,13-23 * * *'
 permissions:
@@ -13,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   render:
-    if: github.ref == 'refs/heads/main' && vars.PULSE_SOCIAL_RELEASE_APPROVED != 'false'
+    if: github.ref == 'refs/heads/main' && vars.PULSE_SOCIAL_RELEASE_APPROVED != 'false' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
