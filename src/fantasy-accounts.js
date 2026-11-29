@@ -87,7 +87,7 @@ export function ownerBetaException(account,revision,at){
 async function betaEntry(req,env,a,url,DAY){
  const db=env.STORE_DB;
  const read=()=>db.prepare("SELECT roster_json,price_sha,revision,created_at,updated_at,history_json FROM fantasy_beta_entries WHERE account_id=? AND race_date=?").bind(a.id,DAY).first();
- const unpack=r=>({date:DAY,roster:r?JSON.parse(r.roster_json):[],revision:r?.revision||0,submittedAt:r?.updated_at||null,status:r?"recorded":"not_entered",lateException:r?JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length):false,allowedLateIds:(DAY===FIRST_BETA_DATE?ownerBetaException(a,r?.revision||0,Date.now()):[])});
+ const unpack=r=>({date:DAY,roster:r?JSON.parse(r.roster_json):[],revision:r?.revision||0,submittedAt:r?.updated_at||null,status:r?(JSON.parse(r.roster_json).length?"recorded":"withdrawn"):"not_entered",lateException:r?JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length):false,allowedLateIds:(DAY===FIRST_BETA_DATE?ownerBetaException(a,r?.revision||0,Date.now()):[])});
  const current=await read();
  if(req.method==="GET")return json({entry:unpack(current)});
  if(DAY!==contestDate()||Date.now()>=contestClose(DAY))return fail("Contest closed.",409);
@@ -106,13 +106,26 @@ async function betaEntry(req,env,a,url,DAY){
  if(priceLock?.price_sha!==priceSha)return fail("Frozen daily salary ledger mismatch. Entry held.",409);
  if(current&&current.price_sha!==priceSha)return fail("Frozen slate differs from saved entry. Manual reconciliation required.",409);
  const prior=current?JSON.parse(current.roster_json).map(h=>h.id):[];
- const at=Date.now(),allowedLateIds=DAY===FIRST_BETA_DATE?ownerBetaException(a,current?.revision||0,at):[],lateIds=allowedLateIds.filter(id=>input.selected?.includes(id)&&horses.get(id)?.name==="Cassiar"),problem=betaEntryProblem(input.selected,[...prior,...lateIds],horses,at);
+ const at=Date.now(),allowedLateIds=DAY===FIRST_BETA_DATE?ownerBetaException(a,current?.revision||0,at):[];
+ const recoveryId="Laurel Park-6-9",recoveryHistory=current?JSON.parse(current.history_json):[];
+ const recovery= input.restoreOverspent===true;
+ if(recovery){
+  if(DAY!==FIRST_BETA_DATE||a.username!=="Rail_Rye"||!current||at>=contestClose(DAY)||horses.get(recoveryId)?.name!=="Overspent"||horses.get(recoveryId)?.salary!==3000)return fail("Recovery not authorized.",403);
+  if(prior.includes(recoveryId))return json({entry:unpack(current)});
+  if(recoveryHistory.some(x=>x.lateException?.includes(recoveryId)))return fail("Recovery already used.",409);
+  const saved=await db.prepare("SELECT selected_json FROM fantasy_drafts WHERE account_id=? AND race_date=?").bind(a.id,DAY).first();
+  if(!saved||!JSON.parse(saved.selected_json).includes(recoveryId))return fail("Overspent is not in the saved draft.",409);
+  if(horses.get(recoveryId).scratched||horses.get(recoveryId).held)return fail("Overspent is unavailable.",409);
+  input.selected=[...prior,recoveryId];allowedLateIds.push(recoveryId);
+ }
+ const lateIds=allowedLateIds.filter(id=>input.selected?.includes(id)&&!prior.includes(id)&&(id===recoveryId?recovery:horses.get(id)?.name==="Cassiar"));
+ const problem=betaEntryProblem(input.selected,[...prior,...lateIds],horses,at);
  if(problem)return fail(problem,400);
  const roster=input.selected.map(id=>{const h=horses.get(id);return {id:h.id,track:h.track,race:h.race,program:h.program,name:h.name,post:h.post,salary:h.salary};});
  const deadline=Math.min(contestClose(DAY),...input.selected.filter(id=>!prior.includes(id)&&!lateIds.includes(id)).map(id=>horses.get(id).post),...prior.filter(id=>!input.selected.includes(id)&&!horses.get(id).scratched).map(id=>horses.get(id).post));
  const history=current?JSON.parse(current.history_json):[];
  if(history.length>=500)return fail("Beta entry update limit reached.",409);
- history.push({at,revision:input.revision+1,roster,lateException:lateIds,exceptionReason:lateIds.length?"Owner-authorized first-day development test; post already passed":null});
+ history.push({at,revision:input.revision+1,roster,lateException:lateIds,exceptionReason:lateIds.length?(recovery?"Owner-authorized Overspent beta recovery; saved draft, post already passed":"Owner-authorized first-day development test; post already passed"):null});
  const vals=[JSON.stringify(roster),priceSha,at,JSON.stringify(history)];
  const result=current?await db.prepare("UPDATE fantasy_beta_entries SET roster_json=?,price_sha=?,updated_at=?,history_json=?,revision=revision+1 WHERE account_id=? AND race_date=? AND revision=? AND CAST(strftime('%s','now') AS INTEGER)*1000<? RETURNING revision,roster_json,created_at,updated_at,history_json").bind(...vals,a.id,DAY,input.revision,deadline).first():await db.prepare("INSERT INTO fantasy_beta_entries(account_id,race_date,roster_json,price_sha,updated_at,history_json,created_at,revision) SELECT ?,?,?,?,?,?,?,1 WHERE CAST(strftime('%s','now') AS INTEGER)*1000<? ON CONFLICT(account_id,race_date) DO NOTHING RETURNING revision,roster_json,created_at,updated_at,history_json").bind(a.id,DAY,...vals,at,deadline).first();
  if(!result)return json({error:"Entry changed or a scheduled post passed. Reload and review your roster.",entry:unpack(await read())},409);
@@ -120,7 +133,7 @@ async function betaEntry(req,env,a,url,DAY){
 }
 // Only committed beta entrants. Server clock determines which opponent horses may be revealed.
 export function betaLeaderboard(rows,accountId,at,results=new Map()){
- const all=rows.map(r=>({accountId:r.account_id,username:r.username,roster:JSON.parse(r.roster_json),lateException:JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length)}));
+ const all=rows.filter(r=>JSON.parse(r.roster_json).length>0).map(r=>({accountId:r.account_id,username:r.username,roster:JSON.parse(r.roster_json),lateException:JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length)}));
  const counts=new Map();
  for(const r of all)for(const id of new Set(r.roster.filter(h=>Number.isFinite(h.post)&&h.post<=at).map(h=>h.id)))counts.set(id,(counts.get(id)||0)+1);
  return rankEntries(all,results).map(r=>({username:r.username,lateException:r.lateException,own:r.accountId===accountId,rosterCount:r.roster.length,lockedCount:r.roster.filter(h=>Number.isFinite(h.post)&&h.post<=at).length,rank:r.rank,earnedCents:r.earnedCents,scored:r.scored,pending:r.pending,visible:r.horses.filter(h=>r.accountId===accountId||Number.isFinite(h.post)&&h.post<=at).map(h=>({...h,locked:h.post<=at,ownership:h.post<=at?100*(counts.get(h.id)||0)/all.length:null}))}));
