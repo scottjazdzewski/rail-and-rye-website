@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {handleFantasyAccount,validateDraft,betaLeaderboard,ownerBetaException} from "./src/fantasy-accounts.js";
+import {handleFantasyAccount,validateDraft,betaLeaderboard,ownerBetaException,ownerRepairLineup} from "./src/fantasy-accounts.js";
 import {frozenBetaSlate,betaEntryProblem} from "./src/fantasy-beta-slate.js";
 import fs from "node:fs";
 const db=new DatabaseSync(":memory:");
@@ -82,3 +82,17 @@ const scratch=new Map(horses);scratch.set(valid[0],{...horses.get(valid[0]),scra
 assert.equal(betaEntryProblem(valid.slice(0,1),valid.slice(0,1),scratch,future),"");
 assert.notEqual(betaEntryProblem(valid.slice(0,1),[],scratch,Date.now()),"");
 console.log("OWNER_OVERSPENT_RECOVERY_AND_COMMITTED_ROSTER_LOCK_PASS");
+
+const original=["Belmont Park-6-6","Churchill Downs-6-11","other-horse"];
+const repaired=ownerRepairLineup(original);
+assert.deepEqual(repaired,["other-horse","Laurel Park-6-9","Del Mar-7-3"]);
+assert.deepEqual(ownerRepairLineup(repaired),repaired);
+assert.deepEqual(ownerRepairLineup(["other-horse","Laurel Park-6-9","Churchill Downs-6-11"]),repaired);
+assert.equal((await call("beta-entry","PUT",{date,revision:2,selected:valid.slice(0,2),restoreConfirmedLineup:true},a2)).status,403);
+const repair=await call("beta-entry","PUT",{date,revision:2,selected:[],restoreConfirmedLineup:true},b);
+assert.equal(repair.status,200,JSON.stringify(repair.body));assert.ok(repair.body.repairApplied);assert.ok(repair.body.entry.confirmedRepairApplied);
+assert.ok(repair.body.entry.roster.some(h=>h.id==="Del Mar-7-3"));
+assert.ok(repair.body.entry.roster.some(h=>h.id==="Laurel Park-6-9"));
+assert.ok(repair.body.entry.roster.some(h=>h.id===valid[0]));
+const repeat=await call("beta-entry","PUT",{date,revision:3,selected:[],restoreConfirmedLineup:true},b);assert.equal(repeat.status,200);assert.ok(repeat.body.alreadyApplied);assert.equal(repeat.body.entry.revision,3);
+console.log("CONFIRMED_TWO_SUBSTITUTIONS_IDEMPOTENT_ACCOUNT_SCOPED_PASS");
