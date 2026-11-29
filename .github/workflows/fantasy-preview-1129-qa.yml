@@ -35,7 +35,7 @@ jobs:
               try:
                   req=urllib.request.Request('https://railandryeracing.com/api/fantasy-preview?qa=1',headers={'User-Agent':'Rail-Rye-preview-QA'})
                   with urllib.request.urlopen(req,timeout=10) as f: d=json.load(f)
-                  assert d['date']=='2026-11-29'
+                  assert d['date']=='2026-11-29' and d['complete'] and len(d['races'])==76
                   break
               except Exception as e:
                   print('Endpoint not ready:',str(e),flush=True)
@@ -46,6 +46,6 @@ jobs:
           assert all(set(h)==allowed for r in races for h in r['horses'])
           print('SLATE',json.dumps({'tracks':len(set(r['track'] for r in races)),'races':len(races),'horses':sum(len(r['horses']) for r in races),'missing':d['missing'],'issues':d['issues'],'complete':d['complete']}),flush=True)
           if d['complete']:
-              assert len(races)==76
+              assert len(races)==76 and sum(len(r['horses']) for r in races)==697
               print('TOTAL_NATIVE_PURSES',sum(r['purse'] for r in races),flush=True)
           PY
