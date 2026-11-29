@@ -318,3 +318,22 @@ assert.equal(drawn.kind,'FAVORITE_SCRATCHED');assert.equal(drawn.chip,'4');asser
  }finally{Date.now=clock;}
 }
 console.log('PULSE_SSRE141_STALE_REVOCATION_REGRESSION_PASS');
+
+
+ // Downloaded PNGs must use the same weight and family as Race Cards rows.
+ {
+   const css=fs.readFileSync('public/assets/projections-dashboard.css','utf8');
+   const renderer=fs.readFileSync('public/assets/race-day-pulse.js','utf8');
+   const row=css.match(/\.rr-dash-horse-name\{[^}]*?font:\s*(\d+)\s+[\d.]+px\/[\d.]+\s+([^;}]+)/);
+   assert.ok(row,'Canonical horse-name row typography must be present');
+   const family=renderer.match(/const horseFamily='([^']+)',horseWeight=(\d+)/);
+   assert.ok(family,'Canvas horse typography must be explicit');
+   assert.equal(family[1].replace(/\s/g,''),row[2].replace(/\s/g,''));
+   assert.equal(family[2],row[1]);
+   assert.match(renderer,/document\.fonts\.load\(horseWeight\+' '\+horseSize\+'px '\+horseFamily/);
+   assert.match(renderer,/txt\(item\.horse\|\|item\.headline,[^\n]+horseSize,ivory,horseWeight,[^\n]+horseFamily\)/);
+   const home=fs.readFileSync('public/index.html','utf8');
+   const version=home.match(/race-day-pulse\.js\?v=(\d+)/)?.[1];
+   assert.ok(version&&src.includes('race-day-pulse.js?v='+version),'Homepage and share detail must load the same renderer version');
+ }
+ console.log('PULSE_DOWNLOAD_HORSE_TYPOGRAPHY_PARITY_PASS');
