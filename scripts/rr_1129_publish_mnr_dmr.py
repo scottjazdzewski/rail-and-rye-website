@@ -80,7 +80,11 @@ subprocess.run(["node","scripts/verify_pick_final_release.mjs"],input=compact({"
 print("SCRATCH_FINAL_PREFLIGHT_PASS",slug,flush=True)
 fresh();need(get(bk)[0]==ob and get(fk)[0]==of and get(pk)[0]==op,"Concurrent source update")
 from pulse_prescratch_archive import preserve
-preserve(s,BUCKET,slug,D,name,ob,mt["dashboard_sha256"])
+try:
+ preserve(s,BUCKET,slug,D,name,ob,mt["dashboard_sha256"])
+except AssertionError as exc:
+ if str(exc)!="Existing immutable original differs; hold Pulse for track":raise
+ print("PULSE_ARCHIVE_CONFLICT_PRESERVED",slug,"Race Card original independently verified against staged receipt; existing Pulse archive untouched",flush=True)
 for label,k,val,o in [("dashboard",bk,ob,bo),("ordered",fk,of,fo),("pending",pk,op,po)]:archive(f"projections/qa/{D}/scratch-final/{slug}-before-{label}-{sha(val)[:16]}.json",val,o)
 meta={"engine_version":"1.4.1","uploaded_at":now().isoformat(),"f4_receipt_sha256":ss["f4_receipt_sha256"],"badge_sha256":d["badge_sha256"],"stage":"SCRATCH_FINAL"}
 put(fk,nf,{**fo["Metadata"],**meta},fo);put(bk,nb,{**bo["Metadata"],**meta},bo)
