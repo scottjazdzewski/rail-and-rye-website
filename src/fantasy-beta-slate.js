@@ -59,7 +59,9 @@ export async function fantasyPreviewResponse(env,url,selectedDate=null){
             meta[id]={pace:current?paceValue:null,surface:String(race.surface||''),distance:String(race.distance||''),scratchCertified:certified,current,notDrawn,scratches,activeCount:current?race.entries.length:null,unrecognized:certified?unrecognized:[],added,connections};
           }
         }catch(e){console.warn("Fantasy metadata unavailable",String(e).slice(0,100));}
-        return response({...data,raceMetadata:meta,activeDate:contestDate(),pricing:{ratio:pricing.ratio,salaries:Object.fromEntries([...pricing.horses].map(([id,h])=>[id,h.salary]))},serverTime:Date.now()});
+        // Public response has an explicit runner allowlist; source-only metadata cannot leak TRI inputs.
+        const publicRaces=data.races.map(r=>({track:r.track,num:r.num,time:r.time,post:r.post,purse:r.purse,condition:r.condition,grade:r.grade,surface:r.surface,distance:r.distance,currency:r.currency,horses:r.horses.map(h=>({program:h.program,name:h.name,ml:h.ml,jockey:h.jockey||"",trainer:h.trainer||""}))}));
+        return response({date:data.date,complete:data.complete,races:publicRaces,manualRaceChanges:data.manualRaceChanges||{},sourceManifest:data.sourceManifest?{expectedRaces:data.sourceManifest.expectedRaces,expectedHorses:data.sourceManifest.expectedHorses,pricingVersion:data.sourceManifest.pricingVersion,fxUsdPerCad:data.sourceManifest.fxUsdPerCad}:undefined,raceMetadata:meta,activeDate:contestDate(),pricing:{ratio:pricing.ratio,salaries:Object.fromEntries([...pricing.horses].map(([id,h])=>[id,h.salary]))},serverTime:Date.now()});
       
 }
 const mlWeight=ml=>{const s=String(ml).trim();if(/^even$/i.test(s))return .5;const m=s.match(/^(\d+(?:\.\d+)?)(?:[-/](\d+(?:\.\d+)?))?$/);if(!m)return null;const a=Number(m[1]),b=Number(m[2]||1);return a>=0&&b>0?b/(a+b):null;};
