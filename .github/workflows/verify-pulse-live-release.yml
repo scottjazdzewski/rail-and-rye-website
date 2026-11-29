@@ -6,6 +6,7 @@ on:
       - '.github/workflows/verify-pulse-live-release.yml'
       - 'src/race-day-pulse.js'
       - 'public/assets/race-day-pulse.js'
+      - 'public/assets/race-day-pulse.css'
       - 'public/index.html'
       - 'wrangler.jsonc'
   workflow_dispatch:
@@ -31,6 +32,10 @@ jobs:
           from pathlib import Path
           base='https://railandryeracing.com'
           expected=Path('public/assets/race-day-pulse.js').read_bytes()
+          expected_css=Path('public/assets/race-day-pulse.css').read_bytes()
+          source_home=Path('public/index.html').read_text()
+          js_path=re.search(r'/assets/race-day-pulse\.js\?v=\d+',source_home).group(0)
+          css_path=re.search(r'/assets/race-day-pulse\.css\?v=\d+',source_home).group(0)
           config=json.loads(Path('wrangler.jsonc').read_text())['vars']
           start=config['PULSE_PUBLICATION_START_DATE']
           def get(path):
@@ -40,9 +45,11 @@ jobs:
               try:
                   bust='?release_qa='+str(time.time_ns())
                   home=get('/'+bust).decode()
-                  assert 'id="rr-pulse"' in home and 'race-day-pulse.js?v=16' in home
-                  live=get('/assets/race-day-pulse.js'+bust)
-                  assert hashlib.sha256(live).digest()==hashlib.sha256(expected).digest()
+                  assert 'id="rr-pulse"' in home and js_path in home and css_path in home, 'homepage asset versions differ'
+                  live=get(js_path+'&release_qa='+str(time.time_ns()))
+                  live_css=get(css_path+'&release_qa='+str(time.time_ns()))
+                  assert live==expected, 'renderer bytes differ'
+                  assert live_css==expected_css, 'stylesheet bytes differ'
                   f=json.loads(get('/api/race-day-pulse'+bust))
                   now=datetime.now(ZoneInfo('America/New_York'))
                   date=(now.date()-timedelta(days=now.hour<3)).isoformat()
@@ -56,10 +63,10 @@ jobs:
                           i=f['items'][0]
                           detail=get('/pulse/'+i['date']+'/'+i['id']+bust).decode()
                           assert 'Race-Day Pulse' in detail and 'model_receipts' not in detail
-                  print('PULSE_LIVE_DEPLOYMENT_VERIFIED',json.dumps({'date':date,'status':f['status'],'insights':len(f['items']),'renderer_sha256':hashlib.sha256(live).hexdigest()}),flush=True)
+                  print('PULSE_LIVE_DEPLOYMENT_VERIFIED',json.dumps({'date':date,'status':f['status'],'insights':len(f['items']),'renderer_sha256':hashlib.sha256(live).hexdigest(),'stylesheet_sha256':hashlib.sha256(live_css).hexdigest(),'css_path':css_path,'js_path':js_path}),flush=True)
                   break
               except Exception as e:
-                  print('Readback attempt',attempt+1,type(e).__name__,flush=True)
+                  print('Readback attempt',attempt+1,type(e).__name__,str(e),flush=True)
                   if attempt==15:raise
                   time.sleep(10)
           PY
