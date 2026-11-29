@@ -1,0 +1,58 @@
+name: November 29 Radar sealed canonical field reconciliation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/radar-1129-canonical-readback.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Verify and seal dated private field report
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          PYTHONPATH=scripts python - <<'PY'
+          import os,json,hashlib,boto3,base64,zlib
+          from pathlib import Path
+          from nacl.public import PublicKey,SealedBox
+          from pick_private_score_bridge import private_key
+          d="2026-11-29";due=d+"T08:00:00Z";src="fafd8ca6a1d550ec93cf7659e1e222a6c9bf51454d49ea94c683cabdb3b7bd58"
+          s=boto3.client("s3",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"].strip()+".r2.cloudflarestorage.com",region_name="auto",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"].strip(),aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"].strip())
+          def get(k):
+              o=s.get_object(Bucket="rail-and-rye-private-cards",Key=k);return o["Body"].read(),o.get("Metadata",{})
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          raw,mm=get("projections/qa/"+d+"/staged-release.json");m=json.loads(raw)
+          assert m["scope"]=="VERIFIED_COMPLETE_SLATE" and m["status"]=="VERIFIED_STAGED" and m["source_sha256"]==src and m["release_at"]==due and mm["customer_publish_approved"]=="true" and len(m["tracks"])==8
+          report={"manifest":m,"manifest_sha256":sha(raw),"fields":{},"rosters":{}}
+          for t in m["tracks"]:
+              slug=t["slug"];a,am=get("projections/dashboard/"+d+"/"+slug+".json");b,bm=get("projections/f4-ordered/"+d+"/"+slug+".json");c,cm=get("projections/qa/"+d+"/conditional-roster/"+slug+".json")
+              assert sha(a)==t["dashboard_sha256"] and sha(b)==t["ordered_sha256"] and am["source_sha256"]==bm["source_sha256"]==cm["source_sha256"]==src
+              card=json.loads(a);f=json.loads(b);assert card["race_date"]==d and card["projection_status"]=="prescratch" and f["f4_receipt_sha256"]==card["model_receipts"]["f4_sha256"]
+              assert len(card["races"])==t["races"] and sum(len(r["entries"]) for r in card["races"])==t["runners"]
+              report["rosters"][slug]=json.loads(c)
+              for r in card["races"]:
+                  assert abs(sum(x["win_probability_exact"] for x in r["entries"])-100)<1e-6
+                  assert all(abs(x["win_probability_exact"]/100-x["f4_probabilities"]["exact_p1"])<1e-8 for x in r["entries"])
+                  report["fields"][slug+"|"+str(r["race_number"])]=dict(post=r["post_time_et"],entries=[[x["program_number"],x["horse_name"],x["trainer"],x["jockey"],x["morning_line"],x["win_probability_exact"]] for x in r["entries"]])
+          assert len(report["fields"])==76 and sum(len(r["entries"]) for r in report["fields"].values())==663
+          packed=json.dumps(report,separators=(",",":"),ensure_ascii=False).encode()
+          Path("radar-return.enc").write_bytes(SealedBox(PublicKey(base64.b64decode("zowvZoqcQt5AUA+WqEPI87scUWd3gMmm3JCjfUlmXB8="))).encrypt(zlib.compress(packed,9)))
+          print("RADAR_CANONICAL_READBACK_PASS tracks=8 races=76 runners=663 manifest="+sha(raw))
+          print("PICK_PRIVATE_REVIEW_PUBLIC_KEY="+base64.b64encode(bytes(private_key().public_key)).decode())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radar-1129-encrypted-field-report
+          path: radar-return.enc
+          retention-days: 1
