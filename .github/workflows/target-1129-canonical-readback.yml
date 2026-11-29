@@ -1,0 +1,59 @@
+name: November 29 Target List encrypted canonical readback
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/target-1129-canonical-readback.yml']
+permissions:
+  contents: read
+jobs:
+  readback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Verify canonical private objects and seal readback
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,base64,zlib,boto3
+          from nacl.public import PublicKey,SealedBox
+          from pathlib import Path
+          d="2026-11-29"
+          src="fafd8ca6a1d550ec93cf7659e1e222a6c9bf51454d49ea94c683cabdb3b7bd58"
+          s=boto3.client("s3",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"].strip()+".r2.cloudflarestorage.com",region_name="auto",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"].strip(),aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"].strip())
+          def get(k):
+              o=s.get_object(Bucket="rail-and-rye-private-cards",Key=k)
+              return o["Body"].read(),o.get("Metadata",{})
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          raw,meta=get("projections/qa/"+d+"/staged-release.json")
+          m=json.loads(raw)
+          assert m["race_date"]==d and m["source_sha256"]==src and m["status"]=="VERIFIED_STAGED" and m["scope"]=="VERIFIED_COMPLETE_SLATE" and len(m["tracks"])==8 and meta.get("customer_publish_approved")=="true"
+          packet={"manifest_raw":raw.decode(),"tracks":{}}
+          for t in m["tracks"]:
+              slug=t["slug"]
+              c,cm=get("projections/dashboard/"+d+"/"+slug+".json")
+              f,fm=get("projections/f4-ordered/"+d+"/"+slug+".json")
+              r,rm=get("projections/qa/"+d+"/conditional-roster/"+slug+".json")
+              assert sha(c)==t["dashboard_sha256"] and sha(f)==t["ordered_sha256"] and cm["source_sha256"]==src
+              card=json.loads(c); ordered=json.loads(f)
+              assert card["model_receipts"]["f4_sha256"]==ordered["f4_receipt_sha256"]
+              for race in card["races"]:
+                  assert abs(sum(x["win_probability_exact"] for x in race["entries"])-100)<1e-6
+                  assert all(abs(x["win_probability_exact"]-100*x["f4_probabilities"]["exact_p1"])<1e-6 for x in race["entries"])
+              packet["tracks"][slug]={"card":card,"roster":json.loads(r),"metadata":cm}
+          assert sum(t["races"] for t in m["tracks"])==76 and sum(t["runners"] for t in m["tracks"])==663
+          pub=PublicKey(base64.b64decode("kcOMJ2pbwwuJ6xhlcP6jx17zgtUxUPqu3mhGZV1ubms="))
+          Path("canonical.enc").write_bytes(SealedBox(pub).encrypt(zlib.compress(json.dumps(packet,separators=(",",":")).encode(),9)))
+          print("TARGET_CANONICAL_READBACK_PASS tracks=8 races=76 runners=663 manifest_sha="+sha(raw))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: target-1129-canonical-encrypted
+          path: canonical.enc
+          retention-days: 1
