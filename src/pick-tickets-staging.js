@@ -176,7 +176,7 @@ export async function prepareScheduledPickStages(env,now=Date.now()){
     check(storedCard.track===card.track&&storedCard.date===date&&storedCard.sequences.every(s=>s.review_probabilities),"Existing edition incomplete; hold");
    }else{
     const content=JSON.stringify(card);
-    await env.CARDS_BUCKET.put(target,content,{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"},customMetadata:{customer_publish_approved:"true",publication_mode:"owner-approved-gpt",revision:String(card.revision),source_sha256:card.source_input_sha256,content_sha256:await sha(content),staged_release_at:batch.release_at,initial_stage_sha256:digest}});
+    await env.CARDS_BUCKET.put(target,content,{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"},customMetadata:{customer_publish_approved:"true",...(card.publication_mode==="owner-approved-gpt"?{publication_mode:card.publication_mode}:{}),revision:String(card.revision),source_sha256:card.source_input_sha256,content_sha256:await sha(content),staged_release_at:batch.release_at,initial_stage_sha256:digest}});
     const confirm=await env.CARDS_BUCKET.get(target);
     check(confirm&&await confirm.text()===content,"Stage write/readback conflict");
    }
