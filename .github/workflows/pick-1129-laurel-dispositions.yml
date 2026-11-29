@@ -1,0 +1,45 @@
+name: November 29 Laurel disposition receipt recovery
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-1129-laurel-dispositions.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Recover authenticated roster dispositions without writing
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,boto3
+          d="2026-11-29";slug="laurel-park";src="fafd8ca6a1d550ec93cf7659e1e222a6c9bf51454d49ea94c683cabdb3b7bd58"
+          s=boto3.client("s3",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"].strip()+".r2.cloudflarestorage.com",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"].strip(),aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"].strip(),region_name="auto")
+          def get(k):
+              o=s.get_object(Bucket="rail-and-rye-private-cards",Key=k);return o["Body"].read(),o.get("Metadata",{})
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          raw,mm=get("projections/qa/"+d+"/staged-release.json");m=json.loads(raw)
+          assert m["source_sha256"]==src and m["status"]=="VERIFIED_STAGED" and mm.get("customer_publish_approved")=="true"
+          t=next(x for x in m["tracks"] if x["slug"]==slug)
+          a,am=get("projections/dashboard/"+d+"/"+slug+".json");b,bm=get("projections/f4-ordered/"+d+"/"+slug+".json");c,cm=get("projections/qa/"+d+"/conditional-roster/"+slug+".json")
+          assert sha(a)==t["dashboard_sha256"] and sha(b)==t["ordered_sha256"] and am.get("customer_publish_approved")=="true" and cm.get("source_sha256")==src
+          card=json.loads(a);r=json.loads(c)
+          assert card["race_date"]==d and r["race_date"]==d
+          print("LAUREL_TRI_RECEIPT_SHA",card["model_receipts"]["tri_sha256"],flush=True)
+          print("LAUREL_F4_RECEIPT_SHA",card["model_receipts"]["f4_sha256"],flush=True)
+          print("LAUREL_ACTIVE_PROGRAMS",json.dumps({str(r["race_number"]):sorted(str(e["program_number"]) for e in r["entries"]) for r in card["races"]}),flush=True)
+          print("LAUREL_EXCLUSIONS",json.dumps([{k:e.get(k) for k in ("race","program","status","official_url","source_url","reason","source")} for e in r["conditional_roster"]]),flush=True)
+          print("LAUREL_PENDING_ROLES",json.dumps([{k:e.get(k) for k in ("race","program","official_url")} for e in r.get("pending_jockeys",[])]),flush=True)
+          # No probability, rating, past-performance or other proprietary field values are logged.
+          print("LAUREL_R9_IDENTITY_SHA",json.dumps({str(e["program_number"]):sha(e["horse_name"].strip().casefold().encode()) for race in card["races"] if race["race_number"]==9 for e in race["entries"]}),flush=True)
+          PY
