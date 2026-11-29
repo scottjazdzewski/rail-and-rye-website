@@ -108,6 +108,17 @@
 .rr-fantasy .ff-lb-hidden{padding:13px;text-align:center;font:600 12px/1.4 Inter,Arial,sans-serif;color:#52677b;background:#faf8f1}
 .rr-fantasy .ff-lb-self{border:2px solid #c99831}
 @media(max-width:650px){.rr-fantasy .ff-modebar .ff-stable{grid-column:auto!important}.rr-fantasy .ff-lb-entry summary{padding:10px 7px;gap:5px;grid-template-columns:25px minmax(0,1fr) auto 12px}.rr-fantasy .ff-lb-table th,.rr-fantasy .ff-lb-table td{padding:7px 3px}.rr-fantasy .ff-lb-table td{font-size:11px}.rr-fantasy .ff-lb-table td:nth-child(3){font-size:12px}.rr-fantasy .ff-lb-own{font-size:10px}.rr-fantasy .ff-lb-score{font-size:19px}}
+
+.rr-fantasy .ff-period-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:8px 0 12px}
+.rr-fantasy .ff-period-bar button{padding:8px 3px;min-height:36px;white-space:normal}
+.rr-fantasy .ff-career-sort{display:flex;gap:7px;align-items:center;margin:10px 0;flex-wrap:wrap;font:700 12px Inter,Arial,sans-serif}
+.rr-fantasy .ff-career-sort select{flex:1;min-width:150px;padding:8px;border:1px solid #bda36a;border-radius:7px;background:#fffdf6;color:#102f56;font:600 16px Inter,Arial,sans-serif}
+.rr-fantasy .ff-career-row{display:grid;grid-template-columns:25px minmax(0,1fr);gap:8px;align-items:start;border:1px solid #c9b784;border-radius:9px;padding:10px;margin:7px 0;background:#fffdf6;color:#102f56}
+.rr-fantasy .ff-career-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:10px}
+.rr-fantasy .ff-career-metric{min-width:0;text-align:center;padding:6px 2px;border-top:1px solid #e4ded0}
+.rr-fantasy .ff-career-metric small{display:block;font:700 10px/1.2 Inter,Arial,sans-serif;color:#52677b}
+.rr-fantasy .ff-career-metric strong{display:block;font:700 17px/1.3 Tinos,Georgia,serif;color:#0d3470;overflow-wrap:anywhere}
+@media(max-width:650px){.rr-fantasy .ff-period-bar button{font-size:11px}.rr-fantasy .ff-career-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.rr-fantasy .ff-career-metric strong{font-size:18px}}
 </style></head><body class="rr-member-page rr-dashboard-page">
 <header class="heritage-header rr-intel-header"><div class="heritage-shell heritage-header-inner rr-intel-header__inner"><a class="heritage-brand rr-intel-header__brand" href="/" aria-label="Rail and Rye home"><span class="heritage-brand-mark"><img src="/assets/approved/brand/rail-rye-ivory-logo.png" alt="Rail &amp; Rye official ivory horseshoe emblem" width="80" height="80"></span><span class="heritage-wordmark">RAIL &amp; RYE</span></a><div class="heritage-strap"><img class="heritage-horse-mini" src="/assets/approved/brand/header-horse.webp" alt="" width="66" height="76"><span>Thoroughbred Racing Intelligence</span></div><nav class="heritage-nav rr-intel-header__nav" aria-label="Main navigation"><a class="heritage-nav-pill rr-intel-header__pill" href="/store/">Intelligence Hub</a><a class="heritage-nav-pill rr-intel-header__pill" href="/race-cards/">Race Cards</a><a class="heritage-nav-pill rr-intel-header__pill" href="/membership/">Membership</a></nav><details class="heritage-mobile-nav rr-intel-header__mobile"><summary>Menu ☰</summary><nav><a href="/store/">Intelligence Hub</a><a href="/race-cards/">Race Cards</a><a href="/membership/">Membership</a></nav></details></div></header>
 <main class="rr-fantasy"><div class="ff-title"><small>RAIL &amp; RYE RACING</small><h1>Daily Fantasy</h1></div><p class="ff-status" id="ff-status">November 29, 2026 · Loading full national slate…</p>
@@ -201,8 +212,44 @@ function leaderboardTable(entry){
  row.append(program,name,node('td','',money(h.salary||0)),node('td','',h.race.track),node('td','','R'+h.race.num),node('td','',item.locked?'Pending':'Open'));body.append(row);
  }t.append(body);return t;
 }
+let lbPeriod='day',careerSort='earned',careerDescending=true;
+// Illustrative completed days only. No real player identities or historical records.
+const careerDemoDays=[
+ ['2026-11-28',2.1,[['Demo Stable A',98000,240000],['Demo Stable B',99000,170000],['Demo Stable C',85000,145000]]],
+ ['2026-11-26',1.3,[['Demo Stable A',90000,110000],['Demo Stable C',96000,160000]]],
+ ['2026-11-24',.9,[['Demo Stable B',97000,125000],['Demo Stable C',70000,85000]]],
+ ['2026-11-12',1.4,[['Demo Stable A',94000,190000],['Demo Stable B',88000,150000]]],
+ ['2026-10-17',1.8,[['Demo Stable A',99000,270000],['Demo Stable B',95000,110000],['Demo Stable C',98000,220000]]]
+];
+function careerPeriodStart(period,date){
+ if(period==='year')return date.slice(0,4)+'-01-01';
+ if(period==='month')return date.slice(0,7)+'-01';
+ if(period==='week'){const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10);}
+ return date;
+}
+function aggregateCareer(days,period,date,cap){
+ const start=careerPeriodStart(period,date),m=new Map();
+ for(const [day,ratio,entries] of days){if(day<start||day>date||!(ratio>0))continue;for(const [name,spent,earned] of entries){
+ if(!(spent>0&&spent<=cap&&earned>=0))continue;const a=m.get(name)||{name,days:0,earned:0,efficiency:0,capEfficiency:0};
+ a.days++;a.earned+=earned;a.efficiency+=100*earned/(spent*ratio);a.capEfficiency+=100*earned/(cap*ratio);m.set(name,a);
+ }}
+ return [...m.values()].map(a=>({...a,efficiency:a.efficiency/a.days,capEfficiency:a.capEfficiency/a.days}));
+}
+function careerPeriodTabs(){const bar=node('div','ff-period-bar');for(const [id,label] of [['day','Daily'],['week','Weekly'],['month','Monthly'],['year','Calendar Year']]){const b=node('button','ff-mode',label);b.type='button';b.setAttribute('aria-pressed',String(lbPeriod===id));b.onclick=()=>{lbPeriod=id;render();};bar.append(b);}return bar;}
+function renderCareerStandings(root){
+ root.append(node('p','ff-lb-note','Illustrative career standings · '+careerPeriodStart(lbPeriod,DATE)+' through '+DATE+' · completed contest days only. Weekly periods begin Monday (ET). No real career records yet.'));
+ const controls=node('div','ff-career-sort'),label=node('label','','Sort by'),select=node('select');select.id='ff-career-sort-select';label.htmlFor=select.id;
+ for(const [id,title] of [['earned','Total purse earnings'],['days','Days played'],['efficiency','Salary efficiency'],['capEfficiency','Full-cap efficiency']]){const opt=node('option','',title);opt.value=id;select.append(opt);}
+ select.value=careerSort;select.onchange=()=>{careerSort=select.value;render();};const dir=node('button','ff-mode',careerDescending?'High ↓':'Low ↑');dir.type='button';dir.onclick=()=>{careerDescending=!careerDescending;render();};controls.append(label,select,dir);root.append(controls);
+ const standings=aggregateCareer(careerDemoDays,lbPeriod,DATE,CAP).sort((a,b)=>(careerDescending?b[careerSort]-a[careerSort]:a[careerSort]-b[careerSort])||a.name.localeCompare(b.name));
+ for(const [i,e] of standings.entries()){const row=node('div','ff-career-row'),inner=node('div'),metrics=node('div','ff-career-metrics');inner.append(node('span','ff-lb-name',e.name),node('span','ff-lb-sub','Illustrative profile'));
+ for(const [label,value] of [['Days played',String(e.days)],['Purse earnings',money(e.earned)],['Salary efficiency',e.efficiency.toFixed(1)],['Full-cap efficiency',e.capEfficiency.toFixed(1)]]){const m=node('div','ff-career-metric');m.append(node('small','',label),node('strong','',value));metrics.append(m);}
+ inner.append(metrics);row.append(node('span','ff-lb-rank',String(i+1)),inner);root.append(row);}
+ root.append(node('p','ff-lb-note','Efficiency index: 100 means earnings matched the day-specific salary-to-earnings benchmark. Salary efficiency measures return per salary dollar used; full-cap efficiency includes unspent budget. Each completed day receives equal weight. Preliminary formulas, not official ratings.'));
+ return root;
+}
 function renderLeaderboard(){
- const root=node('div');root.append(node('h2','ff-track-name','Leaderboard'),node('p','ff-lb-note','Design preview · Three fictional competing stables and your local test stable. No official results, public accounts or actual contest standings yet.'));
+ const root=node('div');root.append(node('h2','ff-track-name','Leaderboard'),careerPeriodTabs());if(lbPeriod!=='day')return renderCareerStandings(root);root.append(node('p','ff-lb-note','Design preview · Three fictional competing stables and your local test stable. No official results, public accounts or actual contest standings yet.'));
  const toolbar=node('div','ff-lb-toolbar');const at=leaderboardDemo?Date.parse(DATE+'T16:00:00-05:00'):now();const toggle=node('button','ff-mode',leaderboardDemo?'Use current time':'Demo: 4 PM ET');toggle.type='button';toggle.onclick=()=>{leaderboardDemo=!leaderboardDemo;render();};toolbar.append(node('span','ff-lb-sub','Ownership is revealed only at scheduled post time.'),toggle);root.append(toolbar);
  const entries=[{id:'self',name:'My Stable (you)',roster:picked(),own:true},...makeDemoEntries(all,CAP,SLOTS)];const visible=leaderboardVisibility(entries,at);
  root.append(node('p','ff-lb-note',visible.length+' preview entries · All scores pending · Ownership denominator: all '+visible.length+' preview entries.'));
