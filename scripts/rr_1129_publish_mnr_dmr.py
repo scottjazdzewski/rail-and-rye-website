@@ -17,7 +17,7 @@ t=json.loads(Path(sys.argv[1]).read_text());need(t["date"]=="2026-11-29" and (t[
 need(sha(t["ciphertext"].encode())==t["cipher_sha256"],"Encrypted payload changed")
 dec=zlib.decompressobj();raw=dec.decompress(SealedBox(private_key()).decrypt(base64.b64decode(t["ciphertext"],validate=True)),200001)
 need(dec.eof and not dec.unused_data and len(raw)<=200000 and sha(raw)==t["raw_sha256"],"Finished output hash")
-d=json.loads(raw);D=t["date"];slug=t["slug"];name=t["track"];ss=p["ssre"];need(d["date"]==D and d["track"]==name and (ss["races"],ss["active_runners"])==({"del-mar":(9,82),"mountaineer":(8,57)}[slug]),"Slate identity")
+d=json.loads(raw);D=t["date"];slug=t["slug"];name=t["track"];ss=d["ssre"];need(d["date"]==D and d["track"]==name and (ss["races"],ss["active_runners"])==({"del-mar":(9,82),"mountaineer":(8,57)}[slug]),"Slate identity")
 def fresh():
  need(now().astimezone(ZoneInfo("America/New_York")).date().isoformat()==D and 0<=(now()-stamp(d["observed_at"])).total_seconds()<1800,"Official recheck stale")
 fresh()
