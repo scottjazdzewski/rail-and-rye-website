@@ -28,6 +28,7 @@ def main():
     p=sub.add_parser("pending");p.add_argument("date");p.add_argument("slug");p.add_argument("notice_sha256");p.add_argument("notice_received_at")
     for cmd in ("verify","preflight"):
         p=sub.add_parser(cmd);p.add_argument("file")
+        if cmd=="verify":p.add_argument("--receipt-only",action="store_true")
     args=a.parse_args()
     need(os.environ.get("GITHUB_REPOSITORY")==REPO and os.environ.get("GITHUB_REF")=="refs/heads/main","Unauthorized bridge")
     s=boto3.client("s3",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"].strip()+".r2.cloudflarestorage.com",region_name="auto",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"].strip(),aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"].strip())
@@ -68,7 +69,7 @@ def main():
     need(get(k)[0]==old and get(bk)[0]==b and get(fk)[0]==f,"Concurrent field/notice update")
     if not card:
         write(k,compact(proof),prior,True);print("PICK_FINAL_FIELD_RECEIPT_READBACK_PASS",d,t,flush=True)
-        if d>="2026-11-29":
+        if d>="2026-11-29" and not args.receipt_only:
             subprocess.run(["python","scripts/publish_pick_production.py","--mode","publish","--date",d,"--track",t],check=True)
     else:print("PICK_FINAL_FIELD_CUSTOMER_PREFLIGHT_PASS",d,t)
 if __name__=="__main__":main()
