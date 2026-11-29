@@ -406,7 +406,7 @@ async function canonicalReplayReceipt(env,original,current,object,date,now,prior
 // the original website display card from a different input state. The private
 // producer binds baseline dashboard bytes and its exact reference PWIN hash
 // to the approved final-field receipt after verifying the underlying run.
-async function certifiedSameState(env,current,object,date,now){
+export async function certifiedSameState(env,current,object,date,now){
   try{
     if(SSRE_VERSION!==PULSE_REQUIRED_SSRE||current.ssre_version!==PULSE_REQUIRED_SSRE||object.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE)return null;
     const t=slug(current.track_name),key='projections/qa/'+date+'/final-fields/'+t+'.json';
@@ -416,13 +416,31 @@ async function certifiedSameState(env,current,object,date,now){
     ]);
     if(!cert||!ordered||!baseline||!fresh||fresh.etag!==object.etag||cert.customMetadata?.customer_publish_approved!=='true'||cert.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE||baseline.customMetadata?.customer_publish_approved!=='true'||baseline.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE)return null;
     const [ct,ft,bt,it]=await Promise.all([cert.text(),ordered.text(),fresh.text(),baseline.text()]);
-    const proof=JSON.parse(ct),orderedCard=JSON.parse(ft),original=JSON.parse(it),a=proof.ssre,b=proof.pulse_same_state;
+    const proof=JSON.parse(ct),orderedCard=JSON.parse(ft),original=JSON.parse(it),a=proof.ssre;
+    let b=proof.pulse_same_state, replayObject=null,replayText=null;
     if(await digest(bt)!==proof.dashboard_sha256||await digest(ft)!==proof.ordered_sha256)return null;
     verifyFinalFieldReceipt(proof,current,orderedCard,now);
     requireSSRERelease(proof,current,orderedCard);
     if(a.version!==PULSE_REQUIRED_SSRE||a.release_sha256!==PULSE_REQUIRED_RELEASE||a.guard_code_sha256!==PULSE_REQUIRED_GUARD)return null;
-    if(!b||b.status!=='VERIFIED_SAME_STATE_PRESCRATCH'||b.tri_receipt_sha256!==a.tri_receipt_sha256||
-       !HASH.test(a.prescratch_reference_output_sha256||'')||b.prescratch_pwin_sha256!==a.prescratch_reference_output_sha256||
+    // Recovery is allowed only when an independently executed, exact paired
+    // SSRE replay reproduces the released PWIN, consumed matrix and active
+    // roster hashes. This Pulse-owned attestation cannot change the canonical
+    // field proof or authorize a different scoring run.
+    if(!b){
+      replayObject=await env.CARDS_BUCKET.get('race-day-pulse/same-state-proof/'+date+'/'+t+'.json');
+      if(!replayObject||replayObject.customMetadata?.customer_publish_approved!=='true'||replayObject.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE)return null;
+      replayText=await replayObject.text();b=JSON.parse(replayText);
+      const canonicalHash=await digest(ct);
+      if(b.status!=='VERIFIED_SAME_STATE_INDEPENDENT_REPLAY'||b.race_date!==date||b.track!==current.track_name||
+         b.canonical_final_receipt_sha256!==canonicalHash||replayObject.customMetadata?.canonical_final_receipt_sha256!==canonicalHash||
+         baseline.customMetadata?.canonical_final_receipt_sha256!==canonicalHash||
+         !HASH.test(b.replay_tri_receipt_sha256||'')||
+         b.replay_pwin_sha256!==a.pwin_sha256||b.replay_feature_sha256!==a.feature_sha256||
+         b.replay_active_roster_sha256!==a.active_roster_sha256||
+         (a.prescratch_reference_output_sha256!=null&&a.prescratch_reference_output_sha256!==b.prescratch_pwin_sha256))return null;
+    }else if(b.status!=='VERIFIED_SAME_STATE_PRESCRATCH'||!HASH.test(a.prescratch_reference_output_sha256||'')||
+             b.prescratch_pwin_sha256!==a.prescratch_reference_output_sha256)return null;
+    if(b.tri_receipt_sha256!==a.tri_receipt_sha256||!HASH.test(b.prescratch_pwin_sha256||'')||
        b.dashboard_sha256!==await digest(it)||baseline.customMetadata?.prescratch_pwin_sha256!==b.prescratch_pwin_sha256)return null;
     if(!cardValid(original)||original.projection_status!=='prescratch'||original.track_name!==current.track_name||original.race_date!==date||original.races.length!==current.races.length)return null;
     const earlier=new Map(original.races.map(r=>[r.race_number,r]));
@@ -440,6 +458,10 @@ async function certifiedSameState(env,current,object,date,now){
     }
     const again=await env.CARDS_BUCKET.get(key);
     if(!again||again.customMetadata?.customer_publish_approved!=='true'||await again.text()!==ct)return null;
+    if(replayObject){
+      const latest=await env.CARDS_BUCKET.get('race-day-pulse/same-state-proof/'+date+'/'+t+'.json');
+      if(!latest||latest.customMetadata?.customer_publish_approved!=='true'||latest.etag!==replayObject.etag||await latest.text()!==replayText)return null;
+    }
     return {original,proof,baselineHash:b.dashboard_sha256};
   }catch{return null;}
 }
