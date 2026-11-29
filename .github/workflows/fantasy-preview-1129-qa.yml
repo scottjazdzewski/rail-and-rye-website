@@ -42,6 +42,26 @@ jobs:
           assert.equal(sort(runners,'salary-asc').map(r=>r.salary).join(','),'700,5700,10400');
           assert.equal(sort(runners,'program').map(r=>r.program).join(','),'1,2,10');
           console.log('SALARY_SORT_PASS');
+          const searchCode=text.slice(text.indexOf('function normalizeHorseName('),text.indexOf('function render()'));
+          const search=vm.runInNewContext(searchCode+';matchingHorses');
+          const slate=JSON.parse(fs.readFileSync('public/fantasy/slate-2026-11-29.json','utf8'));
+          const all=slate.races.flatMap(r=>r.horses);
+          assert.equal(all.length,697);
+          assert.ok(search(all,'chief wall').some(h=>h.name==='Chief Wallabee'));
+          assert.ok(search(all,'TAKETHEMONEY').some(h=>h.name==='Takethemoneyhoney'));
+          assert.equal(search(all,'not-a-real-horse-xyz').length,0);
+          assert.equal(search([{name:"L’Arc"}],'larc').length,1);
+          const rowCode=text.slice(text.indexOf('function rows('),text.indexOf('function raceCard('));
+          const fixture={mode:'stable',SLOTS:15,activeSort:()=> 'program',changeSort(){},node:(tag,cls,txt)=>({tag,cls,txt,children:[],dataset:{},classList:{add(){}},append(...items){this.children.push(...items)},setAttribute(){}}),chip:()=>({}),selected:[],complete:true,locked:()=>false,money:n=>String(n),add(){},q(){},render(){}};
+          const makeRows=vm.runInNewContext(rowCode+';rows',fixture);
+          const filled=all.slice(0,3).map((h,i)=>({...h,id:i,salary:1000,race:{track:'Test',num:1,time:'1:00 PM'}}));
+          for(const count of [0,3,15]){
+            const entries=Array.from({length:count},(_,i)=>({...filled[i%3],id:i}));
+            const table=makeRows(entries,true);
+            assert.equal(table.children.length,16);
+            assert.equal(table.children.filter(r=>r.cls.includes('ff-vacant')).length,15-count);
+          }
+          console.log('STABLE_15_SLOTS_AND_SEARCH_PASS');
           JS
           node --check src/index.js
           python - <<'PY'
@@ -54,7 +74,8 @@ jobs:
                   req=urllib.request.Request('https://railandryeracing.com/fantasy/?qa=opacity-sort-v3',headers={'User-Agent':'Rail-Rye-preview-QA','Cache-Control':'no-cache'})
                   with urllib.request.urlopen(req,timeout=10) as f: html=f.read().decode()
                   assert "sortGlobal='salary-desc'" in html and 'Toggle salary sorting' in html and 'backdrop-filter:none!important' in html and html.count("node('img','rr-chip-solid')")==3
-                  print('LIVE_OPACITY_SORT_REVISION_PASS',flush=True)
+                  assert 'id="ff-search-input"' in html and 'for(let i=slot+1;i<=SLOTS;i++)' in html
+                  print('LIVE_STABLE_SEARCH_REVISION_PASS',flush=True)
                   break
               except Exception as e:
                   print('Endpoint not ready:',str(e),flush=True)
