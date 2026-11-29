@@ -62,3 +62,19 @@ export async function settleRecentContests(env,url,at=Date.now()){
  const dates=(await db.prepare("SELECT DISTINCT e.race_date FROM fantasy_beta_entries e LEFT JOIN fantasy_settlements s ON s.race_date=e.race_date WHERE e.race_date>=? AND e.race_date<? AND s.race_date IS NULL ORDER BY e.race_date").bind(oldest,active).all()).results||[];
  const out=[];for(const row of dates){try{out.push({date:row.race_date,...await settleContest(env,url,row.race_date,at)});}catch(e){out.push({date:row.race_date,status:"held",reason:String(e.message||e).slice(0,120)});}}return out;
 }
+
+export function buildCareerProfile(snapshots,accountId,username){
+ const latest=new Map();
+ for(const s of snapshots){if(s.competition!=="beta")continue;const old=latest.get(s.date);if(!old||s.revision>old.revision)latest.set(s.date,s);}
+ const days=[...latest.values()].sort((a,b)=>b.date.localeCompare(a.date)).flatMap(s=>{const e=s.entries.find(x=>x.accountId===accountId);if(!e)return [];const starters=e.horses.filter(h=>h.result&&h.result.status!=="scratched").length;return [{date:s.date,revision:s.revision,rank:e.rank,fieldSize:s.entries.length,earnedCents:e.earnedCents,chargedSalary:e.chargedSalary,rostered:e.rostered,starters,winners:e.winners,lateException:e.lateException,salaryEfficiency:e.salaryEfficiency,fullCapEfficiency:e.fullCapEfficiency,horses:e.horses.map(h=>({track:h.track,race:h.race,program:h.program,name:h.name,salary:h.salary,finish:h.result?.finish??null,status:h.result?.status,usdCents:h.result?.usdCents??null}))}];});
+ const sum=k=>days.reduce((s,d)=>s+d[k],0),avg=k=>{const vals=days.map(d=>d[k]).filter(Number.isFinite);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;};
+ const starters=sum("starters"),winners=sum("winners"),best=days.reduce((b,d)=>!b||d.earnedCents>b.earnedCents?d:b,null),firsts=days.filter(d=>d.rank===1).length;
+ return {username,competition:"beta",days:days.length,earnedCents:sum("earnedCents"),chargedSalary:sum("chargedSalary"),rostered:sum("rostered"),starters,winners,horseWinRate:starters?100*winners/starters:null,firsts,top10:days.filter(d=>d.rank<=10).length,contestWinRate:days.length?100*firsts/days.length:null,avgDailyCents:avg("earnedCents"),salaryEfficiency:avg("salaryEfficiency"),fullCapEfficiency:avg("fullCapEfficiency"),lateTestDays:days.filter(d=>d.lateException).length,bestDay:best?{date:best.date,earnedCents:best.earnedCents}:null,history:days};
+}
+export async function readCareerProfile(db,username){
+ const a=await db.prepare("SELECT id,username FROM fantasy_accounts WHERE username=? COLLATE NOCASE").bind(username).first();
+ if(!a)return null;
+ await ensureSettlementSchema(db);
+ const r=await db.prepare("SELECT s.snapshot_json FROM fantasy_settlements s JOIN (SELECT race_date,MAX(revision) AS revision FROM fantasy_settlements GROUP BY race_date) latest ON s.race_date=latest.race_date AND s.revision=latest.revision").all();
+ return buildCareerProfile((r.results||[]).map(x=>JSON.parse(x.snapshot_json)),a.id,a.username);
+}
