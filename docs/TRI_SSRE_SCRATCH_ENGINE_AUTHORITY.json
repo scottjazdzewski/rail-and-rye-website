@@ -28,7 +28,8 @@
   "future_contract": [
     "Use only SSRE 1.4.1 for new final scratch scoring.",
     "Require exact active roster, feature and final utility PASS, no unexplained survivor drops, PWIN mass and F4 linkage; reject stale runs.",
-    "Preserve prior released audit records; replace active product revisions only after full validation."
+    "Preserve prior released audit records; replace active product revisions only after full validation.",
+    "New condition-aware scoring must use SWD-001 gamma 0.925 with effective coefficient receipt; never run raw unmoderated 0.70."
   ],
   "current_field_execution": {
     "date": "2026-11-28",
@@ -139,5 +140,21 @@
       "all derivative products"
     ],
     "regression": "tests/test_tri_tj_neutral_lock.py"
+  },
+  "swd001_interim_policy": {
+    "policy_id": "TRI_SWD001_INTERIM_025_20261129",
+    "status": "OWNER_AUTHORIZED_LOCKED_UNTIL_EXPLICIT_SUPERSESSION",
+    "effective": "2026-11-29; new scoring runs only",
+    "gamma": 0.925,
+    "previous_gamma": 0.7,
+    "exponent_adjustment_strength": 0.25,
+    "activation": "Authoritative actual dirt surface AND MUDDY or SLOPPY; retain existing sealed normalization; other states exact no-op",
+    "application": "Apply at the original SWD-001 stage before SSRE final utility reconstruction, to both same-state prescratch and active scoring. Do not blend final scores or double-apply.",
+    "scope": "Every new condition-aware TRI run and derivative product. Do not rewrite completed races.",
+    "canonical_installer": "scripts/tri_swd_interim_lock.py",
+    "canonical_launcher": "scripts/tri_ssre_authorized.py",
+    "validation": "Require gamma and effective parameter SHA receipt; no direct unmoderated entrypoint; F4 must consume fresh moderated output; audit >3pp condition-only movement, not a hard clipping rule.",
+    "frozen_parent_unchanged": true,
+    "research": "Coefficient is provisional, not statistically calibrated. No front-runner adjustment until separate research and explicit owner promotion."
   }
 }
