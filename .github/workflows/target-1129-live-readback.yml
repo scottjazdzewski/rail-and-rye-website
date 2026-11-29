@@ -1,0 +1,54 @@
+name: November 29 independent Target List live readback
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/target-1129-live-readback.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Read only stage, protected customer edition and current catalog
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,boto3,urllib.request
+          from botocore.exceptions import ClientError
+          d='2026-11-29';due=d+'T08:00:00Z';src='fafd8ca6a1d550ec93cf7659e1e222a6c9bf51454d49ea94c683cabdb3b7bd58';root='intelligence/target-list/staging/'+d+'/'
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              try:
+                  o=s.get_object(Bucket='rail-and-rye-private-cards',Key=k);return o['Body'].read(),o.get('Metadata',{})
+              except ClientError as e:
+                  if e.response.get('Error',{}).get('Code') in ('404','NoSuchKey','NotFound'):return None,{}
+                  raise
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          p,pm=get(root+'revision-0001.json');q,qm=get(root+'qa-0001.json');proof,pfm=get(root+'source-v41-receipts-0001.json')
+          assert p and q and proof,'Private stage missing'
+          j=json.loads(p);a=json.loads(q);assert pm['sha256']==sha(p)==a['stage_sha256'] and pm['source_sha256']==src and pm['release_at']==due and pm['stage_only']=='true' and sha(proof)==j['raw_v41_proof_sha256'] and len(j['targets'])==11 and a['source_active_runners']==663 and a['roles']==1326
+          print('TARGET_1129_STAGE_READBACK_VERIFIED targets=11 sha='+sha(p),flush=True)
+          c,cm=get('racing-intelligence/product-tabs/target-list/'+d+'.json');assert c and cm['customer_publish_approved']=='true' and cm['content_sha256']==sha(c),'Customer R2 edition missing'
+          ed=json.loads(c);assert ed['race_date']==d and ed['revision']==1 and ed['source']['editorial_sha256']==j['editorial_sha256'] and len(ed['targets'])==11
+          print('TARGET_1129_CUSTOMER_OBJECT_VERIFIED targets=11 sha='+sha(c),flush=True)
+          prep,prepmeta=get(root+'prepared-0001.json')
+          if prep:
+              rec=json.loads(prep);assert rec['date']==d and rec['sha256']==sha(p) and rec['targets']==11 and rec['catalog_release_at']=='2026-11-29 08:00:00' and rec['display_source_parity'] is True
+              print('TARGET_1129_PREPARED_VERIFIED',flush=True)
+          else:print('TARGET_1129_PREPARED_NOT_YET_VISIBLE',flush=True)
+          req=urllib.request.Request('https://railandryeracing.com/api/products?qa=target1129-readback',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+          with urllib.request.urlopen(req,timeout=15) as resp:products=json.load(resp)['products']
+          rows=products+[x for p in products for x in p.get('included_products',[])]
+          live=[x for x in rows if x.get('category')=='Target List' and x.get('race_date')==d]
+          assert live,'Current date customer catalog not visible'
+          print('TARGET_1129_LIVE_CATALOG_VERIFIED targets=11',flush=True)
+          PY
