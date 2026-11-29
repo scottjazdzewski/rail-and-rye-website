@@ -16,7 +16,7 @@ need(prior.track===b.track_name&&prior.date===b.race_date,'Customer identity');
 const menu=c=>JSON.stringify(c.sequences.map(s=>[s.name,s.start_race,s.end_race,s.tickets[0].unit_cents]));
 need(menu(prior)===menu(stage),'Wager menu changed');
 if(mode==='correction')verifyPickAgainstFinalField(prior,field);
-const c=structuredClone(prior);c.revision=prior.revision+1;c.status='scratch_updated';c.source_input_sha256=p.dashboard_sha256;c.scratch_verified_at=p.verified_at;c.scratches_by_race=Object.fromEntries([...field.scratches].map(([n,s])=>[String(n),[...s]]).filter(([,s])=>s.length));
+const c=structuredClone(prior);c.publication_mode='owner-approved-gpt';c.revision=prior.revision+1;c.status='scratch_updated';c.source_input_sha256=p.dashboard_sha256;c.scratch_verified_at=p.verified_at;c.scratches_by_race=Object.fromEntries([...field.scratches].map(([n,s])=>[String(n),[...s]]).filter(([,s])=>s.length));
 let classes={PLAY:0,CONDITIONAL:0,PASS:0},changes=[];
 c.sequences=c.sequences.map(s=>{
  const t=s.tickets[0],legs=Array.from({length:s.end_race-s.start_race+1},(_,i)=>{const n=s.start_race+i;return {race_number:n,entries:[...field.fields.get(n)].map(([program_number,v])=>({program_number,pwin:v/100}))};});
