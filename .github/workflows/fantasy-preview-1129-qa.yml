@@ -46,6 +46,8 @@ jobs:
           const statusCode=text.slice(text.indexOf('function rosterPostStatus('),text.indexOf('function rows('));
           const status=vm.runInNewContext(statusCode+';rosterPostStatus');
           assert.equal(status({race:{post:600000}},0,true).kind,'soon');
+          assert.equal(status({race:{post:600000}},0,false,false).label,'10 min to post');
+          assert.equal(status({race:{post:600000}},0,false,true).label,'Draft · 10 min to post');
           assert.equal(status({race:{post:100}},200,true).kind,'locked');
           assert.equal(status({race:{post:100}},200,false).kind,'hold');
           assert.equal(status({race:{post:100},scratched:true},200,true).kind,'scratch');
