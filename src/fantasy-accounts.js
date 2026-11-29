@@ -92,7 +92,7 @@ async function betaEntry(req,env,a,url,DAY){
  const read=()=>db.prepare("SELECT roster_json,price_sha,revision,created_at,updated_at,history_json FROM fantasy_beta_entries WHERE account_id=? AND race_date=?").bind(a.id,DAY).first();
  const unpack=r=>({date:DAY,roster:r?JSON.parse(r.roster_json):[],revision:r?.revision||0,submittedAt:r?.updated_at||null,status:r?(JSON.parse(r.roster_json).length?"recorded":"withdrawn"):"not_entered",lateException:r?JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length):false,allowedLateIds:(DAY===FIRST_BETA_DATE?ownerBetaException(a,r?.revision||0,Date.now()):[])});
  const current=await read();
- if(req.method==="GET")return json({entry:unpack(current)});
+ if(req.method==="GET")return json({entry:unpack(current),history:current?JSON.parse(current.history_json||"[]").map(h=>({at:h.at,revision:h.revision,ids:(h.roster||[]).map(r=>r.id)})):[]});
  if(DAY!==contestDate()||Date.now()>=contestClose(DAY))return fail("Contest closed.",409);
  if(!a.username)return fail("Save your public username first.",400);
  const input=await body(req);
