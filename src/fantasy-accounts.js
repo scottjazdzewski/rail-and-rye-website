@@ -1,3 +1,4 @@
+import {loadFantasyResults,rankEntries} from "./fantasy-results.js";
 // Free Fantasy beta identity, private drafts, dated beta entries and authenticated standings. No membership entitlement.
 import {verifiedFantasyMemberEmail} from "./memberships.js";
 import {fantasyPreviewResponse,frozenBetaSlate,betaEntryProblem} from "./fantasy-beta-slate.js";
@@ -110,15 +111,16 @@ async function betaEntry(req,env,a,url){
  return json({entry:unpack(result)});
 }
 // Only committed beta entrants. Server clock determines which opponent horses may be revealed.
-export function betaLeaderboard(rows,accountId,at){
+export function betaLeaderboard(rows,accountId,at,results=new Map()){
  const all=rows.map(r=>({accountId:r.account_id,username:r.username,roster:JSON.parse(r.roster_json),lateException:JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length)}));
  const counts=new Map();
  for(const r of all)for(const id of new Set(r.roster.filter(h=>Number.isFinite(h.post)&&h.post<=at).map(h=>h.id)))counts.set(id,(counts.get(id)||0)+1);
- return all.map(r=>({username:r.username,lateException:r.lateException,own:r.accountId===accountId,rosterCount:r.roster.length,lockedCount:r.roster.filter(h=>Number.isFinite(h.post)&&h.post<=at).length,visible:r.roster.filter(h=>r.accountId===accountId||Number.isFinite(h.post)&&h.post<=at).map(h=>({...h,locked:h.post<=at,ownership:h.post<=at?100*(counts.get(h.id)||0)/all.length:null}))}));
+ return rankEntries(all,results).map(r=>({username:r.username,lateException:r.lateException,own:r.accountId===accountId,rosterCount:r.roster.length,lockedCount:r.roster.filter(h=>Number.isFinite(h.post)&&h.post<=at).length,rank:r.rank,earnedCents:r.earnedCents,scored:r.scored,pending:r.pending,visible:r.horses.filter(h=>r.accountId===accountId||Number.isFinite(h.post)&&h.post<=at).map(h=>({...h,locked:h.post<=at,ownership:h.post<=at?100*(counts.get(h.id)||0)/all.length:null}))}));
 }
-async function betaBoard(env,a){
+async function betaBoard(env,a,url){
  const r=await env.STORE_DB.prepare("SELECT e.account_id,a.username,e.roster_json,e.history_json FROM fantasy_beta_entries e JOIN fantasy_accounts a ON a.id=e.account_id WHERE e.race_date=? AND a.username IS NOT NULL ORDER BY a.username COLLATE NOCASE").bind(DAY).all();
- return json({date:DAY,entries:betaLeaderboard(r.results||[],a.id,Date.now()),status:"results_pending"});
+ const data=await loadFantasyResults(env,url,DAY);
+ return json({date:DAY,entries:betaLeaderboard(r.results||[],a.id,Date.now(),data.results),officialRaces:data.officialRaces,heldRaces:data.held.length,status:data.officialRaces?"partial_results":"results_pending"});
 }
 export async function handleFantasyAccount(req,env,url){
  if(!env.STORE_DB)return fail("Fantasy accounts unavailable.",503);
@@ -141,7 +143,7 @@ export async function handleFantasyAccount(req,env,url){
   }
   if(p.endsWith("/draft")&&["GET","PUT"].includes(m))return await draft(req,env,a);
   if(p.endsWith("/beta-entry")&&["GET","PUT"].includes(m))return await betaEntry(req,env,a,url);
-  if(p.endsWith("/beta-leaderboard")&&m==="GET")return await betaBoard(env,a);
+  if(p.endsWith("/beta-leaderboard")&&m==="GET")return await betaBoard(env,a,url);
   return fail("Not found.",404);
  }catch(e){console.warn("Fantasy account request failed",String(e).slice(0,100));return fail("Fantasy account service unavailable or invalid request.",503);}
 }
