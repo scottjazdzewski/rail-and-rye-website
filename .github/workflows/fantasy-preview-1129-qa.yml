@@ -28,6 +28,18 @@ jobs:
           assert 'grid-area:salary!important' in s
           assert s.count("node('img','rr-chip-solid')")==3
           assert 'background:#fff!important;background-image:none!important;opacity:1!important' in s
+          canonical=pathlib.Path('public/membership/dashboard/index.html').read_text()
+          for asset in ['rail-rye-core','rail-rye-components','projections-dashboard','rr-intelligence-chips','rr-projections-command','rr-projections-track-identity','rr-projections-race-header','rr-race-facts','rr-intelligence-document','rr-intelligence-desktop']:
+              link=re.search(r'/assets/'+asset+r'\.css\?v=\d+',canonical).group()
+              assert link in s,link
+          css=s.split('<style>',1)[1].split('</style>',1)[0]
+          for selector,body in re.findall(r'([^{}]+)\{([^{}]*)\}',css):
+              if any(x in selector for x in ['.rr-dash-horse-name','.rr-dash-horse-ml']) and not any(x in selector for x in ['ff-vacant','ff-scratched-row']):
+                  assert not re.search(r'(?:^|;)\s*(?:font(?:-[\w-]+)?|color|line-height)\s*:',body),selector
+          assert "node('span','ff-salary rr-dash-win-percent'," in s
+          assert 'ff-races rr-dash-races' in s
+          assert "img.classList.add('rr-race-saddle-image')" in s
+          print('SHARED_RACE_CARD_STYLE_AUTHORITY_PASS')
           PY
           node --check /tmp/fantasy-check.js
           node --input-type=module <<'JS'
@@ -187,7 +199,8 @@ jobs:
                   assert 'const frozen=h=>!h.scratched' in html
                   assert "sortStable='post-time'" in html and 'function rosterPostStatus' in html
                   assert 'Select 1–' in html and 'entered.length>0' in html
-                  print('LIVE_OPTIONAL_ROSTER_PASS',flush=True)
+                  assert 'ff-salary rr-dash-win-percent' in html and 'rr-intelligence-desktop.css?v=2' in html
+                  print('LIVE_SHARED_STYLE_PASS',flush=True)
                   break
               except Exception as e:
                   print('Endpoint not ready:',str(e),flush=True)
