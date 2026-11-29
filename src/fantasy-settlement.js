@@ -1,3 +1,4 @@
+import {contestClose,contestDate,shiftDate,validDate,FIRST_BETA_DATE,validStage} from "./fantasy-calendar.js";
 // Immutable dated settlement snapshots. Beta is isolated from future ranked seasons.
 import {loadFantasyResults,rankEntries} from "./fantasy-results.js";
 import {frozenBetaSlate} from "./fantasy-beta-slate.js";
@@ -14,24 +15,26 @@ export function buildSettlement(rows,results,ratio){
  return {accountId:r.accountId,username:r.username,entryRevision:r.entryRevision,rank:r.rank,earnedCents:r.earnedCents,chargedSalary,rostered:r.roster.length,winners:r.horses.filter(h=>h.result.status!=="scratched"&&h.result.finish===1).length,lateException:r.lateException,salaryEfficiency:chargedSalary>0?100*earned/(chargedSalary*ratio):null,fullCapEfficiency:100*earned/(100000*ratio),horses:r.horses};
  });
 }
-export async function settleBeta(env,url,at=Date.now(),allowCorrection=false){
- if(at<BETA_CLOSE)return {status:"contest_open"};
+export async function settleBeta(env,url,at=Date.now(),allowCorrection=false){return settleContest(env,url,BETA_DATE,at,allowCorrection);}
+export async function settleContest(env,url,date,at=Date.now(),allowCorrection=false){
+ if(!validDate(date)||date<FIRST_BETA_DATE)return {status:"invalid_date"};
+ if(at<contestClose(date))return {status:"contest_open"};
  const db=env.STORE_DB;await ensureSettlementSchema(db);
- const prior=await db.prepare("SELECT revision,source_hash,snapshot_json FROM fantasy_settlements WHERE race_date=? ORDER BY revision DESC LIMIT 1").bind(BETA_DATE).first();
+ const prior=await db.prepare("SELECT revision,source_hash,snapshot_json FROM fantasy_settlements WHERE race_date=? ORDER BY revision DESC LIMIT 1").bind(date).first();
  if(prior&&!allowCorrection)return {status:"already_settled",revision:prior.revision};
- const result=await loadFantasyResults(env,url,BETA_DATE,at);
- if(result.officialRaces!==76||result.held.length||result.results.size!==697)return {status:"awaiting_complete_results",officialRaces:result.officialRaces,held:result.held};
- const slateResponse=await env.ASSETS.fetch(new Request(new URL("/fantasy/slate-"+BETA_DATE+".json",url)));
+ const result=await loadFantasyResults(env,url,date,at);
+ if(result.officialRaces!==result.expectedRaces||result.held.length||result.results.size!==result.expectedHorses)return {status:"awaiting_complete_results",officialRaces:result.officialRaces,held:result.held};
+ const slateResponse=await env.ASSETS.fetch(new Request(new URL("/fantasy/slate-"+date+".json",url)));
  if(!slateResponse.ok)throw Error("Frozen slate unavailable");
- const slate=await slateResponse.json(),{ratio}=frozenBetaSlate(slate);
- const rows=(await db.prepare("SELECT e.account_id,a.username,e.roster_json,e.revision,e.history_json FROM fantasy_beta_entries e JOIN fantasy_accounts a ON a.id=e.account_id WHERE e.race_date=? ORDER BY e.account_id").bind(BETA_DATE).all()).results||[];
+ const slate=await slateResponse.json();if(!validStage(slate,date))return {status:"stage_held"};const {ratio}=frozenBetaSlate(slate);
+ const rows=(await db.prepare("SELECT e.account_id,a.username,e.roster_json,e.revision,e.history_json FROM fantasy_beta_entries e JOIN fantasy_accounts a ON a.id=e.account_id WHERE e.race_date=? ORDER BY e.account_id").bind(date).all()).results||[];
  const revisionMap=Object.fromEntries([...result.results].sort((a,b)=>a[0].localeCompare(b[0])).map(([id,h])=>[id,h.revision]));
  const fingerprint=await digest(JSON.stringify({results:[...result.results].sort((a,b)=>a[0].localeCompare(b[0])),rows,ratio}));
  if(prior?.source_hash===fingerprint)return {status:"already_settled",revision:prior.revision};
  if(prior){const old=JSON.parse(prior.snapshot_json);if(Object.keys(old.revisionMap).some(id=>revisionMap[id]<old.revisionMap[id]))throw Error("Results revision rollback");if(!Object.keys(old.revisionMap).some(id=>revisionMap[id]>old.revisionMap[id]))throw Error("Correction requires increased official race revision");}
  const entries=buildSettlement(rows,result.results,ratio),revision=(prior?.revision||0)+1;
- const snapshot={date:BETA_DATE,competition:"beta",revision,sourceHash:fingerprint,settledAt:at,ratio,revisionMap,entries};
- const inserted=await db.prepare("INSERT INTO fantasy_settlements(race_date,revision,source_hash,settled_at,snapshot_json) SELECT ?,?,?,?,? WHERE COALESCE((SELECT MAX(revision) FROM fantasy_settlements WHERE race_date=?),0)=? ON CONFLICT(race_date,revision) DO NOTHING RETURNING revision").bind(BETA_DATE,revision,fingerprint,at,JSON.stringify(snapshot),BETA_DATE,revision-1).first();
+ const snapshot={date,competition:"beta",officialRaces:result.expectedRaces,revision,sourceHash:fingerprint,settledAt:at,ratio,revisionMap,entries};
+ const inserted=await db.prepare("INSERT INTO fantasy_settlements(race_date,revision,source_hash,settled_at,snapshot_json) SELECT ?,?,?,?,? WHERE COALESCE((SELECT MAX(revision) FROM fantasy_settlements WHERE race_date=?),0)=? ON CONFLICT(race_date,revision) DO NOTHING RETURNING revision").bind(date,revision,fingerprint,at,JSON.stringify(snapshot),date,revision-1).first();
  return inserted?{status:"settled",revision,entries:entries.length,sourceHash:fingerprint}:{status:"concurrent_settlement"};
 }
 export function careerAggregate(snapshots,period,date){
@@ -40,13 +43,22 @@ export function careerAggregate(snapshots,period,date){
  for(const s of snapshots){if(s.date<start||s.date>date)continue;for(const e of s.entries){const a=map.get(e.accountId)||{username:e.username,days:0,earnedCents:0,chargedSalary:0,rostered:0,winners:0,firsts:0,top10:0,lateTestDays:0,effSum:0,effDays:0,capSum:0};a.days++;a.earnedCents+=e.earnedCents;a.chargedSalary+=e.chargedSalary;a.rostered+=e.rostered;a.winners+=e.winners;a.firsts+=Number(e.rank===1);a.top10+=Number(e.rank<=10);a.lateTestDays+=Number(e.lateException);if(e.salaryEfficiency!=null){a.effSum+=e.salaryEfficiency;a.effDays++;}a.capSum+=e.fullCapEfficiency;map.set(e.accountId,a);}}
  return [...map.values()].map(({effSum,effDays,capSum,...a})=>({...a,salaryEfficiency:effDays?effSum/effDays:null,fullCapEfficiency:capSum/a.days,winRate:100*a.firsts/a.days,top10Rate:100*a.top10/a.days})).sort((a,b)=>b.earnedCents-a.earnedCents||a.username.localeCompare(b.username));
 }
-export async function readLatestBetaSettlement(db){
+export async function readLatestBetaSettlement(db,date=BETA_DATE){
  await ensureSettlementSchema(db);
- const r=await db.prepare("SELECT snapshot_json FROM fantasy_settlements WHERE race_date=? ORDER BY revision DESC LIMIT 1").bind(BETA_DATE).first();
+ const r=await db.prepare("SELECT snapshot_json FROM fantasy_settlements WHERE race_date=? ORDER BY revision DESC LIMIT 1").bind(date).first();
  return r?JSON.parse(r.snapshot_json):null;
 }
 export async function readBetaCareer(db,period,date=BETA_DATE){
  await ensureSettlementSchema(db);
  const r=await db.prepare("SELECT s.snapshot_json FROM fantasy_settlements s JOIN (SELECT race_date,MAX(revision) AS revision FROM fantasy_settlements GROUP BY race_date) latest ON s.race_date=latest.race_date AND s.revision=latest.revision").all();
  return careerAggregate((r.results||[]).map(x=>JSON.parse(x.snapshot_json)).filter(x=>x.competition==="beta"),period,date);
+}
+
+// The scheduler only attempts dates with recorded entries; bounded rolling lookback.
+export async function settleRecentContests(env,url,at=Date.now()){
+ const active=contestDate(at),oldest=shiftDate(active,-7);if(!env.STORE_DB)return [];
+ const db=env.STORE_DB;await ensureSettlementSchema(db);
+ const table=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='fantasy_beta_entries'").first();if(!table)return [];
+ const dates=(await db.prepare("SELECT DISTINCT e.race_date FROM fantasy_beta_entries e LEFT JOIN fantasy_settlements s ON s.race_date=e.race_date WHERE e.race_date>=? AND e.race_date<? AND s.race_date IS NULL ORDER BY e.race_date").bind(oldest,active).all()).results||[];
+ const out=[];for(const row of dates){try{out.push({date:row.race_date,...await settleContest(env,url,row.race_date,at)});}catch(e){out.push({date:row.race_date,status:"held",reason:String(e.message||e).slice(0,120)});}}return out;
 }
