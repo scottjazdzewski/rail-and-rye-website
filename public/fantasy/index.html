@@ -248,7 +248,7 @@ function matchingHorses(list,term){const query=normalizeHorseName(term);return q
 // Synthetic entries only; no real competitor roster is sent to this preview.
 let leaderboardDemo=false;const leaderboardExpanded=new Set(['self']);
 function makeDemoEntries(horses,cap,slots){
- const eligible=horses.filter(h=>Number.isFinite(h.salary)&&h.salary>0).sort((a,b)=>a.salary-b.salary||a.id.localeCompare(b.id));
+ const eligible=horses.filter(h=>!h.scratched&&!h.fieldHeld&&Number.isFinite(h.salary)&&h.salary>0).sort((a,b)=>a.salary-b.salary||a.id.localeCompare(b.id));
  return ['Demo Stable A','Demo Stable B','Demo Stable C'].map((name,j)=>{
   const roster=[];let remaining=cap;const affordable=eligible.filter(h=>h.salary<=cap/slots);
   for(let i=0;i<slots&&affordable.length;i++){const h=affordable[(i*37+j*19)%affordable.length];if(!roster.includes(h)&&h.salary<=remaining){roster.push(h);remaining-=h.salary;}}
