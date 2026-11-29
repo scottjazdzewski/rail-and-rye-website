@@ -8,7 +8,7 @@ const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-
 export async function ensureSettlementSchema(db){await db.prepare(TABLE).run();}
 export function buildSettlement(rows,results,ratio){
  if(!Number.isFinite(ratio)||ratio<=0)throw Error("Missing frozen pricing ratio");
- return rankEntries(rows.map(r=>({accountId:r.account_id,username:r.username,entryRevision:r.revision,roster:JSON.parse(r.roster_json),lateException:JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length)})),results).map(r=>{
+ return rankEntries(rows.filter(r=>JSON.parse(r.roster_json).length>0).map(r=>({accountId:r.account_id,username:r.username,entryRevision:r.revision,roster:JSON.parse(r.roster_json),lateException:JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length)})),results).map(r=>{
  if(r.pending)throw Error("Unsettled roster");
  const chargedSalary=r.horses.reduce((s,h)=>s+(h.result.status==="scratched"?0:h.salary),0);
  const earned=r.earnedCents/100;
