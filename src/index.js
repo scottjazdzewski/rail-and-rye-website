@@ -1,3 +1,4 @@
+import {fantasyPreviewResponse} from "./fantasy-beta-slate.js";
 import {handleFantasyAccount} from "./fantasy-accounts.js";
 import {prepareScheduledPickStages} from "./pick-tickets-staging.js";
 import {handleAdminProjectionUpload,handleAdminProjectionBatchUpload,readAdminProjectionCards} from './projections.js';
@@ -325,47 +326,7 @@ export default {
     const url=new URL(request.url),path=url.pathname;
     try{
       if(path.startsWith("/api/fantasy/account/"))return handleFantasyAccount(request,env,url);
-      if(path==="/api/fantasy-preview"&&request.method==="GET"){
-        // Fixed, source-neutral design snapshot. Never reads private model outputs.
-        const date="2026-11-29";
-        const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","X-Content-Type-Options":"nosniff"}});
-        const asset=new URL("/fantasy/slate-"+date+".json",url);
-        const stored=await env.ASSETS.fetch(new Request(asset.toString()));
-        if(!stored.ok)return response({date,races:[],complete:false,serverTime:Date.now()},503);
-        const data=await stored.json();
-        if(data.date!==date||data.races?.length!==76||data.races.reduce((a,r)=>a+r.horses.length,0)!==697)return response({date,races:[],complete:false,serverTime:Date.now()},503);
-        // Read only the same published Race Cards metadata; never return runner metrics or probabilities.
-        const canonicalTrack=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-        const aliases={"belmontpark":["belmontpark","belmontataqueduct","belmont","aqueduct"],"churchilldowns":["churchilldowns"],"delmar":["delmar"],"gulfstreampark":["gulfstreampark","gulfstream"],"laurelpark":["laurelpark","laurel"],"mountaineer":["mountaineer","mountaineercasinoresort","mountaineerpark"],"mahoningvalley":["mahoningvalley","mahoningvalleyracecourse","hollywoodgamingatmahoningvalley"],"woodbine":["woodbine"]};
-        const foldName=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
-        const program=s=>String(s||"").trim().toUpperCase();
-        const key=(p,n)=>program(p)+"|"+foldName(n);
-        const meta={};const prefix="projections/dashboard/"+date+"/";
-        try{
-          const listed=await env.CARDS_BUCKET.list({prefix,limit:100});
-          const published=(await Promise.all((listed.objects||[]).filter(o=>o.key.endsWith(".json")).map(async o=>{try{const obj=await env.CARDS_BUCKET.get(o.key);return obj?await obj.json():null;}catch{return null;}}))).filter(x=>x?.race_date===date&&Array.isArray(x.races));
-          for(const r of data.races){
-            const id=r.track+"-"+r.num,allowed=aliases[canonicalTrack(r.track)]||[canonicalTrack(r.track)];
-            const matches=published.filter(c=>allowed.includes(canonicalTrack(c.track_name)));
-            if(matches.length!==1)continue;
-            const card=matches[0],race=card.races.find(x=>Number(x.race_number)===r.num);
-            if(!race||!Array.isArray(race.entries))continue;
-            const active=new Map(race.entries.map(h=>[key(h.program_number,h.horse_name),h]));
-            const baseline=new Set(r.horses.map(h=>key(h.program,h.name)));
-            const scratchList=Array.isArray(race.scratches)?race.scratches:[];
-            const certified=card.projection_status==="scratch_final"&&["tri_sha256","f4_sha256","prescratch_parent_sha256","official_changes_sha256"].every(k=>/^[a-f0-9]{64}$/i.test(String(card.model_receipts?.[k]||"")))&&race.scratch_count===scratchList.length&&new Set(scratchList.map(h=>program(h.program_number))).size===scratchList.length&&scratchList.every(h=>!race.entries.some(e=>program(e.program_number)===program(h.program_number)));
-            const scratches=certified?scratchList.map(h=>({program:program(h.program_number),name:String(h.horse_name||"")})):[];
-            const scratchKeys=new Set(scratches.map(h=>key(h.program,h.name)));
-            const unrecognized=r.horses.filter(h=>!active.has(key(h.program,h.name))&&!scratchKeys.has(key(h.program,h.name))).map(h=>h.program);
-            const added=certified?race.entries.filter(h=>!baseline.has(key(h.program_number,h.horse_name))).map(h=>({program:program(h.program_number),name:String(h.horse_name||"")})):[];
-            const connections=r.horses.flatMap(h=>{const e=active.get(key(h.program,h.name));return e?[{program:h.program,name:h.name,jockey:String(e.jockey||""),trainer:String(e.trainer||"")}]:[];});
-            const pace=String(race.pace||"").trim();
-            const paceValue=/^(weak|moderate|strong)$/i.test(pace)?pace[0].toUpperCase()+pace.slice(1).toLowerCase():null;
-            meta[id]={pace:paceValue,surface:String(race.surface||''),distance:String(race.distance||''),scratchCertified:certified, scratches,activeCount:certified?race.entries.length:null,unrecognized:certified?unrecognized:[],added,connections};
-          }
-        }catch(e){console.warn("Fantasy metadata unavailable",String(e).slice(0,100));}
-        return response({...data,raceMetadata:meta,serverTime:Date.now()});
-      }
+      if(path==="/api/fantasy-preview"&&request.method==="GET")return fantasyPreviewResponse(env,url);
       if(path==="/api/health"&&request.method==="GET") return json({website:"Rail & Rye",status:"online",storage:env.CARDS_BUCKET?"connected":"not connected",database:env.STORE_DB?"bound":"not bound"});
       if(path==="/sitemap.xml")return handleSitemap(env,request.method);
       if(path.startsWith("/api/admin/")||path==="/admin"||path.startsWith("/admin/")) {
