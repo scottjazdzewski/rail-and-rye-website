@@ -26,6 +26,18 @@ jobs:
           assert 'initializeFantasyAccount()' in s and 'Boolean(fantasyAccount)||!complete' in s
           PY
           node --check /tmp/fantasy-account-check.js
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';import assert from 'node:assert/strict';import vm from 'node:vm';
+          const s=fs.readFileSync('public/fantasy/index.html','utf8');
+          const code=s.slice(s.indexOf('function shouldImportGuest('),s.indexOf('async function connectAccount('));
+          const shouldImport=vm.runInNewContext(code+';shouldImportGuest');
+          const guest={selected:['A','B'],watched:['C']};
+          assert.equal(shouldImport({revision:0,selected:[],watched:[]},guest),true);
+          assert.equal(shouldImport({revision:1,selected:[],watched:[]},guest),false);
+          assert.equal(shouldImport({revision:0,selected:['D'],watched:[]},guest),false);
+          assert.equal(shouldImport({revision:0,selected:[],watched:[]},{selected:[],watched:[]}),false);
+          console.log('GUEST_STABLE_MIGRATION_PASS');
+          JS
           node --check src/index.js
       - name: Read-only live endpoint verification
         run: |
