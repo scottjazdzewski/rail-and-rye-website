@@ -1,3 +1,4 @@
+import {BETA_CLOSE,readBetaCareer} from "./fantasy-settlement.js";
 import {loadFantasyResults,rankEntries} from "./fantasy-results.js";
 // Free Fantasy beta identity, private drafts, dated beta entries and authenticated standings. No membership entitlement.
 import {verifiedFantasyMemberEmail} from "./memberships.js";
@@ -88,6 +89,7 @@ async function betaEntry(req,env,a,url){
  const unpack=r=>({date:DAY,roster:r?JSON.parse(r.roster_json):[],revision:r?.revision||0,submittedAt:r?.updated_at||null,status:r?"recorded":"not_entered",lateException:r?JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length):false,allowedLateIds:ownerBetaException(a,r?.revision||0,Date.now())});
  const current=await read();
  if(req.method==="GET")return json({entry:unpack(current)});
+ if(Date.now()>=BETA_CLOSE)return fail("Beta contest closed.",409);
  if(!a.username)return fail("Save your public username first.",400);
  const input=await body(req);
  if(input.date!==DAY||!Number.isSafeInteger(input.revision)||input.revision<0)return fail("Invalid beta entry revision.",400);
@@ -144,6 +146,7 @@ export async function handleFantasyAccount(req,env,url){
   if(p.endsWith("/draft")&&["GET","PUT"].includes(m))return await draft(req,env,a);
   if(p.endsWith("/beta-entry")&&["GET","PUT"].includes(m))return await betaEntry(req,env,a,url);
   if(p.endsWith("/beta-leaderboard")&&m==="GET")return await betaBoard(env,a,url);
+  if(p.endsWith("/beta-career")&&m==="GET"){const period=url.searchParams.get("period")||"year";if(!["week","month","year","career"].includes(period))return fail("Unknown period.",400);return json({competition:"beta",period,entries:await readBetaCareer(db,period,DAY)});}
   return fail("Not found.",404);
  }catch(e){console.warn("Fantasy account request failed",String(e).slice(0,100));return fail("Fantasy account service unavailable or invalid request.",503);}
 }
