@@ -675,6 +675,6 @@ export async function handlePulsePage(request,env,route){
     '<link rel="stylesheet" href="/assets/rail-rye-core.css"><link rel="stylesheet" href="/assets/race-day-pulse.css?v=16">'+
     '</head><body class="rr-pulse-standalone"><main class="rr-pulse-share-page"><a class="rr-pulse-home-link" href="/"><img src="/assets/approved/brand/rail-rye-ivory-logo.png" alt="" width="32" height="32">RAIL &amp; RYE RACING</a>'+
     '<article class="rr-pulse-story">'+fallback+detailCard+
-    '<p class="rr-pulse-foot">Model projections are estimates, not guarantees.</p></article></main><script src="/assets/race-day-pulse.js?v=16" defer></script></body></html>';
+    '<p class="rr-pulse-foot">Model projections are estimates, not guarantees.</p></article></main><script src="/assets/race-day-pulse.js?v=18" defer></script></body></html>';
   return new Response(request.method==='HEAD'?null:html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=45, must-revalidate','X-Content-Type-Options':'nosniff'}});
 }
