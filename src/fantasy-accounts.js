@@ -87,6 +87,12 @@ async function draft(req,env,a,DAY){
 export function ownerBetaException(account,revision,at){
  return account?.username==="Rail_Rye"&&revision===0&&at>=Date.parse("2026-11-29T11:40:00-05:00")&&at<Date.parse("2026-11-30T00:00:00-05:00")?["Belmont Park-1-2"]:[];
 }
+// Explicitly confirmed private-beta repair: only these four IDs may change.
+export const OWNER_REPAIR_V2="2026-11-29-confirmed-two-substitutions";
+export function ownerRepairLineup(prior){
+ const remove=new Set(["Belmont Park-6-6","Churchill Downs-6-11"]),add=["Laurel Park-6-9","Del Mar-7-3"];
+ return [...prior.filter(id=>!remove.has(id)),...add.filter(id=>!prior.includes(id))];
+}
 async function betaEntry(req,env,a,url,DAY){
  const db=env.STORE_DB;
  const read=()=>db.prepare("SELECT roster_json,price_sha,revision,created_at,updated_at,history_json FROM fantasy_beta_entries WHERE account_id=? AND race_date=?").bind(a.id,DAY).first();
@@ -111,7 +117,18 @@ async function betaEntry(req,env,a,url,DAY){
  const prior=current?JSON.parse(current.roster_json).map(h=>h.id):[];
  const at=Date.now(),allowedLateIds=DAY===FIRST_BETA_DATE?ownerBetaException(a,current?.revision||0,at):[];
  const recoveryId="Laurel Park-6-9",recoveryHistory=current?JSON.parse(current.history_json):[];
- const recovery= input.restoreOverspent===true;
+ const restoreLineup=input.restoreConfirmedLineup===true;
+ const repairRemovals=restoreLineup?prior.filter(id=>["Belmont Park-6-6","Churchill Downs-6-11"].includes(id)):[];
+ const repairAdds=restoreLineup?["Laurel Park-6-9","Del Mar-7-3"].filter(id=>!prior.includes(id)):[];
+ if(restoreLineup){
+  if(DAY!==FIRST_BETA_DATE||a.username!=="Rail_Rye"||!current||at>=contestClose(DAY))return fail("Lineup repair not authorized.",403);
+  if(recoveryHistory.some(h=>h.repairId===OWNER_REPAIR_V2))return json({entry:unpack(current),repairApplied:true,alreadyApplied:true});
+  const expected=[["Belmont Park-6-6","Arkhipov",7300],["Churchill Downs-6-11","Mister Punch",5100],["Laurel Park-6-9","Overspent",3000],["Del Mar-7-3","And One More Time",8800]];
+  if(expected.some(([id,name,salary])=>horses.get(id)?.name!==name||horses.get(id)?.salary!==salary))return fail("Repair identities or frozen salaries differ.",409);
+  if(repairAdds.some(id=>horses.get(id).scratched||horses.get(id).held))return fail("Repair horse unavailable.",409);
+  input.selected=ownerRepairLineup(prior);
+ }
+ const recovery= !restoreLineup&&input.restoreOverspent===true;
  if(recovery){
   if(DAY!==FIRST_BETA_DATE||a.username!=="Rail_Rye"||!current||at>=contestClose(DAY)||horses.get(recoveryId)?.name!=="Overspent"||horses.get(recoveryId)?.salary!==3000)return fail("Recovery not authorized.",403);
   if(prior.includes(recoveryId))return json({entry:unpack(current)});
@@ -121,17 +138,17 @@ async function betaEntry(req,env,a,url,DAY){
   input.selected=[...prior,recoveryId];allowedLateIds.push(recoveryId);
  }
  const lateIds=allowedLateIds.filter(id=>input.selected?.includes(id)&&!prior.includes(id)&&(id===recoveryId?recovery:horses.get(id)?.name==="Cassiar"));
- const problem=betaEntryProblem(input.selected,[...prior,...lateIds],horses,at);
+ const problem=betaEntryProblem(input.selected,[...prior.filter(id=>!repairRemovals.includes(id)),...lateIds,...repairAdds],horses,at);
  if(problem)return fail(problem,400);
  const roster=input.selected.map(id=>{const h=horses.get(id);return {id:h.id,track:h.track,race:h.race,program:h.program,name:h.name,post:h.post,salary:h.salary};});
- const deadline=Math.min(contestClose(DAY),...input.selected.filter(id=>!prior.includes(id)&&!lateIds.includes(id)).map(id=>horses.get(id).post),...prior.filter(id=>!input.selected.includes(id)&&!horses.get(id).scratched).map(id=>horses.get(id).post));
+ const deadline=Math.min(contestClose(DAY),...input.selected.filter(id=>!prior.includes(id)&&!lateIds.includes(id)&&!repairAdds.includes(id)).map(id=>horses.get(id).post),...prior.filter(id=>!input.selected.includes(id)&&!horses.get(id).scratched&&!repairRemovals.includes(id)).map(id=>horses.get(id).post));
  const history=current?JSON.parse(current.history_json):[];
  if(history.length>=500)return fail("Beta entry update limit reached.",409);
- history.push({at,revision:input.revision+1,roster,lateException:lateIds,exceptionReason:lateIds.length?(recovery?"Owner-authorized Overspent beta recovery; screenshot evidence, post already passed":"Owner-authorized first-day development test; post already passed"):null});
+ history.push({at,revision:input.revision+1,roster,lateException:restoreLineup?[...repairAdds,...repairRemovals]:lateIds,...(restoreLineup?{repairId:OWNER_REPAIR_V2,repairAdds,repairRemovals}:{}),exceptionReason:restoreLineup?"Owner-confirmed private beta lineup restoration after autosave defect":lateIds.length?(recovery?"Owner-authorized Overspent beta recovery; screenshot evidence, post already passed":"Owner-authorized first-day development test; post already passed"):null});
  const vals=[JSON.stringify(roster),priceSha,at,JSON.stringify(history)];
  const result=current?await db.prepare("UPDATE fantasy_beta_entries SET roster_json=?,price_sha=?,updated_at=?,history_json=?,revision=revision+1 WHERE account_id=? AND race_date=? AND revision=? AND CAST(strftime('%s','now') AS INTEGER)*1000<? RETURNING revision,roster_json,created_at,updated_at,history_json").bind(...vals,a.id,DAY,input.revision,deadline).first():await db.prepare("INSERT INTO fantasy_beta_entries(account_id,race_date,roster_json,price_sha,updated_at,history_json,created_at,revision) SELECT ?,?,?,?,?,?,?,1 WHERE CAST(strftime('%s','now') AS INTEGER)*1000<? ON CONFLICT(account_id,race_date) DO NOTHING RETURNING revision,roster_json,created_at,updated_at,history_json").bind(a.id,DAY,...vals,at,deadline).first();
  if(!result)return json({error:"Entry changed or a scheduled post passed. Reload and review your roster.",entry:unpack(await read())},409);
- return json({entry:unpack(result)});
+ return json({entry:unpack(result),...(restoreLineup?{repairApplied:true}: {})});
 }
 // Only committed beta entrants. Server clock determines which opponent horses may be revealed.
 export function betaLeaderboard(rows,accountId,at,results=new Map()){
