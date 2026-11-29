@@ -247,7 +247,7 @@ async function loadSlate(){
  if(complete){const pool=races.reduce((s,r)=>s+r.purseUSD,0),avg=pool/all.length;ratio=avg*SLOTS*1.8/CAP;for(const h of all)h.salary=Math.max(100,Math.round(h.expected/ratio/100)*100);}
  q('#ff-status').textContent='Sunday, November 29, 2026 · '+new Set(races.map(r=>r.track)).size+' tracks · '+races.length+'/76 races · '+all.length+' horses · '+(complete?'Preliminary salaries · V0.3':'Incomplete slate — salaries pending');
  if(!races.length){q('#ff-content').replaceChildren(node('p','ff-empty','Waiting for the complete race-day source cards.'));return;}
- try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(v)&&complete){for(const id of v){const h=all.find(x=>x.id===id);if(h&&!selected.includes(id)&&selected.length<SLOTS)selected.push(id);}}}catch{}
+ try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(v)){for(const id of v){const h=all.find(x=>x.id===id);if(h&&!selected.includes(id)&&selected.length<SLOTS)selected.push(id);}}}catch{}
  try{for(const [key,target] of [[KEY+'-watch','watch'],[KEY+'-entered','entered']]){const v=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(v)){const clean=[...new Set(v)].filter(id=>all.some(h=>h.id===id));if(target==='watch')watched=clean.filter(id=>!selected.includes(id));else entered=clean.slice(0,SLOTS);}}}catch{}
  if(used()>CAP)message('Draft is over budget. Adjust before entering.');
  race=races[0];track=race.track;
@@ -255,14 +255,23 @@ async function loadSlate(){
  render();initializeFantasyAccount();
 }
 // Account drafts are independent of local guest data and not official contest entries.
+let pendingFantasyAccount=null;
 let fantasyAccount=null,accountRevision=0,accountSaving=false,accountDirty=false,accountConflict=false,accountEpoch=0,guestDraft=null,accountReady=false;
 const accountApi=async(path,method='GET',data)=>{const res=await fetch('/api/fantasy/account/'+path,{method,credentials:'same-origin',cache:'no-store',headers:data?{'Content-Type':'application/json'}:{},...(data?{body:JSON.stringify(data)}:{})});const payload=await res.json();if(!res.ok){const e=Error(payload.error||'Account request failed');e.status=res.status;throw e;}return payload;};
 function accountNote(text,error=false){const n=q('#ff-account-message');if(n){n.textContent=text;n.dataset.error=String(error);}}
 function guestSnapshot(){return {selected:[...selected],watched:[...watched],entered:[...entered]};}
 function installAccountDraft(d){const ids=new Set(all.map(h=>h.id));selected=[...new Set(d.selected||[])].filter(id=>ids.has(id)).slice(0,SLOTS);watched=[...new Set(d.watched||[])].filter(id=>ids.has(id)&&!selected.includes(id));entered=[];accountRevision=d.revision;accountConflict=false;accountDirty=false;render();}
 function shouldImportGuest(d,g){return d.revision===0&&!d.selected?.length&&!d.watched?.length&&Boolean(g?.selected?.length||g?.watched?.length);}
-async function connectAccount(a){
- const {draft}=await accountApi('draft');if(!guestDraft)guestDraft=guestSnapshot();accountEpoch++;fantasyAccount=a;
+function hasGuestSelections(g){return Boolean(g?.selected?.length||g?.watched?.length||g?.entered?.length);}
+function preferredAccountId(){try{return localStorage.getItem(KEY+'-active-account')||'';}catch{return '';}}
+function rememberAccountChoice(id){try{if(id)localStorage.setItem(KEY+'-active-account',id);else localStorage.removeItem(KEY+'-active-account');}catch{}}
+function mayAutoConnect(a,g,preferred){return !hasGuestSelections(g)||preferred===a.id;}
+async function connectAccount(a,automatic=false){
+ const {draft}=await accountApi('draft');
+ // Check again after the asynchronous request: a guest may have selected horses while it was pending.
+ if(automatic&&!mayAutoConnect(a,guestSnapshot(),preferredAccountId())){pendingFantasyAccount=a;renderAccount();accountNote('Your guest stable is restored. Open the saved account only if you want to switch.');return;}
+ if(!guestDraft)guestDraft=guestSnapshot();accountEpoch++;fantasyAccount=a;pendingFantasyAccount=null;
+ if(!automatic)rememberAccountChoice(a.id);
  const migrate=shouldImportGuest(draft,guestDraft);
  installAccountDraft(draft);accountReady=true;renderAccount();
  if(migrate){const ids=new Set(all.map(h=>h.id));selected=[...new Set(guestDraft.selected)].filter(id=>ids.has(id)).slice(0,SLOTS);watched=[...new Set(guestDraft.watched)].filter(id=>ids.has(id)&&!selected.includes(id));entered=[];render();await queueAccountSave();if(!accountDirty&&!accountConflict)accountNote('Your original guest stable and watchlist were restored to your account.');}
@@ -281,15 +290,15 @@ function renderAccount(){
  const form=node('div','ff-account-form'),actions=node('div','ff-account-actions'),note=node('p','ff-account-message');note.id='ff-account-message';
  const button=(label,fn)=>{const b=node('button','ff-mode',label);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){accountNote(e.message,true);}finally{b.disabled=false;}};return b;};
  const field=(label,type,id,placeholder)=>{const l=node('label','',label),inp=node('input');inp.type=type;inp.id=id;inp.placeholder=placeholder;l.append(inp);form.append(l);return inp;};
- if(!fantasyAccount){const email=field('Email','email','ff-account-email','you@example.com'),code=field('Eight-digit sign-in code','text','ff-account-code','Code from email');code.inputMode='numeric';code.maxLength=8;code.autocomplete='one-time-code';email.autocomplete='email';actions.append(button('Send code',async()=>{await accountApi('code','POST',{email:email.value});accountNote('If eligible, a code has been sent. Check your email.');}),button('Sign in',async()=>{const r=await accountApi('verify','POST',{email:email.value,code:code.value});await connectAccount(r.account);}),button('Use member sign-in',async()=>{const r=await accountApi('member','POST',{});await connectAccount(r.account);}));}
+ if(!fantasyAccount){if(pendingFantasyAccount){details.open=true;form.append(node('p','ff-account-message','Your guest stable is active. A separate saved account was detected.'));actions.append(button('Open saved account',async()=>{await connectAccount(pendingFantasyAccount);}));}const email=field('Email','email','ff-account-email','you@example.com'),code=field('Eight-digit sign-in code','text','ff-account-code','Code from email');code.inputMode='numeric';code.maxLength=8;code.autocomplete='one-time-code';email.autocomplete='email';actions.append(button('Send code',async()=>{await accountApi('code','POST',{email:email.value});accountNote('If eligible, a code has been sent. Check your email.');}),button('Sign in',async()=>{const r=await accountApi('verify','POST',{email:email.value,code:code.value});await connectAccount(r.account);}),button('Use member sign-in',async()=>{const r=await accountApi('member','POST',{});await connectAccount(r.account);}));}
  else{
  details.open=true;if(!fantasyAccount.username){const name=field('Public username','text','ff-account-name','3–24 letters, digits or underscores');name.maxLength=24;actions.append(button('Save username',async()=>{const r=await accountApi('username','POST',{username:name.value});fantasyAccount=r.account;renderAccount();accountNote('Username saved.');}));}
  actions.append(button('Reload saved draft',async()=>{if(accountSaving)throw Error('A save is in progress.');const {draft}=await accountApi('draft');installAccountDraft(draft);accountNote('Saved draft reloaded.');}),button('Retry save',async()=>{await queueAccountSave();}));
  if(guestDraft?.selected.length||guestDraft?.watched.length)actions.append(button('Restore original guest stable ('+guestDraft.selected.length+' horses)',async()=>{if(accountSaving||accountConflict)throw Error('Resolve the current save first.');if(selected.length||watched.length){accountNote('Your account already has a draft. Sign out to view the original guest stable without overwriting either roster.',true);return;}selected=[...guestDraft.selected];watched=[...guestDraft.watched];entered=[];render();await queueAccountSave();}));
- actions.append(button('Sign out',async()=>{if(accountSaving||accountDirty)throw Error('Save or reload your draft before signing out.');await accountApi('logout','POST',{});accountEpoch++;fantasyAccount=null;accountReady=false;const g=guestDraft||{selected:[],watched:[],entered:[]};selected=g.selected;watched=g.watched;entered=g.entered;guestDraft=null;render();renderAccount();}));}
+ actions.append(button('Sign out',async()=>{if(accountSaving||accountDirty)throw Error('Save or reload your draft before signing out.');await accountApi('logout','POST',{});rememberAccountChoice('');pendingFantasyAccount=null;accountEpoch++;fantasyAccount=null;accountReady=false;const g=guestDraft||{selected:[],watched:[],entered:[]};selected=g.selected;watched=g.watched;entered=g.entered;guestDraft=null;render();renderAccount();}));}
  form.append(actions,note);details.append(form);root.append(details);
 }
-async function initializeFantasyAccount(){renderAccount();try{const {account}=await accountApi('me');if(account)await connectAccount(account);}catch(e){accountNote('Account service unavailable. Guest preview remains available.',true);}}
+async function initializeFantasyAccount(){renderAccount();try{const {account}=await accountApi('me');if(account)await connectAccount(account,true);}catch(e){accountNote('Account service unavailable. Guest preview remains available.',true);}}
 function message(t){q('#ff-alert').textContent=t;}
 function add(h){message('');if(!complete||h.salary==null){message('Salaries are pending until the entire slate is available.');return;}if(selected.includes(h.id)){if(frozen(h)){message('This entered horse is locked at scheduled post time.');return;}selected=selected.filter(x=>x!==h.id);}else{if(h.scratched||h.fieldHeld){message('This horse is scratched or awaiting field reconciliation.');return;}if(locked(h)&&!entered.includes(h.id)){message('This horse is locked at scheduled post time.');return;}if(selected.length>=SLOTS){message('Your stable is full. Remove a horse or move it to your watchlist.');return;}selected.push(h.id);watched=watched.filter(id=>id!==h.id);}save();render();}
 function chip(program){const wrap=node('span','rr-dash-program-chip-wrap'),m=program.match(/^(\d+)([A-Za-z]?)$/);if(!m){wrap.textContent=program;return wrap;}const img=node('img','rr-chip-solid');img.src='/assets/approved/saddlecloths/'+m[1]+'.png';img.alt='Saddlecloth '+program;wrap.append(img);if(m[2])wrap.append(node('span','rr-dash-program-suffix',m[2]));return wrap;}
