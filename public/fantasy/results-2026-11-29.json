@@ -48,6 +48,81 @@
           "earningsCents": 432000
         }
       ]
+    },
+    {
+      "track": "Churchill Downs",
+      "race": 1,
+      "status": "official",
+      "revision": 1,
+      "sourceSha256": "a8492c8b01dfd72500229a7a4ffdb5d880ea5d3b04cf6890e586074f966558d8",
+      "sourceRef": "CD112926USA1",
+      "currency": "USD",
+      "distributedCents": 5952400,
+      "runners": [
+        {
+          "program": "9",
+          "name": "Shared Vision",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 3558400
+        },
+        {
+          "program": "7",
+          "name": "Menkaure",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1260000
+        },
+        {
+          "program": "5",
+          "name": "She's Gotta Go",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 630000
+        },
+        {
+          "program": "3",
+          "name": "Zafyre",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 315000
+        },
+        {
+          "program": "2",
+          "name": "Madeline's Promise",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 189000
+        },
+        {
+          "program": "1",
+          "name": "No What Ifs",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Willowy",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Bolt Dior",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "8",
+          "name": "Authentic Wave",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ]
     }
   ]
 }
