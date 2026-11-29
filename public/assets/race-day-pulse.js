@@ -351,7 +351,7 @@
     const top=$('div','rr-pulse-signal-row');
     top.append($('p','rr-pulse-track',raceHeader(item).toUpperCase()),signalBadge(item));
     const m=metricText(item);
-    const horseLine=$('div','rr-pulse-horse-line');horseLine.append(chip(item.chip),$('h3','rr-pulse-headline',m&&item.horse?item.horse:titleCaseWords(item.headline)));const identity=$('div','rr-pulse-identity');identity.append(top.firstChild);if(stakesLabel(item))identity.append($('p','rr-pulse-stakes-title',stakesLabel(item)));identity.append(horseLine);const header=$('div','rr-pulse-card-header');header.append(identity,top.lastChild);body.append(header);
+    const horseLine=$('div','rr-pulse-horse-line');horseLine.append(chip(item.chip),$('h3','rr-pulse-headline',m&&item.horse?item.horse:titleCaseWords(item.headline)));const identity=$('div','rr-pulse-identity');identity.append(top.firstChild);if(stakesLabel(item)){const title=$('p','rr-pulse-stakes-title',stakesLabel(item));title.title=stakesLabel(item);identity.append(title);}identity.append(horseLine);const header=$('div','rr-pulse-card-header');header.append(identity,top.lastChild);body.append(header);
     if(m){
       const numbers=$('div','rr-pulse-numbers');
       const diff=displayDelta(item.metric);
