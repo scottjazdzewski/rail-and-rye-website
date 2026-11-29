@@ -1,5 +1,5 @@
 import {requestContestDate,contestDate,contestClose,FIRST_BETA_DATE} from "./fantasy-calendar.js";
-import {BETA_CLOSE,readBetaCareer,readLatestBetaSettlement} from "./fantasy-settlement.js";
+import {BETA_CLOSE,readBetaCareer,readLatestBetaSettlement,readCareerProfile} from "./fantasy-settlement.js";
 import {loadFantasyResults,rankEntries} from "./fantasy-results.js";
 // Free Fantasy beta identity, private drafts, dated beta entries and authenticated standings. No membership entitlement.
 import {verifiedFantasyMemberEmail} from "./memberships.js";
@@ -151,6 +151,7 @@ export async function handleFantasyAccount(req,env,url){
    if(a.username)return fail("Username already set.",409);
    try{const r=await db.prepare("UPDATE fantasy_accounts SET username=? WHERE id=? AND username IS NULL RETURNING id,username").bind(name,a.id).first();return r?json({account:r}):fail("Username already set.",409);}catch{return fail("Username unavailable.",409);}
   }
+  if(p.endsWith("/profile")&&m==="GET"){const name=url.searchParams.get("username")||a.username;if(!name||!/^[A-Za-z0-9_]{3,24}$/.test(name))return fail("Valid username required.",400);const profile=await readCareerProfile(db,name);return profile?json({profile}):fail("Stable not found.",404);}
   const DAY=requestContestDate(url);if(!DAY)return fail("Invalid contest date.",400);
   if(p.endsWith("/draft")&&["GET","PUT"].includes(m)){if(m==="PUT"&&DAY!==contestDate())return fail("Historical draft is read-only.",409);return await draft(req,env,a,DAY);}
   if(p.endsWith("/beta-entry")&&["GET","PUT"].includes(m))return await betaEntry(req,env,a,url,DAY);
