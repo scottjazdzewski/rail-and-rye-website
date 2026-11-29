@@ -442,3 +442,18 @@
  .rr-pulse-detail .rr-pulse-story-link{grid-column:1;grid-row:2}
  .rr-pulse-detail .rr-pulse-share-group{grid-column:2;grid-row:2}
 }
+
+/* Stakes identity belongs to the compact metadata hierarchy, not the horse headline.
+   Keep the carousel's existing height and retain the complete title in Open Pulse. */
+.rr-pulse .rr-pulse-stakes-title{
+  display:block;min-width:0;max-width:100%;margin:0 0 3px;padding:0;
+  font:700 11px/1.2 Inter,Arial,system-ui,sans-serif;
+  letter-spacing:.025em;color:#dfbd79;text-transform:uppercase;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.rr-pulse-detail .rr-pulse-stakes-title,.rr-pulse-expanded .rr-pulse-is-expanded .rr-pulse-stakes-title{
+  white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;
+}
+@media(max-width:640px){
+  .rr-pulse .rr-pulse-stakes-title{font-size:10px;line-height:1.15;margin-bottom:2px}
+}
