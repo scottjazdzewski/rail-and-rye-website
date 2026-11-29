@@ -27,3 +27,5 @@ jobs:
           python scripts/publish_pick_production.py --mode publish --date 2026-11-29 --track laurel-park
           python scripts/audit_pick_customer_menu.py 2026-11-29
           python scripts/pick_private_score_bridge.py public-key
+
+# Owner-directed full-menu scratch display revision: rebuild all 13 Laurel sequences.
