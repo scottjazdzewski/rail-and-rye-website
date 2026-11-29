@@ -3,7 +3,7 @@
 Full approved field and F4 checks remain mandatory. A race is independent only
 when every active runner exactly reproduces its canonical PWIN. No pace claims.
 """
-import os,sys,json,hashlib,zlib,base64,math,subprocess,glob
+import os,sys,json,hashlib,zlib,base64,math,subprocess,glob,re
 from pathlib import Path
 import boto3
 from botocore.exceptions import ClientError
@@ -28,7 +28,15 @@ def recover(path):
     old,om,_=get(f'race-day-pulse/prescratch/{d}/{slug}.json');o=json.loads(old)
     need(o['projection_status']=='prescratch' and o['track_name']==name and o['race_date']==d,'immutable parent identity')
     parent=o['model_receipts']['f4_sha256'];current_parent=c['model_receipts']['prescratch_parent_sha256'];repair=c.get('baseline_repair') or {}
-    need(parent==current_parent or (repair.get('published_dashboard_sha256')==sha(old) and repair.get('published_f4_sha256')==parent and repair.get('published_tri_sha256')==o['model_receipts']['tri_sha256'] and repair.get('reconstructed_f4_sha256')==current_parent),'immutable parent ancestry')
+    if parent!=current_parent:
+        # A canonical publisher may certify a reconstructed parent against
+        # the original immutable release. Read its exact archived bytes;
+        # a separately serialized Pulse snapshot is not a byte hash proof.
+        h=repair.get('published_dashboard_sha256','')
+        need(re.fullmatch(r'[a-f0-9]{64}',h) and repair.get('reconstructed_f4_sha256')==current_parent,'reconstructed parent identity')
+        archive_key=f'projections/qa/{d}/scratch01/{slug}-before-dashboard-{h[:16]}.json'
+        old,om,_=get(archive_key);o=json.loads(old)
+        need(sha(old)==h and o['projection_status']=='prescratch' and o['race_date']==d and o['track_name']==name and o['model_receipts']['f4_sha256']==repair.get('published_f4_sha256') and o['model_receipts']['tri_sha256']==repair.get('published_tri_sha256'),'exact archived parent ancestry')
     # Original ZIP identity is independently checked in the sealed daily source archive.
     ziphash='fafd8ca6a1d550ec93cf7659e1e222a6c9bf51454d49ea94c683cabdb3b7bd58'
     source_ok=all(r['source_sha256']==x['original_pdf_sha256'] for r in proof['races']) or ordered.get('source_sha256')==ziphash
