@@ -105,6 +105,17 @@ jobs:
           const publicScript=publicHtml.match(/<script>([\s\S]*?)<\/script>/)[1];new vm.Script(publicScript);
           assert.ok(!publicScript.includes('beta-entry')&&!publicScript.includes('roster-history'));
           console.log('SHARE_CARD_AND_PUBLIC_PROFILE_SCRIPT_PASS');
+          const tabsSource=s.slice(s.indexOf('function profileTabs('),s.indexOf('async function openCareerProfile('));
+          const profileTabs=vm.runInNewContext(tabsSource+';profileTabs');
+          assert.equal(profileTabs(true).map(x=>x[0]).join(','),'today,career');
+          assert.equal(profileTabs(false).map(x=>x[0]).join(','),'career');
+          const player=s.slice(s.indexOf('function renderCareerProfile(){'),s.indexOf('function renderBetaLeaderboard(){'));
+          assert.ok(player.includes("if(own&&profileTab==='today')"));
+          assert.ok(player.includes('root.append(renderDailyStableRecap(),renderStableRaceCenter())'));
+          const main=s.slice(s.indexOf('function render(){budget();clock();'),s.indexOf("q('#rr-dash-all-races').onchange"));
+          assert.ok(!main.includes('renderDailyStableRecap()')&&!main.includes('renderStableRaceCenter()'));
+          assert.ok(main.includes('Review lineup in Player Profile'));
+          console.log('PLAYER_PROFILE_TODAY_TAB_AND_PRIVATE_RECAP_PASS');
           JS
           node --check src/index.js
       - name: Read-only live endpoint verification
