@@ -112,3 +112,12 @@ assert.equal((await recoverOwnerBetaLineup(env,new URL(origin))).status,"officia
 assert.equal((await call("beta-entry","GET",null,b)).body.entry.revision,4);
 assert.equal((await recoverOwnerBetaLineup(env,new URL(origin),Date.parse("2026-11-30T04:00:00-05:00"))).status,"outside_beta");
 console.log("SCHEDULED_OWNER_REPAIR_AND_ARCHIVED_DRAFT_PASS");
+
+const pub=await call("public-profile?username=Rail_Rye");assert.equal(pub.status,200,JSON.stringify(pub.body));assert.equal(pub.body.profile.username,"Rail_Rye");assert.equal(pub.body.profile.days,0);
+assert.deepEqual(Object.keys(pub.body.profile).sort(),["username","competition","days","earnedCents","rostered","starters","winners","horseWinRate","firsts","top10","contestWinRate","avgDailyCents","salaryEfficiency","fullCapEfficiency","lateTestDays","bestDayCents"].sort());
+assert.equal((await call("public-profile?username=Unknown_Stable")).status,404);
+assert.equal((await call("public-profile?username=bad%40example.com")).status,400);
+assert.equal((await call("profile?username=Rail_Rye")).status,401);
+assert.equal((await call("beta-entry")).status,401);
+assert.equal((await call("roster-history")).status,401);
+console.log("PUBLIC_AGGREGATE_PROFILE_AND_PRIVATE_ROSTER_BOUNDARY_PASS");
