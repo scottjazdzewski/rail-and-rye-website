@@ -1,10 +1,11 @@
+import {requestContestDate,contestDate,contestClose,FIRST_BETA_DATE} from "./fantasy-calendar.js";
 import {BETA_CLOSE,readBetaCareer,readLatestBetaSettlement} from "./fantasy-settlement.js";
 import {loadFantasyResults,rankEntries} from "./fantasy-results.js";
 // Free Fantasy beta identity, private drafts, dated beta entries and authenticated standings. No membership entitlement.
 import {verifiedFantasyMemberEmail} from "./memberships.js";
 import {fantasyPreviewResponse,frozenBetaSlate,betaEntryProblem} from "./fantasy-beta-slate.js";
 const SCHEMA=["CREATE TABLE IF NOT EXISTS fantasy_accounts (id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,username TEXT COLLATE NOCASE UNIQUE,created_at INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_sessions (token_hash TEXT PRIMARY KEY,account_id TEXT NOT NULL REFERENCES fantasy_accounts(id),expires_at INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_codes (email TEXT PRIMARY KEY,salt TEXT NOT NULL,code_hash TEXT NOT NULL,expires_at INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0)","CREATE TABLE IF NOT EXISTS fantasy_rate_limits (key TEXT PRIMARY KEY,window_start INTEGER NOT NULL,count INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_drafts (account_id TEXT NOT NULL REFERENCES fantasy_accounts(id),race_date TEXT NOT NULL,selected_json TEXT NOT NULL,watched_json TEXT NOT NULL,revision INTEGER NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(account_id,race_date))","CREATE TABLE IF NOT EXISTS fantasy_beta_entries (account_id TEXT NOT NULL REFERENCES fantasy_accounts(id),race_date TEXT NOT NULL,roster_json TEXT NOT NULL,price_sha TEXT NOT NULL,revision INTEGER NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,history_json TEXT NOT NULL,PRIMARY KEY(account_id,race_date))","CREATE INDEX IF NOT EXISTS fantasy_session_expiry ON fantasy_sessions(expires_at)"];
-const COOKIE="__Host-rr_fantasy",DAY="2026-11-29",TTL=30*86400;
+const COOKIE="__Host-rr_fantasy",TTL=30*86400;
 const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow"};
 const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{...headers,...extra}});
 const fail=(error,status)=>json({error},status);
@@ -60,7 +61,7 @@ export function validateDraft(input,allowed){
  if([...s,...w].some(id=>typeof id!=="string"||!allowed.has(id)))return false;
  return new Set([...s,...w]).size===s.length+w.length;
 }
-async function draft(req,env,a){
+async function draft(req,env,a,DAY){
  const db=env.STORE_DB;
  const read=()=>db.prepare("SELECT selected_json,watched_json,revision FROM fantasy_drafts WHERE account_id=? AND race_date=?").bind(a.id,DAY).first();
  const current=await read();
@@ -83,27 +84,27 @@ async function draft(req,env,a){
 export function ownerBetaException(account,revision,at){
  return account?.username==="Rail_Rye"&&revision===0&&at>=Date.parse("2026-11-29T11:40:00-05:00")&&at<Date.parse("2026-11-30T00:00:00-05:00")?["Belmont Park-1-2"]:[];
 }
-async function betaEntry(req,env,a,url){
+async function betaEntry(req,env,a,url,DAY){
  const db=env.STORE_DB;
  const read=()=>db.prepare("SELECT roster_json,price_sha,revision,created_at,updated_at,history_json FROM fantasy_beta_entries WHERE account_id=? AND race_date=?").bind(a.id,DAY).first();
- const unpack=r=>({date:DAY,roster:r?JSON.parse(r.roster_json):[],revision:r?.revision||0,submittedAt:r?.updated_at||null,status:r?"recorded":"not_entered",lateException:r?JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length):false,allowedLateIds:ownerBetaException(a,r?.revision||0,Date.now())});
+ const unpack=r=>({date:DAY,roster:r?JSON.parse(r.roster_json):[],revision:r?.revision||0,submittedAt:r?.updated_at||null,status:r?"recorded":"not_entered",lateException:r?JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length):false,allowedLateIds:(DAY===FIRST_BETA_DATE?ownerBetaException(a,r?.revision||0,Date.now()):[])});
  const current=await read();
  if(req.method==="GET")return json({entry:unpack(current)});
- if(Date.now()>=BETA_CLOSE)return fail("Beta contest closed.",409);
+ if(DAY!==contestDate()||Date.now()>=contestClose(DAY))return fail("Contest closed.",409);
  if(!a.username)return fail("Save your public username first.",400);
  const input=await body(req);
  if(input.date!==DAY||!Number.isSafeInteger(input.revision)||input.revision<0)return fail("Invalid beta entry revision.",400);
  if(input.revision!==(current?.revision||0))return json({error:"Entry changed on another device. Reload before submitting.",entry:unpack(current)},409);
- const response=await fantasyPreviewResponse(env,url);
+ const response=await fantasyPreviewResponse(env,url,DAY);
  if(!response.ok)return fail("Current slate unavailable.",503);
  const {horses}=frozenBetaSlate(await response.json());
  const priceSha=await digest(JSON.stringify([...horses.values()].map(h=>[h.id,h.name,h.post,h.salary])));
  if(current&&current.price_sha!==priceSha)return fail("Frozen slate differs from saved entry. Manual reconciliation required.",409);
  const prior=current?JSON.parse(current.roster_json).map(h=>h.id):[];
- const at=Date.now(),allowedLateIds=ownerBetaException(a,current?.revision||0,at),lateIds=allowedLateIds.filter(id=>input.selected?.includes(id)&&horses.get(id)?.name==="Cassiar"),problem=betaEntryProblem(input.selected,[...prior,...lateIds],horses,at);
+ const at=Date.now(),allowedLateIds=DAY===FIRST_BETA_DATE?ownerBetaException(a,current?.revision||0,at):[],lateIds=allowedLateIds.filter(id=>input.selected?.includes(id)&&horses.get(id)?.name==="Cassiar"),problem=betaEntryProblem(input.selected,[...prior,...lateIds],horses,at);
  if(problem)return fail(problem,400);
  const roster=input.selected.map(id=>{const h=horses.get(id);return {id:h.id,track:h.track,race:h.race,program:h.program,name:h.name,post:h.post,salary:h.salary};});
- const deadline=Math.min(BETA_CLOSE,...input.selected.filter(id=>!prior.includes(id)&&!lateIds.includes(id)).map(id=>horses.get(id).post),...prior.filter(id=>!input.selected.includes(id)&&!horses.get(id).scratched).map(id=>horses.get(id).post));
+ const deadline=Math.min(contestClose(DAY),...input.selected.filter(id=>!prior.includes(id)&&!lateIds.includes(id)).map(id=>horses.get(id).post),...prior.filter(id=>!input.selected.includes(id)&&!horses.get(id).scratched).map(id=>horses.get(id).post));
  const history=current?JSON.parse(current.history_json):[];
  if(history.length>=500)return fail("Beta entry update limit reached.",409);
  history.push({at,revision:input.revision+1,roster,lateException:lateIds,exceptionReason:lateIds.length?"Owner-authorized first-day development test; post already passed":null});
@@ -119,10 +120,10 @@ export function betaLeaderboard(rows,accountId,at,results=new Map()){
  for(const r of all)for(const id of new Set(r.roster.filter(h=>Number.isFinite(h.post)&&h.post<=at).map(h=>h.id)))counts.set(id,(counts.get(id)||0)+1);
  return rankEntries(all,results).map(r=>({username:r.username,lateException:r.lateException,own:r.accountId===accountId,rosterCount:r.roster.length,lockedCount:r.roster.filter(h=>Number.isFinite(h.post)&&h.post<=at).length,rank:r.rank,earnedCents:r.earnedCents,scored:r.scored,pending:r.pending,visible:r.horses.filter(h=>r.accountId===accountId||Number.isFinite(h.post)&&h.post<=at).map(h=>({...h,locked:h.post<=at,ownership:h.post<=at?100*(counts.get(h.id)||0)/all.length:null}))}));
 }
-async function betaBoard(env,a,url){
+async function betaBoard(env,a,url,DAY){
  const r=await env.STORE_DB.prepare("SELECT e.account_id,a.username,e.roster_json,e.history_json FROM fantasy_beta_entries e JOIN fantasy_accounts a ON a.id=e.account_id WHERE e.race_date=? AND a.username IS NOT NULL ORDER BY a.username COLLATE NOCASE").bind(DAY).all();
- const settled=await readLatestBetaSettlement(env.STORE_DB);
- if(settled){const results=new Map(settled.entries.flatMap(e=>e.horses.map(h=>[h.id,h.result])));return json({date:DAY,entries:betaLeaderboard(r.results||[],a.id,Date.now(),results),officialRaces:76,heldRaces:0,status:"settled",settlementRevision:settled.revision});}
+ const settled=await readLatestBetaSettlement(env.STORE_DB,DAY);
+ if(settled){const results=new Map(settled.entries.flatMap(e=>e.horses.map(h=>[h.id,h.result])));return json({date:DAY,entries:betaLeaderboard(r.results||[],a.id,Date.now(),results),officialRaces:settled.officialRaces??76,heldRaces:0,status:"settled",settlementRevision:settled.revision});}
  const data=await loadFantasyResults(env,url,DAY);
  return json({date:DAY,entries:betaLeaderboard(r.results||[],a.id,Date.now(),data.results),officialRaces:data.officialRaces,heldRaces:data.held.length,status:data.officialRaces?"partial_results":"results_pending"});
 }
@@ -145,9 +146,10 @@ export async function handleFantasyAccount(req,env,url){
    if(a.username)return fail("Username already set.",409);
    try{const r=await db.prepare("UPDATE fantasy_accounts SET username=? WHERE id=? AND username IS NULL RETURNING id,username").bind(name,a.id).first();return r?json({account:r}):fail("Username already set.",409);}catch{return fail("Username unavailable.",409);}
   }
-  if(p.endsWith("/draft")&&["GET","PUT"].includes(m))return await draft(req,env,a);
-  if(p.endsWith("/beta-entry")&&["GET","PUT"].includes(m))return await betaEntry(req,env,a,url);
-  if(p.endsWith("/beta-leaderboard")&&m==="GET")return await betaBoard(env,a,url);
+  const DAY=requestContestDate(url);if(!DAY)return fail("Invalid contest date.",400);
+  if(p.endsWith("/draft")&&["GET","PUT"].includes(m)){if(m==="PUT"&&DAY!==contestDate())return fail("Historical draft is read-only.",409);return await draft(req,env,a,DAY);}
+  if(p.endsWith("/beta-entry")&&["GET","PUT"].includes(m))return await betaEntry(req,env,a,url,DAY);
+  if(p.endsWith("/beta-leaderboard")&&m==="GET")return await betaBoard(env,a,url,DAY);
   if(p.endsWith("/beta-career")&&m==="GET"){const period=url.searchParams.get("period")||"year";if(!["week","month","year","career"].includes(period))return fail("Unknown period.",400);return json({competition:"beta",period,entries:await readBetaCareer(db,period,DAY)});}
   return fail("Not found.",404);
  }catch(e){console.warn("Fantasy account request failed",String(e).slice(0,100));return fail("Fantasy account service unavailable or invalid request.",503);}
