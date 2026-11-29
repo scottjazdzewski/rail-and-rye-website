@@ -62,7 +62,7 @@ jobs:
             assert.equal(table.children.filter(r=>r.cls.includes('ff-vacant')).length,15-count);
           }
           console.log('STABLE_15_SLOTS_AND_SEARCH_PASS');
-          const estimateCode=text.slice(text.indexOf('const mlWeight='),text.indexOf('async function loadSlate()'));
+          const estimateCode=text.slice(text.indexOf('const mlWeight='),text.indexOf('const scratchIdentity='));
           const estimate=vm.runInNewContext(estimateCode+';estimate');
           const races=slate.races;
           assert.ok(races.every(estimate));
@@ -117,6 +117,17 @@ jobs:
           transfer.add(horse);assert.equal(transferContext.selected.join(','),'x');assert.equal(transferContext.watched.length,0);
           transfer.moveToWatch(horse);assert.equal(transferContext.selected.length,0);assert.equal(transferContext.watched.join(','),'x');
           console.log('DRAFT_ENTRY_AND_WATCH_TRANSFERS_PASS');
+          const metaCode=text.slice(text.indexOf('const scratchIdentity='),text.indexOf('let metadataSignature='));
+          const sampleRace={id:'test-1',horses:[{program:'1',name:'Horse A',salary:1000},{program:'2',name:'Horse B',salary:2000}]};
+          const apply=vm.runInNewContext(metaCode+';applyRaceMetadata',{races:[sampleRace]});
+          apply({'test-1':{pace:'Strong',scratchCertified:false,scratches:[{program:'1',name:'Horse A'}]}});
+          assert.equal(sampleRace.pace,'Strong');assert.ok(!sampleRace.horses[0].scratched);
+          apply({'test-1':{scratchCertified:true,scratches:[{program:'1',name:'Horse A'}],activeCount:1,unrecognized:[],added:[]}});
+          assert.equal(sampleRace.horses[0].scratched,true);
+          assert.equal(sampleRace.horses[1].scratched,false);
+          assert.equal(sampleRace.horses[0].salary,1000);
+          assert.notEqual(entryProblem(draft.map((h,i)=>({...h,scratched:i===0})),[],100000,15,()=>false),'');
+          console.log('CERTIFIED_SCRATCH_AND_PACE_PASS');
           JS
           node --check src/index.js
           python - <<'PY'
@@ -135,7 +146,10 @@ jobs:
                   assert 'function aggregateCareer' in html and 'Calendar Year' in html and "program.classList.add('ff-slot-chip')" not in html
                   assert "ff-roster-purse','Purse (USD): '" in html and 'rrp-race-head__purse' in html
                   assert 'function entryProblem' in html and 'Move to roster' in html and 'rrp-race-head__title-row' in html
-                  print('LIVE_DRAFT_WATCH_HEADER_PASS',flush=True)
+                  assert 'function applyRaceMetadata' in html and 'ff-scratched-row' in html and 'fact_pace_' in html
+                  assert 'raceMetadata' in d
+                  print('LIVE_RACE_METADATA',json.dumps({'races_with_pace':sum(bool(m.get('pace')) for m in d['raceMetadata'].values()),'certified_races':sum(bool(m.get('scratchCertified')) for m in d['raceMetadata'].values()),'scratches':sum(len(m.get('scratches',[])) for m in d['raceMetadata'].values()),'field_exceptions':sum(len(m.get('unrecognized',[]))+len(m.get('added',[])) for m in d['raceMetadata'].values())}),flush=True)
+                  print('LIVE_SCRATCH_PACE_PASS',flush=True)
                   break
               except Exception as e:
                   print('Endpoint not ready:',str(e),flush=True)
