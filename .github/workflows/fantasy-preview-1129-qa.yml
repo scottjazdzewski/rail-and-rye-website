@@ -62,6 +62,17 @@ jobs:
             assert.equal(table.children.filter(r=>r.cls.includes('ff-vacant')).length,15-count);
           }
           console.log('STABLE_15_SLOTS_AND_SEARCH_PASS');
+          const estimateCode=text.slice(text.indexOf('const mlWeight='),text.indexOf('async function loadSlate()'));
+          const estimate=vm.runInNewContext(estimateCode+';estimate');
+          const races=slate.races;
+          assert.ok(races.every(estimate));
+          const pool=races.reduce((s,r)=>s+r.purseUSD,0), ratio=pool/697*15*1.8/100000;
+          const salaries=races.flatMap(r=>r.horses.map(h=>Math.max(100,Math.round(h.expected/ratio/100)*100)));
+          assert.equal(salaries.length,697);
+          assert.equal(Math.max(...salaries),35300);
+          assert.equal(Math.min(...salaries),100);
+          assert.equal(Math.round(salaries.reduce((a,b)=>a+b,0)/697),3627);
+          console.log('PURSE_V03_SALARY_PASS');
           JS
           node --check src/index.js
           python - <<'PY'
@@ -75,7 +86,8 @@ jobs:
                   with urllib.request.urlopen(req,timeout=10) as f: html=f.read().decode()
                   assert "sortGlobal='salary-desc'" in html and 'Toggle salary sorting' in html and 'backdrop-filter:none!important' in html and html.count("node('img','rr-chip-solid')")==3
                   assert 'id="ff-search-input"' in html and 'for(let i=slot+1;i<=SLOTS;i++)' in html
-                  print('LIVE_STABLE_SEARCH_REVISION_PASS',flush=True)
+                  assert 'purseRulesV03' in html and 'Preliminary salaries · V0.3' in html
+                  print('LIVE_PURSE_V03_PASS',flush=True)
                   break
               except Exception as e:
                   print('Endpoint not ready:',str(e),flush=True)
