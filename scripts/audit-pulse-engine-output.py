@@ -83,7 +83,7 @@ for(const [key,v] of map){
     (priorEdition?verifyPriorEdition:requireSSRERelease)(proof.card,c,ordered.card);
     if(date>='2026-11-28'&&!priorEdition){
       const object=await bucket.get(key);
-      if(!await certifiedSameState({CARDS_BUCKET:bucket},c,object,date,now)&&!await certifiedRaceReplay({CARDS_BUCKET:bucket},c,object,date,now))throw Error('same-state baseline or exact replay proof');
+      if(!await certifiedSameState({CARDS_BUCKET:bucket},c,object,date,now)&&!await certifiedRaceReplay({CARDS_BUCKET:bucket},c,object,date,now,reason=>console.log('PULSE_REPLAY_DIAGNOSTIC',t,reason)))throw Error('same-state baseline or exact replay proof');
     }
     status=priorEdition?'OWNER_RESTORED_PRIOR_EDITION_VERIFIED':'CURRENT_ENGINE_RECEIPT_VERIFIED';
    }catch{}
