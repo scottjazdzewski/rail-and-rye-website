@@ -2,7 +2,7 @@ name: Fantasy account beta QA
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/fantasy-account-qa.yml','test-fantasy-accounts.mjs','src/fantasy-accounts.js','src/fantasy-beta-slate.js','src/fantasy-results.js','test-fantasy-results.mjs','src/fantasy-settlement.js','src/fantasy-calendar.js','test-fantasy-calendar.mjs','prepare-fantasy-slate.mjs','test-fantasy-settlement.mjs','public/fantasy/index.html','public/fantasy/results-2026-11-29.json']
+    paths: ['.github/workflows/fantasy-account-qa.yml','test-fantasy-accounts.mjs','src/fantasy-accounts.js','src/fantasy-beta-slate.js','src/fantasy-results.js','test-fantasy-results.mjs','src/fantasy-settlement.js','src/fantasy-calendar.js','test-fantasy-calendar.mjs','prepare-fantasy-slate.mjs','test-fantasy-settlement.mjs','public/fantasy/index.html','public/fantasy/profile/index.html','public/fantasy/results-2026-11-29.json']
   workflow_dispatch:
 permissions:
   contents: read
@@ -96,6 +96,15 @@ jobs:
           assert.ok(!s.includes('View dated competition'));
           console.log('CURRENT_AND_CUMULATIVE_LEADERBOARDS_ONLY_PASS');
           console.log('DAILY_RECAP_AND_BETA_MILESTONES_PASS');
+          const shareData=vm.runInNewContext(s.slice(s.indexOf('function stableShareData('),s.indexOf('async function makeStableShareImage('))+';stableShareData');
+          const payload=shareData({...owned,username:'Test_Stable',lateException:true},day,'2026-11-29',0,false);
+          assert.equal(payload.status,'PROVISIONAL BETA');assert.equal(payload.earnedCents,1000000);assert.equal(payload.lateException,true);assert.ok(!('visible' in payload));assert.ok(!('roster' in payload));
+          assert.equal(shareData({...owned,username:'Test_Stable'},day,'2026-11-29',1,true).status,'SETTLED BETA');
+          assert.equal(shareData(owned,{...day,scored:0},'2026-11-29',0,false),null);
+          const publicHtml=fs.readFileSync('public/fantasy/profile/index.html','utf8');assert.ok(publicHtml.includes("credentials:'omit'"));
+          const publicScript=publicHtml.match(/<script>([\s\S]*?)<\/script>/)[1];new vm.Script(publicScript);
+          assert.ok(!publicScript.includes('beta-entry')&&!publicScript.includes('roster-history'));
+          console.log('SHARE_CARD_AND_PUBLIC_PROFILE_SCRIPT_PASS');
           JS
           node --check src/index.js
       - name: Read-only live endpoint verification
