@@ -90,7 +90,11 @@ jobs:
           assert.equal(milestones({days:1,winners:0,earnedCents:9999999}).filter(x=>x.earned).length,1);
           assert.equal(milestones({days:10,winners:100,earnedCents:100000000}).filter(x=>x.earned).length,7);
           assert.ok(s.includes("['career','All Time']"));
-          assert.ok(s.includes("date='+encodeURIComponent(input.value)+'&view=leaderboard'"));
+          assert.ok(!s.includes('function leaderboardDatePicker('));
+          assert.ok(s.includes("['day','Today']"));
+          assert.ok(s.includes('Leaderboards are available for the current competition and cumulative periods only.'));
+          assert.ok(!s.includes('View dated competition'));
+          console.log('CURRENT_AND_CUMULATIVE_LEADERBOARDS_ONLY_PASS');
           console.log('DAILY_RECAP_AND_BETA_MILESTONES_PASS');
           JS
           node --check src/index.js
