@@ -103,7 +103,7 @@ async function betaEntry(req,env,a,url){
  const at=Date.now(),allowedLateIds=ownerBetaException(a,current?.revision||0,at),lateIds=allowedLateIds.filter(id=>input.selected?.includes(id)&&horses.get(id)?.name==="Cassiar"),problem=betaEntryProblem(input.selected,[...prior,...lateIds],horses,at);
  if(problem)return fail(problem,400);
  const roster=input.selected.map(id=>{const h=horses.get(id);return {id:h.id,track:h.track,race:h.race,program:h.program,name:h.name,post:h.post,salary:h.salary};});
- const deadline=Math.min(9007199254740991,...input.selected.filter(id=>!prior.includes(id)&&!lateIds.includes(id)).map(id=>horses.get(id).post),...prior.filter(id=>!input.selected.includes(id)&&!horses.get(id).scratched).map(id=>horses.get(id).post));
+ const deadline=Math.min(BETA_CLOSE,...input.selected.filter(id=>!prior.includes(id)&&!lateIds.includes(id)).map(id=>horses.get(id).post),...prior.filter(id=>!input.selected.includes(id)&&!horses.get(id).scratched).map(id=>horses.get(id).post));
  const history=current?JSON.parse(current.history_json):[];
  if(history.length>=500)return fail("Beta entry update limit reached.",409);
  history.push({at,revision:input.revision+1,roster,lateException:lateIds,exceptionReason:lateIds.length?"Owner-authorized first-day development test; post already passed":null});
