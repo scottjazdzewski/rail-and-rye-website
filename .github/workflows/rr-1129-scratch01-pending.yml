@@ -1,0 +1,27 @@
+name: November 29 scratch batch 1 pending field notices
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rr-1129-scratch01-pending.yml']
+permissions:
+  contents: read
+jobs:
+  pending:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3==1.40.36 pynacl==1.5.0
+      - name: Mark exact notices pending before final-field publication
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python scripts/pick_final_field_receipt_bridge.py pending 2026-11-29 mahoning-valley 180ad5680027806ea8f7375ee5d7598cb8060d5ff2394050ad02bf02b759bf8e 2026-11-29T10:40:00-05:00
+          python scripts/pick_final_field_receipt_bridge.py pending 2026-11-29 laurel-park 6ba65cff186f1bce3ce660c5b1786d1103e3542621fff976d4d18c64b89d3c2e 2026-11-29T10:40:00-05:00
+          python scripts/pick_final_field_receipt_bridge.py pending 2026-11-29 gulfstream-park 2db1eca0fde8e22046c99d2609b9714890b9709230bf77e71209ae2c6a80054b 2026-11-29T10:40:00-05:00
+          python scripts/pick_final_field_receipt_bridge.py pending 2026-11-29 belmont-park 7260334e11aa1526e07fbd272e7f7f08e8fec29426f7def2886a8e9f405a454e 2026-11-29T10:40:00-05:00
