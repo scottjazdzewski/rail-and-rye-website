@@ -1,0 +1,31 @@
+name: Verify all November 29 current Race Cards through member reader
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/rr-1129-final-member-readback.yml'
+      - 'scripts/rr_1129_final_member_readback.py'
+permissions:
+  contents: read
+concurrency:
+  group: rr-1129-final-member-readback
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install pynacl==1.5.0 boto3==1.40.36
+      - name: Read and validate all current canonical cards and public catalog
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/rr_1129_final_member_readback.py
