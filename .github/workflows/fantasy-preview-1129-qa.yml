@@ -38,6 +38,13 @@ jobs:
                   assert not re.search(r'(?:^|;)\s*(?:font(?:-[\w-]+)?|color|line-height)\s*:',body),selector
           assert "node('span','ff-salary rr-dash-win-percent'," in s
           assert 'ff-races rr-dash-races' in s
+          for token in ['rr-dash-global-timeline','rr-dash-timeline-controls','rr-dash-previous-race','rr-dash-next-race','rr-dash-all-races','rr-dash-timeline-count']:
+              assert token in canonical and token in s,token
+          assert 'renderFantasyTimeline(options);' in s
+          assert "selectFantasyTimeline(raceOptions().indexOf(race)-1)" in s
+          assert "selectFantasyTimeline(raceOptions().indexOf(race)+1)" in s
+          assert "controls.classList.toggle('ff-hidden',group||mode!=='track')" in s
+          print('SHARED_RACE_TIMELINE_NAVIGATION_PASS')
           assert "img.classList.add('rr-race-saddle-image')" in s
           print('SHARED_RACE_CARD_STYLE_AUTHORITY_PASS')
           PY
