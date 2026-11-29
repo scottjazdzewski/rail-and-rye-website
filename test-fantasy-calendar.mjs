@@ -22,3 +22,24 @@ assert.equal((await missing.json()).status,"awaiting_stage");
 const staged=await fantasyPreviewResponse({ASSETS:{fetch:async()=>Response.json(next)},CARDS_BUCKET:{list:async()=>({objects:[]})}},new URL("https://test"),next.date);
 const d=await staged.json();assert.ok(d.complete);assert.equal(frozenBetaSlate(d).horses.size,2);assert.ok(d.pricing.salaries["Test-1-1"]>0);
 console.log("FANTASY_3AM_DST_DATE_ISOLATION_COMPLETE_STAGE_AND_SALARY_PASS");
+
+const nov30=JSON.parse(fs.readFileSync("public/fantasy/slate-2026-11-30.json","utf8"));
+assert.ok(validStage(nov30,nov30.date));
+assert.equal(nov30.sourceManifest.sourceSha256,"60021a9621fda24a748802c16cad0d55f75070e3d0d5eb0a4edb68ee669050a1");
+assert.equal(nov30.races.length,35);
+assert.equal(nov30.races.reduce((sum,r)=>sum+r.horses.length,0),282);
+assert.equal(nov30.races.reduce((sum,r)=>sum+r.purse,0),932100);
+let fingerprint=2166136261;
+for(const r of nov30.races)for(const h of r.horses){
+ const row=[r.track,r.num,r.time,h.program,h.name,h.ml].join("|")+"\n";
+ for(let i=0;i<row.length;i++)fingerprint=Math.imul(fingerprint^row.charCodeAt(i),16777619)>>>0;
+}
+assert.equal(fingerprint.toString(16),"e4c2019e");
+const np=frozenBetaSlate(nov30);assert.equal(np.horses.size,282);
+assert.ok(Math.abs(np.ratio-0.892436170212766)<1e-12);
+const prices=[...np.horses.values()].map(h=>h.salary);
+assert.equal(Math.min(...prices),300);assert.equal(Math.max(...prices),16800);
+const noCards=await fantasyPreviewResponse({ASSETS:{fetch:async()=>Response.json(nov30)},CARDS_BUCKET:{list:async()=>({objects:[]})}},new URL("https://test"),nov30.date);
+const preview=await noCards.json();assert.equal(preview.complete,true);assert.equal(preview.races.length,35);assert.equal(Object.keys(preview.pricing.salaries).length,282);
+assert.equal(Object.keys(preview.raceMetadata).length,0);
+console.log("NOV30_FANTASY_STAGE_PASS_WITHOUT_OTHER_PRODUCTS");
