@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {handleFantasyAccount,validateDraft} from "./src/fantasy-accounts.js";
 const db=new DatabaseSync(":memory:");
-const STORE_DB={prepare(sql){const stmt=db.prepare(sql);let vals=[];return {bind(...v){vals=v;return this},async first(){return stmt.get(...vals)||null},async run(){return stmt.run(...vals)}}},async batch(stmts){for(const s of stmts)await s.run()}};
+const STORE_DB={prepare(sql){let vals=[];return {bind(...v){vals=v;return this},async first(){return db.prepare(sql).get(...vals)||null},async run(){return db.prepare(sql).run(...vals)}}},async batch(stmts){for(const s of stmts)await s.run()}};
 const date="2026-11-29",slate={date,races:[{track:"Test",num:1,horses:[{program:"1"},{program:"2"}]}]};
 const env={STORE_DB,RESEND_API_KEY:"re_test_fixture",ASSETS:{fetch:async()=>Response.json(slate)}};
 let code="";
