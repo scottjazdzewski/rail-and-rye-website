@@ -161,6 +161,8 @@ async function sessionEmail(request,env){
   const email=emailOf(session.email);
   return await activeMembership(env,email)?email:null;
 }
+// Read-only bridge: Fantasy may use a verified active member identity, never grant membership.
+export async function verifiedFantasyMemberEmail(request,env){try{return await sessionEmail(request,env);}catch{return null;}}
 async function adminPriceStatus(env){
   await ensureMembershipSchema(env);
   const result=await env.STORE_DB.prepare("SELECT * FROM membership_plans ORDER BY CASE slug WHEN 'weekly' THEN 1 WHEN 'monthly' THEN 2 ELSE 3 END").all();
