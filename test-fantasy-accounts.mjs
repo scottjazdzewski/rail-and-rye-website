@@ -37,7 +37,7 @@ console.log("FANTASY_ACCOUNT_ISOLATION_AND_DRAFT_PERSISTENCE_PASS");
 
 const real=JSON.parse(fs.readFileSync("public/fantasy/slate-2026-11-29.json","utf8"));
 const future=Date.now()+3600000;for(const r of real.races)r.post=future;
-env.ASSETS.fetch=async()=>Response.json(real);env.CARDS_BUCKET={list:async()=>({objects:[]})};
+env.ASSETS.fetch=async(req)=>Response.json(new URL(req.url).pathname.includes("/results-")?{schemaVersion:1,date,races:[]}:real);env.CARDS_BUCKET={list:async()=>({objects:[]})};
 const {horses}=frozenBetaSlate(real);
 assert.equal(horses.size,697);
 const valid=[...horses.values()].filter(h=>!h.scratched&&!h.held&&h.salary<10000).slice(0,3).map(h=>h.id);
