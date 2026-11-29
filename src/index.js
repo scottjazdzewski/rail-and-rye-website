@@ -359,7 +359,7 @@ export default {
             const connections=r.horses.flatMap(h=>{const e=active.get(key(h.program,h.name));return e?[{program:h.program,name:h.name,jockey:String(e.jockey||""),trainer:String(e.trainer||"")}]:[];});
             const pace=String(race.pace||"").trim();
             const paceValue=/^(weak|moderate|strong)$/i.test(pace)?pace[0].toUpperCase()+pace.slice(1).toLowerCase():null;
-            meta[id]={pace:paceValue,scratchCertified:certified, scratches,activeCount:certified?race.entries.length:null,unrecognized:certified?unrecognized:[],added,connections};
+            meta[id]={pace:paceValue,surface:String(race.surface||''),distance:String(race.distance||''),scratchCertified:certified, scratches,activeCount:certified?race.entries.length:null,unrecognized:certified?unrecognized:[],added,connections};
           }
         }catch(e){console.warn("Fantasy metadata unavailable",String(e).slice(0,100));}
         return response({...data,raceMetadata:meta,serverTime:Date.now()});
