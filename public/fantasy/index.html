@@ -260,8 +260,13 @@ const accountApi=async(path,method='GET',data)=>{const res=await fetch('/api/fan
 function accountNote(text,error=false){const n=q('#ff-account-message');if(n){n.textContent=text;n.dataset.error=String(error);}}
 function guestSnapshot(){return {selected:[...selected],watched:[...watched],entered:[...entered]};}
 function installAccountDraft(d){const ids=new Set(all.map(h=>h.id));selected=[...new Set(d.selected||[])].filter(id=>ids.has(id)).slice(0,SLOTS);watched=[...new Set(d.watched||[])].filter(id=>ids.has(id)&&!selected.includes(id));entered=[];accountRevision=d.revision;accountConflict=false;accountDirty=false;render();}
+function shouldImportGuest(d,g){return d.revision===0&&!d.selected?.length&&!d.watched?.length&&Boolean(g?.selected?.length||g?.watched?.length);}
 async function connectAccount(a){
- const {draft}=await accountApi('draft');if(!guestDraft)guestDraft=guestSnapshot();accountEpoch++;fantasyAccount=a;installAccountDraft(draft);accountReady=true;renderAccount();accountNote('Private account draft loaded.');
+ const {draft}=await accountApi('draft');if(!guestDraft)guestDraft=guestSnapshot();accountEpoch++;fantasyAccount=a;
+ const migrate=shouldImportGuest(draft,guestDraft);
+ installAccountDraft(draft);accountReady=true;renderAccount();
+ if(migrate){const ids=new Set(all.map(h=>h.id));selected=[...new Set(guestDraft.selected)].filter(id=>ids.has(id)).slice(0,SLOTS);watched=[...new Set(guestDraft.watched)].filter(id=>ids.has(id)&&!selected.includes(id));entered=[];render();await queueAccountSave();if(!accountDirty&&!accountConflict)accountNote('Your original guest stable and watchlist were restored to your account.');}
+ else accountNote('Private account draft loaded. Your browser guest stable remains separate.');
 }
 async function queueAccountSave(){
  if(!fantasyAccount||!accountReady)return;
@@ -280,7 +285,7 @@ function renderAccount(){
  else{
  details.open=true;if(!fantasyAccount.username){const name=field('Public username','text','ff-account-name','3–24 letters, digits or underscores');name.maxLength=24;actions.append(button('Save username',async()=>{const r=await accountApi('username','POST',{username:name.value});fantasyAccount=r.account;renderAccount();accountNote('Username saved.');}));}
  actions.append(button('Reload saved draft',async()=>{if(accountSaving)throw Error('A save is in progress.');const {draft}=await accountApi('draft');installAccountDraft(draft);accountNote('Saved draft reloaded.');}),button('Retry save',async()=>{await queueAccountSave();}));
- if(guestDraft?.selected.length||guestDraft?.watched.length)actions.append(button('Use guest draft',async()=>{if(accountSaving||accountConflict)throw Error('Resolve the current save first.');if(selected.length||watched.length){accountNote('Your account already has a draft. Guest selections have been preserved separately.',true);return;}selected=[...guestDraft.selected];watched=[...guestDraft.watched];entered=[];render();await queueAccountSave();}));
+ if(guestDraft?.selected.length||guestDraft?.watched.length)actions.append(button('Restore original guest stable ('+guestDraft.selected.length+' horses)',async()=>{if(accountSaving||accountConflict)throw Error('Resolve the current save first.');if(selected.length||watched.length){accountNote('Your account already has a draft. Sign out to view the original guest stable without overwriting either roster.',true);return;}selected=[...guestDraft.selected];watched=[...guestDraft.watched];entered=[];render();await queueAccountSave();}));
  actions.append(button('Sign out',async()=>{if(accountSaving||accountDirty)throw Error('Save or reload your draft before signing out.');await accountApi('logout','POST',{});accountEpoch++;fantasyAccount=null;accountReady=false;const g=guestDraft||{selected:[],watched:[],entered:[]};selected=g.selected;watched=g.watched;entered=g.entered;guestDraft=null;render();renderAccount();}));}
  form.append(actions,note);details.append(form);root.append(details);
 }
