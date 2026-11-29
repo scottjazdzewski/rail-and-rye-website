@@ -1,0 +1,23 @@
+name: Recover exact race-level Pulse insights
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pulse-publish-race-replay-1129.yml','scripts/pulse_recover_race_replay.py']
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Write private Pulse-only comparison evidence after exact race verification
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/pulse_recover_race_replay.py private-ingest/20261129-pulse-race-parity/*.json
