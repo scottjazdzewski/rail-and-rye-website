@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {validateResults,scoreRoster,rankEntries} from "./src/fantasy-results.js";
+import {betaLeaderboard} from "./src/fantasy-accounts.js";
+const slate=JSON.parse(fs.readFileSync("public/fantasy/slate-2026-11-29.json","utf8"));
+const r=slate.races.find(r=>r.track==="Belmont Park"&&r.num===1);
+const key=r.track+"-"+r.num;
+const at=r.post+3600000;
+// Synthetic fixture, not actual race outcomes or source receipt.
+const chart={track:r.track,race:r.num,status:"official",revision:1,currency:r.currency,sourceSha256:"a".repeat(64),sourceRef:"synthetic-test-fixture",distributedCents:6000000,runners:r.horses.map((h,i)=>({program:h.program,name:h.name,status:"finished",finish:i+1,earningsCents:i===0?6000000:0}))};
+const wrap=(races)=>({schemaVersion:1,date:slate.date,races});
+const x=validateResults(wrap([chart]),slate,at);
+assert.equal(x.officialRaces,1);assert.equal(x.held.length,0);
+const roster=[{id:key+"-"+r.horses[0].program,post:r.post},{id:"future",post:at+1000}];
+assert.equal(scoreRoster(roster,x.results).earnedCents,6000000);
+assert.equal(scoreRoster(roster,x.results).pending,1);
+assert.equal(scoreRoster(roster,x.results).earnedCents,6000000);
+assert.equal(validateResults(wrap([chart]),slate,r.post-1).held.length,1);
+assert.equal(validateResults(wrap([{...chart,runners:chart.runners.slice(1)}]),slate,at).officialRaces,0);
+assert.equal(validateResults(wrap([{...chart,distributedCents:1}]),slate,at).held.length,1);
+assert.throws(()=>validateResults(wrap([chart,chart]),slate,at),/Duplicate/);
+const corrected={...chart,revision:2,runners:chart.runners.map((h,i)=>({...h,earningsCents:i===1?6000000:0,finish:i===0?2:i===1?1:i+1}))};
+const y=validateResults(wrap([corrected]),slate,at);assert.equal(scoreRoster(roster,y.results).earnedCents,0);
+const rival=[{id:key+"-"+r.horses[1].program,post:r.post},{id:"hidden",post:at+1000}];
+assert.equal(rankEntries([{username:"A",roster},{username:"B",roster:rival}],y.results)[0].username,"B");
+const board=betaLeaderboard([{account_id:"a",username:"A",roster_json:JSON.stringify(roster)},{account_id:"b",username:"B",roster_json:JSON.stringify(rival)}],"a",at,y.results);
+assert.equal(board[0].username,"B");assert.equal(board[0].earnedCents,6000000);assert.equal(board[0].visible.length,1);assert.ok(!board[0].visible.some(h=>h.id==="hidden"));
+console.log("OFFICIAL_RESULTS_TO_STABLE_AND_LEADERBOARD_PASS");
