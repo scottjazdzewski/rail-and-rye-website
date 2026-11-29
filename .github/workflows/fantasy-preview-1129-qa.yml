@@ -52,7 +52,7 @@ jobs:
           assert.equal(search(all,'not-a-real-horse-xyz').length,0);
           assert.equal(search([{name:"L’Arc"}],'larc').length,1);
           const rowCode=text.slice(text.indexOf('function rows('),text.indexOf('function raceCard('));
-          const fixture={mode:'stable',SLOTS:15,activeSort:()=> 'program',changeSort(){},node:(tag,cls,txt)=>({tag,cls,txt,children:[],dataset:{},classList:{add(){}},append(...items){this.children.push(...items)},setAttribute(){}}),chip:()=>({}),selected:[],complete:true,locked:()=>false,money:n=>String(n),add(){},q(){},render(){}};
+          const fixture={mode:'stable',SLOTS:15,activeSort:()=> 'program',changeSort(){},node:(tag,cls,txt)=>({tag,cls,txt,children:[],dataset:{},classList:{add(){}},append(...items){this.children.push(...items)},setAttribute(){}}),chip:()=>({}),selected:[],entered:[],complete:true,locked:()=>false,frozen:()=>false,watchButton:()=>({}),money:n=>String(n),add(){},q(){},render(){}};
           const makeRows=vm.runInNewContext(rowCode+';rows',fixture);
           const filled=all.slice(0,3).map((h,i)=>({...h,id:i,salary:1000,race:{track:'Test',num:1,time:'1:00 PM'}}));
           for(const count of [0,3,15]){
@@ -101,6 +101,22 @@ jobs:
           assert.equal(purseText.txt,'Purse (USD): 29736');
           assert.equal(races.find(r=>r.track==='Woodbine'&&r.num===1).purseUSD,29736);
           console.log('ROSTER_PURSE_PASS');
+          const ruleCode=text.slice(text.indexOf('function entryProblem('),text.indexOf('function submitDraft('));
+          const entryProblem=vm.runInNewContext(ruleCode+';entryProblem');
+          const draft=Array.from({length:15},(_,i)=>({id:i,salary:6000}));
+          assert.equal(entryProblem(draft,[],100000,15,()=>false),'');
+          assert.equal(entryProblem(draft.map(h=>({...h,salary:7000})),[],100000,15,()=>false),'Over salary cap.');
+          assert.notEqual(entryProblem(draft.slice(0,14),[],100000,15,()=>false),'');
+          assert.notEqual(entryProblem(draft,[],100000,15,h=>h.id===0),'');
+          assert.equal(entryProblem(draft,[0],100000,15,h=>h.id===0),'');
+          const transferCode=text.slice(text.indexOf('function toggleWatch('),text.indexOf('function watchButton('))+text.slice(text.indexOf('function add(h)'),text.indexOf('function chip('));
+          const transferContext={selected:[],watched:[],entered:[],complete:true,SLOTS:15,frozen:()=>false,locked:()=>false,save(){},render(){},message(){}};
+          const transfer=vm.runInNewContext(transferCode+';({add,moveToWatch,toggleWatch})',transferContext);
+          const horse={id:'x',salary:105000};
+          transfer.toggleWatch(horse);assert.equal(transferContext.watched.join(','),'x');
+          transfer.add(horse);assert.equal(transferContext.selected.join(','),'x');assert.equal(transferContext.watched.length,0);
+          transfer.moveToWatch(horse);assert.equal(transferContext.selected.length,0);assert.equal(transferContext.watched.join(','),'x');
+          console.log('DRAFT_ENTRY_AND_WATCH_TRANSFERS_PASS');
           JS
           node --check src/index.js
           python - <<'PY'
@@ -117,8 +133,9 @@ jobs:
                   assert 'purseRulesV03' in html and 'Preliminary salaries · V0.3' in html
                   assert 'data-mode="leaderboard"' in html and 'function leaderboardVisibility' in html
                   assert 'function aggregateCareer' in html and 'Calendar Year' in html and "program.classList.add('ff-slot-chip')" not in html
-                  assert "ff-roster-purse','Purse (USD): '" in html and "['Purse (USD)'," in html
-                  print('LIVE_USD_PURSES_PASS',flush=True)
+                  assert "ff-roster-purse','Purse (USD): '" in html and 'rrp-race-head__purse' in html
+                  assert 'function entryProblem' in html and 'Move to roster' in html and 'rrp-race-head__title-row' in html
+                  print('LIVE_DRAFT_WATCH_HEADER_PASS',flush=True)
                   break
               except Exception as e:
                   print('Endpoint not ready:',str(e),flush=True)
