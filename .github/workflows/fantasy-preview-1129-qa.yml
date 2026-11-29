@@ -38,6 +38,10 @@ jobs:
                   assert not re.search(r'(?:^|;)\s*(?:font(?:-[\w-]+)?|color|line-height)\s*:',body),selector
           assert "node('span','ff-salary rr-dash-win-percent'," in s
           assert 'ff-races rr-dash-races' in s
+          assert 'function fantasyScratchList(r)' in s
+          assert 'rrp-race-head__scratch-chip rr-dash-scratch-chip-wrap' in s
+          assert 'rrp-race-head__scratch-img rr-dash-scratch-chip' in s
+          assert 'rrp-race-head__scratch-suffix rr-dash-scratch-suffix' in s
           for token in ['rr-dash-global-timeline','rr-dash-timeline-controls','rr-dash-previous-race','rr-dash-next-race','rr-dash-all-races','rr-dash-timeline-count']:
               assert token in canonical and token in s,token
           assert 'renderFantasyTimeline(options);' in s
@@ -156,12 +160,17 @@ jobs:
           const metaCode=text.slice(text.indexOf('const scratchIdentity='),text.indexOf('let metadataSignature='));
           const sampleRace={id:'test-1',horses:[{program:'1',name:'Horse A',salary:1000},{program:'2',name:'Horse B',salary:2000}]};
           const apply=vm.runInNewContext(metaCode+';applyRaceMetadata',{races:[sampleRace]});
-          apply({'test-1':{pace:'Strong',scratchCertified:false,scratches:[{program:'1',name:'Horse A'}]}});
+          apply({'test-1':{pace:'Strong',current:true,scratchCertified:false,scratches:[{program:'1',name:'Horse A'}]}});
           assert.equal(sampleRace.pace,'Strong');assert.ok(!sampleRace.horses[0].scratched);
-          apply({'test-1':{scratchCertified:true,scratches:[{program:'1',name:'Horse A'}],activeCount:1,unrecognized:[],added:[]}});
+          apply({'test-1':{current:true,scratchCertified:true,pace:'Moderate',scratches:[{program:'1',name:'Horse A'}],activeCount:1,unrecognized:[],added:[]}});
           assert.equal(sampleRace.horses[0].scratched,true);
           assert.equal(sampleRace.horses[1].scratched,false);
           assert.equal(sampleRace.horses[0].salary,1000);
+          apply({'test-1':{current:true,scratchCertified:true,pace:'Strong',activeCount:1,scratches:[{program:'1',name:'Horse A'}]}},{'test-1':{conditionReview:true,weights:[{program:'2',name:'Horse B',weight:119}],scratches:[{program:'1',name:'Horse A'}]}});
+          assert.equal(sampleRace.pace,'Strong');assert.equal(sampleRace.activeCount,1);
+          apply({'test-1':{current:false,scratchCertified:false,pace:null}},{'test-1':{scratches:[{program:'1',name:'Horse A'}]}});
+          assert.equal(sampleRace.pace,null);
+          console.log('CERTIFIED_HEADER_AND_PENDING_GATE_PASS');
           assert.notEqual(entryProblem(draft.map((h,i)=>({...h,scratched:i===0})),[],100000,15,()=>false),'');
           console.log('CERTIFIED_SCRATCH_AND_PACE_PASS');
           const officialChanges=slate.manualRaceChanges;
