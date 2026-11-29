@@ -209,6 +209,13 @@ export async function handleFantasyAccount(req,env,url){
   if(p.endsWith("/verify")&&m==="POST")return await verify(req,env);
   if(p.endsWith("/member")&&m==="POST"){const email=await verifiedFantasyMemberEmail(req,env);if(!email)return fail("No active member session. Use email sign-in.",401);const a=await account(db,emailOf(email)),token=randomHex();await db.prepare("INSERT INTO fantasy_sessions(token_hash,account_id,expires_at) VALUES(?,?,?)").bind(await digest(token),a.id,now()+TTL).run();return json({account:a},200,{"Set-Cookie":cookie(token,TTL)});}
   if(p.endsWith("/logout")&&m==="POST"){const token=rawCookie(req);if(token)await db.prepare("DELETE FROM fantasy_sessions WHERE token_hash=?").bind(await digest(token)).run();return json({ok:true},200,{"Set-Cookie":cookie("",0)});}
+  // Public link exposes a small allowlist of settled career aggregates only. No session, roster, email or daily history.
+  if(p==="/api/fantasy/account/public-profile"&&m==="GET"){
+   const name=url.searchParams.get("username")||"";if(!/^[A-Za-z0-9_]{3,24}$/.test(name))return fail("Valid username required.",400);
+   const profile=await readCareerProfile(db,name);if(!profile)return fail("Stable not found.",404);
+   const {username,competition,days,earnedCents,rostered,starters,winners,horseWinRate,firsts,top10,contestWinRate,avgDailyCents,salaryEfficiency,fullCapEfficiency,lateTestDays,bestDay}=profile;
+   return json({profile:{username,competition,days,earnedCents,rostered,starters,winners,horseWinRate,firsts,top10,contestWinRate,avgDailyCents,salaryEfficiency,fullCapEfficiency,lateTestDays,bestDayCents:bestDay?.earnedCents??null}});
+  }
   const a=await user(req,env);
   if(p.endsWith("/me")&&m==="GET")return json({account:a});
   if(!a)return fail("Sign in to Fantasy.",401);
