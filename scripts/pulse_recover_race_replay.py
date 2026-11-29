@@ -15,7 +15,7 @@ def recover(path):
     de=zlib.decompressobj();raw=de.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),120001)
     need(de.eof and not de.unused_data and len(raw)<=120000 and sha(raw)==t['raw_sha256'],'sealed bytes')
     x=json.loads(raw);d=x['date'];slug=x['slug'];name=x['track']
-    need(d=='2026-11-29' and slug in ('belmont-park','gulfstream-park','woodbine') and x['engine']=='1.4.1' and t['slug']==slug and t['track']==name,'source identity')
+    need(d=='2026-11-29' and slug in ('belmont-park','gulfstream-park','woodbine','churchill-downs','laurel-park','mountaineer') and x['engine']=='1.4.1' and t['slug']==slug and t['track']==name,'source identity')
     s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
     def get(k):
         o=s.get_object(Bucket=BUCKET,Key=k);return o['Body'].read(),o['Metadata'],o['ETag']
