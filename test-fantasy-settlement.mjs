@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import fs from "node:fs";
-import {settleBeta,readBetaCareer,BETA_CLOSE,readCareerProfile,buildCareerProfile} from "./src/fantasy-settlement.js";
+import {settleBeta,readBetaCareer,BETA_CLOSE,readCareerProfile,buildCareerProfile,careerAggregate} from "./src/fantasy-settlement.js";
 import {frozenBetaSlate} from "./src/fantasy-beta-slate.js";
 const db=new DatabaseSync(":memory:");
 const STORE_DB={prepare(sql){let vals=[];return {bind(...v){vals=v;return this},async first(){return db.prepare(sql).get(...vals)||null},async run(){return db.prepare(sql).run(...vals)},async all(){return {results:db.prepare(sql).all(...vals)}}}}};
@@ -31,3 +31,11 @@ console.log("BETA_SETTLEMENT_FULL_DAY_IDEMPOTENCE_CORRECTION_CAREER_PASS");
 const profile=await readCareerProfile(STORE_DB,"Test Stable");assert.equal(profile.days,1);assert.equal(profile.earnedCents,100000);assert.equal(profile.starters,1);assert.equal(profile.winners,1);assert.equal(profile.horseWinRate,100);assert.equal(profile.history[0].revision,2);assert.equal(profile.history[0].horses[0].name,"Cassiar");assert.equal(profile.lateTestDays,1);assert.equal(profile.bestDay.earnedCents,100000);assert.ok(!("accountId" in profile));assert.ok(!("email" in profile));
 const empty=buildCareerProfile([],"new","New Stable");assert.equal(empty.days,0);assert.equal(empty.horseWinRate,null);assert.equal(empty.avgDailyCents,null);assert.equal(empty.bestDay,null);
 console.log("CAREER_PROFILE_LATEST_REVISION_AND_PRIVACY_PASS");
+
+const example={accountId:"test",username:"Test Stable",earnedCents:10000,chargedSalary:1000,rostered:1,winners:1,rank:1,lateException:false,salaryEfficiency:100,fullCapEfficiency:1};
+const dates=["2025-12-31","2026-10-31","2026-11-22","2026-11-23","2026-11-29","2026-11-30","2026-12-01"];
+const snapshots=dates.map(date=>({date,entries:[example]}));
+for(const [period,days] of [["week",2],["month",3],["year",4],["career",5]]){const result=careerAggregate(snapshots,period,"2026-11-29");assert.equal(result[0].days,days);assert.equal(result[0].earnedCents,days*10000);}
+assert.equal(careerAggregate(snapshots,"week","2026-11-30")[0].days,1);
+assert.equal(careerAggregate(snapshots,"month","2026-12-01")[0].days,1);
+console.log("HISTORICAL_WEEK_MONTH_YEAR_ALL_TIME_BOUNDARIES_PASS");
