@@ -65,7 +65,7 @@ if(result.date!==date||result.status!=='ok')throw Error('Worker integration audi
 const byKind={};
 for(const item of result.items){if(item.date!==date||item.id.startsWith('demo-')||!item.hub_url?.startsWith('/intelligence/race-cards/'))throw Error('Invalid public output');if(/model_receipts|f4_probabilities|parent_replay_proof|win_probability_exact/.test(JSON.stringify(item)))throw Error('Private field leak');byKind[item.kind]=(byKind[item.kind]||0)+1;}
 counts.eligible_items=result.items.length;
-const releaseTracks=[];
+const releaseTracks=[],replayDiagnostics=[];
 for(const [key,v] of map){
  if(!key.startsWith('projections/dashboard/'))continue;
  const c=v.card,t=key.split('/').pop(),priorEdition=date==='2026-11-28'&&c.ssre_version===PRIOR_VERSION;
@@ -83,7 +83,7 @@ for(const [key,v] of map){
     (priorEdition?verifyPriorEdition:requireSSRERelease)(proof.card,c,ordered.card);
     if(date>='2026-11-28'&&!priorEdition){
       const object=await bucket.get(key);
-      if(!await certifiedSameState({CARDS_BUCKET:bucket},c,object,date,now)&&!await certifiedRaceReplay({CARDS_BUCKET:bucket},c,object,date,now,reason=>console.log('PULSE_REPLAY_DIAGNOSTIC',t,reason)))throw Error('same-state baseline or exact replay proof');
+      if(!await certifiedSameState({CARDS_BUCKET:bucket},c,object,date,now)&&!await certifiedRaceReplay({CARDS_BUCKET:bucket},c,object,date,now,reason=>replayDiagnostics.push({track:t,reason})))throw Error('same-state baseline or exact replay proof');
     }
     status=priorEdition?'OWNER_RESTORED_PRIOR_EDITION_VERIFIED':'CURRENT_ENGINE_RECEIPT_VERIFIED';
    }catch{}
@@ -94,6 +94,7 @@ for(const [key,v] of map){
  if(priorEdition&&result.items.some(i=>i.track===c.track_name&&(/^belmont/i.test(i.track))&&[2,4].includes(i.race_number)))throw Error('Superseded Belmont insight survived');
  releaseTracks.push({track:c?.track_name||t,status,eligible});
 }
+counts.replay_diagnostics=replayDiagnostics;
 counts.release_tracks=releaseTracks.sort((a,b)=>a.track.localeCompare(b.track));
 
 if(process.env.PULSE_FAVORITE_QA==='true'){
@@ -127,7 +128,7 @@ for day in DAYS:
         for page in client.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=root):
             for obj in page.get("Contents", []):
                 key = obj["Key"]
-                pattern = r"\d+-parent/[a-z0-9-]+-dashboard\.json" if root.endswith("/scratch") else r"[a-z0-9-]+\.json"
+                pattern = r"(?:\d+-parent/[a-z0-9-]+-dashboard|\d+/[a-z0-9-]+-before-dashboard-[a-f0-9]{16})\.json" if root.endswith("/scratch") else r"[a-z0-9-]+\.json"
                 if root.endswith(("/ssre-1.3.2/", "/ssre-1.4.0/", "/ssre-1.4.1/")): pattern = r"[a-z0-9-]+-before-(?:proof|dashboard)-[a-f0-9]{16}\.json"
                 if not (key == root and root.endswith("/staged-release.json")) and not re.fullmatch(pattern, key[len(root):]):
                     continue
