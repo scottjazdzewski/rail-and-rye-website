@@ -1,0 +1,75 @@
+name: November 30 Pulse-only prescratch staging
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pulse-1130-prescratch-stage.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pulse-1130-prescratch
+  cancel-in-progress: false
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Stage immutable Pulse-only engine-verified printed-field baselines
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import sys,os,json,hashlib,base64,zlib,re,math,boto3
+          from pathlib import Path
+          from nacl.public import SealedBox
+          from botocore.exceptions import ClientError
+          sys.path.insert(0,'scripts')
+          from pick_private_score_bridge import private_key,BUCKET,REPO
+          def need(v,m):
+              if not v:raise RuntimeError(m)
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          def compact(o):return json.dumps(o,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode()
+          need(os.environ.get('GITHUB_REPOSITORY')==REPO and os.environ.get('GITHUB_REF')=='refs/heads/main','Unauthorized staging')
+          t=json.loads(Path('private-ingest/pulse-20261130/prescratch-sealed.json').read_text())
+          need(t['scope']=='PULSE_ONLY' and t['date']=='2026-11-30' and t['schema_version']==1,'Envelope identity')
+          c=t['ciphertext'];need(sha(c.encode())==t['cipher_sha256'],'Cipher hash')
+          de=zlib.decompressobj();raw=de.decompress(SealedBox(private_key()).decrypt(base64.b64decode(c,validate=True)),250001)
+          need(de.eof and not de.unused_data and len(raw)<=250000 and sha(raw)==t['raw_sha256'],'Payload integrity')
+          x=json.loads(raw);d='2026-11-30';source='60021a9621fda24a748802c16cad0d55f75070e3d0d5eb0a4edb68ee669050a1';cut='2026-11-30T08:00:00Z'
+          need(x['schema_version']==1 and x['scope']=='PULSE_ONLY' and x['race_date']==d and x['release_at']==cut and x['source_archive_sha256']==source,'Date/source identity')
+          expected={'mountaineer':(8,70),'mahoning-valley':(8,64),'parx-racing':(9,66),'zia-park':(10,82)}
+          need(len(x['tracks'])==4 and {r['slug'] for r in x['tracks']}==set(expected),'Track coverage')
+          s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def stage(key,body,meta):
+              try:s.put_object(Bucket=BUCKET,Key=key,Body=body,Metadata=meta,ContentType='application/json',CacheControl='private,no-store',IfNoneMatch='*')
+              except ClientError as e:
+                  if e.response['ResponseMetadata']['HTTPStatusCode']!=412:raise
+              obj=s.get_object(Bucket=BUCKET,Key=key)
+              need(obj['Body'].read()==body and all(obj['Metadata'].get(k)==v for k,v in meta.items()),'Immutable staging readback mismatch')
+          summary=[]
+          for track in x['tracks']:
+              slug=track['slug'];nr,nh=expected[slug];q=track['qa']
+              need(track['scope']=='PULSE_ONLY' and track['race_date']==d and track['release_at']==cut and track['projection_status']=='prescratch' and track['roster_status']=='PRINTED_FIELD_PENDING_OFFICIAL_DISPOSITIONS' and track['engine_version']=='1.4.1' and track['source_archive_sha256']==source,'Track identity')
+              need(q['pwin_status']=='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME' and q['f4_status']=='PASS' and q['roles']==2*nh and q['feature_count']==79 and q['pwin_first_place_parity'] is True and q['source_sha_verified'] is True and q['races']==nr and q['runners']==nh,'Scoring evidence')
+              need(all(re.fullmatch(r'[a-f0-9]{64}',h) for h in [track['source_pdf_sha256'],*track['model_receipts'].values()]),'Required receipt digest')
+              need(len(track['races'])==nr and {r['race_number'] for r in track['races']}==set(range(1,nr+1)) and sum(len(r['entries']) for r in track['races'])==nh,'Full roster')
+              for r in track['races']:
+                  es=r['entries'];need(len(es)>=2 and len({e['program_number'] for e in es})==len(es),'Unique field')
+                  need(abs(sum(e['win_probability_exact'] for e in es)-100)<1e-7,'PWIN mass')
+                  for e in es:
+                      p=e['win_probability_exact'];f=e['f4_probabilities'];need(math.isfinite(p) and 0<=p<=100 and abs(f['exact_p1']*100-p)<1e-9,'PWIN/F4 parity')
+                      need(all(math.isfinite(v) and -1e-10<=v<=1+1e-10 for v in f.values()) and abs(sum(f[k] for k in ('exact_p1','exact_p2','exact_p3','exact_p4','exact_p5','p6_plus'))-1)<1e-8,'F4 mass')
+              body=compact(track);key=f'race-day-pulse/staging/{d}/{slug}.json'
+              meta={'scope':'pulse-only','stage':'PRESCRATCH_PRINTED_FIELD','engine_version':'1.4.1','content_sha256':sha(body),'release_at':cut,'customer_publish_approved':'false'}
+              stage(key,body,meta);summary.append({'track':slug,'races':nr,'runners':nh,'content_sha256':sha(body)})
+              print('PULSE_PRESCRATCH_STAGE_READBACK_PASS',slug,nr,nh,flush=True)
+          manifest=compact({'schema_version':1,'scope':'PULSE_ONLY','date':d,'release_at':cut,'status':'STAGED_PRESCRATCH_AWAITING_OFFICIAL_CHANGES','tracks':summary,'source_archive_sha256':source,'evidence_drive_file_id':'1uPFqLFxIszg9m7dPp9I2lryxFfGpaAZ7','public_insights_authorized':False})
+          stage(f'race-day-pulse/staging/{d}/manifest.json',manifest,{'scope':'pulse-only','stage':'PRESCRATCH_READY','content_sha256':sha(manifest),'release_at':cut,'customer_publish_approved':'false'})
+          print('PULSE_STAGE_MANIFEST_READBACK_PASS 2026-11-30 tracks=4 races=35 runners=282 release=2026-11-30T08:00:00Z',flush=True)
+          PY
