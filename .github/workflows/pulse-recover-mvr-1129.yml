@@ -52,7 +52,9 @@ jobs:
           db,dm=get(dk); fb,fm=get(fk); pb,pm=get(pk); c=json.loads(db); proof=json.loads(pb); a=proof['ssre']
           need(pm.get('customer_publish_approved')=='true' and pm.get('content_sha256')==sha(pb) and a['version']=='1.4.1' and dm.get('engine_version')=='1.4.1','canonical final approval')
           need(sha(db)==proof['dashboard_sha256'] and sha(fb)==proof['ordered_sha256'],'canonical final bytes')
-          subprocess.run(['node','scripts/verify_pick_final_release.mjs'],input=compact({'proof':proof,'dashboard':db.decode(),'ordered':fb.decode()}),check=True)
+          # This is verification of the existing, already-approved release; not a new canonical release.
+          js="import fs from 'node:fs';import {verifyFinalFieldReceipt,digest} from './src/pick-final-field-gate.js';import {requireSSRERelease} from './src/ssre-release-gate.js';const x=JSON.parse(fs.readFileSync(0,'utf8')),p=x.proof,b=JSON.parse(x.dashboard),f=JSON.parse(x.ordered);if(await digest(x.dashboard)!==p.dashboard_sha256||await digest(x.ordered)!==p.ordered_sha256)throw Error('canonical bytes');const field=verifyFinalFieldReceipt(p,b,f);requireSSRERelease(p,b,f);const released=Date.parse(x.uploaded);if(!Number.isFinite(released)||released<field.oldestOfficialAt||released-field.oldestOfficialAt>1800000||field.verifiedAt-field.oldestOfficialAt>1800000)throw Error('original official release freshness');console.log('PULSE_EXISTING_CANONICAL_RELEASE_VERIFIED');"
+          subprocess.run(['node','--input-type=module','-e',js],input=compact({'proof':proof,'dashboard':db.decode(),'ordered':fb.decode(),'uploaded':dm.get('uploaded_at')}),check=True)
           checks={'pwin':a['pwin_sha256']==x['pwin_sha256'],'matrix':a['feature_sha256']==x['feature_sha256'],'roster':a['active_roster_sha256']==x['roster_sha256'],'pdf':all(r['source_sha256']==x['source_sha256'] for r in proof['races']),'pace':not a['pace_recomputed_races'],'field':a['races']==8 and a['active_runners']==57}
           print('PULSE_EXACT_REPLAY_MATCH',json.dumps(checks),flush=True)
           need(all(checks.values()),'Independent replay differs from canonical release; no Pulse write')
