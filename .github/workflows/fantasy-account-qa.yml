@@ -2,7 +2,7 @@ name: Fantasy account beta QA
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/fantasy-account-qa.yml','test-fantasy-accounts.mjs','src/fantasy-accounts.js','src/fantasy-beta-slate.js']
+    paths: ['.github/workflows/fantasy-account-qa.yml','test-fantasy-accounts.mjs','src/fantasy-accounts.js','src/fantasy-beta-slate.js','src/fantasy-results.js','test-fantasy-results.mjs','public/fantasy/results-2026-11-29.json']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +16,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --experimental-sqlite test-fantasy-accounts.mjs
+      - run: node test-fantasy-results.mjs
       - run: |
           python - <<'PY'
           import pathlib,re
