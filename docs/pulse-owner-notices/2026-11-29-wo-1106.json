@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "race_date": "2026-11-29",
+  "engine": "1.4.1",
+  "source": "Owner-supplied Woodbine Equibase change screenshot, last updated 11:06 ET; not independent roster certification",
+  "screenshot_sha256": "a6b9f0cdf9003e3b44e49992139edfd5f7651ba7f9b9df098a622b956dc05db4",
+  "tracks": [
+    {
+      "track": "Woodbine",
+      "slug": "woodbine",
+      "code": "WO",
+      "as_of": "2026-11-29T11:06:00-05:00",
+      "all_weather_condition": "Fast",
+      "scratches": {
+        "4": [
+          "3"
+        ],
+        "10": [
+          "6"
+        ]
+      },
+      "scratch_identities": [
+        {
+          "race": 4,
+          "program": "3",
+          "horse": "Rat Portage"
+        },
+        {
+          "race": 10,
+          "program": "6",
+          "horse": "Unique Power"
+        }
+      ],
+      "jockey_changes": [
+        {
+          "race": 2,
+          "program": "5",
+          "horse": "Zaynab",
+          "from": "Romero Ramsay Maragh",
+          "to": null,
+          "status": "TBA"
+        },
+        {
+          "race": 5,
+          "program": "3",
+          "horse": "Classic Lines",
+          "from": "Sahin Civaci",
+          "to": "Ryan Munger"
+        },
+        {
+          "race": 7,
+          "program": "4",
+          "horse": "Shadow Realm",
+          "from": "Sahin Civaci",
+          "to": "Rico W. Walcott"
+        },
+        {
+          "race": 8,
+          "program": "7",
+          "horse": "War Legend",
+          "from": "Sahin Civaci",
+          "to": "Romero Ramsay Maragh"
+        }
+      ],
+      "weight_changes": [
+        {
+          "race": 1,
+          "program": "2",
+          "horse": "Turbo Charged",
+          "from": 119,
+          "to": 120
+        },
+        {
+          "race": 5,
+          "program": "3",
+          "horse": "Classic Lines",
+          "from": 118,
+          "to": 119
+        },
+        {
+          "race": 5,
+          "program": "5",
+          "horse": "Epping",
+          "from": 115,
+          "to": 118
+        },
+        {
+          "race": 6,
+          "program": "2",
+          "horse": "Rockaway",
+          "from": 118,
+          "to": 120
+        },
+        {
+          "race": 6,
+          "program": "6",
+          "horse": "Happy Marsden",
+          "from": 118,
+          "to": 119
+        },
+        {
+          "race": 6,
+          "program": "7",
+          "horse": "Jolley",
+          "from": 118,
+          "to": 119
+        }
+      ]
+    }
+  ],
+  "release_status": "PENDING_CANONICAL_SSRE_F4_AND_OFFICIAL_ROSTER"
+}
