@@ -23,3 +23,15 @@ const oldFetch=structuredClone(proof);oldFetch.latest_notice_received_at=date+"T
 const wrong=structuredClone(card);wrong.sequences[0].review_probabilities["1"]["13"]=29;
 for(const [e,c,options] of [[env(null),card,{now}],[env({...proof,status:"PENDING"}),card,{now}],[env(unresolved),card,{now}],[env(stale),card,{now}],[env(oldFetch),card,{now}],[env(omitted),card,{now}],[env(),missing,{now}],[env(),wrong,{now}],[env(),{...card,status:"initial_current"},{now}],[env(),{...card,scratches_by_race:{}},{now}],[env(proof,{...base,changed:true}),card,{now}],[env(),card,{now:now+3600000}],[env(),card,{now,publishedAt:date+"T16:01:00Z"}]])await assert.rejects(()=>requireFinalPickField(e,c,options),/PICK_SCRATCH_HOLD/);
 console.log("PICK_FINAL_FIELD_GATE_PASS confirmed draw-in accepted; missing, pending, stale, incomplete roster, wrong probability and prescratch rejected");
+
+const independentProof={...proof,ssre:{version:"1.4.1",parent_sha256:"bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b",release_sha256:"8647b43ce4c45f1d7884a53d77d99458d029f9f87cc16a5c9ff5bf1729426d2a",guard_code_sha256:"2452c8e45dd67538a12c95e49f5ecc612410cfad818e1f63fc3a1b1949b590d8",status:"PASS",source_identity:"EXACT_VERIFIED_CURRENT_SOURCE",full_active_field_rerun:true,guard_status:"PASS",f4_status:"PASS",trainer_jockey_status:"PASS",final_utility_status:"PASS_SCRATCH_FINAL_UTILITY_REBUILD",no_pace_survivor_drops:0,no_pace_survivors_checked:9,tri_receipt_sha256:h("a"),f4_receipt_sha256:h("b"),pwin_sha256:h("c"),feature_sha256:h("d"),active_roster_sha256:h("e"),f4_positions_sha256:h("f"),f4_pwin_sha256:h("c"),f4_consumed_feature_sha256:h("d"),f4_pwin_receipt_sha256:h("a"),races:3,active_runners:9,exact_f4_roster:true,exact_official_roster:true,max_pwin_mass_error:0,pace_recomputed_races:[],anchored_recomputed_feature_cells:0}};
+const ic={...card,source_scope:"pick-certified-field-v1",source_input_sha256:proof.dashboard_sha256};
+const bundle={schema_version:1,scope:"PICK_TICKETS_ONLY",proof:independentProof,dashboard:JSON.stringify(base),ordered:JSON.stringify(ordered)};
+const pending={status:"PENDING",latest_notice_sha256:proof.latest_notice_sha256,latest_notice_received_at:proof.latest_notice_received_at};
+const independentEnv=async(v=bundle,n=pending)=>{const raw=JSON.stringify(v),sha=await digest(raw);return {CARDS_BUCKET:{get:async k=>k===key?body(n):k.startsWith("pick-tickets/certified-fields/")?{text:async()=>raw,customMetadata:{customer_publish_approved:"true",content_sha256:sha}}:null}}};
+await requireFinalPickField(await independentEnv(),ic,{now});
+const superseded=await independentEnv(bundle,{...pending,latest_notice_sha256:h("0")});
+await assert.rejects(()=>requireFinalPickField(superseded,ic,{now}),/PICK_SCRATCH_HOLD/);
+const badEngine=await independentEnv({...bundle,proof:{...independentProof,ssre:{...independentProof.ssre,status:"FAIL"}}});
+await assert.rejects(()=>requireFinalPickField(badEngine,ic,{now}),/SSRE_RELEASE_HOLD/);
+console.log("PICK_INDEPENDENT_FIELD_PASS");
