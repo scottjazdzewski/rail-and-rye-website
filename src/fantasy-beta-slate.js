@@ -99,10 +99,10 @@ export function frozenBetaSlate(data){
  return {horses,ratio};
 }
 export function betaEntryProblem(ids,prior,horses,at){
- if(!Array.isArray(ids)||ids.length<1||ids.length>15||new Set(ids).size!==ids.length)return "Select 1–15 distinct horses.";
+ if(!Array.isArray(ids)||(!ids.length&&!prior.length)||ids.length>15||new Set(ids).size!==ids.length)return "Select 1–15 distinct horses.";
  if(ids.some(id=>typeof id!=="string"||!horses.has(id)))return "Unknown horse.";
  const prev=new Set(prior);
- for(const id of ids){const h=horses.get(id);if(h.scratched||h.held)return "Replace scratched or held horses.";if(!Number.isFinite(h.post)||h.post<=at&&!prev.has(id))return "Cannot add a horse after scheduled post.";}
+ for(const id of ids){const h=horses.get(id);if((h.scratched||h.held)&&!prev.has(id))return "Cannot add scratched or held horses.";if(!Number.isFinite(h.post)||h.post<=at&&!prev.has(id))return "Cannot add a horse after scheduled post.";}
  for(const id of prior){const h=horses.get(id);if(!h||!Number.isFinite(h.post))return "Prior roster needs reconciliation.";if(!h.scratched&&h.post<=at&&!ids.includes(id))return "Cannot remove a locked starter.";}
  if(ids.reduce((s,id)=>s+horses.get(id).salary,0)>100000)return "Over salary cap.";
  return "";
