@@ -25,7 +25,7 @@ client = boto3.client("s3", region_name="auto",
 JS = """
 import fs from 'node:fs';
 import path from 'node:path';
-import {readRaceDayPulse,paceInsightsForRace,certifiedSameState} from './src/race-day-pulse.js';
+import {readRaceDayPulse,paceInsightsForRace,certifiedSameState,certifiedRaceReplay} from './src/race-day-pulse.js';
 import {SSRE_VERSION,requireSSRERelease} from './src/ssre-release-gate.js';
 import {SSRE_VERSION as PRIOR_VERSION,requireSSRERelease as verifyPriorEdition} from './src/pulse-prior-edition-gate.js';
 import {digest,verifyFinalFieldReceipt} from './src/pick-final-field-gate.js';
@@ -69,7 +69,7 @@ const releaseTracks=[];
 for(const [key,v] of map){
  if(!key.startsWith('projections/dashboard/'))continue;
  const c=v.card,t=key.split('/').pop(),priorEdition=date==='2026-11-28'&&c.ssre_version===PRIOR_VERSION;
- const original=map.get(key.replace('projections/dashboard/',date>='2026-11-28'&&!priorEdition?'race-day-pulse/same-state/':'race-day-pulse/prescratch/'));
+ const original=map.get(key.replace('projections/dashboard/',date>='2026-11-28'&&!priorEdition?'race-day-pulse/same-state/':'race-day-pulse/prescratch/'))||(!priorEdition&&map.get(key.replace('projections/dashboard/','race-day-pulse/race-replay/')));
  const proof=map.get('projections/qa/'+date+'/final-fields/'+t);
  const ordered=map.get('projections/f4-ordered/'+date+'/'+t);
  let status='PRESCRATCH_OR_PENDING';
@@ -83,7 +83,7 @@ for(const [key,v] of map){
     (priorEdition?verifyPriorEdition:requireSSRERelease)(proof.card,c,ordered.card);
     if(date>='2026-11-28'&&!priorEdition){
       const object=await bucket.get(key);
-      if(!await certifiedSameState({CARDS_BUCKET:bucket},c,object,date,now))throw Error('same-state baseline or exact replay proof');
+      if(!await certifiedSameState({CARDS_BUCKET:bucket},c,object,date,now)&&!await certifiedRaceReplay({CARDS_BUCKET:bucket},c,object,date,now))throw Error('same-state baseline or exact replay proof');
     }
     status=priorEdition?'OWNER_RESTORED_PRIOR_EDITION_VERIFIED':'CURRENT_ENGINE_RECEIPT_VERIFIED';
    }catch{}
@@ -123,7 +123,7 @@ console.log(JSON.stringify({date,...counts,byKind}));
 """
 for day in DAYS:
     objects = []
-    for root in ("projections/dashboard/"+day+"/", "race-day-pulse/prescratch/"+day+"/", "race-day-pulse/same-state/"+day+"/", "race-day-pulse/same-state-proof/"+day+"/", "projections/f4-ordered/"+day+"/", "projections/qa/"+day+"/final-fields/", "projections/qa/"+day+"/scratch", "projections/qa/"+day+"/ssre-1.3.2/", "projections/qa/"+day+"/ssre-1.4.0/", "projections/qa/"+day+"/ssre-1.4.1/", "projections/qa/"+day+"/staged-release.json"):
+    for root in ("projections/dashboard/"+day+"/", "race-day-pulse/prescratch/"+day+"/", "race-day-pulse/same-state/"+day+"/", "race-day-pulse/same-state-proof/"+day+"/", "race-day-pulse/race-replay/"+day+"/", "projections/f4-ordered/"+day+"/", "projections/qa/"+day+"/final-fields/", "projections/qa/"+day+"/scratch", "projections/qa/"+day+"/ssre-1.3.2/", "projections/qa/"+day+"/ssre-1.4.0/", "projections/qa/"+day+"/ssre-1.4.1/", "projections/qa/"+day+"/staged-release.json"):
         for page in client.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=root):
             for obj in page.get("Contents", []):
                 key = obj["Key"]
