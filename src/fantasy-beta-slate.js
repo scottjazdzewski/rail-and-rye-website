@@ -1,13 +1,16 @@
+import {requestContestDate,contestDate,validStage,FIRST_BETA_DATE} from "./fantasy-calendar.js";
 // Single source for Fantasy preview and server-side beta entry validation. No premium runner probabilities.
-export async function fantasyPreviewResponse(env,url){
+export async function fantasyPreviewResponse(env,url,selectedDate=null){
         // Fixed, source-neutral design snapshot. Never reads private model outputs.
-        const date="2026-11-29";
+        const date=selectedDate||requestContestDate(url);
         const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","X-Content-Type-Options":"nosniff"}});
+        if(!date)return response({date:null,races:[],complete:false,serverTime:Date.now()},400);
         const asset=new URL("/fantasy/slate-"+date+".json",url);
         const stored=await env.ASSETS.fetch(new Request(asset.toString()));
-        if(!stored.ok)return response({date,races:[],complete:false,serverTime:Date.now()},503);
+        if(!stored.ok)return response({date,races:[],complete:false,status:"awaiting_stage",activeDate:contestDate(),serverTime:Date.now()},200);
         const data=await stored.json();
-        if(data.date!==date||data.races?.length!==76||data.races.reduce((a,r)=>a+r.horses.length,0)!==697)return response({date,races:[],complete:false,serverTime:Date.now()},503);
+        if(!validStage(data,date))return response({date,races:[],complete:false,status:"stage_held",activeDate:contestDate(),serverTime:Date.now()},200);
+        let pricing;try{pricing=frozenBetaSlate(data);}catch{return response({date,races:[],complete:false,status:"pricing_held",activeDate:contestDate(),serverTime:Date.now()},200);}
         // Read only the same published Race Cards metadata; never return runner metrics or probabilities.
         const canonicalTrack=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
         const aliases={"belmontpark":["belmontpark","belmontataqueduct","belmont","aqueduct"],"churchilldowns":["churchilldowns"],"delmar":["delmar"],"gulfstreampark":["gulfstreampark","gulfstream"],"laurelpark":["laurelpark","laurel"],"mountaineer":["mountaineer","mountaineercasinoresort","mountaineerpark"],"mahoningvalley":["mahoningvalley","mahoningvalleyracecourse","hollywoodgamingatmahoningvalley"],"woodbine":["woodbine"]};
@@ -56,7 +59,7 @@ export async function fantasyPreviewResponse(env,url){
             meta[id]={pace:current?paceValue:null,surface:String(race.surface||''),distance:String(race.distance||''),scratchCertified:certified,current,notDrawn,scratches,activeCount:current?race.entries.length:null,unrecognized:certified?unrecognized:[],added,connections};
           }
         }catch(e){console.warn("Fantasy metadata unavailable",String(e).slice(0,100));}
-        return response({...data,raceMetadata:meta,serverTime:Date.now()});
+        return response({...data,raceMetadata:meta,activeDate:contestDate(),pricing:{ratio:pricing.ratio,salaries:Object.fromEntries([...pricing.horses].map(([id,h])=>[id,h.salary]))},serverTime:Date.now()});
       
 }
 const mlWeight=ml=>{const s=String(ml).trim();if(/^even$/i.test(s))return .5;const m=s.match(/^(\d+(?:\.\d+)?)(?:[-/](\d+(?:\.\d+)?))?$/);if(!m)return null;const a=Number(m[1]),b=Number(m[2]||1);return a>=0&&b>0?b/(a+b):null;};
@@ -79,14 +82,14 @@ function estimate(r){
  for(let pos=0;pos<payout.length;pos++){const next=new Map();for(const [mask,p] of states){let denom=0;for(let i=0;i<n;i++)if(!(mask&(1<<i)))denom+=w[i];for(let i=0;i<n;i++){if(mask&(1<<i))continue;const z=p*w[i]/denom;out[i]+=z*payout[pos];const key=mask|(1<<i);next.set(key,(next.get(key)||0)+z);}}states=next;}
  if(n>5)for(const [mask,p] of states)for(let i=0;i<n;i++)if(!(mask&(1<<i)))out[i]+=p*tail;
  const target=payout.reduce((a,b)=>a+b,0)+tail*Math.max(0,n-5);if(out.some(x=>!Number.isFinite(x)||x<0)||Math.abs(out.reduce((a,b)=>a+b,0)-target)>1e-9)return false;
- const purseUSD=r.purse*(r.currency==='CAD'?.72:1);r.purseUSD=purseUSD;r.horses.forEach((h,i)=>{h.expected=out[i]*purseUSD;});return true;
+ const purseUSD=r.purse*(r.currency==='CAD'?(r.fxUsdPerCad??.72):1);r.purseUSD=purseUSD;r.horses.forEach((h,i)=>{h.expected=out[i]*purseUSD;});return true;
 }
 
 export function frozenBetaSlate(data){
- if(data.date!=="2026-11-29"||!data.complete||data.races.length!==76||data.races.reduce((a,r)=>a+r.horses.length,0)!==697)throw Error("Incomplete beta slate");
- const races=data.races.map(r=>({...r,horses:r.horses.map(h=>({...h}))}));
+ if(!validStage(data,data.date))throw Error("Incomplete beta slate");
+ const races=data.races.map(r=>({...r,fxUsdPerCad:data.date===FIRST_BETA_DATE?.72:data.sourceManifest?.fxUsdPerCad,horses:r.horses.map(h=>({...h}))}));
  if(!races.map(estimate).every(Boolean))throw Error("Unpriced slate");
- const ratio=races.reduce((s,r)=>s+r.purseUSD,0)/697*15*1.8/100000;
+ const ratio=races.reduce((s,r)=>s+r.purseUSD,0)/races.reduce((n,r)=>n+r.horses.length,0)*15*1.8/100000;
  const identity=(p,n)=>String(p).trim().toUpperCase()+"|"+String(n).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
  const horses=new Map();
  for(const r of races){const key=r.track+"-"+r.num,m=data.raceMetadata?.[key],u=data.manualRaceChanges?.[key];const scratched=new Set([...(m?.scratchCertified?m.scratches||[]:[]),...(u?.scratches||[])].map(h=>identity(h.program,h.name)));
