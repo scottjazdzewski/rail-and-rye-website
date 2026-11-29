@@ -95,7 +95,13 @@
     const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
     const c=canvas.getContext('2d');if(!c)throw Error('Canvas unsupported');
     const serif=getComputedStyle(document.documentElement).getPropertyValue('--heritage-serif').trim()||'Georgia,serif';
-    if(document.fonts?.load){await document.fonts.load('700 40px '+serif).catch(()=>{});await document.fonts.ready;}
+    // Exact Race Cards row typography (projections-dashboard.css .rr-dash-horse-name).
+    // Keep the approved display serif for the brand and CTA only.
+    const horseFamily='Inter,Arial,system-ui,sans-serif',horseWeight=700,horseSize=portrait?53:42;
+    if(document.fonts?.load){
+      await Promise.all([document.fonts.load('700 40px '+serif).catch(()=>{}),document.fonts.load(horseWeight+' '+horseSize+'px '+horseFamily,String(item.horse||item.headline)).catch(()=>{})]);
+      await document.fonts.ready;
+    }
     const ivory='#f5ecd9',gold='#e4bf79',muted='#b4c0ca',navy='#10283b';
     const X=portrait?56:38, R=W-X, B=R-X;
     const font=(size,weight=700,family='system-ui,sans-serif')=>{c.font=weight+' '+size+'px '+family;};
@@ -128,7 +134,7 @@
     const identityY=portrait?188:118,chipSize=portrait?116:79,badgeSize=portrait?142:112;
     txt((stakesLabel(item)?raceLabel(item)+' · '+stakesLabel(item):raceLabel(item)).toUpperCase(),X,identityY+(portrait?32:24),portrait?30:23,gold,800,B-badgeSize-18);
     await saddle(item.chip,X,identityY+(portrait?50:31),chipSize);
-    txt(item.horse||item.headline,X+chipSize+20,identityY+(portrait?121:84),portrait?53:42,ivory,700,B-chipSize-badgeSize-52,'left','Inter,Arial,system-ui,sans-serif');
+    txt(item.horse||item.headline,X+chipSize+20,identityY+(portrait?121:84),horseSize,ivory,horseWeight,B-chipSize-badgeSize-52,'left',horseFamily);
     await drawSignalMedallion(c,item,R-badgeSize,identityY+5,badgeSize);
     const m=metricText(item),py=portrait?376:239,ph=portrait?354:192;
     if(!m)throw Error('Certified probability metric required for social export');
