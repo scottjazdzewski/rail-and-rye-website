@@ -222,8 +222,8 @@ function applyRaceMetadata(metadata,manual={}){
   const sk=new Set(merged.keys()),certifiedKeys=new Set((m?.scratches||[]).map(h=>scratchIdentity(h.program,h.name)));
   const surfaceNorm=x=>String(x||'').toLowerCase().replace(/all.weather|tapeta|synthetic/g,'synthetic').trim();
   const distanceNorm=x=>String(x||'').toLowerCase().replace(/furlongs?/g,'f').replace(/miles?/g,'m').replace(/yards?/g,'y').replace(/\s+/g,'');
-  const matches=official&&[...sk].every(k=>certifiedKeys.has(k))&&(!u?.surface||surfaceNorm(m?.surface)===surfaceNorm(u.surface))&&(!u?.distance||distanceNorm(m?.distance)===distanceNorm(u.distance))&&(!u?.connections?.length||u.connections.every(h=>(m.connections||[]).some(e=>scratchIdentity(e.program,e.name)===scratchIdentity(h.program,h.name)&&scratchIdentity('',e.jockey)===scratchIdentity('',h.jockey))))&&!u?.gelding?.length&&!u?.weights?.length;
-  const changed=Boolean(u&&(u.scratches?.length||u.surface||u.distance||u.connections?.length||u.weights?.length||u.gelding?.length||u.uncoupled?.length));
+  const matches=official&&[...sk].every(k=>certifiedKeys.has(k))&&(!u?.surface||surfaceNorm(m?.surface)===surfaceNorm(u.surface))&&(!u?.distance||distanceNorm(m?.distance)===distanceNorm(u.distance))&&(!u?.connections?.length||u.connections.every(h=>(m.connections||[]).some(e=>scratchIdentity(e.program,e.name)===scratchIdentity(h.program,h.name)&&scratchIdentity('',e.jockey)===scratchIdentity('',h.jockey))))&&!u?.gelding?.length&&!u?.weights?.length&&!u?.conditionReview;
+  const changed=Boolean(u&&(u.scratches?.length||u.surface||u.distance||u.connections?.length||u.weights?.length||u.gelding?.length||u.uncoupled?.length||u.conditionReview));
   r.pace=changed&&!matches?null:(m?.pace||r.pace||null);
   r.scratchCertified=official&&(!u||!changed||matches);
   r.fieldIssues=[...(official?(m.unrecognized||[]):[]),...(official?(m.added||[]).map(h=>h.program):[])];
