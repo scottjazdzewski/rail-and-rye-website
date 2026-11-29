@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import fs from "node:fs";
-import {settleBeta,readBetaCareer,BETA_CLOSE} from "./src/fantasy-settlement.js";
+import {settleBeta,readBetaCareer,BETA_CLOSE,readCareerProfile,buildCareerProfile} from "./src/fantasy-settlement.js";
 import {frozenBetaSlate} from "./src/fantasy-beta-slate.js";
 const db=new DatabaseSync(":memory:");
 const STORE_DB={prepare(sql){let vals=[];return {bind(...v){vals=v;return this},async first(){return db.prepare(sql).get(...vals)||null},async run(){return db.prepare(sql).run(...vals)},async all(){return {results:db.prepare(sql).all(...vals)}}}}};
@@ -27,3 +27,7 @@ assert.equal((await settleBeta(env,url,BETA_CLOSE+1000,true)).revision,2);
 career=await readBetaCareer(STORE_DB,"year");assert.equal(career[0].days,1);assert.equal(career[0].earnedCents,100000);assert.equal(career[0].winners,1);
 assert.equal(db.prepare("SELECT COUNT(*) AS n FROM fantasy_settlements").get().n,2);
 console.log("BETA_SETTLEMENT_FULL_DAY_IDEMPOTENCE_CORRECTION_CAREER_PASS");
+
+const profile=await readCareerProfile(STORE_DB,"Test Stable");assert.equal(profile.days,1);assert.equal(profile.earnedCents,100000);assert.equal(profile.starters,1);assert.equal(profile.winners,1);assert.equal(profile.horseWinRate,100);assert.equal(profile.history[0].revision,2);assert.equal(profile.history[0].horses[0].name,"Cassiar");assert.equal(profile.lateTestDays,1);assert.equal(profile.bestDay.earnedCents,100000);assert.ok(!("accountId" in profile));assert.ok(!("email" in profile));
+const empty=buildCareerProfile([],"new","New Stable");assert.equal(empty.days,0);assert.equal(empty.horseWinRate,null);assert.equal(empty.avgDailyCents,null);assert.equal(empty.bestDay,null);
+console.log("CAREER_PROFILE_LATEST_REVISION_AND_PRIVACY_PASS");
