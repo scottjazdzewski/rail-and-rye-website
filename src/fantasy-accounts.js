@@ -150,6 +150,41 @@ async function betaEntry(req,env,a,url,DAY){
  if(!result)return json({error:"Entry changed or a scheduled post passed. Reload and review your roster.",entry:unpack(await read())},409);
  return json({entry:unpack(result),...(restoreLineup?{repairApplied:true}: {})});
 }
+// Owner authorized exact private-beta correction. Internal scheduled execution only; no public admin bypass.
+export async function recoverOwnerBetaLineup(env,url,at=Date.now()){
+ const day=FIRST_BETA_DATE;
+ if(!env.STORE_DB||contestDate(at)!==day||at>=contestClose(day))return {status:"outside_beta"};
+ const db=env.STORE_DB;await schema(db);
+ const a=await db.prepare("SELECT id,username FROM fantasy_accounts WHERE username=? COLLATE NOCASE").bind("Rail_Rye").first();
+ if(!a||a.username!=="Rail_Rye")return {status:"account_missing"};
+ const current=await db.prepare("SELECT roster_json,revision,history_json FROM fantasy_beta_entries WHERE account_id=? AND race_date=?").bind(a.id,day).first();
+ if(!current)return {status:"entry_missing"};
+ let entry;
+ if(JSON.parse(current.history_json||"[]").some(h=>h.repairId===OWNER_REPAIR_V2)){entry={roster:JSON.parse(current.roster_json),revision:current.revision};}
+ else{
+  const target=new URL("/api/fantasy/account/beta-entry?date="+day,url);
+  const req=new Request(target,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({date:day,revision:current.revision,restoreConfirmedLineup:true})});
+  const response=await betaEntry(req,env,a,target,day),data=await response.json();
+  if(!response.ok||!data.repairApplied)return {status:"repair_held",reason:data.error||"Missing repair receipt"};
+  entry=data.entry;
+ }
+ const ids=entry.roster.map(h=>h.id);
+ const targetIds=["Laurel Park-6-9","Del Mar-7-3"],removed=["Belmont Park-6-6","Churchill Downs-6-11"];
+ if(!targetIds.every(id=>ids.includes(id))||removed.some(id=>ids.includes(id)))return {status:"later_owner_edit",revision:entry.revision};
+ const saved=await db.prepare("SELECT revision,selected_json,watched_json FROM fantasy_drafts WHERE account_id=? AND race_date=?").bind(a.id,day).first();
+ if(saved){
+  const original=JSON.parse(saved.selected_json),candidate=ownerRepairLineup(original);
+  const same=(x,y)=>x.length===y.length&&x.every(id=>y.includes(id));
+  if(!same(original,ids)&&same(candidate,ids)){
+   const target=new URL("/api/fantasy/account/draft?date="+day,url);
+   const req=new Request(target,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({date:day,revision:saved.revision,selected:candidate,watched:JSON.parse(saved.watched_json).filter(id=>!candidate.includes(id))})});
+   const response=await draft(req,env,a,day);
+   return {status:response.ok?"restored_and_synced":"official_restored_draft_sync_held",revision:entry.revision};
+  }
+  if(!same(original,ids))return {status:"official_restored_separate_draft_preserved",revision:entry.revision};
+ }
+ return {status:"official_restored",revision:entry.revision};
+}
 // Only committed beta entrants. Server clock determines which opponent horses may be revealed.
 export function betaLeaderboard(rows,accountId,at,results=new Map()){
  const all=rows.filter(r=>JSON.parse(r.roster_json).length>0).map(r=>({accountId:r.account_id,username:r.username,roster:JSON.parse(r.roster_json),lateException:JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length)}));
