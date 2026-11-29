@@ -1,0 +1,86 @@
+name: Pulse-only Mahoning Valley paired SSRE recovery
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pulse-recover-mvr-1129.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pulse-recover-mvr-1129
+  cancel-in-progress: false
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Require exact independently replayed final PWIN and consumed matrix before Pulse-only write
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,sys,json,hashlib,zlib,base64,math,subprocess,datetime
+          import boto3
+          from botocore.exceptions import ClientError
+          from nacl.public import SealedBox
+          sys.path.insert(0,'scripts')
+          from pick_private_score_bridge import private_key,BUCKET
+          def need(v,msg):
+              if not v: raise RuntimeError(msg)
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          def compact(x):return json.dumps(x,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
+          enc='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'
+          need(sha(enc.encode())=='21170534da13416826461a04ed2b1a99f1127966fb22bfb4b9879305822f5b0b','sealed transfer digest')
+          de=zlib.decompressobj(); raw=de.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),30000)
+          need(de.eof and not de.unused_data and sha(raw)=='ffa8ec508cedc68470d8cb1ea527740911d6b66dc161664714db1d298df1867e','local replay payload digest')
+          x=json.loads(raw); d='2026-11-29'; slug='mahoning-valley'; name='Mahoning Valley'
+          need(x['date']==d and x['track']==name and x['slug']==slug and x['engine']=='1.4.1','replay identity')
+          s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              o=s.get_object(Bucket=BUCKET,Key=k);return o['Body'].read(),o['Metadata']
+          dk=f'projections/dashboard/{d}/{slug}.json'; fk=f'projections/f4-ordered/{d}/{slug}.json'; pk=f'projections/qa/{d}/final-fields/{slug}.json'
+          db,dm=get(dk); fb,fm=get(fk); pb,pm=get(pk); c=json.loads(db); proof=json.loads(pb); a=proof['ssre']
+          need(pm.get('customer_publish_approved')=='true' and pm.get('engine_version')=='1.4.1' and dm.get('engine_version')=='1.4.1','canonical final approval')
+          need(sha(db)==proof['dashboard_sha256'] and sha(fb)==proof['ordered_sha256'],'canonical final bytes')
+          subprocess.run(['node','scripts/verify_pick_final_release.mjs'],input=compact({'proof':proof,'dashboard':db.decode(),'ordered':fb.decode()}),check=True)
+          checks={'pwin':a['pwin_sha256']==x['pwin_sha256'],'matrix':a['feature_sha256']==x['feature_sha256'],'roster':a['active_roster_sha256']==x['roster_sha256'],'pdf':all(r['source_sha256']==x['source_sha256'] for r in proof['races']),'pace':not a['pace_recomputed_races'],'field':a['races']==8 and a['active_runners']==57}
+          print('PULSE_EXACT_REPLAY_MATCH',json.dumps(checks),flush=True)
+          need(all(checks.values()),'Independent replay differs from canonical release; no Pulse write')
+          need(a.get('prescratch_reference_output_sha256',x['reference_sha256'])==x['reference_sha256'],'reference conflict')
+          old,om=get(f'race-day-pulse/prescratch/{d}/{slug}.json'); original=json.loads(old)
+          need(original['projection_status']=='prescratch' and original['track_name']==name and original['race_date']==d,'immutable original identity')
+          need(original['model_receipts']['f4_sha256']==c['model_receipts']['prescratch_parent_sha256'],'original ancestry')
+          races=[]
+          for r in c['races']:
+              n=r['race_number']; o=next(z for z in original['races'] if z['race_number']==n); p=next(z for z in proof['races'] if z['race_number']==n)
+              need(str(r['surface']).lower()=='dirt' and str(r['track_condition']).lower()=='muddy' and str(r['distance'])==str(o['distance']) and r.get('temporary_rail_feet')==o.get('temporary_rail_feet'),'same-state condition/distance')
+              rr=[z for z in x['reference_rows'] if z[0]==n]; ids={z[1]:z[2] for z in rr}
+              need(len(rr)==len(ids) and ids=={z['program']:z['horse'] for z in p['original']} and ids=={z['program_number']:z['horse_name'] for z in o['entries']},'exact paired original roster')
+              need(all(math.isfinite(z[3]) and 0<=z[3]<=100 for z in rr) and abs(sum(z[3] for z in rr)-100)<1e-6,'paired probability mass')
+              before={z[1]:z[3] for z in rr}
+              need(all(z['win_probability_exact']+1e-7>=before[z['program_number']] for z in r['entries']),'unexplained survivor drop')
+              races.append({'race_number':n,'surface':r['surface'],'track_condition':r['track_condition'],'distance':r['distance'],'temporary_rail_feet':r.get('temporary_rail_feet'),'entries':[{'program_number':z[1],'horse_name':z[2],'win_probability_exact':z[3]} for z in rr]})
+          base={'schema_version':1,'race_date':d,'track_name':name,'projection_status':'prescratch','factor_basis':'verified_prescratch','races':races}
+          bb=compact(base); bh=sha(bb)
+          rec={'status':'VERIFIED_SAME_STATE_INDEPENDENT_REPLAY','race_date':d,'track':name,'canonical_final_receipt_sha256':sha(pb),'tri_receipt_sha256':a['tri_receipt_sha256'],'replay_tri_receipt_sha256':x['replay_receipt_sha256'],'replay_pwin_sha256':x['pwin_sha256'],'replay_feature_sha256':x['feature_sha256'],'replay_active_roster_sha256':x['roster_sha256'],'prescratch_pwin_sha256':x['reference_sha256'],'dashboard_sha256':bh}
+          rb=compact(rec)
+          meta={'customer_publish_approved':'true','engine_version':'1.4.1','prescratch_pwin_sha256':x['reference_sha256'],'canonical_final_receipt_sha256':sha(pb)}
+          need(get(pk)[0]==pb and get(dk)[0]==db and get(fk)[0]==fb,'concurrent change; no Pulse write')
+          for k,b in [(f'race-day-pulse/same-state/{d}/{slug}.json',bb),(f'race-day-pulse/same-state-proof/{d}/{slug}.json',rb)]:
+              try:s.put_object(Bucket=BUCKET,Key=k,Body=b,Metadata=meta,ContentType='application/json',CacheControl='private,no-store',IfNoneMatch='*')
+              except ClientError as e:
+                  if e.response['ResponseMetadata']['HTTPStatusCode']!=412:raise
+              stored,md=get(k);need(stored==b and all(md.get(a)==v for a,v in meta.items()),'Pulse private write readback')
+          need(get(pk)[0]==pb,'canonical final field changed')
+          print('PULSE_SAME_STATE_REPLAY_PRIVATE_READBACK_PASS races=8 reference=61 active=57',flush=True)
+          PY
