@@ -31,3 +31,25 @@ Read original 1104 TIMEFORM.zip (Drive 1OAEWWJqDrVZaHTdYUX9B9d3P0e-XBdnz) and NO
 The V0.3 scale 1.8 leaves most random full rosters under cap on both observed slates. Candidate floor $1,000/scale 1.2 has ~78% legal random full rosters in this subset and ~80% in Nov 29 design test. It is a candidate, not approved: one partial historical day cannot establish skill separation or optimal difficulty; the actual one-day optimized return varies substantially, and a previously calibrated schedule may leak across dates if used before its calibration cutoff. Expand complete independent days, chronological holdouts, and 1–15 horse strategies, high-purse concentration, risk, efficiency and scratch effects before any change. No production price change.
 ## Individual career profiles
 Authenticated My Career Profile and leaderboard profile actions show settled earnings, days, selections, actual starters (excludes scratched horses), winners, horse win rate, beta first places, top-ten finishes, contest win rate, average daily earnings, salary/full-cap efficiency, best day, late-test flags and expandable dated horse results. Live daily scores are separately labeled provisional. Explicit Update Entry remains the commitment action; no automatic entry changes.
+
+## Three-day salary calibration extension — November 29, 2026
+Matched November 1 and 6 original Timeform archives (Drive IDs 15GyBlWsWN24zGnc6RGWcuLBu5Rne0S0a, 1LrGdd07M--RMmRjog4ePUjmI9WID27ey) against NOVEMBER 1 TO NOVEMBER 10 EQUIBASE.zip. Recomputed November 4 and both added days using V0.3's exact current US track payout rules (including GP/LRL overrides and BEL baseline), frozen listed-field Plackett-Luce expectation, identical $100k cap, 5,000 seeded uniform rosters per size (3/8/15), and $100 salary increments. Only matched starters eligible for the simulation; scratches excluded with chart evidence, listed scratches retained in price normalization. Chart advertised purse is a historical proxy; matched subsets, not full national slates; no Canadian cards included. No TRI features, final odds, or realized returns enter pricing. Present-day payout rules used retrospectively; not a chronological out-of-sample certification.
+
+| Racing date | Accepted races | Listed horses | Starters | Held US races | Subset advertised purse |
+|---|---:|---:|---:|---:|---:|
+| Nov 1 |32|246|209|26|2248800|
+| Nov 4 |49|358|316|38|1355100|
+| Nov 6 |36|260|243|49|1339400|
+| Total |117|864|768|113|4943300|
+
+Nov 6 Woodbine and Nov 1 Woodbine excluded; holds exclude missing/unpaired track data. No incomplete race enters research. Holds are runner identity, extraction, unpaid or payout/dead-heat ambiguity. Reconcile separately, do not fill with guessed earnings.
+
+| Date | V0.3 legal 15 | A legal 15 | B legal 15 | C legal 15 | D legal 15 | B median 15 cost | B legal 3 | B legal 8 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Nov 1 |98.76%|92.12%|70.36%|66.76%|44.18%|87200|100%|98.92%|
+| Nov 4 |99.68%|95.98%|77.70%|76.18%|49.60%|83700|100%|99.78%|
+| Nov 6 |99.50%|95.64%|78.94%|76.44%|55.66%|80000|100%|99.76%|
+
+A=$1000/1.5, B=$1000/1.2, C=$2000/1.2, D=$1000/1.0; equal-weight day means for V0.3 99.31%, B 75.67%. B expected-max legal roster actual earnings were $161,948/$35,671/$92,997 versus legal random mean $143,097/$59,898/$74,229 respectively. This shows variability and does not prove skill separation. B remains the leading affordability candidate, not an approved price change. Next gate: complete slate coverage and independent holdout including stakes-heavy days, plus 1–15 horse strategy/risk tests. No production salaries changed; do not alter already entered rosters.
+
+Career profile accessibility: My Stable includes an explicit My Career Profile shortcut; account-panel and leaderboard entry points remain.
