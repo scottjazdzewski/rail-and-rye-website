@@ -158,12 +158,12 @@ jobs:
           assert.notEqual(entryProblem(draft.map((h,i)=>({...h,scratched:i===0})),[],100000,15,()=>false),'');
           console.log('CERTIFIED_SCRATCH_AND_PACE_PASS');
           const officialChanges=slate.manualRaceChanges;
-          assert.equal(Object.keys(officialChanges).length,47);
-          assert.equal(Object.values(officialChanges).reduce((s,r)=>s+r.scratches.length,0),50);
+          assert.equal(Object.keys(officialChanges).length,59);
+          assert.equal(Object.values(officialChanges).reduce((s,r)=>s+r.scratches.length,0),74);
           const testRaces=slate.races.map(r=>({...r,id:r.track+'-'+r.num,horses:r.horses.map(h=>({...h,salary:1234}))}));
           const applyOfficial=vm.runInNewContext(metaCode+';applyRaceMetadata',{races:testRaces});
           applyOfficial({},officialChanges);
-          assert.equal(testRaces.flatMap(r=>r.horses).filter(h=>h.scratched).length,50);
+          assert.equal(testRaces.flatMap(r=>r.horses).filter(h=>h.scratched).length,74);
           assert.ok(testRaces.flatMap(r=>r.horses).every(h=>h.salary===1234));
           assert.equal(testRaces.find(r=>r.id==='Belmont Park-3').surface,'Synthetic');
           assert.equal(testRaces.find(r=>r.id==='Belmont Park-3').distance,'1 3/16 M');
@@ -173,7 +173,7 @@ jobs:
           assert.equal(frozen({id:'x',scratched:true}),false);
           assert.equal(frozen({id:'x',scratched:false}),true);
           assert.notEqual(entryProblem(draft.map((h,i)=>({...h,scratched:i===0})),[0],100000,15,h=>h.id===0),'');
-          console.log('OFFICIAL_50_SCRATCHES_AND_LATE_REFUND_PASS');
+          console.log('OFFICIAL_74_SCRATCHES_AND_LATE_REFUND_PASS');
           JS
           node --check src/index.js
           python - <<'PY'
@@ -195,7 +195,7 @@ jobs:
                   assert 'function applyRaceMetadata' in html and 'ff-scratched-row' in html and 'fact_pace_' in html
                   assert 'raceMetadata' in d
                   print('LIVE_RACE_METADATA',json.dumps({'races_with_pace':sum(bool(m.get('pace')) for m in d['raceMetadata'].values()),'certified_races':sum(bool(m.get('scratchCertified')) for m in d['raceMetadata'].values()),'scratches':sum(len(m.get('scratches',[])) for m in d['raceMetadata'].values()),'field_exceptions':sum(len(m.get('unrecognized',[]))+len(m.get('added',[])) for m in d['raceMetadata'].values())}),flush=True)
-                  assert sum(len(r['scratches']) for r in d['manualRaceChanges'].values())==50
+                  assert sum(len(r['scratches']) for r in d['manualRaceChanges'].values())==74
                   assert 'const frozen=h=>!h.scratched' in html
                   assert "sortStable='post-time'" in html and 'function rosterPostStatus' in html
                   assert 'Select 1–' in html and 'entered.length>0' in html
