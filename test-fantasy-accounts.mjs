@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {handleFantasyAccount,validateDraft,betaLeaderboard} from "./src/fantasy-accounts.js";
+import {handleFantasyAccount,validateDraft,betaLeaderboard,ownerBetaException} from "./src/fantasy-accounts.js";
 import {frozenBetaSlate,betaEntryProblem} from "./src/fantasy-beta-slate.js";
 import fs from "node:fs";
 const db=new DatabaseSync(":memory:");
@@ -59,3 +59,13 @@ assert.equal((await call("beta-entry","PUT",{date,revision:0,selected:valid},a2)
 assert.equal((await call("beta-entry","PUT",{date,revision:1,selected:valid.slice(0,2)},a2)).status,200);
 assert.equal((await call("beta-leaderboard","GET")).status,401);
 console.log("BETA_ENTRY_AND_REAL_LEADERBOARD_PASS");
+
+const exceptionAt=Date.parse("2026-11-29T11:59:00-05:00");
+assert.deepEqual(ownerBetaException({username:"Rail_Rye"},0,exceptionAt),["Belmont Park-1-2"]);
+assert.deepEqual(ownerBetaException({username:"Rail_Rye"},1,exceptionAt),[]);
+assert.deepEqual(ownerBetaException({username:"Stable_A"},0,exceptionAt),[]);
+assert.deepEqual(ownerBetaException({username:"Rail_Rye"},0,Date.parse("2026-11-30T00:00:00-05:00")),[]);
+const cass=horses.get("Belmont Park-1-2");assert.equal(cass.name,"Cassiar");
+assert.equal(betaEntryProblem([cass.id],[cass.id],horses,future),"");
+assert.notEqual(betaEntryProblem([cass.id],[],horses,future),"");
+console.log("ONE_TIME_OWNER_LATE_TEST_EXCEPTION_PASS");
