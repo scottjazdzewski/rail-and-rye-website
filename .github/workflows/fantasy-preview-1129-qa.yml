@@ -28,6 +28,19 @@ jobs:
           assert 'grid-area:salary!important' in s
           PY
           node --check /tmp/fantasy-check.js
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          import vm from 'node:vm';
+          const text=fs.readFileSync('/tmp/fantasy-check.js','utf8');
+          const fn=text.slice(text.indexOf('function orderHorses('),text.indexOf('function activeSort('));
+          const sort=vm.runInNewContext(fn+';orderHorses');
+          const runners=[{program:'1',salary:5700,race:{post:1}},{program:'10',salary:10400,race:{post:1}},{program:'2',salary:700,race:{post:1}}];
+          assert.equal(sort(runners,'salary-desc').map(r=>r.salary).join(','),'10400,5700,700');
+          assert.equal(sort(runners,'salary-asc').map(r=>r.salary).join(','),'700,5700,10400');
+          assert.equal(sort(runners,'program').map(r=>r.program).join(','),'1,2,10');
+          console.log('SALARY_SORT_PASS');
+          JS
           node --check src/index.js
           python - <<'PY'
           import urllib.request,json,time
@@ -36,6 +49,10 @@ jobs:
                   req=urllib.request.Request('https://railandryeracing.com/api/fantasy-preview?qa=1',headers={'User-Agent':'Rail-Rye-preview-QA'})
                   with urllib.request.urlopen(req,timeout=10) as f: d=json.load(f)
                   assert d['date']=='2026-11-29' and d['complete'] and len(d['races'])==76
+                  req=urllib.request.Request('https://railandryeracing.com/fantasy/?qa=opacity-sort-v3',headers={'User-Agent':'Rail-Rye-preview-QA','Cache-Control':'no-cache'})
+                  with urllib.request.urlopen(req,timeout=10) as f: html=f.read().decode()
+                  assert "sortGlobal='salary-desc'" in html and 'Toggle salary sorting' in html and 'backdrop-filter:none!important' in html
+                  print('LIVE_OPACITY_SORT_REVISION_PASS',flush=True)
                   break
               except Exception as e:
                   print('Endpoint not ready:',str(e),flush=True)
