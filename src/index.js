@@ -1,3 +1,4 @@
+import {handleFantasyAccount} from "./fantasy-accounts.js";
 import {prepareScheduledPickStages} from "./pick-tickets-staging.js";
 import {handleAdminProjectionUpload,handleAdminProjectionBatchUpload,readAdminProjectionCards} from './projections.js';
 import {readCertifiedF4Exotics} from './f4-exotics.js';
@@ -323,6 +324,7 @@ export default {
   async fetch(request,env,ctx) {
     const url=new URL(request.url),path=url.pathname;
     try{
+      if(path.startsWith("/api/fantasy/account/"))return handleFantasyAccount(request,env,url);
       if(path==="/api/fantasy-preview"&&request.method==="GET"){
         // Fixed, source-neutral design snapshot. Never reads private model outputs.
         const date="2026-11-29";
