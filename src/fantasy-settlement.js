@@ -1,0 +1,47 @@
+// Immutable dated settlement snapshots. Beta is isolated from future ranked seasons.
+import {loadFantasyResults,rankEntries} from "./fantasy-results.js";
+import {frozenBetaSlate} from "./fantasy-beta-slate.js";
+export const BETA_DATE="2026-11-29",BETA_CLOSE=Date.parse("2026-11-30T03:00:00-05:00");
+const TABLE="CREATE TABLE IF NOT EXISTS fantasy_settlements (race_date TEXT NOT NULL,revision INTEGER NOT NULL,source_hash TEXT NOT NULL,settled_at INTEGER NOT NULL,snapshot_json TEXT NOT NULL,PRIMARY KEY(race_date,revision))";
+const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,"0")).join("");
+export async function ensureSettlementSchema(db){await db.prepare(TABLE).run();}
+export function buildSettlement(rows,results,ratio){
+ if(!Number.isFinite(ratio)||ratio<=0)throw Error("Missing frozen pricing ratio");
+ return rankEntries(rows.map(r=>({accountId:r.account_id,username:r.username,entryRevision:r.revision,roster:JSON.parse(r.roster_json),lateException:JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length)})),results).map(r=>{
+ if(r.pending)throw Error("Unsettled roster");
+ const chargedSalary=r.horses.reduce((s,h)=>s+(h.result.status==="scratched"?0:h.salary),0);
+ const earned=r.earnedCents/100;
+ return {accountId:r.accountId,username:r.username,entryRevision:r.entryRevision,rank:r.rank,earnedCents:r.earnedCents,chargedSalary,rostered:r.roster.length,winners:r.horses.filter(h=>h.result.status!=="scratched"&&h.result.finish===1).length,lateException:r.lateException,salaryEfficiency:chargedSalary>0?100*earned/(chargedSalary*ratio):null,fullCapEfficiency:100*earned/(100000*ratio),horses:r.horses};
+ });
+}
+export async function settleBeta(env,url,at=Date.now(),allowCorrection=false){
+ if(at<BETA_CLOSE)return {status:"contest_open"};
+ const db=env.STORE_DB;await ensureSettlementSchema(db);
+ const prior=await db.prepare("SELECT revision,source_hash,snapshot_json FROM fantasy_settlements WHERE race_date=? ORDER BY revision DESC LIMIT 1").bind(BETA_DATE).first();
+ if(prior&&!allowCorrection)return {status:"already_settled",revision:prior.revision};
+ const result=await loadFantasyResults(env,url,BETA_DATE,at);
+ if(result.officialRaces!==76||result.held.length||result.results.size!==697)return {status:"awaiting_complete_results",officialRaces:result.officialRaces,held:result.held};
+ const slateResponse=await env.ASSETS.fetch(new Request(new URL("/fantasy/slate-"+BETA_DATE+".json",url)));
+ if(!slateResponse.ok)throw Error("Frozen slate unavailable");
+ const slate=await slateResponse.json(),{ratio}=frozenBetaSlate(slate);
+ const rows=(await db.prepare("SELECT e.account_id,a.username,e.roster_json,e.revision,e.history_json FROM fantasy_beta_entries e JOIN fantasy_accounts a ON a.id=e.account_id WHERE e.race_date=? ORDER BY e.account_id").bind(BETA_DATE).all()).results||[];
+ const revisionMap=Object.fromEntries([...result.results].sort((a,b)=>a[0].localeCompare(b[0])).map(([id,h])=>[id,h.revision]));
+ const fingerprint=await digest(JSON.stringify({results:[...result.results].sort((a,b)=>a[0].localeCompare(b[0])),rows,ratio}));
+ if(prior?.source_hash===fingerprint)return {status:"already_settled",revision:prior.revision};
+ if(prior){const old=JSON.parse(prior.snapshot_json);if(Object.keys(old.revisionMap).some(id=>revisionMap[id]<old.revisionMap[id]))throw Error("Results revision rollback");if(!Object.keys(old.revisionMap).some(id=>revisionMap[id]>old.revisionMap[id]))throw Error("Correction requires increased official race revision");}
+ const entries=buildSettlement(rows,result.results,ratio),revision=(prior?.revision||0)+1;
+ const snapshot={date:BETA_DATE,competition:"beta",revision,sourceHash:fingerprint,settledAt:at,ratio,revisionMap,entries};
+ const inserted=await db.prepare("INSERT INTO fantasy_settlements(race_date,revision,source_hash,settled_at,snapshot_json) SELECT ?,?,?,?,? WHERE COALESCE((SELECT MAX(revision) FROM fantasy_settlements WHERE race_date=?),0)=? ON CONFLICT(race_date,revision) DO NOTHING RETURNING revision").bind(BETA_DATE,revision,fingerprint,at,JSON.stringify(snapshot),BETA_DATE,revision-1).first();
+ return inserted?{status:"settled",revision,entries:entries.length,sourceHash:fingerprint}:{status:"concurrent_settlement"};
+}
+export function careerAggregate(snapshots,period,date){
+ const start=period==="year"?date.slice(0,4)+"-01-01":period==="month"?date.slice(0,7)+"-01":period==="week"?(()=>{const d=new Date(date+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10);})():"0000-00-00";
+ const map=new Map();
+ for(const s of snapshots){if(s.date<start||s.date>date)continue;for(const e of s.entries){const a=map.get(e.accountId)||{username:e.username,days:0,earnedCents:0,chargedSalary:0,rostered:0,winners:0,firsts:0,top10:0,lateTestDays:0,effSum:0,effDays:0,capSum:0};a.days++;a.earnedCents+=e.earnedCents;a.chargedSalary+=e.chargedSalary;a.rostered+=e.rostered;a.winners+=e.winners;a.firsts+=Number(e.rank===1);a.top10+=Number(e.rank<=10);a.lateTestDays+=Number(e.lateException);if(e.salaryEfficiency!=null){a.effSum+=e.salaryEfficiency;a.effDays++;}a.capSum+=e.fullCapEfficiency;map.set(e.accountId,a);}}
+ return [...map.values()].map(({effSum,effDays,capSum,...a})=>({...a,salaryEfficiency:effDays?effSum/effDays:null,fullCapEfficiency:capSum/a.days,winRate:100*a.firsts/a.days,top10Rate:100*a.top10/a.days})).sort((a,b)=>b.earnedCents-a.earnedCents||a.username.localeCompare(b.username));
+}
+export async function readBetaCareer(db,period,date=BETA_DATE){
+ await ensureSettlementSchema(db);
+ const r=await db.prepare("SELECT s.snapshot_json FROM fantasy_settlements s JOIN (SELECT race_date,MAX(revision) AS revision FROM fantasy_settlements GROUP BY race_date) latest ON s.race_date=latest.race_date AND s.revision=latest.revision").all();
+ return careerAggregate((r.results||[]).map(x=>JSON.parse(x.snapshot_json)).filter(x=>x.competition==="beta"),period,date);
+}
