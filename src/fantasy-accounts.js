@@ -1,6 +1,7 @@
 // Free Fantasy beta identity and private drafts. No membership entitlement or contest submission.
 import {verifiedFantasyMemberEmail} from "./memberships.js";
-const SCHEMA=["CREATE TABLE IF NOT EXISTS fantasy_accounts (id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,username TEXT COLLATE NOCASE UNIQUE,created_at INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_sessions (token_hash TEXT PRIMARY KEY,account_id TEXT NOT NULL REFERENCES fantasy_accounts(id),expires_at INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_codes (email TEXT PRIMARY KEY,salt TEXT NOT NULL,code_hash TEXT NOT NULL,expires_at INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0)","CREATE TABLE IF NOT EXISTS fantasy_rate_limits (key TEXT PRIMARY KEY,window_start INTEGER NOT NULL,count INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_drafts (account_id TEXT NOT NULL REFERENCES fantasy_accounts(id),race_date TEXT NOT NULL,selected_json TEXT NOT NULL,watched_json TEXT NOT NULL,revision INTEGER NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(account_id,race_date))","CREATE INDEX IF NOT EXISTS fantasy_session_expiry ON fantasy_sessions(expires_at)"];
+import {fantasyPreviewResponse,frozenBetaSlate,betaEntryProblem} from "./fantasy-beta-slate.js";
+const SCHEMA=["CREATE TABLE IF NOT EXISTS fantasy_accounts (id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,username TEXT COLLATE NOCASE UNIQUE,created_at INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_sessions (token_hash TEXT PRIMARY KEY,account_id TEXT NOT NULL REFERENCES fantasy_accounts(id),expires_at INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_codes (email TEXT PRIMARY KEY,salt TEXT NOT NULL,code_hash TEXT NOT NULL,expires_at INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0)","CREATE TABLE IF NOT EXISTS fantasy_rate_limits (key TEXT PRIMARY KEY,window_start INTEGER NOT NULL,count INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_drafts (account_id TEXT NOT NULL REFERENCES fantasy_accounts(id),race_date TEXT NOT NULL,selected_json TEXT NOT NULL,watched_json TEXT NOT NULL,revision INTEGER NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(account_id,race_date))","CREATE TABLE IF NOT EXISTS fantasy_beta_entries (account_id TEXT NOT NULL REFERENCES fantasy_accounts(id),race_date TEXT NOT NULL,roster_json TEXT NOT NULL,price_sha TEXT NOT NULL,revision INTEGER NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,history_json TEXT NOT NULL,PRIMARY KEY(account_id,race_date))","CREATE INDEX IF NOT EXISTS fantasy_session_expiry ON fantasy_sessions(expires_at)"];
 const COOKIE="__Host-rr_fantasy",DAY="2026-11-29",TTL=30*86400;
 const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow"};
 const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{...headers,...extra}});
@@ -75,6 +76,35 @@ async function draft(req,env,a){
  if(!result)return json({error:"Draft changed on another device.",draft:unpack(await read())},409);
  return json({draft:{selected:input.selected,watched:input.watched,revision:result.revision,date:DAY}});
 }
+// Private dated beta entry, not a public leaderboard or a settled score.
+async function betaEntry(req,env,a,url){
+ const db=env.STORE_DB;
+ const read=()=>db.prepare("SELECT roster_json,price_sha,revision,created_at,updated_at,history_json FROM fantasy_beta_entries WHERE account_id=? AND race_date=?").bind(a.id,DAY).first();
+ const unpack=r=>({date:DAY,roster:r?JSON.parse(r.roster_json):[],revision:r?.revision||0,submittedAt:r?.updated_at||null,status:r?"recorded":"not_entered"});
+ const current=await read();
+ if(req.method==="GET")return json({entry:unpack(current)});
+ if(!a.username)return fail("Save your public username first.",400);
+ const input=await body(req);
+ if(input.date!==DAY||!Number.isSafeInteger(input.revision)||input.revision<0)return fail("Invalid beta entry revision.",400);
+ if(input.revision!==(current?.revision||0))return json({error:"Entry changed on another device. Reload before submitting.",entry:unpack(current)},409);
+ const response=await fantasyPreviewResponse(env,url);
+ if(!response.ok)return fail("Current slate unavailable.",503);
+ const {horses}=frozenBetaSlate(await response.json());
+ const priceSha=await digest(JSON.stringify([...horses.values()].map(h=>[h.id,h.name,h.post,h.salary])));
+ if(current&&current.price_sha!==priceSha)return fail("Frozen slate differs from saved entry. Manual reconciliation required.",409);
+ const prior=current?JSON.parse(current.roster_json).map(h=>h.id):[];
+ const at=Date.now(),problem=betaEntryProblem(input.selected,prior,horses,at);
+ if(problem)return fail(problem,400);
+ const roster=input.selected.map(id=>{const h=horses.get(id);return {id:h.id,track:h.track,race:h.race,program:h.program,name:h.name,post:h.post,salary:h.salary};});
+ const deadline=Math.min(9007199254740991,...input.selected.filter(id=>!prior.includes(id)).map(id=>horses.get(id).post),...prior.filter(id=>!input.selected.includes(id)&&!horses.get(id).scratched).map(id=>horses.get(id).post));
+ const history=current?JSON.parse(current.history_json):[];
+ if(history.length>=500)return fail("Beta entry update limit reached.",409);
+ history.push({at,revision:input.revision+1,roster});
+ const vals=[JSON.stringify(roster),priceSha,at,JSON.stringify(history)];
+ const result=current?await db.prepare("UPDATE fantasy_beta_entries SET roster_json=?,price_sha=?,updated_at=?,history_json=?,revision=revision+1 WHERE account_id=? AND race_date=? AND revision=? AND CAST(strftime('%s','now') AS INTEGER)*1000<? RETURNING revision,roster_json,created_at,updated_at").bind(...vals,a.id,DAY,input.revision,deadline).first():await db.prepare("INSERT INTO fantasy_beta_entries(account_id,race_date,roster_json,price_sha,updated_at,history_json,created_at,revision) SELECT ?,?,?,?,?,?,?,1 WHERE CAST(strftime('%s','now') AS INTEGER)*1000<? ON CONFLICT(account_id,race_date) DO NOTHING RETURNING revision,roster_json,created_at,updated_at").bind(a.id,DAY,...vals,at,deadline).first();
+ if(!result)return json({error:"Entry changed or a scheduled post passed. Reload and review your roster.",entry:unpack(await read())},409);
+ return json({entry:unpack(result)});
+}
 export async function handleFantasyAccount(req,env,url){
  if(!env.STORE_DB)return fail("Fantasy accounts unavailable.",503);
  if(req.method!=="GET"&&!originOK(req))return fail("Same-origin request required.",403);
@@ -95,6 +125,7 @@ export async function handleFantasyAccount(req,env,url){
    try{const r=await db.prepare("UPDATE fantasy_accounts SET username=? WHERE id=? AND username IS NULL RETURNING id,username").bind(name,a.id).first();return r?json({account:r}):fail("Username already set.",409);}catch{return fail("Username unavailable.",409);}
   }
   if(p.endsWith("/draft")&&["GET","PUT"].includes(m))return await draft(req,env,a);
+  if(p.endsWith("/beta-entry")&&["GET","PUT"].includes(m))return await betaEntry(req,env,a,url);
   return fail("Not found.",404);
  }catch(e){console.warn("Fantasy account request failed",String(e).slice(0,100));return fail("Fantasy account service unavailable or invalid request.",503);}
 }
