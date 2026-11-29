@@ -80,6 +80,18 @@ jobs:
           assert.ok(renderCenter.includes('ids=committed?entered:selected'));
           assert.ok(!/accountApi\(|queueAccountSave\(|commitRosterEdit\(|selected\s*=|entered\s*=/.test(renderCenter));
           console.log('READ_ONLY_STABLE_RACE_CENTER_PASS');
+          const recap=vm.runInNewContext(s.slice(s.indexOf('function dailyStableRecap('),s.indexOf('function renderDailyStableRecap('))+';dailyStableRecap');
+          const one={id:'A',name:'A',salary:5000,result:{status:'finished',finish:1,usdCents:1000000}},scr={id:'B',name:'B',salary:2000,result:{status:'scratched',finish:null,usdCents:0}};
+          const owned={visible:[one,scr],earnedCents:1000000,rank:1,scored:2,rosterCount:2};
+          const day=recap(owned,2);assert.equal(day.charged,5000);assert.equal(day.starters,1);assert.equal(day.winners,1);assert.equal(day.topFour,1);assert.equal(day.salaryEfficiency,100);
+          assert.equal(recap({...owned,scored:1,visible:[one,{...scr,result:null}]},2).salaryEfficiency,null);
+          assert.equal(recap(null,2),null);
+          const milestones=vm.runInNewContext(s.slice(s.indexOf('function betaAchievementProgress('),s.indexOf('function renderBetaAchievements('))+';betaAchievementProgress');
+          assert.equal(milestones({days:1,winners:0,earnedCents:9999999}).filter(x=>x.earned).length,1);
+          assert.equal(milestones({days:10,winners:100,earnedCents:100000000}).filter(x=>x.earned).length,7);
+          assert.ok(s.includes("['career','All Time']"));
+          assert.ok(s.includes("date='+encodeURIComponent(input.value)+'&view=leaderboard'"));
+          console.log('DAILY_RECAP_AND_BETA_MILESTONES_PASS');
           JS
           node --check src/index.js
       - name: Read-only live endpoint verification
