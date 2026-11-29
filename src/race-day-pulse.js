@@ -476,13 +476,21 @@ export async function certifiedRaceReplay(env,current,object,date,now){
     const [cert,ordered,record,fresh,old]=await Promise.all([env.CARDS_BUCKET.get(key),env.CARDS_BUCKET.get('projections/f4-ordered/'+date+'/'+t+'.json'),env.CARDS_BUCKET.get(rk),env.CARDS_BUCKET.get(trackKey(current)),env.CARDS_BUCKET.get(baseKey(current))]);
     if(!cert||!ordered||!record||!fresh||!old||fresh.etag!==object.etag||cert.customMetadata?.customer_publish_approved!=='true'||record.customMetadata?.customer_publish_approved!=='true'||record.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE)return null;
     const [ct,ft,rt,bt,ot]=await Promise.all([cert.text(),ordered.text(),record.text(),fresh.text(),old.text()]);
-    const proof=JSON.parse(ct),f4=JSON.parse(ft),r=JSON.parse(rt),original=JSON.parse(ot),a=proof.ssre;
+    const proof=JSON.parse(ct),f4=JSON.parse(ft),r=JSON.parse(rt),a=proof.ssre;
+    let original=JSON.parse(ot),originalText=ot;
+    const repair=current.baseline_repair;
+    if(original.model_receipts?.f4_sha256!==current.model_receipts.prescratch_parent_sha256&&HASH.test(repair?.published_dashboard_sha256||'')){
+      const archive=await env.CARDS_BUCKET.get('projections/qa/'+date+'/scratch01/'+t+'-before-dashboard-'+repair.published_dashboard_sha256.slice(0,16)+'.json');
+      if(!archive)return null;
+      originalText=await archive.text();original=JSON.parse(originalText);
+      if(await digest(originalText)!==repair.published_dashboard_sha256||!cardValid(original)||original.projection_status!=='prescratch'||original.race_date!==date||original.track_name!==current.track_name)return null;
+    }
     const ch=await digest(ct),rh=await digest(rt);
     if(cert.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE&&!(cert.customMetadata?.engine_version===undefined&&cert.customMetadata?.content_sha256===ch))return null;
     if(await digest(bt)!==proof.dashboard_sha256||await digest(ft)!==proof.ordered_sha256)return null;
     verifyFinalFieldReceipt(proof,current,f4,now);requireSSRERelease(proof,current,f4);
     if(a.version!==PULSE_REQUIRED_SSRE||a.release_sha256!==PULSE_REQUIRED_RELEASE||a.guard_code_sha256!==PULSE_REQUIRED_GUARD)return null;
-    if(!cardValid(r)||r.status!=='VERIFIED_SAME_STATE_RACE_REPLAY'||r.projection_status!=='prescratch'||r.race_date!==date||r.track_name!==current.track_name||r.canonical_final_receipt_sha256!==ch||record.customMetadata?.canonical_final_receipt_sha256!==ch||record.customMetadata?.content_sha256!==rh||r.canonical_dashboard_sha256!==proof.dashboard_sha256||r.canonical_ordered_sha256!==proof.ordered_sha256||r.original_dashboard_sha256!==await digest(ot)||!(original.model_receipts?.f4_sha256===current.model_receipts.prescratch_parent_sha256||(current.baseline_repair?.published_dashboard_sha256===await digest(ot)&&current.baseline_repair?.published_f4_sha256===original.model_receipts?.f4_sha256&&current.baseline_repair?.published_tri_sha256===original.model_receipts?.tri_sha256&&current.baseline_repair?.reconstructed_f4_sha256===current.model_receipts.prescratch_parent_sha256))||r.tri_receipt_sha256!==a.tri_receipt_sha256||r.replay_active_roster_sha256!==a.active_roster_sha256||!['replay_tri_receipt_sha256','replay_pwin_sha256','replay_feature_sha256','prescratch_pwin_sha256'].every(k=>HASH.test(r[k]||'')))return null;
+    if(!cardValid(r)||r.status!=='VERIFIED_SAME_STATE_RACE_REPLAY'||r.projection_status!=='prescratch'||r.race_date!==date||r.track_name!==current.track_name||r.canonical_final_receipt_sha256!==ch||record.customMetadata?.canonical_final_receipt_sha256!==ch||record.customMetadata?.content_sha256!==rh||r.canonical_dashboard_sha256!==proof.dashboard_sha256||r.canonical_ordered_sha256!==proof.ordered_sha256||r.original_dashboard_sha256!==await digest(originalText)||!(original.model_receipts?.f4_sha256===current.model_receipts.prescratch_parent_sha256||(current.baseline_repair?.published_dashboard_sha256===await digest(originalText)&&current.baseline_repair?.published_f4_sha256===original.model_receipts?.f4_sha256&&current.baseline_repair?.published_tri_sha256===original.model_receipts?.tri_sha256&&current.baseline_repair?.reconstructed_f4_sha256===current.model_receipts.prescratch_parent_sha256))||r.tri_receipt_sha256!==a.tri_receipt_sha256||r.replay_active_roster_sha256!==a.active_roster_sha256||!['replay_tri_receipt_sha256','replay_pwin_sha256','replay_feature_sha256','prescratch_pwin_sha256'].every(k=>HASH.test(r[k]||'')))return null;
     const seen=new Set(),valid=[];
     const norm=x=>String(x??'').trim().toLowerCase();
     for(const prev of r.races){
@@ -709,9 +717,9 @@ export async function handlePulsePage(request,env,route){
     '<meta property="og:description" content="'+escape(desc)+'"><meta property="og:url" content="'+escape(canonical)+'"><meta property="og:site_name" content="Rail &amp; Rye Racing">'+
     (imageReady?'<meta property="og:image" content="'+escape(imageURL)+'"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="675"><meta property="og:image:type" content="image/png"><meta property="og:image:alt" content="'+escape(title)+'"><meta name="twitter:image" content="'+escape(imageURL)+'">':'')+
     '<meta name="twitter:card" content="'+(imageReady?'summary_large_image':'summary')+'"><meta name="twitter:title" content="'+escape(title)+'"><meta name="twitter:description" content="'+escape(desc)+'"><link rel="canonical" href="'+escape(canonical)+'">'+
-    '<link rel="stylesheet" href="/assets/rail-rye-core.css"><link rel="stylesheet" href="/assets/race-day-pulse.css?v=16">'+
+    '<link rel="stylesheet" href="/assets/rail-rye-core.css"><link rel="stylesheet" href="/assets/race-day-pulse.css?v=17">'+
     '</head><body class="rr-pulse-standalone"><main class="rr-pulse-share-page"><a class="rr-pulse-home-link" href="/"><img src="/assets/approved/brand/rail-rye-ivory-logo.png" alt="" width="32" height="32">RAIL &amp; RYE RACING</a>'+
     '<article class="rr-pulse-story">'+fallback+detailCard+
-    '<p class="rr-pulse-foot">Model projections are estimates, not guarantees.</p></article></main><script src="/assets/race-day-pulse.js?v=18" defer></script></body></html>';
+    '<p class="rr-pulse-foot">Model projections are estimates, not guarantees.</p></article></main><script src="/assets/race-day-pulse.js?v=19" defer></script></body></html>';
   return new Response(request.method==='HEAD'?null:html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=45, must-revalidate','X-Content-Type-Options':'nosniff'}});
 }
