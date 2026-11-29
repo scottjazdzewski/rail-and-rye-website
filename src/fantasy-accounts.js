@@ -1,4 +1,4 @@
-import {BETA_CLOSE,readBetaCareer} from "./fantasy-settlement.js";
+import {BETA_CLOSE,readBetaCareer,readLatestBetaSettlement} from "./fantasy-settlement.js";
 import {loadFantasyResults,rankEntries} from "./fantasy-results.js";
 // Free Fantasy beta identity, private drafts, dated beta entries and authenticated standings. No membership entitlement.
 import {verifiedFantasyMemberEmail} from "./memberships.js";
@@ -121,6 +121,8 @@ export function betaLeaderboard(rows,accountId,at,results=new Map()){
 }
 async function betaBoard(env,a,url){
  const r=await env.STORE_DB.prepare("SELECT e.account_id,a.username,e.roster_json,e.history_json FROM fantasy_beta_entries e JOIN fantasy_accounts a ON a.id=e.account_id WHERE e.race_date=? AND a.username IS NOT NULL ORDER BY a.username COLLATE NOCASE").bind(DAY).all();
+ const settled=await readLatestBetaSettlement(env.STORE_DB);
+ if(settled){const results=new Map(settled.entries.flatMap(e=>e.horses.map(h=>[h.id,h.result])));return json({date:DAY,entries:betaLeaderboard(r.results||[],a.id,Date.now(),results),officialRaces:76,heldRaces:0,status:"settled",settlementRevision:settled.revision});}
  const data=await loadFantasyResults(env,url,DAY);
  return json({date:DAY,entries:betaLeaderboard(r.results||[],a.id,Date.now(),data.results),officialRaces:data.officialRaces,heldRaces:data.held.length,status:data.officialRaces?"partial_results":"results_pending"});
 }
