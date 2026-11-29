@@ -26,6 +26,8 @@ jobs:
           assert 'grid-area:program!important' in s
           assert 'grid-area:horse!important' in s
           assert 'grid-area:salary!important' in s
+          assert s.count("node('img','rr-chip-solid')")==3
+          assert 'background:#fff!important;background-image:none!important;opacity:1!important' in s
           PY
           node --check /tmp/fantasy-check.js
           node --input-type=module <<'JS'
@@ -51,7 +53,7 @@ jobs:
                   assert d['date']=='2026-11-29' and d['complete'] and len(d['races'])==76
                   req=urllib.request.Request('https://railandryeracing.com/fantasy/?qa=opacity-sort-v3',headers={'User-Agent':'Rail-Rye-preview-QA','Cache-Control':'no-cache'})
                   with urllib.request.urlopen(req,timeout=10) as f: html=f.read().decode()
-                  assert "sortGlobal='salary-desc'" in html and 'Toggle salary sorting' in html and 'backdrop-filter:none!important' in html
+                  assert "sortGlobal='salary-desc'" in html and 'Toggle salary sorting' in html and 'backdrop-filter:none!important' in html and html.count("node('img','rr-chip-solid')")==3
                   print('LIVE_OPACITY_SORT_REVISION_PASS',flush=True)
                   break
               except Exception as e:
