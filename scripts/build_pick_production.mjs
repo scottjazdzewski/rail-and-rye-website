@@ -28,8 +28,8 @@ c.sequences=c.sequences.map(s=>{
 });
 const card=requireCustomerPickPwin(normalizePickTickets(c));need(menu(card)===menu(stage),'Revised menu changed');
 const k=finalFieldReceiptKey(card.date,card.track),ck='racing-intelligence/product-tabs/pick-tickets/'+card.date+'/'+x.slug+'.json',obj=text=>({text:async()=>text,customMetadata:{customer_publish_approved:'true'}}),now=new Date().toISOString();
-const body=JSON.stringify(card),meta={customer_publish_approved:'true',publication_mode:'owner-approved-gpt',revision:String(card.revision),source_sha256:card.source_input_sha256,content_sha256:sha(body),published_at:now};
+const body=JSON.stringify(card),meta={customer_publish_approved:'true',publication_mode:'owner-approved-gpt',revision:String(card.revision),source_sha256:card.source_input_sha256,content_sha256:sha(body),published_at:x.field_release_at||now,...(x.field_release_at?{display_revised_at:now,display_only_revision:"true"}:{})};
 const independentRaw=JSON.stringify({schema_version:1,scope:'PICK_TICKETS_ONLY',proof:p,dashboard:x.dashboard,ordered:x.ordered});
 const env={CARDS_BUCKET:{list:async()=>({objects:[{key:ck}]}),get:async key=>key===ck?{text:async()=>body,customMetadata:meta}:key===independentPickFieldKey(card.date,card.track)?{text:async()=>independentRaw,customMetadata:{customer_publish_approved:'true',content_sha256:sha(independentRaw)}}:key===k?obj(JSON.stringify(p)):key.includes('/dashboard/')?obj(x.dashboard):key.includes('/f4-ordered/')?obj(x.ordered):null}};
-await requireFinalPickField(env,card,{publishedAt:now});need((await readPublishedPickTicketCards(env,card.date)).length===1,'Actual reader rejected final scratch card');
+await requireFinalPickField(env,card,{publishedAt:meta.published_at});need((await readPublishedPickTicketCards(env,card.date)).length===1,'Actual reader rejected final scratch card');
 console.log(JSON.stringify({body,meta,classes,changes}));
