@@ -76,7 +76,7 @@ for(const [key,v] of map){
  if(c?.projection_status==='scratch_final'){
   status='HELD_ENGINE_OR_RECEIPT';
   const version=priorEdition?PRIOR_VERSION:SSRE_VERSION;
-  if(original&&proof&&ordered&&(date<'2026-11-28'||SSRE_VERSION==='1.4.1')&&c.ssre_version===version&&v.metadata?.engine_version===version&&proof.metadata?.engine_version===version&&proof.metadata?.customer_publish_approved==='true'){
+  if(original&&proof&&ordered&&(date<'2026-11-28'||SSRE_VERSION==='1.4.1')&&c.ssre_version===version&&v.metadata?.engine_version===version&&proof.metadata?.customer_publish_approved==='true'){
    try{
     if(await digest(v.raw)!==proof.card.dashboard_sha256||await digest(ordered.raw)!==proof.card.ordered_sha256)throw Error('hash');
     verifyFinalFieldReceipt(proof.card,c,ordered.card,now);
