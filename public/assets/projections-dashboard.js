@@ -486,6 +486,7 @@ function renderCard(){
  tiles.setAttribute("role","group");tiles.setAttribute("aria-label","Race facts");
  tiles.append(makeTile("Pace",race.pace),makeTile("Surface",race.surface),makeTile("Distance",globalThis.RRRaceTitles?.formatDistance?.(race.distance)??race.distance));
  panel.append(tiles);
+ if(race.retrospective_recalculation===true){const note=makeNode("p","rr-dash-updated","Recalculated after scheduled post · not the original pre-race forecast");note.style.padding="8px 12px";panel.append(note);}
  
  const table=makeNode("div","rr-dash-table");table.setAttribute("role","table");table.setAttribute("aria-label","Race "+race.race_number+" projections");
  const header=makeNode("div","rr-dash-table-heading");header.setAttribute("role","row");
