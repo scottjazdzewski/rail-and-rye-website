@@ -1,0 +1,54 @@
+name: Restore November 29 Churchill Pick Tickets and verify display
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-1129-churchill-current-repair.yml']
+permissions:
+  contents: read
+concurrency:
+  group: pick-production-2026-11-29
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Rebuild Churchill from latest certified scratch revision and verify complete menu
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set +e
+          python scripts/publish_pick_production.py --mode publish --date 2026-11-29 --track churchill-downs
+          publish=$?
+          python scripts/audit_pick_customer_menu.py 2026-11-29
+          audit=$?
+          python - <<'PY'
+          import boto3,os,json,hashlib,urllib.request,collections
+          s=boto3.client("s3",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"].strip()+".r2.cloudflarestorage.com",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"].strip(),aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"].strip(),region_name="auto")
+          B="rail-and-rye-private-cards";d="2026-11-29"
+          def get(k):
+              o=s.get_object(Bucket=B,Key=k);raw=o["Body"].read();return json.loads(raw),o["Metadata"]
+          for slug in ["belmont-park","churchill-downs","del-mar","gulfstream-park","laurel-park","mahoning-valley","mountaineer","woodbine"]:
+              c,m=get(f"racing-intelligence/product-tabs/pick-tickets/{d}/{slug}.json")
+              print("STORED_LABELS",slug,c["revision"],dict(collections.Counter(q["play_status"] for q in c["sequences"])),flush=True)
+              if slug=="churchill-downs":
+                  p,_=get(f"projections/qa/{d}/final-fields/{slug}.json")
+                  print("CHURCHILL_CLOCK",m.get("published_at"),p["verified_at"],min(r["official_retrieved_at"] for r in p["races"]),c.get("source_input_sha256")==p["dashboard_sha256"],flush=True)
+          req=urllib.request.Request("https://railandryeracing.com/assets/pick-tickets-dashboard.js",headers={"Cache-Control":"no-cache","User-Agent":"RailRyeReleaseQA/1"})
+          js=urllib.request.urlopen(req,timeout=20).read().decode()
+          print("LIVE_ASSET_PASS_OVERRIDE_REMOVED",all(x not in js for x in ['historical?"PASS":activeSeq.play_status','historical_reference?"PASS":s.play_status']),flush=True)
+          req=urllib.request.Request("https://railandryeracing.com/api/products",headers={"Cache-Control":"no-cache","User-Agent":"RailRyeReleaseQA/1"})
+          p=json.load(urllib.request.urlopen(req,timeout=20))
+          print("LIVE_PICK_CATALOG",[(x.get("track"),x.get("race_date")) for x in p.get("products",[]) if x.get("category")=="Pick Tickets" and x.get("race_date")==d],flush=True)
+          PY
+          test "$publish" = 0 && test "$audit" = 0
