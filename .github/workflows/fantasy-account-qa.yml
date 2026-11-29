@@ -2,7 +2,7 @@ name: Fantasy account beta QA
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/fantasy-account-qa.yml','test-fantasy-accounts.mjs','src/fantasy-accounts.js','src/fantasy-beta-slate.js','src/fantasy-results.js','test-fantasy-results.mjs','src/fantasy-settlement.js','src/fantasy-calendar.js','test-fantasy-calendar.mjs','prepare-fantasy-slate.mjs','test-fantasy-settlement.mjs','public/fantasy/results-2026-11-29.json']
+    paths: ['.github/workflows/fantasy-account-qa.yml','test-fantasy-accounts.mjs','src/fantasy-accounts.js','src/fantasy-beta-slate.js','src/fantasy-results.js','test-fantasy-results.mjs','src/fantasy-settlement.js','src/fantasy-calendar.js','test-fantasy-calendar.mjs','prepare-fantasy-slate.mjs','test-fantasy-settlement.mjs','public/fantasy/index.html','public/fantasy/results-2026-11-29.json']
   workflow_dispatch:
 permissions:
   contents: read
@@ -62,6 +62,24 @@ jobs:
           assert.ok(!load.includes('selected=[...entered]'));
           assert.ok(!load.includes('queueAccountSave()'));
           console.log('OFFICIAL_RECEIPT_AND_NONDESTRUCTIVE_RELOAD_PASS');
+          const centerSource=s.slice(s.indexOf('function stableRaceState('),s.indexOf('function renderStableRaceCenter('));
+          const center=vm.runInNewContext(centerSource+';({stableRaceState,stableRaceCenterRows})');
+          const future={id:'A',program:'1',race:{post:200}},past={id:'B',program:'2',race:{post:50}},scratch={id:'C',program:'3',scratched:true,race:{post:300}},held={id:'D',program:'4',fieldHeld:true,race:{post:400}};
+          const official={status:'finished',finish:1,usdCents:1200000};
+          assert.equal(center.stableRaceState(future,null,100),'upcoming');
+          assert.equal(center.stableRaceState(past,null,100),'awaiting');
+          assert.equal(center.stableRaceState(past,official,100),'official');
+          assert.equal(center.stableRaceState(scratch,null,100),'scratch');
+          assert.equal(center.stableRaceState(held,null,100),'review');
+          assert.equal(center.stableRaceState(past,{status:'scratched'},100),'scratch');
+          const rows=center.stableRaceCenterRows([future,past,scratch,held],['A','B'],new Map([['B',official]]),100);
+          assert.equal(rows.map(x=>x.h.id).join(','),'B,A');
+          assert.equal(rows.map(x=>x.state).join(','),'official,upcoming');
+          assert.equal(future.id,'A');
+          const renderCenter=s.slice(s.indexOf('function renderStableRaceCenter('),s.indexOf('function render(){budget();clock();'));
+          assert.ok(renderCenter.includes('ids=committed?entered:selected'));
+          assert.ok(!/accountApi\(|queueAccountSave\(|commitRosterEdit\(|selected\s*=|entered\s*=/.test(renderCenter));
+          console.log('READ_ONLY_STABLE_RACE_CENTER_PASS');
           JS
           node --check src/index.js
       - name: Read-only live endpoint verification
