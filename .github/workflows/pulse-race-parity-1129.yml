@@ -1,0 +1,43 @@
+name: Pulse race-level exact TRI parity diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pulse-race-parity-1129.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Compare complete race rosters and exact released probabilities
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import sys,os,glob,json,hashlib,base64,zlib,boto3
+          from nacl.public import SealedBox
+          sys.path.insert(0,'scripts')
+          from pick_private_score_bridge import private_key,BUCKET
+          def sha(x):return hashlib.sha256(x).hexdigest()
+          s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          for fn in glob.glob('private-ingest/20261129-pulse-race-parity/*.json'):
+              t=json.load(open(fn)); enc=t['ciphertext'];assert sha(enc.encode())==t['cipher_sha256']
+              raw=zlib.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc)));assert sha(raw)==t['raw_sha256']
+              x=json.loads(raw);slug=x['slug'];day=x['date']
+              db=s.get_object(Bucket=BUCKET,Key=f'projections/dashboard/{day}/{slug}.json')['Body'].read()
+              pb=s.get_object(Bucket=BUCKET,Key=f'projections/qa/{day}/final-fields/{slug}.json')['Body'].read()
+              p=json.loads(pb); c=json.loads(db);assert sha(db)==p['dashboard_sha256']
+              exact=[];different=[]; candidates=[]
+              for r in c['races']:
+                  n=r['race_number'];a={v[1]:(v[2],v[3]) for v in x['final_rows'] if v[0]==n}; b={v['program_number']:(v['horse_name'],v['win_probability_exact']) for v in r['entries']}
+                  if a.keys()==b.keys() and all(a[k][0]==b[k][0] and abs(a[k][1]-b[k][1])<1e-8 for k in a):
+                      exact.append(n)
+                      if r['scratches']: candidates.append(n)
+                  else:different.append(n)
+              print('PULSE_RACE_PARITY',slug,'exact',exact,'different',different,'scratch_candidates',candidates,flush=True)
+          PY
