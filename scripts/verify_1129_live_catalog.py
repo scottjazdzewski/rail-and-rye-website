@@ -22,3 +22,21 @@ visible={p.get("track") for p in rows if p.get("category")=="Race Cards" and p.g
 print("CUSTOMER_VISIBLE",sorted(visible),flush=True)
 assert names=={t["track"] for t in q["tracks"]} and names<=visible,"Catalog not caught up to storage"
 print("NOV29_LIVE_CATALOG_PASS",len(names),flush=True)
+
+import concurrent.futures
+def probe(path):
+ try:
+  req=urllib.request.Request("https://railandryeracing.com"+path,headers={"Cache-Control":"no-cache","User-Agent":"Mozilla/5.0 (iPhone; CPU iPhone OS 26_6 like Mac OS X) AppleWebKit/605.1.15 Version/26.6 Mobile/15E148 Safari/604.1","Accept":"application/json"})
+  with urllib.request.urlopen(req,timeout=35) as response:
+   b=json.load(response)
+   print("HUB_PROBE",path,response.status,"keys",list(b),flush=True)
+   rows=b.get("products",b.get("days",[]))
+   from collections import Counter
+   print("HUB_CATEGORIES",path,dict(Counter(x.get("category") for x in rows if x.get("race_date")==date)),flush=True)
+   return response.status==200 and isinstance(rows,list)
+ except Exception as e:
+  print("HUB_PROBE_ERROR",path,type(e).__name__,str(e)[:180],flush=True)
+  return False
+with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+ results=list(pool.map(probe,["/api/products","/api/product-tabs/library"]))
+assert all(results),"Live Hub endpoint failure"
