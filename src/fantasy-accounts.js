@@ -74,6 +74,9 @@ async function draft(req,env,a,DAY){
  const slate=await asset.json(),allowed=new Set(slate.races.flatMap(r=>r.horses.map(h=>r.track+"-"+r.num+"-"+h.program)));
  if(slate.date!==DAY||!validateDraft(input,allowed))return fail("Invalid draft.",400);
  if(input.revision!==(current?.revision||0))return json({error:"Draft changed on another device.",draft:unpack(current)},409);
+ // Preserve the exact previous draft before any replacement. No destructive history cleanup.
+ await db.prepare("CREATE TABLE IF NOT EXISTS fantasy_draft_history (account_id TEXT NOT NULL,race_date TEXT NOT NULL,revision INTEGER NOT NULL,selected_json TEXT NOT NULL,watched_json TEXT NOT NULL,archived_at INTEGER NOT NULL,PRIMARY KEY(account_id,race_date,revision))").run();
+ if(current)await db.prepare("INSERT OR IGNORE INTO fantasy_draft_history(account_id,race_date,revision,selected_json,watched_json,archived_at) VALUES(?,?,?,?,?,?)").bind(a.id,DAY,current.revision,current.selected_json,current.watched_json,now()).run();
  const vals=[JSON.stringify(input.selected),JSON.stringify(input.watched),now()];
  const result=current?await db.prepare("UPDATE fantasy_drafts SET selected_json=?,watched_json=?,updated_at=?,revision=revision+1 WHERE account_id=? AND race_date=? AND revision=? RETURNING revision").bind(...vals,a.id,DAY,input.revision).first():await db.prepare("INSERT INTO fantasy_drafts(account_id,race_date,selected_json,watched_json,updated_at,revision) VALUES(?,?,?,?,?,1) ON CONFLICT(account_id,race_date) DO NOTHING RETURNING revision").bind(a.id,DAY,...vals).first();
  if(!result)return json({error:"Draft changed on another device.",draft:unpack(await read())},409);
@@ -166,6 +169,13 @@ export async function handleFantasyAccount(req,env,url){
   if(p.endsWith("/profile")&&m==="GET"){const name=url.searchParams.get("username")||a.username;if(!name||!/^[A-Za-z0-9_]{3,24}$/.test(name))return fail("Valid username required.",400);const profile=await readCareerProfile(db,name);return profile?json({profile}):fail("Stable not found.",404);}
   const DAY=requestContestDate(url);if(!DAY)return fail("Invalid contest date.",400);
   if(p.endsWith("/draft")&&["GET","PUT"].includes(m)){if(m==="PUT"&&DAY!==contestDate())return fail("Historical draft is read-only.",409);return await draft(req,env,a,DAY);}
+  if(p.endsWith("/roster-history")&&m==="GET"){
+   const entry=await db.prepare("SELECT roster_json,revision,history_json FROM fantasy_beta_entries WHERE account_id=? AND race_date=?").bind(a.id,DAY).first();
+   const draft=await db.prepare("SELECT selected_json,watched_json,revision FROM fantasy_drafts WHERE account_id=? AND race_date=?").bind(a.id,DAY).first();
+   const table=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='fantasy_draft_history'").first();
+   const archived=table?(await db.prepare("SELECT revision,selected_json,watched_json,archived_at FROM fantasy_draft_history WHERE account_id=? AND race_date=? ORDER BY revision DESC LIMIT 100").bind(a.id,DAY).all()).results||[]:[];
+   return json({date:DAY,entry:entry?{revision:entry.revision,roster:JSON.parse(entry.roster_json),history:JSON.parse(entry.history_json)}:null,draft:draft?{revision:draft.revision,selected:JSON.parse(draft.selected_json),watched:JSON.parse(draft.watched_json)}:null,archived:archived.map(d=>({revision:d.revision,selected:JSON.parse(d.selected_json),watched:JSON.parse(d.watched_json),archivedAt:d.archived_at}))});
+  }
   if(p.endsWith("/beta-entry")&&["GET","PUT"].includes(m))return await betaEntry(req,env,a,url,DAY);
   if(p.endsWith("/beta-leaderboard")&&m==="GET")return await betaBoard(env,a,url,DAY);
   if(p.endsWith("/beta-career")&&m==="GET"){const period=url.searchParams.get("period")||"year";if(!["week","month","year","career"].includes(period))return fail("Unknown period.",400);return json({competition:"beta",period,entries:await readBetaCareer(db,period,DAY)});}
