@@ -469,33 +469,34 @@ export async function certifiedSameState(env,current,object,date,now){
 // Independent race replay: exact full-race final probability match, with the
 // original canonical F4 and official field receipt still mandatory. No pace
 // or finishing-order evidence is inferred from a probability-only replay.
-export async function certifiedRaceReplay(env,current,object,date,now){
+export async function certifiedRaceReplay(env,current,object,date,now,diagnose=()=>{}){
+  const fail=reason=>{diagnose(reason);return null;};
   try{
-    if(SSRE_VERSION!==PULSE_REQUIRED_SSRE||current.ssre_version!==PULSE_REQUIRED_SSRE||object.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE)return null;
+    if(SSRE_VERSION!==PULSE_REQUIRED_SSRE||current.ssre_version!==PULSE_REQUIRED_SSRE||object.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE)return fail('engine metadata');
     const t=slug(current.track_name),key='projections/qa/'+date+'/final-fields/'+t+'.json',rk='race-day-pulse/race-replay/'+date+'/'+t+'.json';
     const [cert,ordered,record,fresh,old]=await Promise.all([env.CARDS_BUCKET.get(key),env.CARDS_BUCKET.get('projections/f4-ordered/'+date+'/'+t+'.json'),env.CARDS_BUCKET.get(rk),env.CARDS_BUCKET.get(trackKey(current)),env.CARDS_BUCKET.get(baseKey(current))]);
-    if(!cert||!ordered||!record||!fresh||!old||fresh.etag!==object.etag||cert.customMetadata?.customer_publish_approved!=='true'||record.customMetadata?.customer_publish_approved!=='true'||record.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE)return null;
+    if(!cert||!ordered||!record||!fresh||!old||fresh.etag!==object.etag||cert.customMetadata?.customer_publish_approved!=='true'||record.customMetadata?.customer_publish_approved!=='true'||record.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE)return fail('required private objects or approval');
     const [ct,ft,rt,bt,ot]=await Promise.all([cert.text(),ordered.text(),record.text(),fresh.text(),old.text()]);
     const proof=JSON.parse(ct),f4=JSON.parse(ft),r=JSON.parse(rt),a=proof.ssre;
     let original=JSON.parse(ot),originalText=ot;
     const repair=current.baseline_repair;
     if(original.model_receipts?.f4_sha256!==current.model_receipts.prescratch_parent_sha256&&HASH.test(repair?.published_dashboard_sha256||'')){
       const archive=await env.CARDS_BUCKET.get('projections/qa/'+date+'/scratch01/'+t+'-before-dashboard-'+repair.published_dashboard_sha256.slice(0,16)+'.json');
-      if(!archive)return null;
+      if(!archive)return fail('missing repair archive');
       originalText=await archive.text();original=JSON.parse(originalText);
-      if(await digest(originalText)!==repair.published_dashboard_sha256||!cardValid(original)||original.projection_status!=='prescratch'||original.race_date!==date||original.track_name!==current.track_name)return null;
+      if(await digest(originalText)!==repair.published_dashboard_sha256||!cardValid(original)||original.projection_status!=='prescratch'||original.race_date!==date||original.track_name!==current.track_name)return fail('repair archive identity');
     }
     const ch=await digest(ct),rh=await digest(rt);
-    if(cert.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE&&!(cert.customMetadata?.engine_version===undefined&&cert.customMetadata?.content_sha256===ch))return null;
-    if(await digest(bt)!==proof.dashboard_sha256||await digest(ft)!==proof.ordered_sha256)return null;
+    if(cert.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE&&!(cert.customMetadata?.engine_version===undefined&&cert.customMetadata?.content_sha256===ch))return fail('canonical receipt metadata');
+    if(await digest(bt)!==proof.dashboard_sha256||await digest(ft)!==proof.ordered_sha256)return fail('canonical dashboard and F4 hashes');
     verifyFinalFieldReceipt(proof,current,f4,now);requireSSRERelease(proof,current,f4);
-    if(a.version!==PULSE_REQUIRED_SSRE||a.release_sha256!==PULSE_REQUIRED_RELEASE||a.guard_code_sha256!==PULSE_REQUIRED_GUARD)return null;
-    if(!cardValid(r)||r.status!=='VERIFIED_SAME_STATE_RACE_REPLAY'||r.projection_status!=='prescratch'||r.race_date!==date||r.track_name!==current.track_name||r.canonical_final_receipt_sha256!==ch||record.customMetadata?.canonical_final_receipt_sha256!==ch||record.customMetadata?.content_sha256!==rh||r.canonical_dashboard_sha256!==proof.dashboard_sha256||r.canonical_ordered_sha256!==proof.ordered_sha256||r.original_dashboard_sha256!==await digest(originalText)||!(original.model_receipts?.f4_sha256===current.model_receipts.prescratch_parent_sha256||(current.baseline_repair?.published_dashboard_sha256===await digest(originalText)&&current.baseline_repair?.published_f4_sha256===original.model_receipts?.f4_sha256&&current.baseline_repair?.published_tri_sha256===original.model_receipts?.tri_sha256&&current.baseline_repair?.reconstructed_f4_sha256===current.model_receipts.prescratch_parent_sha256))||r.tri_receipt_sha256!==a.tri_receipt_sha256||r.replay_active_roster_sha256!==a.active_roster_sha256||!['replay_tri_receipt_sha256','replay_pwin_sha256','replay_feature_sha256','prescratch_pwin_sha256'].every(k=>HASH.test(r[k]||'')))return null;
+    if(a.version!==PULSE_REQUIRED_SSRE||a.release_sha256!==PULSE_REQUIRED_RELEASE||a.guard_code_sha256!==PULSE_REQUIRED_GUARD)return fail('SSRE authority');
+    if(!cardValid(r)||r.status!=='VERIFIED_SAME_STATE_RACE_REPLAY'||r.projection_status!=='prescratch'||r.race_date!==date||r.track_name!==current.track_name||r.canonical_final_receipt_sha256!==ch||record.customMetadata?.canonical_final_receipt_sha256!==ch||record.customMetadata?.content_sha256!==rh||r.canonical_dashboard_sha256!==proof.dashboard_sha256||r.canonical_ordered_sha256!==proof.ordered_sha256||r.original_dashboard_sha256!==await digest(originalText)||!(original.model_receipts?.f4_sha256===current.model_receipts.prescratch_parent_sha256||(current.baseline_repair?.published_dashboard_sha256===await digest(originalText)&&current.baseline_repair?.published_f4_sha256===original.model_receipts?.f4_sha256&&current.baseline_repair?.published_tri_sha256===original.model_receipts?.tri_sha256&&current.baseline_repair?.reconstructed_f4_sha256===current.model_receipts.prescratch_parent_sha256))||r.tri_receipt_sha256!==a.tri_receipt_sha256||r.replay_active_roster_sha256!==a.active_roster_sha256||!['replay_tri_receipt_sha256','replay_pwin_sha256','replay_feature_sha256','prescratch_pwin_sha256'].every(k=>HASH.test(r[k]||'')))return fail('replay lineage or receipt hash');
     const seen=new Set(),valid=[];
     const norm=x=>String(x??'').trim().toLowerCase();
     for(const prev of r.races){
       const n=prev.race_number,afterRace=current.races.find(z=>z.race_number===n),official=proof.races.find(z=>z.race_number===n);
-      if(seen.has(n))return null;seen.add(n);
+      if(seen.has(n))return fail('duplicate race');seen.add(n);
       if(!afterRace||!official||!afterRace.scratches?.length||['surface','track_condition','distance','temporary_rail_feet'].some(k=>norm(prev[k])!==norm(afterRace[k]))||(a.pace_recomputed_races||[]).some(k=>String(k).split('|').pop()===String(n)))continue;
       const before=runners(prev),after=runners(afterRace),replay=runners({entries:prev.replay_final});
       if(!before||!after||!replay||after.size!==replay.size||Math.abs([...before.values()].reduce((m,v)=>m+v.win,0)-100)>1e-6)continue;
@@ -504,11 +505,11 @@ export async function certifiedRaceReplay(env,current,object,date,now){
       if([...after].some(([k,v])=>!before.has(k)||before.get(k).horse!==v.horse||v.win+1e-7<before.get(k).win||replay.get(k)?.horse!==v.horse||Math.abs(replay.get(k).win-v.win)>=1e-8))continue;
       valid.push(prev);
     }
-    if(!valid.length)return null;
+    if(!valid.length)return fail('no verified races');
     const [again,latest]=await Promise.all([env.CARDS_BUCKET.get(key),env.CARDS_BUCKET.get(rk)]);
-    if(!again||!latest||again.customMetadata?.customer_publish_approved!=='true'||latest.customMetadata?.customer_publish_approved!=='true'||await again.text()!==ct||await latest.text()!==rt)return null;
+    if(!again||!latest||again.customMetadata?.customer_publish_approved!=='true'||latest.customMetadata?.customer_publish_approved!=='true'||await again.text()!==ct||await latest.text()!==rt)return fail('concurrent record change');
     return {original:{...r,races:valid},proof,baselineHash:rh};
-  }catch{return null;}
+  }catch(error){return fail('validator exception: '+String(error.message||error).slice(0,140));}
 }
 export async function readRaceDayPulse(env,now=Date.now()){
   const date=newYorkCutoff(now),items=[];
