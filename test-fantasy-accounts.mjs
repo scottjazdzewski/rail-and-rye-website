@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {handleFantasyAccount,validateDraft,betaLeaderboard,ownerBetaException,ownerRepairLineup} from "./src/fantasy-accounts.js";
+import {handleFantasyAccount,validateDraft,betaLeaderboard,ownerBetaException,ownerRepairLineup,recoverOwnerBetaLineup} from "./src/fantasy-accounts.js";
 import {frozenBetaSlate,betaEntryProblem} from "./src/fantasy-beta-slate.js";
 import fs from "node:fs";
 const db=new DatabaseSync(":memory:");
@@ -96,3 +96,19 @@ assert.ok(repair.body.entry.roster.some(h=>h.id==="Laurel Park-6-9"));
 assert.ok(repair.body.entry.roster.some(h=>h.id===valid[0]));
 const repeat=await call("beta-entry","PUT",{date,revision:3,selected:[],restoreConfirmedLineup:true},b);assert.equal(repeat.status,200);assert.ok(repeat.body.alreadyApplied);assert.equal(repeat.body.entry.revision,3);
 console.log("CONFIRMED_TWO_SUBSTITUTIONS_IDEMPOTENT_ACCOUNT_SCOPED_PASS");
+
+const railAccount=db.prepare("SELECT id FROM fantasy_accounts WHERE username=?").get("Rail_Rye");
+const priorIds=[valid[0],"Belmont Park-6-6","Churchill Downs-6-11"];
+// Simulate the pre-repair database state, including an independently saved draft.
+const originalRoster=priorIds.map(id=>horses.get(id));
+db.prepare("UPDATE fantasy_beta_entries SET roster_json=?,history_json=?,revision=3 WHERE account_id=? AND race_date=?").run(JSON.stringify(originalRoster),JSON.stringify([{revision:3,at:Date.now(),roster:originalRoster}]),railAccount.id,date);
+const d0=await call("draft","PUT",{date,revision:0,selected:priorIds,watched:[]},b);assert.equal(d0.status,200,JSON.stringify(d0.body));
+const auto=await recoverOwnerBetaLineup(env,new URL(origin));assert.equal(auto.status,"restored_and_synced",JSON.stringify(auto));
+const recoveredIds=[valid[0],"Laurel Park-6-9","Del Mar-7-3"];
+assert.deepEqual((await call("beta-entry","GET",null,b)).body.entry.roster.map(h=>h.id),recoveredIds);
+assert.deepEqual((await call("draft","GET",null,b)).body.draft.selected,recoveredIds);
+const audit=await call("roster-history","GET",null,b);assert.ok(audit.body.archived.some(h=>JSON.stringify(h.selected)===JSON.stringify(priorIds)));
+assert.equal((await recoverOwnerBetaLineup(env,new URL(origin))).status,"official_restored");
+assert.equal((await call("beta-entry","GET",null,b)).body.entry.revision,4);
+assert.equal((await recoverOwnerBetaLineup(env,new URL(origin),Date.parse("2026-11-30T04:00:00-05:00"))).status,"outside_beta");
+console.log("SCHEDULED_OWNER_REPAIR_AND_ARCHIVED_DRAFT_PASS");
