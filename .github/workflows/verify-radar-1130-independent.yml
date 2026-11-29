@@ -1,0 +1,50 @@
+name: Verify independent Radar staging gate against actual private proof
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-radar-1130-independent.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Check live private stage and scheduler source
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,boto3,json,hashlib,subprocess
+          from botocore.exceptions import ClientError
+          date="2026-11-30";p="intelligence/longshot-radar/staging/"+date+"/"
+          s=boto3.client("s3",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"].strip()+".r2.cloudflarestorage.com",region_name="auto",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"].strip(),aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"].strip())
+          def get(k):
+           try:
+            x=s.get_object(Bucket="rail-and-rye-private-cards",Key=k);return {"raw":x["Body"].read().decode(),"meta":x.get("Metadata",{})}
+           except ClientError as e:
+            if e.response["Error"]["Code"] in ("404","NoSuchKey","NotFound"):return None
+            raise
+          files={p+k:get(p+k) for k in ("revision-0001.json","qa-0001.json","independent-source-0001.json")}
+          js="""import {verifyIndependentNovember30Radar} from './src/longshot-radar-staging.js';import {validateLongshotEdition} from './src/longshot-radar.js';import {createHash} from 'node:crypto';let s='';for await(const c of process.stdin)s+=c;const {files,p}=JSON.parse(s),stage=files[p+'revision-0001.json'],ed=validateLongshotEdition(JSON.parse(stage.raw)),digest=createHash('sha256').update(stage.raw).digest('hex');const env={CARDS_BUCKET:{get:async k=>files[k]?{text:async()=>files[k].raw,customMetadata:files[k].meta}:null}};await verifyIndependentNovember30Radar(ed,env,stage.meta,digest);let rejected=false;try{await verifyIndependentNovember30Radar(ed,env,{...stage.meta,source_sha256:'0'.repeat(64)},digest)}catch{rejected=true}if(!rejected)throw Error('tampering accepted');console.log('RADAR_INDEPENDENT_SCHEDULER_GATE_PASS');"""
+          r=subprocess.run(["node","--input-type=module","-e",js],input=json.dumps({"files":files,"p":p}).encode(),capture_output=True)
+          if r.returncode:raise SystemExit("INDEPENDENT_SCHEDULER_GATE_FAILED")
+          print(r.stdout.decode().strip())
+          marker=get(p+"prepared-0001.json");customer=get("racing-intelligence/product-tabs/longshot-radar/"+date+".json")
+          if marker and customer:
+           m=json.loads(marker["raw"]);stage=files[p+"revision-0001.json"]
+           assert m["sha256"]==hashlib.sha256(stage["raw"].encode()).hexdigest() and m["date"]==date and m["release_at"]==date+"T08:00:00Z" and m["catalog_release_at"]==date+" 08:00:00" and m["candidates"]==7 and customer["raw"]==stage["raw"] and customer["meta"]["customer_publish_approved"]=="true"
+           print("RADAR_CUSTOMER_CATALOG_QUEUED_VERIFIED")
+          else:print("RADAR_PRIVATE_STAGE_VERIFIED; CATALOG_RECEIPT_NOT_PRESENT")
+          PY
