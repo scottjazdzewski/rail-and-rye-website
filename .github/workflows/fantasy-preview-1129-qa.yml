@@ -96,6 +96,10 @@ jobs:
           assert.equal(careerRows[0].capEfficiency,75);
           assert.ok(!text.includes("program.classList.add('ff-slot-chip')"));
           console.log('CAREER_PERIOD_AND_NORMALIZATION_PASS');
+          const purseRows=makeRows([{...filled[0],race:{track:'Woodbine',num:1,time:'1:05 PM',purse:41300,currency:'CAD'}}],true);
+          const purseText=purseRows.children[1].children[1].children.find(x=>x.cls==='ff-roster-purse');
+          assert.equal(purseText.txt,'Purse: 41300 CAD');
+          console.log('ROSTER_PURSE_PASS');
           JS
           node --check src/index.js
           python - <<'PY'
@@ -112,7 +116,8 @@ jobs:
                   assert 'purseRulesV03' in html and 'Preliminary salaries · V0.3' in html
                   assert 'data-mode="leaderboard"' in html and 'function leaderboardVisibility' in html
                   assert 'function aggregateCareer' in html and 'Calendar Year' in html and "program.classList.add('ff-slot-chip')" not in html
-                  print('LIVE_CAREER_PERIODS_PASS',flush=True)
+                  assert "ff-roster-purse','Purse: '" in html
+                  print('LIVE_ROSTER_PURSE_PASS',flush=True)
                   break
               except Exception as e:
                   print('Endpoint not ready:',str(e),flush=True)
