@@ -1,6 +1,6 @@
 import os,json,hashlib,urllib.request
 import boto3
-from pick_private_score_bridge import BUCKET
+BUCKET="rail-and-rye-private-cards"
 date="2026-11-29";due=date+"T08:00:00Z"
 s=boto3.client("s3",region_name="auto",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"]+".r2.cloudflarestorage.com",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"],aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"])
 def get(k):
