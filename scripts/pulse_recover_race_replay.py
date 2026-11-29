@@ -26,7 +26,9 @@ def recover(path):
     js="import fs from 'node:fs';import {verifyFinalFieldReceipt,digest} from './src/pick-final-field-gate.js';import {requireSSRERelease} from './src/ssre-release-gate.js';const x=JSON.parse(fs.readFileSync(0,'utf8')),p=x.proof,b=JSON.parse(x.dashboard),f=JSON.parse(x.ordered);if(await digest(x.dashboard)!==p.dashboard_sha256||await digest(x.ordered)!==p.ordered_sha256)throw Error('canonical bytes');const field=verifyFinalFieldReceipt(p,b,f);requireSSRERelease(p,b,f);const released=Date.parse(x.uploaded);if(!Number.isFinite(released)||released<field.oldestOfficialAt||released-field.oldestOfficialAt>1800000||field.verifiedAt-field.oldestOfficialAt>1800000)throw Error('original official release freshness');"
     subprocess.run(['node','--input-type=module','-e',js],input=compact({'proof':proof,'dashboard':db.decode(),'ordered':fb.decode(),'uploaded':dm.get('uploaded_at')}),check=True)
     old,om,_=get(f'race-day-pulse/prescratch/{d}/{slug}.json');o=json.loads(old)
-    need(o['projection_status']=='prescratch' and o['track_name']==name and o['race_date']==d and o['model_receipts']['f4_sha256']==c['model_receipts']['prescratch_parent_sha256'],'immutable parent ancestry')
+    need(o['projection_status']=='prescratch' and o['track_name']==name and o['race_date']==d,'immutable parent identity')
+    parent=o['model_receipts']['f4_sha256'];current_parent=c['model_receipts']['prescratch_parent_sha256'];repair=c.get('baseline_repair') or {}
+    need(parent==current_parent or (repair.get('published_dashboard_sha256')==sha(old) and repair.get('published_f4_sha256')==parent and repair.get('published_tri_sha256')==o['model_receipts']['tri_sha256'] and repair.get('reconstructed_f4_sha256')==current_parent),'immutable parent ancestry')
     # Original ZIP identity is independently checked in the sealed daily source archive.
     ziphash='fafd8ca6a1d550ec93cf7659e1e222a6c9bf51454d49ea94c683cabdb3b7bd58'
     source_ok=all(r['source_sha256']==x['original_pdf_sha256'] for r in proof['races']) or ordered.get('source_sha256')==ziphash
