@@ -1,0 +1,297 @@
+{
+  "schema_version": 1,
+  "race_date": "2026-11-29",
+  "engine": "1.4.1",
+  "source": "Owner-supplied morning change notices; program identities reconciled against original dated Timeform archive. Not independent final-field certification.",
+  "source_card_sha256": "fafd8ca6a1d550ec93cf7659e1e222a6c9bf51454d49ea94c683cabdb3b7bd58",
+  "tracks": [
+    {
+      "track": "Mahoning Valley",
+      "slug": "mahoning-valley",
+      "code": "MVR",
+      "as_of": "2026-11-29T10:22:00-05:00",
+      "dirt_condition": "Muddy",
+      "condition_scope": "all dirt races",
+      "scratches": {
+        "1": [
+          "2"
+        ],
+        "2": [
+          "6"
+        ],
+        "5": [
+          "8"
+        ],
+        "8": [
+          "4"
+        ]
+      }
+    },
+    {
+      "track": "Laurel Park",
+      "slug": "laurel-park",
+      "code": "LRL",
+      "as_of": "2026-11-29T10:00:00-05:00",
+      "dirt_condition": "Fast",
+      "scratches": {
+        "1": [
+          "3",
+          "5",
+          "7",
+          "9",
+          "13",
+          "14",
+          "15"
+        ],
+        "2": [
+          "1"
+        ],
+        "3": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "7",
+          "8",
+          "12"
+        ],
+        "4": [
+          "3"
+        ],
+        "5": [
+          "1"
+        ],
+        "6": [
+          "1",
+          "7"
+        ],
+        "8": [
+          "5"
+        ],
+        "9": [
+          "3"
+        ]
+      },
+      "course_changes": [
+        {
+          "race": 1,
+          "from": "Turf",
+          "to": "Dirt"
+        },
+        {
+          "race": 3,
+          "from": "Turf",
+          "to": "Dirt",
+          "distance_from": "1 1/16 miles",
+          "distance_to": "1 mile"
+        },
+        {
+          "race": 6,
+          "from": "Turf",
+          "to": "Dirt"
+        }
+      ],
+      "coupling_changes": [
+        {
+          "race": 2,
+          "program": "1A",
+          "horse": "Yes Picnic",
+          "status": "no longer coupled"
+        }
+      ],
+      "jockey_changes": [
+        {
+          "race": 1,
+          "program": "4",
+          "horse": "Tyson's Delivery",
+          "from": "Horacio Karamanos",
+          "to": "Jean Gregor Briceno"
+        }
+      ]
+    },
+    {
+      "track": "Gulfstream Park",
+      "slug": "gulfstream-park",
+      "code": "GP",
+      "as_of": "2026-11-29T10:00:00-05:00",
+      "dirt_condition": "Fast",
+      "scratches": {
+        "1": [
+          "4"
+        ],
+        "3": [
+          "1"
+        ],
+        "4": [
+          "1"
+        ],
+        "5": [
+          "2"
+        ],
+        "6": [
+          "2",
+          "3"
+        ],
+        "8": [
+          "5"
+        ],
+        "10": [
+          "3",
+          "8"
+        ]
+      },
+      "course_changes": [
+        {
+          "race": 1,
+          "from": "Turf",
+          "to": "All Weather Track",
+          "distance_from": "1 mile",
+          "distance_to": "1 mile 70 yards"
+        },
+        {
+          "race": 3,
+          "from": "Turf",
+          "to": "All Weather Track",
+          "distance_from": "1 mile",
+          "distance_to": "1 mile 70 yards"
+        },
+        {
+          "race": 5,
+          "from": "Turf",
+          "to": "All Weather Track",
+          "distance_from": "1 mile",
+          "distance_to": "1 mile 70 yards"
+        },
+        {
+          "race": 8,
+          "from": "Turf",
+          "to": "All Weather Track"
+        },
+        {
+          "race": 10,
+          "from": "Turf",
+          "to": "All Weather Track",
+          "distance_from": "1 mile",
+          "distance_to": "1 mile 70 yards"
+        }
+      ],
+      "jockey_changes": [
+        {
+          "race": 7,
+          "program": "8",
+          "horse": "So So",
+          "from": "Jonathan Ocasio",
+          "to": "Carol Cedeno"
+        }
+      ]
+    },
+    {
+      "track": "Belmont Park",
+      "slug": "belmont-park",
+      "code": "BEL",
+      "as_of": "2026-11-29T10:21:00-05:00",
+      "dirt_condition": "Fast",
+      "scratches": {
+        "2": [
+          "2"
+        ],
+        "5": [
+          "8"
+        ],
+        "7": [
+          "12"
+        ],
+        "8": [
+          "6",
+          "7",
+          "9"
+        ],
+        "9": [
+          "4",
+          "6",
+          "7",
+          "8",
+          "11",
+          "14"
+        ],
+        "10": [
+          "2",
+          "8"
+        ]
+      },
+      "course_changes": [
+        {
+          "race": 3,
+          "from": "Inner turf",
+          "to": "All Weather Track",
+          "distance_from": "1 1/4 miles",
+          "distance_to": "1 3/16 miles"
+        },
+        {
+          "race": 6,
+          "from": "Turf",
+          "to": "All Weather Track"
+        },
+        {
+          "race": 7,
+          "from": "Inner turf",
+          "to": "All Weather Track"
+        },
+        {
+          "race": 9,
+          "from": "Turf",
+          "to": "All Weather Track"
+        },
+        {
+          "race": 10,
+          "from": "Inner turf",
+          "to": "All Weather Track"
+        }
+      ],
+      "jockey_changes": [
+        {
+          "race": 4,
+          "program": "2",
+          "horse": "Isola d'Oro",
+          "from": "Reylu Gutierrez",
+          "to": "Rajiv Maragh"
+        },
+        {
+          "race": 5,
+          "program": "6",
+          "horse": "My First Dinah",
+          "from": "Reylu Gutierrez",
+          "to": "Nazario Alvarado"
+        },
+        {
+          "race": 9,
+          "program": "5",
+          "horse": "And the Runner Is",
+          "from": "Kendrick Carmouche",
+          "to": "Flavien Prat"
+        },
+        {
+          "race": 10,
+          "program": "10",
+          "horse": "Ramblin' Wreck",
+          "from": "Jose Lezcano",
+          "to": "Samuel Marin"
+        }
+      ],
+      "gelding_notices": [
+        {
+          "race": 6,
+          "program": "5",
+          "horse": "Stars and Strides"
+        },
+        {
+          "race": 7,
+          "program": "10",
+          "horse": "Congressional"
+        }
+      ]
+    }
+  ],
+  "release_status": "PENDING_CANONICAL_SSRE_F4_AND_OFFICIAL_ROSTER",
+  "scope": "Reconcile AE/MTO and all active field identities, distinguish condition from weather, apply approved neutral missing T/J rule, preserve same-state paired prescratch outputs. No public Pulse insights until canonical receipts."
+}
