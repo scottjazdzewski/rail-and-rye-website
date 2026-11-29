@@ -1,0 +1,17 @@
+# Rail & Rye Daily Fantasy — career profiles and salary research
+Owner direction, 2026-11-29: permanent career profiles; sortable daily, weekly, monthly and calendar-year standings; days played, money won (fantasy purse earnings, not cash prizes), and salary efficiency standardized across days of different purse sizes. Keep all data separate from TRI; public prices use morning line only.
+## Production requirements
+Unique public username linked to private authenticated account. One daily entry per account is a proposed baseline, not yet approved. Record versioned slate, eligible starters, daily cap, published salaries, price conversion factor, actual official purse payments, native currency/locked exchange rate, paid finish and settlement version. Public endpoints must omit other players' unstarted selections and pre-lock ownership. Career records aggregate completed, valid entered days only, zero earnings included, canceled days excluded. Daily rank by actual purse earnings, no cash prizes. Calendar periods ET, proposed Monday–Sunday weeks. Persist history; period sort ascending/descending for earnings, days played, salary efficiency and full-cap efficiency. Career profile should also include contests won, top-ten finishes, horses rostered, individual winners. Minimum days for efficiency rankings and tie rules not yet approved.
+## Provisional normalized ratings
+For day d, R_d = published expected purse USD per salary dollar before rounding (currently advertised USD purse pool / eligible runner count × roster slots × price scale / cap). Let E_d = official fantasy earnings USD, S_d = charged salary, C_d = cap. Salary efficiency index = 100 E_d/(S_d R_d). Full-cap efficiency index = 100 E_d/(C_d R_d). Report equal-weight average over settled days, not ratio of raw earnings summed across unequal slates. 100 is benchmark, not percentile or proof of skill. Freeze day multiplier at contest publication; do not use revised results to set it. Compare alternative expected-purse and purse-share normalizations in multi-day validation; avoid rewarding underspending alone. Do not publish ratings as certified until scratch, FX, entry validity, and settlement rules are defined.
+## Initial salary balance experiment
+November 29 design slate: 76 races, 697 listed entries, estimated advertised purse USD 5,012,368. 5,000 seeded uniform random 15-horse rosters per scenario; exact 0/1 15-slot knapsack maximizing public expected purse under 100,000 cap, multiple horses per race allowed. Same V0.3 schedules; not actual-result backtest.
+| Floor | Price scale | Random rosters within cap | Median random cost | Three highest salaries plus 12 cheapest | Optimal expected earnings |
+|---:|---:|---:|---:|---:|---:|
+|100|1.8|99.36%|52200|95500|195546|
+|500|1.8|99.32%|52300|99500|195546|
+|1000|1.8|99.22%|53300|105500|195546|
+|2000|1.8|98.92%|58400|117500|195546|
+|1000|1.5|95.78%|63500|124200|162986|
+|1000|1.2|79.98%|78900|152300|130377|
+The 1000/1.2 candidate makes budget a meaningful constraint on this slate, but one-day simulated affordability does not establish fairness. Need historical paired ML/Equibase race-day rosters with actual earnings, chronological holdouts, track concentration, small/large slates and alternate salary floors. Do not change live prices based on this single-slate test. Actual production account storage, result scoring and profile persistence not yet implemented. Website demo fixtures are fictional and must not become real career records.
