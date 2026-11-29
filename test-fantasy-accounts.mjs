@@ -69,3 +69,16 @@ const cass=horses.get("Belmont Park-1-2");assert.equal(cass.name,"Cassiar");
 assert.equal(betaEntryProblem([cass.id],[cass.id],horses,future),"");
 assert.notEqual(betaEntryProblem([cass.id],[],horses,future),"");
 console.log("ONE_TIME_OWNER_LATE_TEST_EXCEPTION_PASS");
+
+const over=horses.get("Laurel Park-6-9");assert.equal(over.name,"Overspent");assert.equal(over.salary,3000);
+assert.equal((await call("beta-entry","PUT",{date,revision:2,selected:valid.slice(0,2),restoreOverspent:true},a2)).status,403);
+assert.equal((await call("username","POST",{username:"Rail_Rye"},b)).status,200);
+const ownBase=await call("beta-entry","PUT",{date,revision:0,selected:valid.slice(0,1)},b);assert.equal(ownBase.status,200);
+const recovered=await call("beta-entry","PUT",{date,revision:1,selected:valid.slice(0,1),restoreOverspent:true},b);assert.equal(recovered.status,200,JSON.stringify(recovered.body));assert.ok(recovered.body.entry.roster.some(h=>h.id===over.id));assert.ok(recovered.body.entry.lateException);
+const again=await call("beta-entry","PUT",{date,revision:2,selected:[],restoreOverspent:true},b);assert.equal(again.status,200);assert.equal(again.body.entry.revision,2);
+assert.equal(betaEntryProblem([],valid.slice(0,1),horses,Date.now()),"");
+assert.notEqual(betaEntryProblem([],valid.slice(0,1),horses,future),"");
+const scratch=new Map(horses);scratch.set(valid[0],{...horses.get(valid[0]),scratched:true});assert.equal(betaEntryProblem([],valid.slice(0,1),scratch,future),"");
+assert.equal(betaEntryProblem(valid.slice(0,1),valid.slice(0,1),scratch,future),"");
+assert.notEqual(betaEntryProblem(valid.slice(0,1),[],scratch,Date.now()),"");
+console.log("OWNER_OVERSPENT_RECOVERY_AND_COMMITTED_ROSTER_LOCK_PASS");
