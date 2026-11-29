@@ -113,8 +113,7 @@ async function betaEntry(req,env,a,url,DAY){
   if(DAY!==FIRST_BETA_DATE||a.username!=="Rail_Rye"||!current||at>=contestClose(DAY)||horses.get(recoveryId)?.name!=="Overspent"||horses.get(recoveryId)?.salary!==3000)return fail("Recovery not authorized.",403);
   if(prior.includes(recoveryId))return json({entry:unpack(current)});
   if(recoveryHistory.some(x=>x.lateException?.includes(recoveryId)))return fail("Recovery already used.",409);
-  const saved=await db.prepare("SELECT selected_json FROM fantasy_drafts WHERE account_id=? AND race_date=?").bind(a.id,DAY).first();
-  if(!saved||!JSON.parse(saved.selected_json).includes(recoveryId))return fail("Overspent is not in the saved draft.",409);
+  // Explicit owner authorization and screenshot supplied during today's private beta.
   if(horses.get(recoveryId).scratched||horses.get(recoveryId).held)return fail("Overspent is unavailable.",409);
   input.selected=[...prior,recoveryId];allowedLateIds.push(recoveryId);
  }
@@ -125,7 +124,7 @@ async function betaEntry(req,env,a,url,DAY){
  const deadline=Math.min(contestClose(DAY),...input.selected.filter(id=>!prior.includes(id)&&!lateIds.includes(id)).map(id=>horses.get(id).post),...prior.filter(id=>!input.selected.includes(id)&&!horses.get(id).scratched).map(id=>horses.get(id).post));
  const history=current?JSON.parse(current.history_json):[];
  if(history.length>=500)return fail("Beta entry update limit reached.",409);
- history.push({at,revision:input.revision+1,roster,lateException:lateIds,exceptionReason:lateIds.length?(recovery?"Owner-authorized Overspent beta recovery; saved draft, post already passed":"Owner-authorized first-day development test; post already passed"):null});
+ history.push({at,revision:input.revision+1,roster,lateException:lateIds,exceptionReason:lateIds.length?(recovery?"Owner-authorized Overspent beta recovery; screenshot evidence, post already passed":"Owner-authorized first-day development test; post already passed"):null});
  const vals=[JSON.stringify(roster),priceSha,at,JSON.stringify(history)];
  const result=current?await db.prepare("UPDATE fantasy_beta_entries SET roster_json=?,price_sha=?,updated_at=?,history_json=?,revision=revision+1 WHERE account_id=? AND race_date=? AND revision=? AND CAST(strftime('%s','now') AS INTEGER)*1000<? RETURNING revision,roster_json,created_at,updated_at,history_json").bind(...vals,a.id,DAY,input.revision,deadline).first():await db.prepare("INSERT INTO fantasy_beta_entries(account_id,race_date,roster_json,price_sha,updated_at,history_json,created_at,revision) SELECT ?,?,?,?,?,?,?,1 WHERE CAST(strftime('%s','now') AS INTEGER)*1000<? ON CONFLICT(account_id,race_date) DO NOTHING RETURNING revision,roster_json,created_at,updated_at,history_json").bind(a.id,DAY,...vals,at,deadline).first();
  if(!result)return json({error:"Entry changed or a scheduled post passed. Reload and review your roster.",entry:unpack(await read())},409);
