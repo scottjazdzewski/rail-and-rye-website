@@ -1,0 +1,23 @@
+name: November 29 Woodbine scratch notice
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rr-1129-woodbine-pending.yml']
+permissions:
+  contents: read
+jobs:
+  pending:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3==1.40.36 pynacl==1.5.0
+      - name: Mark Woodbine field pending
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/pick_final_field_receipt_bridge.py pending 2026-11-29 woodbine a6b9f0cdf9003e3b44e49992139edfd5f7651ba7f9b9df098a622b956dc05db4 2026-11-29T11:14:00-05:00
