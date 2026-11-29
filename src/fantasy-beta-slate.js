@@ -15,27 +15,45 @@ export async function fantasyPreviewResponse(env,url){
         const program=s=>String(s||"").trim().toUpperCase();
         const key=(p,n)=>program(p)+"|"+foldName(n);
         const meta={};const prefix="projections/dashboard/"+date+"/";
+        const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,"0")).join("");
+        const noticeTime=u=>{const m=String(u?.asOf||"").match(/^(\d{1,2}):(\d{2})\s*(AM|PM) ET$/i);return m?Date.parse(date+"T"+String(Number(m[1])%12+(m[3].toUpperCase()==="PM"?12:0)).padStart(2,"0")+":"+m[2]+":00-05:00"):NaN;};
         try{
           const listed=await env.CARDS_BUCKET.list({prefix,limit:100});
-          const published=(await Promise.all((listed.objects||[]).filter(o=>o.key.endsWith(".json")).map(async o=>{try{const obj=await env.CARDS_BUCKET.get(o.key);return obj?await obj.json():null;}catch{return null;}}))).filter(x=>x?.race_date===date&&Array.isArray(x.races));
+          const published=(await Promise.all((listed.objects||[]).filter(o=>o.key.endsWith(".json")).map(async o=>{try{
+            const obj=await env.CARDS_BUCKET.get(o.key);if(!obj)return null;
+            const raw=await obj.text(),card=JSON.parse(raw),slug=o.key.slice(prefix.length,-5);
+            if(card.race_date!==date||!Array.isArray(card.races))return null;
+            const receipt=await env.CARDS_BUCKET.get("projections/qa/"+date+"/final-fields/"+slug+".json");
+            const proof=receipt?JSON.parse(await receipt.text()):null;
+            const approved=obj.customMetadata?.customer_publish_approved==="true";
+            const verified=approved&&card.projection_status==="scratch_final"&&proof?.status==="VERIFIED_FINAL_FIELD"&&proof.unresolved_fields===0&&receipt.customMetadata?.customer_publish_approved==="true"&&proof.race_date===date&&proof.track===card.track_name&&proof.dashboard_sha256===await hash(raw)&&proof.official_changes_sha256===card.model_receipts?.official_changes_sha256;
+            return {card,proof,approved,verified};
+          }catch{return null;}}))).filter(Boolean);
           for(const r of data.races){
             const id=r.track+"-"+r.num,allowed=aliases[canonicalTrack(r.track)]||[canonicalTrack(r.track)];
-            const matches=published.filter(c=>allowed.includes(canonicalTrack(c.track_name)));
+            const matches=published.filter(c=>allowed.includes(canonicalTrack(c.card.track_name)));
             if(matches.length!==1)continue;
-            const card=matches[0],race=card.races.find(x=>Number(x.race_number)===r.num);
+            const {card,proof,approved,verified}=matches[0],race=card.races.find(x=>Number(x.race_number)===r.num);
             if(!race||!Array.isArray(race.entries))continue;
             const active=new Map(race.entries.map(h=>[key(h.program_number,h.horse_name),h]));
             const baseline=new Set(r.horses.map(h=>key(h.program,h.name)));
             const scratchList=Array.isArray(race.scratches)?race.scratches:[];
-            const certified=card.projection_status==="scratch_final"&&["tri_sha256","f4_sha256","prescratch_parent_sha256","official_changes_sha256"].every(k=>/^[a-f0-9]{64}$/i.test(String(card.model_receipts?.[k]||"")))&&race.scratch_count===scratchList.length&&new Set(scratchList.map(h=>program(h.program_number))).size===scratchList.length&&scratchList.every(h=>!race.entries.some(e=>program(e.program_number)===program(h.program_number)));
+            const certified=verified&&race.scratch_count===scratchList.length&&new Set(scratchList.map(h=>program(h.program_number))).size===scratchList.length&&scratchList.every(h=>!race.entries.some(e=>program(e.program_number)===program(h.program_number)));
             const scratches=certified?scratchList.map(h=>({program:program(h.program_number),name:String(h.horse_name||"")})):[];
             const scratchKeys=new Set(scratches.map(h=>key(h.program,h.name)));
-            const unrecognized=r.horses.filter(h=>!active.has(key(h.program,h.name))&&!scratchKeys.has(key(h.program,h.name))).map(h=>h.program);
+            const notDrawn=certified?(proof.races?.find(x=>x.race_number===r.num)?.official||[]).filter(h=>h.status==="NOT_DRAWN").map(h=>({program:program(h.program),name:String(h.horse||"")})):[];
+            const excludedKeys=new Set([...scratchKeys,...notDrawn.map(h=>key(h.program,h.name))]);
+            const u=data.manualRaceChanges?.[id];
+            const latest=Date.parse(proof?.latest_notice_received_at||"");
+            const manualCovered=!u||(Number.isFinite(latest)&&Number.isFinite(noticeTime(u))&&latest>=noticeTime(u)&& (u.scratches||[]).every(h=>excludedKeys.has(key(h.program,h.name))));
+            const initialCurrent=approved&&card.projection_status==="prescratch"&&!proof&&!u;
+            const current=certified&&manualCovered||initialCurrent;
+            const unrecognized=r.horses.filter(h=>!active.has(key(h.program,h.name))&&!excludedKeys.has(key(h.program,h.name))).map(h=>h.program);
             const added=certified?race.entries.filter(h=>!baseline.has(key(h.program_number,h.horse_name))).map(h=>({program:program(h.program_number),name:String(h.horse_name||"")})):[];
             const connections=r.horses.flatMap(h=>{const e=active.get(key(h.program,h.name));return e?[{program:h.program,name:h.name,jockey:String(e.jockey||""),trainer:String(e.trainer||"")}]:[];});
-            const pace=String(race.pace||"").trim();
-            const paceValue=/^(weak|moderate|strong)$/i.test(pace)?pace[0].toUpperCase()+pace.slice(1).toLowerCase():null;
-            meta[id]={pace:paceValue,surface:String(race.surface||''),distance:String(race.distance||''),scratchCertified:certified, scratches,activeCount:certified?race.entries.length:null,unrecognized:certified?unrecognized:[],added,connections};
+            const pace=String(race.pace||"").trim(),paceMatch=pace.match(/\b(weak|moderate|strong)\b/i);
+            const paceValue=paceMatch?paceMatch[1][0].toUpperCase()+paceMatch[1].slice(1).toLowerCase():null;
+            meta[id]={pace:current?paceValue:null,surface:String(race.surface||''),distance:String(race.distance||''),scratchCertified:certified,current,notDrawn,scratches,activeCount:current?race.entries.length:null,unrecognized:certified?unrecognized:[],added,connections};
           }
         }catch(e){console.warn("Fantasy metadata unavailable",String(e).slice(0,100));}
         return response({...data,raceMetadata:meta,serverTime:Date.now()});
@@ -72,7 +90,7 @@ export function frozenBetaSlate(data){
  const identity=(p,n)=>String(p).trim().toUpperCase()+"|"+String(n).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
  const horses=new Map();
  for(const r of races){const key=r.track+"-"+r.num,m=data.raceMetadata?.[key],u=data.manualRaceChanges?.[key];const scratched=new Set([...(m?.scratchCertified?m.scratches||[]:[]),...(u?.scratches||[])].map(h=>identity(h.program,h.name)));
- for(const h of r.horses){const id=key+"-"+h.program;horses.set(id,{id,track:r.track,race:r.num,program:h.program,name:h.name,post:r.post,salary:Math.max(100,Math.round(h.expected/ratio/100)*100),scratched:scratched.has(identity(h.program,h.name)),held:Boolean(m?.scratchCertified&&(m.unrecognized||[]).includes(h.program))});}}
+ for(const h of r.horses){const id=key+"-"+h.program;horses.set(id,{id,track:r.track,race:r.num,program:h.program,name:h.name,post:r.post,salary:Math.max(100,Math.round(h.expected/ratio/100)*100),scratched:scratched.has(identity(h.program,h.name)),held:Boolean(m?.scratchCertified&&((m.unrecognized||[]).includes(h.program)||(m.notDrawn||[]).some(x=>identity(x.program,x.name)===identity(h.program,h.name))))});}}
  return {horses,ratio};
 }
 export function betaEntryProblem(ids,prior,horses,at){
