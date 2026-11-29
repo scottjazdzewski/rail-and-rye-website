@@ -360,7 +360,7 @@
   const post=item.post_times_by_race?.[String(activeSeq.start_race)];
   if(post)left.append(node("span","rr-pt-sequence-post","POST TIME · "+post));
   const historical=activeSeq.historical_reference;
-   head.append(left,state(historical?"PASS":activeSeq.play_status));
+   head.append(left,state(activeSeq.play_status));
   box.append(head);
   if(historical)activeMode="rail";
   else box.append(modeControls());
@@ -405,8 +405,8 @@
    const button=node("button","rr-pt-sequence-tab");
    button.type="button";button.dataset.sequenceKey=sequenceKey(s);
    button.setAttribute("aria-pressed",String(s===selected));
-   button.setAttribute("aria-label",s.name+" Races "+s.start_race+"–"+s.end_race+" "+statusText(s.historical_reference?"PASS":s.play_status));
-   button.append(node("span","rr-pt-seq-range","Races "+s.start_race+"–"+s.end_race),state(s.historical_reference?"PASS":s.play_status));
+   button.setAttribute("aria-label",s.name+" Races "+s.start_race+"–"+s.end_race+" "+statusText(s.play_status));
+   button.append(node("span","rr-pt-seq-range","Races "+s.start_race+"–"+s.end_race),state(s.play_status));
    button.addEventListener("click",()=>selectSequence(s));
    E.sequences.append(button);
   });
