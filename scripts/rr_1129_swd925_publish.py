@@ -91,7 +91,8 @@ if len(frozen)==len(b["races"]):
  print("ALL_POSTS_PASSED_REPLAY_ARCHIVED",slug,flush=True);sys.exit(0)
 # Verify deployed site revision reader before switching the active canonical pair.
 import urllib.request
-with urllib.request.urlopen("https://railandryeracing.com/assets/rr-swd925-reader-v1.txt",timeout=20) as resp:
+request=urllib.request.Request("https://railandryeracing.com/assets/rr-swd925-reader-v1.txt",headers={"User-Agent":"RailRyeReleaseQA/1","Cache-Control":"no-cache","Accept":"text/plain"})
+with urllib.request.urlopen(request,timeout=20) as resp:
  need(resp.read().strip()==b"rr-swd925-historical-reader-v1","Historical reader deployment not verified")
 fresh();need(get(bk)[0]==ob and get(fk)[0]==of and get(pk)[0]==op,"Concurrent update")
 # Check scheduled posts again immediately before publishing. Never backdate.
