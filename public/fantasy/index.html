@@ -568,7 +568,7 @@ function renderCareerProfile(){
  if(profileLoading||!profileData){root.append(node('p','ff-lb-note',profileError||'Loading career records…'));if(profileError)root.append(profileButton(profileName,'Retry'));return root;}
  const p=profileData,percent=x=>x==null?'—':x.toFixed(1)+'%',index=x=>x==null?'—':x.toFixed(1),cash=x=>x==null?'—':earnedMoney(Math.round(x));
  const stats=[['Lifetime earnings',cash(p.earnedCents)],['Days competed',String(p.days)],['Horses selected',String(p.rostered)],['Actual starters',String(p.starters)],['Winning horses',String(p.winners)],['Horse win rate',percent(p.horseWinRate)],['Beta first places',String(p.firsts)],['Top-ten finishes',String(p.top10)],['Contest win rate',percent(p.contestWinRate)],['Average daily earnings',cash(p.avgDailyCents)],['Salary efficiency',index(p.salaryEfficiency)],['Full-cap efficiency',index(p.fullCapEfficiency)],['Best single day',p.bestDay?cash(p.bestDay.earnedCents):'—'],['Late test days',String(p.lateTestDays)]];
- const grid=node('div','ff-profile-grid');for(const [label,value] of stats){const cell=node('div','ff-profile-stat');cell.append(node('span','ff-profile-label',label),node('strong','ff-profile-value',value));grid.append(cell);}root.append(grid);root.append(renderBetaAchievements(p));
+ const grid=node('div','ff-profile-grid');for(const [label,value] of stats){const cell=node('div','ff-profile-stat');cell.append(node('span','ff-profile-label',label),node('strong','ff-profile-value',value));grid.append(cell);}root.append(grid);root.append(renderBetaAchievements(p));const publicLink=node('a','ff-mode','View public profile');publicLink.href='/fantasy/profile/?username='+encodeURIComponent(p.username);root.append(publicLink);
  if(p.bestDay)root.append(node('p','ff-lb-note','Best day: '+dateText(p.bestDay.date)));
  const live=betaBoard.find(e=>e.username===p.username);if(live&&!betaSettlementRevision)root.append(node('p','ff-lb-note','Current competition (provisional): '+cash(live.earnedCents)+' · '+live.scored+'/'+live.rosterCount+' scored. Not included in career totals.'));
  root.append(node('h3','ff-track-name','Competition history'));if(!p.history.length)root.append(node('p','ff-empty','No settled competition days yet.'));
@@ -622,6 +622,34 @@ function dailyStableRecap(own,ratio){
  const best=[...starters].sort((a,b)=>b.result.usdCents-a.result.usdCents)[0]||null;
  return {earnedCents:own.earnedCents,rank:own.rank,scored:scored.length,rosterCount:own.rosterCount,starters:starters.length,winners,topFour,charged,finished,best,salaryEfficiency:finished&&charged>0&&ratio>0?100*(own.earnedCents/100)/(charged*ratio):null};
 }
+// Generate the share image in the browser from official score aggregates. No uploads or roster mutations.
+function stableShareData(own,recap,date,settled,stale){
+ if(!own||!recap||!recap.scored)return null;
+ return {username:own.username,date,earnedCents:recap.earnedCents,rank:recap.rank,scored:recap.scored,rosterCount:recap.rosterCount,winners:recap.winners,topFour:recap.topFour,efficiency:recap.salaryEfficiency,best:recap.best?{name:recap.best.name,usdCents:recap.best.result.usdCents}:null,status:settled?'SETTLED BETA': 'PROVISIONAL BETA',lateException:Boolean(own.lateException),stale:Boolean(stale)};
+}
+async function makeStableShareImage(canvas,p){
+ canvas.width=1080;canvas.height=1350;const ctx=canvas.getContext('2d');if(!ctx)throw Error('Image rendering unavailable.');
+ if(document.fonts){await Promise.allSettled([document.fonts.load('700 78px Tinos'),document.fonts.load('750 26px Inter')]);}
+ const navy='#102d53',gold='#c99831',cream='#fff9e9',paper='#f4f0e6';ctx.fillStyle=paper;ctx.fillRect(0,0,1080,1350);ctx.strokeStyle=gold;ctx.lineWidth=6;ctx.strokeRect(25,25,1030,1300);ctx.fillStyle=navy;ctx.fillRect(36,36,1008,270);
+ function text(t,x,y,size,color,font='Inter',weight=700,max=920){ctx.font=weight+' '+size+'px '+font+(font==='Tinos'?', Georgia, serif':', Arial, sans-serif');while(ctx.measureText(String(t)).width>max&&size>18){size-=2;ctx.font=weight+' '+size+'px '+font+(font==='Tinos'?', Georgia, serif':', Arial, sans-serif');}ctx.fillStyle=color;ctx.textAlign='center';ctx.fillText(String(t),x,y);}
+ text('RAIL & RYE RACING',540,98,30,'#f0c875');text('DAILY FANTASY',540,174,64,cream,'Tinos');text('STABLE RECAP',540,231,34,'#f0c875');
+ text(p.username,540,382,64,navy,'Tinos');text(dateText(p.date),540,430,27,navy);
+ text('PURSE EARNINGS · USD',540,509,29,navy);text(earnedMoney(p.earnedCents),540,618,94,navy,'Tinos');
+ ctx.fillStyle=gold;ctx.fillRect(90,655,900,3);
+ const stats=[['RANK',p.rank?'#'+p.rank:'—'],['OFFICIAL RESULTS',p.scored+'/'+p.rosterCount],['WINNERS',p.winners],['TOP FOUR',p.topFour]];
+ for(let i=0;i<4;i++){const x=90+(i%2)*460,y=686+Math.floor(i/2)*143;ctx.fillStyle='#fffdf8';ctx.fillRect(x,y,440,124);ctx.strokeStyle=gold;ctx.lineWidth=2;ctx.strokeRect(x,y,440,124);text(stats[i][0],x+220,y+36,23,navy,'Inter',700,408);text(stats[i][1],x+220,y+93,53,navy,'Tinos',700,408);}
+ if(p.best){text('TOP EARNER',540,1010,25,navy);text(p.best.name+' · '+earnedMoney(p.best.usdCents),540,1059,39,navy,'Tinos');}
+ text(p.efficiency==null?'Salary efficiency pending':'Salary efficiency '+p.efficiency.toFixed(1),540,1120,27,navy);
+ text(p.status+(p.lateException?' · LATE TEST EXCEPTION':'')+(p.stale?' · LAST VERIFIED':''),540,1170,23,navy);
+ ctx.fillStyle=navy;ctx.fillRect(36,1205,1008,109);text('railandryeracing.com/fantasy',540,1250,30,cream);text('Free beta · Purse earnings are fantasy scores, not prizes',540,1286,20,'#f0c875');
+ return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('PNG export unavailable.')),'image/png'));
+}
+async function openStableShareCard(data){
+ const dialog=node('dialog','ff-share-dialog');dialog.style.cssText='width:min(94vw,560px);max-height:92vh;border:2px solid #c99831;border-radius:12px;background:#f4f0e6;color:#102d53;padding:14px;overflow:auto';const title=node('h2','ff-track-name','Share stable recap'),canvas=node('canvas'),status=node('p','ff-lb-note','Preparing image…'),actions=node('div','ff-sortbar'),close=node('button','ff-mode','Close'),save=node('button','ff-mode','Save PNG'),share=node('button','ff-mode','Share image');
+ canvas.style.cssText='display:block;width:100%;height:auto;max-height:60vh;object-fit:contain';canvas.setAttribute('aria-label','Daily stable recap image');status.setAttribute('role','status');
+ close.type=save.type=share.type='button';save.disabled=share.disabled=true;close.onclick=()=>dialog.close();actions.append(save,share,close);dialog.append(title,canvas,actions,status);document.body.append(dialog);let url=null;dialog.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url);dialog.remove();},{once:true});dialog.showModal();
+ try{const blob=await makeStableShareImage(canvas,data);if(!dialog.open)return;const name='rail-rye-'+data.username+'-'+data.date+'.png',file=new File([blob],name,{type:'image/png'});url=URL.createObjectURL(blob);save.disabled=false;save.onclick=()=>{const link=node('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();};let canShare=false;try{canShare=Boolean(navigator.share&&navigator.canShare?.({files:[file]}));}catch{}share.disabled=!canShare;share.onclick=async()=>{try{await navigator.share({files:[file],title:'Rail & Rye Fantasy · '+data.username,text:'My '+data.status.toLowerCase()+' stable recap',url:location.origin+'/fantasy/profile/?username='+encodeURIComponent(data.username)});}catch(e){if(e.name!=='AbortError')status.textContent='Image sharing unavailable. Use Save PNG instead.';}};status.textContent=canShare?'Share image or save PNG. On iPhone, use the share sheet to save to Photos.':'Save PNG to share on your preferred platform.';}catch(e){if(dialog.open)status.textContent=e.message;}
+}
 function renderDailyStableRecap(){
  const own=betaBoard.find(e=>e.own),p=dailyStableRecap(own,ratio),root=node('section','ff-entry-box');root.append(node('h3','ff-track-name','Daily Stable Recap'));
  if(!p){root.append(node('p','ff-lb-note','No confirmed entry scores available yet.'));return root;}
@@ -629,6 +657,7 @@ function renderDailyStableRecap(){
  const grid=node('div','ff-profile-grid');
  for(const [label,value] of [['Purse earnings',earnedMoney(p.earnedCents)],['Leaderboard rank',String(p.rank||'—')],['Official results',p.scored+'/'+p.rosterCount],['Winning horses',String(p.winners)],['Top-four finishes',String(p.topFour)],['Scored starters',String(p.starters)],['Salary efficiency',p.salaryEfficiency==null?'Pending':p.salaryEfficiency.toFixed(1)],['Salary net of scored scratches',money(p.charged)]]){const cell=node('div','ff-profile-stat');cell.append(node('span','ff-profile-label',label),node('strong','ff-profile-value',value));grid.append(cell);}root.append(grid);
  if(p.best)root.append(node('p','ff-lb-note','Top earner: '+p.best.name+' · '+officialResultLabel(p.best.result)));
+ const data=stableShareData(own,p,DATE,betaSettlementRevision,betaBoardError);if(data){const b=node('button','ff-mode','Share stable recap');b.type='button';b.onclick=()=>openStableShareCard(data);root.append(b);}
  return root;
 }
 function renderStableRaceCenter(){
