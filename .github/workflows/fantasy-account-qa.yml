@@ -2,7 +2,7 @@ name: Fantasy account beta QA
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/fantasy-account-qa.yml','test-fantasy-accounts.mjs','src/fantasy-accounts.js']
+    paths: ['.github/workflows/fantasy-account-qa.yml','test-fantasy-accounts.mjs','src/fantasy-accounts.js','src/fantasy-beta-slate.js']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
           a=re.findall(r'<script>(.*?)</script>',s,re.S)
           assert len(a)==1
           pathlib.Path('/tmp/fantasy-account-check.js').write_text(a[0])
-          assert 'initializeFantasyAccount()' in s and 'Boolean(fantasyAccount)||!complete' in s
+          assert 'initializeFantasyAccount()' in s and 'Enter today’s beta' in s and 'beta-leaderboard' in s
           PY
           node --check /tmp/fantasy-account-check.js
           node --input-type=module <<'JS'
