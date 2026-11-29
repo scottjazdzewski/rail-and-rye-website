@@ -86,7 +86,7 @@ jobs:
           assert.equal(search(all,'not-a-real-horse-xyz').length,0);
           assert.equal(search([{name:"L’Arc"}],'larc').length,1);
           const rowCode=text.slice(text.indexOf('function rows('),text.indexOf('function raceCard('));
-          const fixture={mode:'stable',SLOTS:15,activeSort:()=> 'program',changeSort(){},node:(tag,cls,txt)=>({tag,cls,txt,children:[],dataset:{},classList:{add(){}},append(...items){this.children.push(...items)},setAttribute(){}}),chip:()=>({}),selected:[],entered:[],clockOffset:0,rosterPostStatus:status,complete:true,locked:()=>false,frozen:()=>false,watchButton:()=>({}),money:n=>String(n),add(){},q(){},render(){}};
+          const fixture={readOnlyContest:false,rosterEditBlocked:()=>false,mode:'stable',SLOTS:15,activeSort:()=> 'program',changeSort(){},node:(tag,cls,txt)=>({tag,cls,txt,children:[],dataset:{},classList:{add(){}},append(...items){this.children.push(...items)},setAttribute(){}}),chip:()=>({}),selected:[],entered:[],clockOffset:0,rosterPostStatus:status,complete:true,locked:()=>false,frozen:()=>false,watchButton:()=>({}),money:n=>String(n),add(){},q(){},render(){}};
           const makeRows=vm.runInNewContext(rowCode+';rows',fixture);
           const filled=all.slice(0,3).map((h,i)=>({...h,id:i,salary:1000,race:{track:'Test',num:1,time:'1:00 PM'}}));
           for(const count of [0,3,15]){
@@ -135,7 +135,7 @@ jobs:
           assert.equal(purseText.txt,'Purse (USD): 29736');
           assert.equal(races.find(r=>r.track==='Woodbine'&&r.num===1).purseUSD,29736);
           console.log('ROSTER_PURSE_PASS');
-          const ruleCode=text.slice(text.indexOf('function entryProblem('),text.indexOf('function submitDraft('));
+          const ruleCode=text.slice(text.indexOf('function entryProblem('),text.indexOf('function rosterEditBlocked('));
           const entryProblem=vm.runInNewContext(ruleCode+';entryProblem');
           const draft=Array.from({length:15},(_,i)=>({id:i,salary:6000}));
           assert.equal(entryProblem(draft,[],100000,15,()=>false),'');
@@ -149,14 +149,16 @@ jobs:
           console.log('OPTIONAL_ROSTER_AND_SAME_RACE_PASS');
           assert.notEqual(entryProblem(draft,[],100000,15,h=>h.id===0),'');
           assert.equal(entryProblem(draft,[0],100000,15,h=>h.id===0),'');
-          const transferCode=text.slice(text.indexOf('function toggleWatch('),text.indexOf('function watchButton('))+text.slice(text.indexOf('function add(h)'),text.indexOf('function chip('));
-          const transferContext={selected:[],watched:[],entered:[],complete:true,SLOTS:15,frozen:()=>false,locked:()=>false,save(){},render(){},message(){}};
+          const transferCode=text.slice(text.indexOf('function rosterEditBlocked('),text.indexOf('function watchButton('))+text.slice(text.indexOf('function add(h)'),text.indexOf('function chip('));
+          const horse={id:'x',salary:3000},expensive={id:'y',salary:105000};
+          const transferContext={selected:[],watched:[],entered:[],all:[horse,expensive],complete:true,SLOTS:15,CAP:100000,readOnlyContest:false,fantasyAccount:null,actualLocked:()=>false,entryProblem,frozen:()=>false,used(){return transferContext.selected.reduce((n,id)=>n+transferContext.all.find(h=>h.id===id).salary,0)},save(){},render(){},message(){}};
           const transfer=vm.runInNewContext(transferCode+';({add,moveToWatch,toggleWatch})',transferContext);
-          const horse={id:'x',salary:105000};
           transfer.toggleWatch(horse);assert.equal(transferContext.watched.join(','),'x');
-          transfer.add(horse);assert.equal(transferContext.selected.join(','),'x');assert.equal(transferContext.watched.length,0);
-          transfer.moveToWatch(horse);assert.equal(transferContext.selected.length,0);assert.equal(transferContext.watched.join(','),'x');
-          console.log('DRAFT_ENTRY_AND_WATCH_TRANSFERS_PASS');
+          transfer.add(expensive);assert.equal(transferContext.selected.length,0);
+          await transfer.add(horse);assert.equal(transferContext.selected.join(','),'x');assert.equal(transferContext.entered.join(','),'x');assert.equal(transferContext.watched.length,0);
+          transfer.add(expensive);assert.equal(transferContext.selected.join(','),'x');assert.equal(transferContext.entered.join(','),'x');
+          await transfer.moveToWatch(horse);assert.equal(transferContext.selected.length,0);assert.equal(transferContext.entered.length,0);assert.equal(transferContext.watched.join(','),'x');
+          console.log('AUTO_ENTRY_AND_WATCH_TRANSFERS_PASS');
           const metaCode=text.slice(text.indexOf('const scratchIdentity='),text.indexOf('let metadataSignature='));
           const sampleRace={id:'test-1',horses:[{program:'1',name:'Horse A',salary:1000},{program:'2',name:'Horse B',salary:2000}]};
           const apply=vm.runInNewContext(metaCode+';applyRaceMetadata',{races:[sampleRace]});
@@ -193,7 +195,8 @@ jobs:
           const frozen=vm.runInNewContext(freezeCode+';frozen',{entered:['x'],actualLocked:()=>true});
           assert.equal(frozen({id:'x',scratched:true}),false);
           assert.equal(frozen({id:'x',scratched:false}),true);
-          assert.notEqual(entryProblem(draft.map((h,i)=>({...h,scratched:i===0})),[0],100000,15,h=>h.id===0),'');
+          assert.equal(entryProblem(draft.map((h,i)=>({...h,scratched:i===0})),[0],100000,15,h=>h.id===0),'');
+          assert.equal(entryProblem([], [0],100000,15,()=>false),'');
           console.log('OFFICIAL_102_SCRATCHES_AND_LATE_REFUND_PASS');
           JS
           node --check src/index.js
