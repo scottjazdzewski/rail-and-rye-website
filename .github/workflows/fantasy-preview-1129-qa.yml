@@ -73,6 +73,19 @@ jobs:
           assert.equal(Math.min(...salaries),100);
           assert.equal(Math.round(salaries.reduce((a,b)=>a+b,0)/697),3627);
           console.log('PURSE_V03_SALARY_PASS');
+          const lbCode=text.slice(text.indexOf('let leaderboardDemo='),text.indexOf('function leaderboardTable('));
+          const visibility=vm.runInNewContext(lbCode+';leaderboardVisibility');
+          const lockedHorse={id:'locked',race:{post:100}},openHorse={id:'open',race:{post:300}};
+          const fixtureEntries=[{id:'self',name:'Self',own:true,roster:[lockedHorse,openHorse]},{id:'other',name:'Other',own:false,roster:[lockedHorse,openHorse]},{id:'third',name:'Third',own:false,roster:[openHorse]}];
+          const board=visibility(fixtureEntries,200);
+          assert.equal(board[0].visible.length,2);
+          assert.equal(board[0].visible[1].ownership,null);
+          assert.equal(board[1].visible.length,1);
+          assert.equal(board[1].visible[0].horse.id,'locked');
+          assert.ok(Math.abs(board[1].visible[0].ownership-200/3)<1e-9);
+          assert.equal(board[2].visible.length,0);
+          assert.equal(visibility(fixtureEntries,300)[2].visible[0].ownership,100);
+          console.log('LEADERBOARD_LOCK_VISIBILITY_PASS');
           JS
           node --check src/index.js
           python - <<'PY'
@@ -87,7 +100,8 @@ jobs:
                   assert "sortGlobal='salary-desc'" in html and 'Toggle salary sorting' in html and 'backdrop-filter:none!important' in html and html.count("node('img','rr-chip-solid')")==3
                   assert 'id="ff-search-input"' in html and 'for(let i=slot+1;i<=SLOTS;i++)' in html
                   assert 'purseRulesV03' in html and 'Preliminary salaries · V0.3' in html
-                  print('LIVE_PURSE_V03_PASS',flush=True)
+                  assert 'data-mode="leaderboard"' in html and 'function leaderboardVisibility' in html
+                  print('LIVE_LEADERBOARD_PASS',flush=True)
                   break
               except Exception as e:
                   print('Endpoint not ready:',str(e),flush=True)
