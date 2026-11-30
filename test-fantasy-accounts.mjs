@@ -3,6 +3,8 @@ import {DatabaseSync} from "node:sqlite";
 import {handleFantasyAccount,validateDraft,betaLeaderboard,ownerBetaException,ownerRepairLineup,recoverOwnerBetaLineup} from "./src/fantasy-accounts.js";
 import {frozenBetaSlate,betaEntryProblem} from "./src/fantasy-beta-slate.js";
 import fs from "node:fs";
+// Deterministic pre-rollover fixture clock; advance explicitly for early-opening tests.
+Date.now=()=>Date.parse("2026-11-29T16:30:00-05:00");
 const db=new DatabaseSync(":memory:");
 const STORE_DB={prepare(sql){let vals=[];return {bind(...v){vals=v;return this},async first(){return db.prepare(sql).get(...vals)||null},async run(){return db.prepare(sql).run(...vals)},async all(){return {results:db.prepare(sql).all(...vals)}}}},async batch(stmts){for(const s of stmts)await s.run()}};
 const date="2026-11-29",slate={date,races:[{track:"Test",num:1,horses:[{program:"1"},{program:"2"}]}]};
@@ -121,3 +123,16 @@ assert.equal((await call("profile?username=Rail_Rye")).status,401);
 assert.equal((await call("beta-entry")).status,401);
 assert.equal((await call("roster-history")).status,401);
 console.log("PUBLIC_AGGREGATE_PROFILE_AND_PRIVATE_ROSTER_BOUNDARY_PASS");
+
+const oldEntry=(await call("beta-entry?date=2026-11-29","GET",null,b)).body.entry;
+Date.now=()=>Date.parse("2026-11-29T20:45:00-05:00");
+const nextSlate=JSON.parse(fs.readFileSync("public/fantasy/slate-2026-11-30.json","utf8"));
+env.ASSETS.fetch=async req=>Response.json(new URL(req.url).pathname.includes("/results-")?{schemaVersion:1,date:nextSlate.date,races:[]}:new URL(req.url).pathname.includes("2026-11-29")?real:nextSlate);
+assert.equal((await call("beta-entry?date=2026-11-29","PUT",{date,revision:oldEntry.revision,selected:[]},b)).status,409);
+assert.equal((await call("draft?date=2026-11-29","PUT",{date,revision:1,selected:[],watched:[]},b)).status,409);
+const fresh=(await call("beta-entry","GET",null,b)).body.entry;assert.equal(fresh.date,nextSlate.date);assert.equal(fresh.roster.length,0);
+const nextHorse=[...frozenBetaSlate(nextSlate).horses.values()].find(h=>!h.scratched&&!h.held);
+const nextEntry=await call("beta-entry","PUT",{date:nextSlate.date,revision:0,selected:[nextHorse.id]},b);
+assert.equal(nextEntry.status,200,JSON.stringify(nextEntry.body));assert.equal(nextEntry.body.entry.date,nextSlate.date);
+assert.deepEqual((await call("beta-entry?date=2026-11-29","GET",null,b)).body.entry.roster,oldEntry.roster);
+console.log("EARLY_BETA_OPEN_NEW_ENTRY_PRIOR_ENTRY_PRESERVED_PASS");
