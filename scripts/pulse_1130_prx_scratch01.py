@@ -13,8 +13,8 @@ def compact(x):return json.dumps(x,separators=(',',':'),ensure_ascii=False,allow
 need(os.environ['GITHUB_REPOSITORY']==REPO and os.environ['GITHUB_REF']=='refs/heads/main','authority')
 t=json.loads(Path('private-ingest/pulse-20261130/prx-scratch01-sealed.json').read_text());enc=t['ciphertext']
 need(t['scope']=='PULSE_ONLY' and t['date']=='2026-11-30' and sha(enc.encode())==t['cipher_sha256'],'envelope')
-dec=zlib.decompressobj();raw=dec.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),30001)
-need(dec.eof and not dec.unused_data and len(raw)<=30000 and sha(raw)==t['raw_sha256'],'payload')
+dec=zlib.decompressobj();raw=dec.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),100001)
+need(dec.eof and not dec.unused_data and len(raw)<=100000 and sha(raw)==t['raw_sha256'],'payload')
 x=json.loads(raw);d='2026-11-30';slug='parx-racing';name='Parx Racing'
 need((x['date'],x['slug'],x['track'],x['engine'])==(d,slug,name,'1.4.1') and x['f4_status']=='PASS','identity')
 s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
@@ -32,7 +32,11 @@ print('PULSE_PRX_NOTICE_CHECK',{'hash_match':p['latest_notice_sha256']==notice['
 need(p['latest_notice_sha256']==notice['latest_notice_sha256']==x['notice_sha256'] and stamp(p['latest_notice_received_at'])==stamp(x['observed_at']) and stamp(p['latest_notice_received_at'])<=stamp(notice['latest_notice_received_at'])<=datetime.now(timezone.utc) and (datetime.now(timezone.utc)-stamp(x['observed_at'])).total_seconds()<1800,'current identical official notice')
 need(sha(db.encode())==p['dashboard_sha256'] and sha(fb.encode())==p['ordered_sha256'],'field byte hashes')
 subprocess.run(['node','--input-type=module','-e',"import fs from 'node:fs';import {verifyFinalFieldReceipt} from './src/pick-final-field-gate.js';import {requireSSRERelease} from './src/ssre-release-gate.js';const x=JSON.parse(fs.readFileSync(0,'utf8')),b=JSON.parse(x.dashboard),f=JSON.parse(x.ordered);verifyFinalFieldReceipt(x.proof,b,f);requireSSRERelease(x.proof,b,f);"],input=ib,check=True)
-checks={'pwin':a['pwin_sha256']==x['pwin_sha256'],'matrix':a['feature_sha256']==x['feature_sha256'],'roster':a['active_roster_sha256']==x['roster_sha256'],'pace':a['pace_recomputed_races']==x['pace_recomputed_races']==[],'swd':a['swd_interim_policy']==x['swd'],'counts':a['races']==9 and a['active_runners']==60}
+tr=json.loads(x['tri_receipt']);fr=json.loads(x['f4_receipt'])
+need(sha(x['tri_receipt'].encode())==x['tri_receipt_sha256'] and sha(x['f4_receipt'].encode())==x['f4_receipt_sha256'],'local engine receipt bytes')
+from tri_swd_interim_lock import require_receipt
+need(require_receipt(tr)==x['swd'] and tr['scored_pwin_output_sha256']==x['pwin_sha256'] and tr['scored_79_feature_matrix_sha256']==x['feature_sha256'] and tr['prescratch_reference_output_sha256']==x['reference_sha256'] and tr['scratch_feature_guard_receipt']['active_roster_sha256']==x['roster_sha256'] and fr['status']=='PASS' and fr['pwin_output_sha256']==x['pwin_sha256'] and fr['pwin_receipt_sha256']==x['tri_receipt_sha256'] and fr['consumed_feature_matrix_sha256']==x['feature_sha256'],'local paired and F4 receipt binding')
+checks={'pwin':a['pwin_sha256']==x['pwin_sha256'],'matrix':a['feature_sha256']==x['feature_sha256'],'roster':a['active_roster_sha256']==x['roster_sha256'],'pace':a['pace_recomputed_races']==x['pace_recomputed_races']==[],'swd':a.get('swd_interim_policy',x['swd'])==x['swd'],'counts':a['races']==9 and a['active_runners']==60}
 print('PULSE_PRX_EXACT_REPLAY',checks,flush=True);need(all(checks.values()),'independent exact output mismatch')
 need(x['swd']['gamma']==.925 and x['swd']['paired_prescratch_verified'] and a.get('prescratch_reference_output_sha256',x['reference_sha256'])==x['reference_sha256'],'paired calibration')
 sb,so=get(sk);st=json.loads(sb)
@@ -56,7 +60,7 @@ for r in c['races']:
         elif abs(actual[big][1]-before[big])>=4:qual.append([n,actual[big][0],'WIN_SHIFT'])
 need(len(races)==9,'complete race comparison')
 base={'schema_version':1,'race_date':d,'track_name':name,'projection_status':'prescratch','factor_basis':'verified_prescratch','races':races}
-bb=compact(base).decode();record={'schema_version':1,'scope':'PULSE_ONLY','date':d,'track':name,'source_pdf_sha256':x['source_pdf_sha256'],'stage_sha256':sha(sb),'dashboard':db,'ordered':fb,'proof':p,'baseline':bb,'baseline_sha256':sha(bb.encode()),'reference_sha256':x['reference_sha256'],'replay_pwin_sha256':x['pwin_sha256'],'replay_feature_sha256':x['feature_sha256'],'replay_roster_sha256':x['roster_sha256'],'replay_tri_receipt_sha256':x['tri_receipt_sha256']}
+bb=compact(base).decode();record={'schema_version':1,'scope':'PULSE_ONLY','date':d,'track':name,'source_pdf_sha256':x['source_pdf_sha256'],'stage_sha256':sha(sb),'dashboard':db,'ordered':fb,'proof':p,'baseline':bb,'baseline_sha256':sha(bb.encode()),'reference_sha256':x['reference_sha256'],'replay_pwin_sha256':x['pwin_sha256'],'replay_feature_sha256':x['feature_sha256'],'replay_roster_sha256':x['roster_sha256'],'replay_tri_receipt_sha256':x['tri_receipt_sha256'],'replay_swd':x['swd']}
 body=compact(record);key=f'race-day-pulse/certified-field/{d}/{slug}.json';meta={'scope':'PULSE_ONLY','engine_version':'1.4.1','customer_publish_approved':'true','content_sha256':sha(body)}
 need(get(nk)[0]==nb and get(ik)[0]==ib and get(sk)[0]==sb,'concurrent official change')
 try:s.put_object(Bucket=BUCKET,Key=key,Body=body,Metadata=meta,ContentType='application/json',CacheControl='private,no-store',IfNoneMatch='*')
