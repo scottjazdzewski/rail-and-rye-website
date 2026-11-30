@@ -138,6 +138,16 @@ assert.equal(nextEntry.status,200,JSON.stringify(nextEntry.body));assert.equal(n
 assert.deepEqual((await call("beta-entry?date=2026-11-29","GET",null,b)).body.entry.roster,oldEntry.roster);
 console.log("EARLY_BETA_OPEN_NEW_ENTRY_PRIOR_ENTRY_PRESERVED_PASS");
 
+// A daily watch/unwatch round trip never mutates the official stable or its salary.
+const watchedHorse=[...frozenBetaSlate(nextSlate).horses.values()].find(h=>h.id!==nextHorse.id&&!h.scratched&&!h.held);
+const draftBefore=(await call("draft","GET",null,b)).body.draft;
+const officialBefore=(await call("beta-entry","GET",null,b)).body.entry;
+const watchPut=await call("draft","PUT",{date:nextSlate.date,revision:draftBefore.revision,selected:[nextHorse.id],watched:[watchedHorse.id]},b);
+assert.equal(watchPut.status,200,JSON.stringify(watchPut.body));assert.deepEqual((await call("draft","GET",null,b)).body.draft.watched,[watchedHorse.id]);
+const unwatchPut=await call("draft","PUT",{date:nextSlate.date,revision:watchPut.body.draft.revision,selected:[nextHorse.id],watched:[]},b);
+assert.equal(unwatchPut.status,200,JSON.stringify(unwatchPut.body));assert.deepEqual((await call("draft","GET",null,b)).body.draft.watched,[]);
+assert.deepEqual((await call("beta-entry","GET",null,b)).body.entry,officialBefore);
+console.log("DAILY_WATCH_UNWATCH_PERSISTENCE_WITHOUT_ENTRY_MUTATION_PASS");
 const follow=await call("horse-following","POST",{action:"follow",id:nextHorse.id},b);
 assert.equal(follow.status,200,JSON.stringify(follow.body));assert.equal(follow.body.following[0].name,nextHorse.name);assert.equal(follow.body.unread,1);
 assert.equal((await call("horse-following","GET",null,a2)).body.following.length,0);
