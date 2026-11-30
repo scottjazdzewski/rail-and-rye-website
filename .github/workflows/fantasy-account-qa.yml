@@ -191,7 +191,7 @@ jobs:
           const exportFns=vm.runInNewContext(exportCode+';({fullStableExportData,makeFullStableImage})',expCtx);
           const exported=exportFns.fullStableExportData();assert.equal(exported.horses.length,15);assert.equal(exported.stableName,'Approved Stable');assert.ok(!('pendingName' in exported));assert.equal(exported.horses.reduce((n,h)=>n+h.salary,0),75000);
           const drawn=[];const canvas={getContext:()=>({fillRect(){},strokeRect(){},drawImage(){},measureText(t){return {width:String(t).length*12};},fillText(t){drawn.push(String(t));}}),toBlob(cb){cb({type:'image/png'});}};
-          await exportFns.makeFullStableImage(canvas,exported);assert.equal(canvas.width,1080);assert.equal(canvas.height,2350);assert.equal(drawn.filter(x=>x.startsWith('Test Horse ')).length,15);assert.ok(drawn.includes('railandryeracing.com/fantasy'));
+          await exportFns.makeFullStableImage(canvas,exported);assert.equal(canvas.width,1080);assert.equal(canvas.height,2350);assert.equal(drawn.filter(x=>x.startsWith('Test Horse ')).length,15);assert.ok(drawn.includes('railandryeracing.com'));assert.ok(!drawn.some(x=>x.includes('railandryeracing.com/fantasy')||x.includes('No cash prizes')||x.includes('Lineup as exported')));
           expCtx.betaEntryBusy=true;assert.equal(exportFns.fullStableExportData(),null);
           const adminHtml=fs.readFileSync('public/admin/fantasy-stables.html','utf8');new vm.Script(adminHtml.match(/<script>([\s\S]*?)<\/script>/)[1]);assert.ok(s.includes('Edit stable name / logo')&&s.includes('Export Stable Image'));console.log('FULL_OFFICIAL_STABLE_EXPORT_15_HORSES_AND_BRANDING_PASS');
           expCtx.earnedMoney=n=>'
