@@ -2835,6 +2835,106 @@
           "name": "Powerful Moon"
         }
       ]
+    },
+    "Zia Park-2": {
+      "trackCondition": null,
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "source": "owner-supplied official changes",
+      "asOf": "12:13 PM ET",
+      "scratches": [
+        {
+          "program": "2",
+          "name": "Tsunami Gold"
+        }
+      ]
+    },
+    "Zia Park-3": {
+      "trackCondition": null,
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "source": "owner-supplied official changes",
+      "asOf": "12:13 PM ET",
+      "scratches": [
+        {
+          "program": "7",
+          "name": "C'Mon Bren"
+        }
+      ]
+    },
+    "Zia Park-4": {
+      "trackCondition": null,
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "source": "owner-supplied official changes",
+      "asOf": "12:14 PM ET",
+      "scratches": [
+        {
+          "program": "1",
+          "name": "Misinformation"
+        }
+      ]
+    },
+    "Zia Park-6": {
+      "trackCondition": null,
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "source": "owner-supplied official changes",
+      "asOf": "12:14 PM ET",
+      "scratches": [
+        {
+          "program": "4",
+          "name": "Fast Joker"
+        }
+      ]
+    },
+    "Zia Park-9": {
+      "trackCondition": null,
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "source": "owner-supplied official changes",
+      "asOf": "12:14 PM ET",
+      "scratches": [
+        {
+          "program": "8",
+          "name": "Yield Curve"
+        },
+        {
+          "program": "9",
+          "name": "Wicked Whiskey"
+        }
+      ]
+    },
+    "Zia Park-10": {
+      "trackCondition": null,
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "source": "owner-supplied official changes",
+      "asOf": "12:14 PM ET",
+      "scratches": [
+        {
+          "program": "4",
+          "name": "Lovereignorme"
+        }
+      ]
     }
   }
 }
