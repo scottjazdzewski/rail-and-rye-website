@@ -40,6 +40,11 @@ subprocess.run(['node','--input-type=module','-e',js],input=ib,check=True)
 sb,so=get(sk);st=json.loads(sb)
 need(so['Metadata']['content_sha256']==sha(sb) and st['source_pdf_sha256']==x['source_pdf_sha256'] and st['race_date']==d and st['slug']==slug,'staged PDF')
 need(fr['source_pdf_hashes_verified_locally']['11302026TFUSPRX99.pdf']==x['source_pdf_sha256'],'F4 PDF')
+# The official independent proof has a compact field schema. Recover race title,
+# post time and geometry from the immutable staged/previous Race Card metadata,
+# never its obsolete runner probabilities.
+canonical=json.loads(get(f'projections/dashboard/{d}/{slug}.json')[0])
+need(canonical['race_date']==d and canonical['track_name']==name and len(canonical['races'])==9,'race metadata identity')
 expected={2:{'4','6'},4:{'6'},5:{'3'},6:{'6'},7:{'3','4'},9:{'4'}}
 need(len(x['reference_rows'])==66 and len(x['final_rows'])==58 and len(c['races'])==len(p['races'])==9,'complete fields')
 baseline=[];qual=[];maxdiff=0
@@ -47,7 +52,11 @@ for r in c['races']:
     k=r['race_number'];q=next(z for z in p['races'] if z['race_number']==k);sr=next(z for z in st['races'] if z['race_number']==k)
     rr=[z for z in x['reference_rows'] if z[0]==k];ff=[z for z in x['final_rows'] if z[0]==k];old={e['program_number']:e for e in r['entries']}
     ids={z[1]:z[2] for z in rr};before={z[1]:z[3] for z in rr};after={z[1]:z for z in ff}
-    need(str(r['track_condition']).lower()=='sloppy' and str(r['surface']).lower()=='dirt','condition')
+    metadata=next(z for z in canonical['races'] if z['race_number']==k)
+    for field,value in metadata.items():
+        if field not in ('entries','scratches','scratch_count','field_size','pace','pace_meta'):r.setdefault(field,value)
+    need(str(r['track_condition']).lower()=='sloppy' and str(r['surface']).lower()==str(sr['surface']).lower()=='dirt','condition')
+    if 'field_size' in r:r['field_size']=len(ff)
     need(ids=={e['program_number']:e['horse_name'] for e in sr['entries']}=={z['program']:z['horse'] for z in q['original']},'original roster')
     need(set(ids)-set(after)==expected.get(k,set())=={e['program_number'] for e in r['scratches']}=={e['program'] for e in q['official'] if e['status']=='SCRATCHED'},'cumulative scratches')
     need(set(after)==set(old) and all(after[j][2]==old[j]['horse_name']==ids[j] and after[j][3]+1e-7>=before[j] and abs(after[j][4]['exact_p1']*100-after[j][3])<1e-9 for j in after),'active runner identity and PWIN/F4')
