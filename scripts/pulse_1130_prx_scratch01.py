@@ -26,7 +26,10 @@ sk=f'race-day-pulse/staging/{d}/{slug}.json'
 nb,no=get(nk);notice=json.loads(nb)
 ib,io=get(ik);source=json.loads(ib);p=source['proof'];a=p['ssre'];db=source['dashboard'];fb=source['ordered'];c=json.loads(db)
 need(io['Metadata'].get('customer_publish_approved')=='true' and io['Metadata'].get('content_sha256')==sha(ib),'exact source approval')
-need(p['latest_notice_sha256']==notice['latest_notice_sha256']==x['notice_sha256'] and p['latest_notice_received_at']==notice['latest_notice_received_at']==x['observed_at'],'current official notice')
+from datetime import datetime
+def stamp(v):return datetime.fromisoformat(v.replace('Z','+00:00'))
+print('PULSE_PRX_NOTICE_CHECK',{'hash_match':p['latest_notice_sha256']==notice['latest_notice_sha256']==x['notice_sha256'],'proof_matches_latest':stamp(p['latest_notice_received_at'])==stamp(notice['latest_notice_received_at']),'owner_observed':x['observed_at'],'proof_observed':p['latest_notice_received_at'],'latest_observed':notice['latest_notice_received_at']},flush=True)
+need(p['latest_notice_sha256']==notice['latest_notice_sha256']==x['notice_sha256'] and stamp(p['latest_notice_received_at'])==stamp(notice['latest_notice_received_at'])==stamp(x['observed_at']),'current official notice')
 need(sha(db.encode())==p['dashboard_sha256'] and sha(fb.encode())==p['ordered_sha256'],'field byte hashes')
 subprocess.run(['node','--input-type=module','-e',"import fs from 'node:fs';import {verifyFinalFieldReceipt} from './src/pick-final-field-gate.js';import {requireSSRERelease} from './src/ssre-release-gate.js';const x=JSON.parse(fs.readFileSync(0,'utf8')),b=JSON.parse(x.dashboard),f=JSON.parse(x.ordered);verifyFinalFieldReceipt(x.proof,b,f);requireSSRERelease(x.proof,b,f);"],input=ib,check=True)
 checks={'pwin':a['pwin_sha256']==x['pwin_sha256'],'matrix':a['feature_sha256']==x['feature_sha256'],'roster':a['active_roster_sha256']==x['roster_sha256'],'pace':a['pace_recomputed_races']==x['pace_recomputed_races']==[],'swd':a['swd_interim_policy']==x['swd'],'counts':a['races']==9 and a['active_runners']==60}
