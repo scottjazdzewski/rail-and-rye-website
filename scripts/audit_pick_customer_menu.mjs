@@ -21,7 +21,7 @@ for(const c of expected){
  total+=exp.size;shown+=act.size;restored+=view?.menu_restored_count||0;
  const ok=!missing.length&&!extra.length&&view?.sequences.length===exp.size&&!view?.construction_hold_count;
  if(!ok)fail++;
- console.log("CUSTOMER_MENU_AUDIT",JSON.stringify({track:c.track,expected:exp.size,displayable:act.size,restored:view?.menu_restored_count||0,missing,extra,ok}));
+ console.log("CUSTOMER_MENU_AUDIT",JSON.stringify({track:c.track,expected:exp.size,displayable:act.size,restored:view?.menu_restored_count||0,reference:!!view?.last_published_reference,missing,extra,ok}));
 }
 if(views.length!==expected.length)fail++;
 console.log("CUSTOMER_MENU_TOTAL",expected.length,total,shown,restored,"failed_tracks",fail);

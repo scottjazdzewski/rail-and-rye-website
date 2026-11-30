@@ -39,6 +39,7 @@ export function publicPick(item){
  const safe=guarded?card.sequences.flatMap(sequence=>{try{assertTicketFloor(sequence);return [sequence];}catch(error){try{return [buildPassReference(sequence)];}catch(sourceError){console.warn('Pick reference held: invalid source data',card.date,card.track,sequence.start_race,sequence.end_race);return [];}}}):card.sequences;
  if(!safe.length)return null;
  return {date:card.date,track:card.track,
+  ...(card.last_published_reference?{last_published_reference:card.last_published_reference}:{}),
   ...(guarded?{construction_standard:PICK_CONSTRUCTION_LOCK,reference_policy:PICK_REFERENCE_POLICY,reference_rebuilt_count:safe.filter(s=>s.reference_rebuilt).length,construction_hold_count:card.sequences.length-safe.length}:{}),
   ...(card.menu_policy?{menu_policy:card.menu_policy,menu_expected_count:card.menu_expected_count,menu_restored_count:card.menu_restored_count,menu_missing_upcoming:card.menu_missing_upcoming}:{}),
   ...(card.scratches_by_race?{scratches_by_race:card.scratches_by_race}:{}),

@@ -28,3 +28,5 @@ for p in ["racing-intelligence/product-tabs/pick-tickets/","pick-tickets/custome
 # Historical migration scripts archived under the SSRE QA path. They are not
 # currently needed by the renderer; original stage is the labeled fallback.
 subprocess.run(["node","scripts/audit_pick_customer_menu.mjs"],input=json.dumps({"date":D,"objects":objects}).encode(),check=True)
+
+if "--test-continuity" in sys.argv:subprocess.run(["node","scripts/test_pick_continuity_live.mjs"],input=json.dumps({"date":D,"objects":objects}).encode(),check=True)

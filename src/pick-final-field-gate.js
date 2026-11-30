@@ -4,7 +4,7 @@
 import {verifyCertifiedScratchFinalTrack} from "./f4-exotics.js";
 import {requireSSRERelease} from "./ssre-release-gate.js";
 export const independentPickFieldKey=(date,track)=>"pick-tickets/certified-fields/"+date+"/"+slug(track)+".json";
-export const PICK_FINAL_FIELD_GATE_VERSION="2026-11-28-initial-then-scratch-v2";
+export const PICK_FINAL_FIELD_GATE_VERSION="2026-11-30-published-continuity-v3";
 export const requiresFinalPickField=date=>typeof date==="string"&&date>="2026-11-28";
 const need=(ok,msg)=>{if(!ok)throw Error("PICK_SCRATCH_HOLD: "+msg)};
 const hash=s=>typeof s==="string"&&/^[a-f0-9]{64}$/.test(s);
@@ -101,4 +101,21 @@ export async function requireFinalPickField(env,card,{publishedAt=null,now=Date.
  verifyPickAgainstFinalField(card,field);
  const again=await env.CARDS_BUCKET.get(key);
  need(again&&again.customMetadata?.customer_publish_approved==="true"&&await again.text()===ct,"official notice changed during gate");
+}
+
+// READ-ONLY continuity lane: a later shared certification may independently
+// confirm exactly the same previously issued probabilities and roster.
+// Never use this function to authorize a new publication.
+export async function verifyEquivalentPublishedPickField(env,card,now=Date.now()){
+ const key=finalFieldReceiptKey(card.date,card.track),suffix=card.date+"/"+slug(card.track)+".json";
+ const [c,b,f]=await Promise.all([env.CARDS_BUCKET.get(key),env.CARDS_BUCKET.get("projections/dashboard/"+suffix),env.CARDS_BUCKET.get("projections/f4-ordered/"+suffix)]);
+ need(c&&b&&f&&c.customMetadata?.customer_publish_approved==="true","No equivalent current field");
+ const [ct,bt,ft]=await Promise.all([c.text(),b.text(),f.text()]);
+ const p=JSON.parse(ct),base=JSON.parse(bt),ordered=JSON.parse(ft);
+ need(base.race_date===card.date&&base.track_name===card.track&&await digest(bt)===p.dashboard_sha256&&await digest(ft)===p.ordered_sha256,"Equivalent field identity");
+ const field=verifyFinalFieldReceipt(p,base,ordered,now);requireSSRERelease(p,base,ordered);
+ verifyPickAgainstFinalField(card,field);
+ const again=await env.CARDS_BUCKET.get(key);
+ need(again&&again.customMetadata?.customer_publish_approved==="true"&&await again.text()===ct,"Equivalent field changed");
+ return true;
 }
