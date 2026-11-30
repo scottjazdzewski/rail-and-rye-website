@@ -26,15 +26,16 @@ export function validatedLogo(value){
  pos+=n;
  }return null;
 }
+const defaultStableName=username=>validStableName(String(username||"").replaceAll("_"," "))?username:"Stable";
 const logoUrl=(username,revision)=>"/api/fantasy/account/stable-logo?username="+encodeURIComponent(username)+"&v="+revision;
 export async function decorateStableIdentities(db,rows){
  if(!rows.length)return rows;
  await ensureStableIdentity(db);
  const {results}=await db.prepare("SELECT a.username,i.approved_name,CASE WHEN i.approved_logo IS NOT NULL THEN 1 ELSE 0 END AS has_logo,i.revision FROM fantasy_accounts a JOIN fantasy_stable_identity i ON i.account_id=a.id WHERE a.username IS NOT NULL").all();
  const map=new Map((results||[]).map(r=>[r.username.toLowerCase(),r]));
- return rows.map(row=>{const r=map.get(String(row.username).toLowerCase());return {...row,stableName:r?.approved_name||row.username,stableLogoUrl:r?.has_logo?logoUrl(row.username,r.revision):null};});
+ return rows.map(row=>{const r=map.get(String(row.username).toLowerCase());return {...row,stableName:r?.approved_name||defaultStableName(row.username),stableLogoUrl:r?.has_logo?logoUrl(row.username,r.revision):null};});
 }
-async function state(db,a){const r=await db.prepare("SELECT approved_name,pending_name,approved_logo IS NOT NULL AS has_logo,pending_logo IS NOT NULL AS has_pending_logo,name_status,logo_status,revision FROM fantasy_stable_identity WHERE account_id=?").bind(a.id).first();return {stableName:r?.approved_name||a.username,stableLogoUrl:r?.has_logo?logoUrl(a.username,r.revision):null,pendingName:r?.pending_name||null,hasPendingLogo:Boolean(r?.has_pending_logo),nameStatus:r?.name_status||"default",logoStatus:r?.logo_status||"default",revision:r?.revision||0};}
+async function state(db,a){const r=await db.prepare("SELECT approved_name,pending_name,approved_logo IS NOT NULL AS has_logo,pending_logo IS NOT NULL AS has_pending_logo,name_status,logo_status,revision FROM fantasy_stable_identity WHERE account_id=?").bind(a.id).first();return {stableName:r?.approved_name||defaultStableName(a.username),stableLogoUrl:r?.has_logo?logoUrl(a.username,r.revision):null,pendingName:r?.pending_name||null,hasPendingLogo:Boolean(r?.has_pending_logo),nameStatus:r?.name_status||"default",logoStatus:r?.logo_status||"default",revision:r?.revision||0};}
 export async function publicStableLogo(db,url){await ensureStableIdentity(db);const name=url.searchParams.get("username")||"";if(!/^[A-Za-z0-9_]{3,24}$/.test(name))return fail("Not found",404);const r=await db.prepare("SELECT i.approved_logo AS logo FROM fantasy_stable_identity i JOIN fantasy_accounts a ON a.id=i.account_id WHERE a.username=? COLLATE NOCASE").bind(name).first();if(!r?.logo)return fail("Not found",404);return new Response(Uint8Array.from(atob(r.logo),c=>c.charCodeAt(0)),{headers:{"Content-Type":"image/jpeg","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'"}});}
 export async function handleStableIdentity(req,db,a){
  if(!a.username)return fail("Choose a username first.",409);
