@@ -6,7 +6,13 @@ export function shiftDate(date,days){const d=new Date(date+"T00:00:00Z");d.setUT
 export function contestDate(at=Date.now()){const p=parts(at),date=p.year+"-"+p.month+"-"+p.day;return +p.hour<3?shiftDate(date,-1):date;}
 export function contestClose(date){const next=shiftDate(date,1),target=Date.parse(next+"T03:00:00Z");let guess=target+5*3600000;for(let i=0;i<3;i++){const p=parts(guess),local=Date.parse(p.year+"-"+p.month+"-"+p.day+"T"+p.hour+":"+p.minute+":00Z");guess+=target-local;}return guess;}
 export function validDate(date){return typeof date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date+"T00:00:00Z"))&&new Date(date+"T00:00:00Z").toISOString().slice(0,10)===date;}
-export function requestContestDate(url,at=Date.now()){const active=contestDate(at),requested=url.searchParams.get("date")||active;if(!validDate(requested)||requested<FIRST_BETA_DATE||requested>active)return null;return requested;}
+// One-time owner-directed private beta early opening. The settlement clock and normal 03:00 boundary remain unchanged.
+export const EARLY_BETA_OPEN=Date.parse("2026-11-29T20:44:00-05:00");
+export function activeContestDate(at=Date.now()){
+ const normal=contestDate(at);
+ return normal===FIRST_BETA_DATE&&at>=EARLY_BETA_OPEN?"2026-11-30":normal;
+}
+export function requestContestDate(url,at=Date.now()){const active=activeContestDate(at),requested=url.searchParams.get("date")||active;if(!validDate(requested)||requested<FIRST_BETA_DATE||requested>active)return null;return requested;}
 export const hexSha=s=>typeof s==="string"&&/^[a-f0-9]{64}$/i.test(s);
 export function validStage(data,date){
  if(!data||data.date!==date||data.complete!==true||!Array.isArray(data.races)||!data.races.length)return false;
