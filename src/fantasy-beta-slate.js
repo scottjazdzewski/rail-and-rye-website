@@ -87,19 +87,21 @@ function estimate(r){
  const purseUSD=r.purse*(r.currency==='CAD'?(r.fxUsdPerCad??.72):1);r.purseUSD=purseUSD;r.horses.forEach((h,i)=>{h.expected=out[i]*purseUSD;});return true;
 }
 
-export function frozenBetaSlate(data){
+export function frozenBetaSlate(data,slots=15){
+ if(![5,10,15].includes(slots))throw Error('Invalid competition size');
  if(!validStage(data,data.date))throw Error("Incomplete beta slate");
  const races=data.races.map(r=>({...r,fxUsdPerCad:data.date===FIRST_BETA_DATE?.72:data.sourceManifest?.fxUsdPerCad,horses:r.horses.map(h=>({...h}))}));
  if(!races.map(estimate).every(Boolean))throw Error("Unpriced slate");
- const ratio=races.reduce((s,r)=>s+r.purseUSD,0)/races.reduce((n,r)=>n+r.horses.length,0)*15*1.8/100000;
+ const ratio=races.reduce((s,r)=>s+r.purseUSD,0)/races.reduce((n,r)=>n+r.horses.length,0)*slots*1.8/100000;
  const identity=(p,n)=>String(p).trim().toUpperCase()+"|"+String(n).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
  const horses=new Map();
  for(const r of races){const key=r.track+"-"+r.num,m=data.raceMetadata?.[key],u=data.manualRaceChanges?.[key];const scratched=new Set([...(m?.scratchCertified?m.scratches||[]:[]),...(u?.scratches||[])].map(h=>identity(h.program,h.name)));
  for(const h of r.horses){const id=key+"-"+h.program;horses.set(id,{id,track:r.track,race:r.num,program:h.program,name:h.name,post:r.post,ml:h.ml,jockey:h.jockey||null,trainer:h.trainer||null,time:r.time,purse:r.purseUSD,salary:Math.max(100,Math.round(h.expected/ratio/100)*100),scratched:scratched.has(identity(h.program,h.name)),held:Boolean(m?.scratchCertified&&((m.unrecognized||[]).includes(h.program)||(m.notDrawn||[]).some(x=>identity(x.program,x.name)===identity(h.program,h.name))))});}}
  return {horses,ratio};
 }
-export function betaEntryProblem(ids,prior,horses,at){
- if(!Array.isArray(ids)||(!ids.length&&!prior.length)||ids.length>15||new Set(ids).size!==ids.length)return "Select 1–15 distinct horses.";
+export function betaEntryProblem(ids,prior,horses,at,slots=15){
+ if(![5,10,15].includes(slots))return 'Invalid competition size.';
+ if(!Array.isArray(ids)||(!ids.length&&!prior.length)||ids.length>slots||new Set(ids).size!==ids.length)return "Select 1–"+slots+" distinct horses.";
  if(ids.some(id=>typeof id!=="string"||!horses.has(id)))return "Unknown horse.";
  const prev=new Set(prior);
  for(const id of ids){const h=horses.get(id);if((h.scratched||h.held)&&!prev.has(id))return "Cannot add scratched or held horses.";if(!Number.isFinite(h.post)||h.post<=at&&!prev.has(id))return "Cannot add a horse after scheduled post.";}
