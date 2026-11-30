@@ -1,0 +1,34 @@
+name: Verify deployed Pick Tickets daily continuity
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-continuity-deployed-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm deployed customer asset and catalog
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const root='https://railandryeracing.com',date='2026-11-30',h={'Cache-Control':'no-cache','User-Agent':'RailRyeContinuityQA/1'};
+          const get=async p=>{const r=await fetch(root+p,{headers:h,signal:AbortSignal.timeout(65000)});assert.equal(r.status,200,p);return r};
+          const shell=await (await get('/intelligence/pick-tickets/?date='+date)).text();
+          assert.ok(shell.includes('continuity-20261130'),'New customer shell is not deployed');
+          const js=await (await get('/assets/pick-tickets-dashboard.js?v=continuity-20261130')).text();
+          assert.ok(js.includes('Last published ticket'));
+          console.log('LIVE_PICK_CONTINUITY_ASSET_PASS');
+          const data=await (await get('/api/products')).json();
+          assert.equal(data.pick_scratch_gate_version,'2026-11-30-published-continuity-v3');
+          const all=data.products.flatMap(x=>x.kind==='bundle'?x.included_products||[]:[x]);
+          const tracks=[...new Set(all.filter(x=>x.category==='Pick Tickets'&&x.race_date===date).map(x=>x.track))].sort();
+          console.log('LIVE_PICK_CATALOG_TRACKS',JSON.stringify(tracks));assert.equal(tracks.length,4);assert.ok(tracks.includes('Zia Park'));
+          console.log('LIVE_PICK_CONTINUITY_PASS');
+          JS
