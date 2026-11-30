@@ -18,7 +18,7 @@ export function validStage(data,date){
  if(!data||data.date!==date||data.complete!==true||!Array.isArray(data.races)||!data.races.length)return false;
  const count=data.races.reduce((n,r)=>n+(Array.isArray(r.horses)?r.horses.length:0),0);
  if(date===FIRST_BETA_DATE)return data.races.length===76&&count===697;
- const m=data.sourceManifest;if(!m||m.expectedRaces!==data.races.length||m.expectedHorses!==count||!hexSha(m.sourceSha256)||!Array.isArray(m.tracks)||m.pricingVersion!=="V0.3")return false;
+ const m=data.sourceManifest;if(!m||m.expectedRaces!==data.races.length||m.expectedHorses!==count||!hexSha(m.sourceSha256)||!Array.isArray(m.tracks)||!(m.pricingVersion==="V0.3"||m.pricingVersion==="V0.4"&&date>="2026-12-01"))return false;
  const tracks=new Map(),ids=new Set();
  for(const r of data.races){
   if(typeof r.track!=="string"||!r.track.trim()||!Number.isSafeInteger(r.num)||r.num<1||!Number.isFinite(r.post)||contestDate(r.post)!==date||!Number.isFinite(r.purse)||r.purse<=0||!["USD","CAD"].includes(r.currency)||!r.horses?.length||r.horses.length>30)return false;
