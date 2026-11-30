@@ -1,0 +1,50 @@
+name: November 30 Target List exact release reconciliation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/target-1130-reconcile-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Compare independent stage with actual canonical cards
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib,math,re
+          d='2026-11-30';b='rail-and-rye-private-cards';root='intelligence/target-list/staging/'+d+'/'
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              o=s.get_object(Bucket=b,Key=k);return o['Body'].read(),o.get('Metadata',{})
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          raw,meta=get(root+'independent-revision-0001.json');assert sha(raw)==meta['sha256']=='b16f5bfe5c4270d62561e970b83b058d7ef58a4a1bebf4a9ee828b11fd2271cc'
+          p=json.loads(raw);pr,pm=get(root+'source-v41-receipts-0001.json');assert sha(pr)==p['raw_v41_proof_sha256'];proof=json.loads(pr)
+          mr,mm=get('projections/qa/'+d+'/staged-release.json');m=json.loads(mr);assert m['status']=='VERIFIED_STAGED' and m['scope']=='VERIFIED_COMPLETE_SLATE' and m['source_sha256']==p['source_zip_sha256']
+          print('CANONICAL_MANIFEST',sha(mr),sum(x['runners'] for x in m['tracks']),flush=True)
+          targets={(t['track'],t['race_number']) for t in p['targets']}
+          scores={x['slug']:x['rows'] for x in proof['score_rows']}
+          def norm(v):return re.sub(r'[^a-z0-9]','',str(v).lower())
+          for t in m['tracks']:
+              slug=t['slug'];name=t['name'];cb,cm=get('projections/dashboard/'+d+'/'+slug+'.json');fb,fm=get('projections/f4-ordered/'+d+'/'+slug+'.json')
+              assert sha(cb)==t['dashboard_sha256'] and sha(fb)==t['ordered_sha256'] and cm['customer_publish_approved']=='true'
+              card=json.loads(cb);rs=scores[slug]
+              for race in card['races']:
+                  n=race['race_number'];a={str(x[1]):x for x in rs if x[0]==n};c={str(x['program_number']):x for x in race['entries']};sel=(name,n) in targets
+                  if set(a)!=set(c):
+                      print('ROSTER_DIFFERENCE',slug,n,'selected',sel,'counts',len(a),len(c),flush=True);continue
+                  identity=sum(any(norm(a[k][i])!=norm(c[k][j]) for i,j in [(2,'horse_name'),(3,'trainer'),(4,'jockey'),(5,'morning_line')]) for k in a)
+                  delta=max(abs(a[k][6]-c[k]['win_probability_exact']) for k in a)
+                  display=sum(math.floor(a[k][6]*10+.5)!=math.floor(c[k]['win_probability_exact']*10+.5) for k in a)
+                  if identity or delta>=.05 or display or sel:print('RACE_PARITY',slug,n,'selected',sel,'identity_diff',identity,'max_delta',round(delta,8),'display_diff',display,flush=True)
+          PY
