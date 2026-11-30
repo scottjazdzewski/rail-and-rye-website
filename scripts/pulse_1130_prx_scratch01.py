@@ -68,5 +68,18 @@ except ClientError as e:
     if e.response['ResponseMetadata']['HTTPStatusCode']!=412:raise
 rb,ro=get(key);need(rb==body and all(ro['Metadata'].get(k)==v for k,v in meta.items()),'private readback')
 need(get(nk)[0]==nb,'notice changed after publication')
+# The exact canonical replay now matches. Use the established canonical
+# same-state lane (also used by Mahoning), so existing audit gates recognize it.
+ch=sha(nb)
+rec={'status':'VERIFIED_SAME_STATE_INDEPENDENT_REPLAY','race_date':d,'track':name,'canonical_final_receipt_sha256':ch,'tri_receipt_sha256':a['tri_receipt_sha256'],'replay_tri_receipt_sha256':x['tri_receipt_sha256'],'replay_pwin_sha256':x['pwin_sha256'],'replay_feature_sha256':x['feature_sha256'],'replay_active_roster_sha256':x['roster_sha256'],'prescratch_pwin_sha256':x['reference_sha256'],'dashboard_sha256':sha(bb.encode())}
+paired_meta={'customer_publish_approved':'true','engine_version':'1.4.1','prescratch_pwin_sha256':x['reference_sha256'],'canonical_final_receipt_sha256':ch}
+need(get(nk)[0]==nb and get(dk)[0]==dbb and get(fk)[0]==fbb,'canonical changed before pairing')
+for k,v in [(f'race-day-pulse/same-state/{d}/{slug}.json',bb.encode()),(f'race-day-pulse/same-state-proof/{d}/{slug}.json',compact(rec))]:
+    try:s.put_object(Bucket=BUCKET,Key=k,Body=v,Metadata=paired_meta,ContentType='application/json',CacheControl='private,no-store',IfNoneMatch='*')
+    except ClientError as e:
+        if e.response['ResponseMetadata']['HTTPStatusCode']!=412:raise
+    rb,ro=get(k);need(rb==v and all(ro['Metadata'].get(z)==value for z,value in paired_meta.items()),'paired immutable readback')
+need(get(nk)[0]==nb,'notice changed after pairing')
+print('PULSE_PRX_CANONICAL_PAIR_READBACK_PASS',flush=True)
 Path('/tmp/pulse-prx-expected.json').write_bytes(compact(qual))
 print('PULSE_PRX_PRIVATE_READBACK_PASS',len(qual),qual,flush=True)
