@@ -1,3 +1,4 @@
+import {handleFormatAccount,formatCatalog} from "./fantasy-formats.js";
 import {stableHistory} from "./fantasy-stable-history.js";
 import {decorateStableIdentities,handleStableIdentity,publicStableLogo,validStableName,privateNameForStable} from "./fantasy-stable-identity.js";
 import {performanceRating,PERFORMANCE_VERSION} from "./fantasy-performance.js";
@@ -222,8 +223,9 @@ export async function handleFantasyAccount(req,env,url){
    const [safe]=await decorateStableIdentities(db,[{username,competition,days,earnedCents,rostered,starters,winners,horseWinRate,firsts,top10,contestWinRate,avgDailyCents,salaryEfficiency,fullCapEfficiency,lateTestDays,bestDayCents:bestDay?.earnedCents??null}]);return json({profile:safe});
   }
   const a=await user(req,env);
-  if(p.endsWith("/me")&&m==="GET")return json({account:a});
+  if(p.endsWith("/me")&&m==="GET")return json({account:a,formats:formatCatalog(env)});
   if(!a)return fail("Sign in to Fantasy.",401);
+  if(p.startsWith("/api/fantasy/account/format-"))return await handleFormatAccount(req,env,url,a);
   if(p==="/api/fantasy/account/stable-history")return await stableHistory(req,env,url,a);
   if(p==="/api/fantasy/account/stable-identity"){if(m==="POST"&&!await throttle(db,"stable-identity:"+a.id,20))return fail("Too many changes. Try again shortly.",429);return await handleStableIdentity(req,db,a);}
   if(["/api/fantasy/account/horse-following","/api/fantasy/account/horse-inbox"].includes(p))return await handleHorseFollowing(req,env,url,a);
