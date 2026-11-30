@@ -1,0 +1,45 @@
+name: November 30 Mahoning Valley paired Sloppy Pulse publication
+on:
+  push:
+    branches: [main]
+    paths: ['private-ingest/pulse-20261130/mvr-scratch02-sealed.json','.github/workflows/pulse-1130-mvr-scratch02.yml']
+permissions:
+  contents: read
+concurrency:
+  group: pulse-1130-mvr-scratch02
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Match independently scored Sloppy paired comparison to canonical final field; publish Pulse evidence only
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/pulse_1130_mvr_scratch02.py
+      - name: Verify live Pulse API and social eligibility
+        run: |
+          python - <<'PY'
+          import json,urllib.request,time
+          expected=json.load(open('/tmp/pulse-mvr-expected.json'))
+          for attempt in range(12):
+              try:
+                  u='https://railandryeracing.com/api/race-day-pulse?qa='+str(time.time_ns())
+                  v=json.load(urllib.request.urlopen(urllib.request.Request(u,headers={'Cache-Control':'no-cache'}),timeout=15))
+                  actual=[(i['race_number'],i['horse'],i['kind']) for i in v['items'] if i['track']=='Mahoning Valley']
+                  if v['date']=='2026-11-30' and sorted(actual)==sorted(map(tuple,expected)):
+                      print('PULSE_MVR_LIVE_READBACK_PASS',len(actual),actual,flush=True);break
+                  print('Pulse readback pending',len(actual),flush=True)
+              except Exception as e: print(type(e).__name__,str(e)[:150],flush=True)
+              time.sleep(5)
+          else:raise RuntimeError('Live Pulse readback not confirmed')
+          PY
