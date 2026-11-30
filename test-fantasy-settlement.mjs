@@ -1,3 +1,4 @@
+import {bestLegalEarnings,performanceRating} from "./src/fantasy-performance.js";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import fs from "node:fs";
@@ -39,3 +40,28 @@ for(const [period,days] of [["week",2],["month",3],["year",4],["career",5]]){con
 assert.equal(careerAggregate(snapshots,"week","2026-11-30")[0].days,1);
 assert.equal(careerAggregate(snapshots,"month","2026-12-01")[0].days,1);
 console.log("HISTORICAL_WEEK_MONTH_YEAR_ALL_TIME_BOUNDARIES_PASS");
+
+const prices=new Map([["A",{salary:60000}],["B",{salary:50000}],["C",{salary:50000}],["D",{salary:100}],["E",{salary:100}]]);
+const outcomes=new Map([["A",{status:"finished",usdCents:90000}],["B",{status:"finished",usdCents:80000}],["C",{status:"finished",usdCents:80000}],["D",{status:"scratched",usdCents:0}],["E",{status:"finished",usdCents:100}]]);
+assert.equal(bestLegalEarnings(prices,outcomes),160000);
+assert.equal(bestLegalEarnings(prices,outcomes,100000,1),90000);
+assert.equal(bestLegalEarnings(prices,new Map()),null);
+assert.equal(performanceRating(80000,160000),50);
+assert.equal(performanceRating(160000,160000),100);
+assert.equal(performanceRating(0,160000),0);
+assert.equal(performanceRating(200000,160000),null);
+assert.equal(performanceRating(0,0),null);
+assert.equal(profile.ratedDays,1);
+assert.ok(profile.history[0].performanceBenchmarkCents>0);
+assert.equal(profile.avgPerformanceRating,100*profile.earnedCents/profile.history[0].performanceBenchmarkCents);
+assert.equal(profile.bestPerformanceRating.date,date);
+assert.equal(empty.ratedDays,0);
+assert.equal(empty.avgPerformanceRating,null);
+// Exhaustive subset parity for a small fixture, including same-race legal choices.
+for(let cap=100;cap<=1000;cap+=100)for(let slots=1;slots<=4;slots++){
+ const h=new Map(Array.from({length:8},(_,i)=>[String(i),{salary:(i%4+1)*100}]));
+ const r=new Map(Array.from({length:8},(_,i)=>[String(i),{status:"finished",usdCents:(i*7+3)%19*100}]));
+ let best=0;for(let mask=0;mask<256;mask++){let cost=0,n=0,earn=0;for(let i=0;i<8;i++)if(mask&(1<<i)){cost+=h.get(String(i)).salary;n++;earn+=r.get(String(i)).usdCents;}if(cost<=cap&&n<=slots)best=Math.max(best,earn);}
+ assert.equal(bestLegalEarnings(h,r,cap,slots),best);
+}
+console.log("DPR_EXACT_CAP_AND_SLOT_BENCHMARK_CORRECTION_AND_CAREER_PASS");
