@@ -129,3 +129,14 @@ body.heritage-home.heritage-store-page.rr-commerce-hub .heritage-store-layout{di
 .rr-commerce-hub .rr-hub-grid #hub-product-1 .rr-hub-product-art{object-position:82% 50%}
 .rr-commerce-hub .rr-hub-grid #hub-product-3 .rr-hub-product-art{object-position:24% 50%}
 .rr-commerce-hub .rr-hub-grid #hub-product-4 .rr-hub-product-art{object-position:62% 50%}
+
+/* Intelligence Hub: use the shared photographic masthead, not the retired
+   mobile Publication Desk's opaque navy header. Scope to page six only. */
+@media(max-width:750px){
+ body.heritage-home.heritage-store-page.rr-commerce-hub .heritage-header{
+  background:transparent!important;
+ }
+ body.heritage-home.heritage-store-page.rr-commerce-hub .heritage-store-hero:before{
+  top:0;
+ }
+}
