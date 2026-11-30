@@ -2621,18 +2621,22 @@
       ]
     },
     "Parx Racing-2": {
-      "source": "owner-supplied official changes screenshot",
       "surface": null,
       "distance": null,
       "connections": [],
       "uncoupled": [],
       "gelding": [],
-      "asOf": "10:10 AM ET",
+      "source": "owner-supplied official changes",
+      "asOf": "11:05 AM ET",
       "trackCondition": "Sloppy",
       "scratches": [
         {
           "program": "4",
           "name": "Power Agenda"
+        },
+        {
+          "program": "6",
+          "name": "Modica"
         }
       ]
     },
@@ -2685,18 +2689,22 @@
       ]
     },
     "Parx Racing-7": {
-      "source": "owner-supplied official changes screenshot",
       "surface": null,
       "distance": null,
       "connections": [],
       "uncoupled": [],
       "gelding": [],
-      "asOf": "10:10 AM ET",
+      "source": "owner-supplied official changes",
+      "asOf": "11:19 AM ET",
       "trackCondition": "Sloppy",
       "scratches": [
         {
           "program": "4",
           "name": "First Blush"
+        },
+        {
+          "program": "3",
+          "name": "She's a Blessing"
         }
       ]
     },
