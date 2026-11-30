@@ -2611,6 +2611,102 @@
           "name": "Right Trappe"
         }
       ]
+    },
+    "Parx Racing-2": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "10:10 AM ET",
+      "trackCondition": "Sloppy",
+      "scratches": [
+        {
+          "program": "4",
+          "name": "Power Agenda"
+        }
+      ]
+    },
+    "Parx Racing-4": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "10:10 AM ET",
+      "trackCondition": "Sloppy",
+      "scratches": [
+        {
+          "program": "6",
+          "name": "Ree Nee's Six"
+        }
+      ]
+    },
+    "Parx Racing-5": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "10:10 AM ET",
+      "trackCondition": "Sloppy",
+      "scratches": [
+        {
+          "program": "3",
+          "name": "Devil's Cay"
+        }
+      ]
+    },
+    "Parx Racing-6": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "10:10 AM ET",
+      "trackCondition": "Sloppy",
+      "scratches": [
+        {
+          "program": "6",
+          "name": "Chain Lightning"
+        }
+      ]
+    },
+    "Parx Racing-7": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "10:10 AM ET",
+      "trackCondition": "Sloppy",
+      "scratches": [
+        {
+          "program": "4",
+          "name": "First Blush"
+        }
+      ]
+    },
+    "Parx Racing-9": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "10:10 AM ET",
+      "trackCondition": "Sloppy",
+      "scratches": [
+        {
+          "program": "4",
+          "name": "Endless Glow"
+        }
+      ]
     }
   }
 }
