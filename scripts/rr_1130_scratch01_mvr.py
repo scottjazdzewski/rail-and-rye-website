@@ -69,6 +69,18 @@ for r in b["races"]:
  else:
   r.update(entries=[{**old[e["program_number"]],**e} for e in rr["entries"]],scratches=rr["scratches"],scratch_count=len(scratched),pace=rr["pace"],pace_meta=rr["pace_meta"])
  if "field_size" in r:r["field_size"]=len(r["entries"])
+if op is not None:
+ existing=json.loads(op)
+ print("EXISTING_NOTICE",existing.get("status"),existing.get("latest_notice_sha256"),existing.get("latest_notice_received_at"),flush=True)
+ if stamp(existing["latest_notice_received_at"])>stamp(p["latest_notice_received_at"]) or (stamp(existing["latest_notice_received_at"])==stamp(p["latest_notice_received_at"]) and existing["latest_notice_sha256"]!=p["latest_notice_sha256"]):
+  ib,io=get(f"pick-tickets/certified-fields/{D}/{slug}.json",True)
+  if ib:
+   v=json.loads(ib);q=v["proof"]
+   print("INDEPENDENT_NOTICE",q.get("status"),q.get("latest_notice_sha256"),q.get("latest_notice_received_at"),"scratch_programs",{r["race_number"]:[x["program"] for x in r["official"] if x["status"]=="SCRATCHED"] for r in q["races"]},flush=True)
+  else:print("INDEPENDENT_NOTICE_NOT_PRESENT",flush=True)
+  need(existing["latest_notice_sha256"]==p["latest_notice_sha256"] and stamp(existing["latest_notice_received_at"])<=now(),"Newer/different notice requires exact independent evidence")
+  p["latest_notice_received_at"]=existing["latest_notice_received_at"]
+  for q in p["races"]:q["official_retrieved_at"]=existing["latest_notice_received_at"]
 p["verified_at"]=now().isoformat()
 line={**b["model_receipts"],"tri_sha256":ss["tri_receipt_sha256"],"f4_sha256":ss["f4_receipt_sha256"],"prescratch_parent_sha256":f["f4_receipt_sha256"],"official_changes_sha256":p["official_changes_sha256"]}
 b["baseline_repair"]={"published_dashboard_sha256":sha(ob),"published_ordered_sha256":sha(of),"published_tri_sha256":b["model_receipts"]["tri_sha256"],"published_f4_sha256":f["f4_receipt_sha256"],"reconstructed_f4_sha256":d["reconstructed_parent_f4_sha256"],"verified_full_field_numeric_parity":True}
