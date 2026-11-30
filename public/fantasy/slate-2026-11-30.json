@@ -2499,7 +2499,7 @@
       "connections": [],
       "uncoupled": [],
       "gelding": [],
-      "asOf": "9:43 AM ET",
+      "asOf": "10:51 AM ET",
       "trackCondition": "Sloppy",
       "scratches": [
         {
@@ -2509,6 +2509,10 @@
         {
           "program": "5",
           "name": "C V Dynamic"
+        },
+        {
+          "program": "6",
+          "name": "All About Tonite"
         }
       ]
     },
@@ -2563,7 +2567,7 @@
       "connections": [],
       "uncoupled": [],
       "gelding": [],
-      "asOf": "9:43 AM ET",
+      "asOf": "8:58 AM ET",
       "trackCondition": "Sloppy",
       "scratches": [
         {
@@ -2573,6 +2577,10 @@
         {
           "program": "5",
           "name": "No Napping"
+        },
+        {
+          "program": "3",
+          "name": "Delightful Cat"
         }
       ]
     },
