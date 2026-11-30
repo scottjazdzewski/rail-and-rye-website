@@ -2,7 +2,7 @@ name: Fantasy account beta QA
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/fantasy-account-qa.yml','test-fantasy-accounts.mjs','src/fantasy-accounts.js','src/fantasy-following.js','src/fantasy-beta-slate.js','src/fantasy-results.js','test-fantasy-results.mjs','src/fantasy-settlement.js','src/fantasy-performance.js','src/fantasy-calendar.js','test-fantasy-calendar.mjs','prepare-fantasy-slate.mjs','test-fantasy-settlement.mjs','public/fantasy/index.html','public/fantasy/profile/index.html','public/fantasy/results-2026-11-29.json']
+    paths: ['.github/workflows/fantasy-account-qa.yml','test-fantasy-accounts.mjs','src/fantasy-accounts.js','src/fantasy-following.js','src/fantasy-stable-identity.js','src/fantasy-beta-slate.js','src/fantasy-results.js','test-fantasy-results.mjs','src/fantasy-settlement.js','src/fantasy-performance.js','src/fantasy-calendar.js','test-fantasy-calendar.mjs','prepare-fantasy-slate.mjs','test-fantasy-settlement.mjs','public/fantasy/index.html','public/fantasy/profile/index.html','public/admin/fantasy-stables.html','public/fantasy/results-2026-11-29.json']
   workflow_dispatch:
 permissions:
   contents: read
@@ -157,6 +157,43 @@ jobs:
           await Promise.all([followClient.refreshHorseFollowing(),followClient.refreshHorseFollowing(d=>followClient.nextFollowAction(d,horse)),followClient.refreshHorseFollowing(d=>followClient.nextFollowAction(d,horse))]);assert.equal(requests.join(','),'follow,unfollow');assert.equal(followClient.read().following.length,0);
           await followClient.refreshHorseFollowing(d=>followClient.nextFollowAction(d,horse));assert.equal(followClient.read().following.length,1);
           console.log('REVERSIBLE_QUEUED_HORSE_TOGGLES_PASS');
+          const horses=Array.from({length:15},(_,i)=>({id:'H'+i,program:String(i+1),name:'Test Horse '+i,ml:'5-1',jockey:'J. Test',trainer:'T. Test',race:{track:'Test Park',num:i+1,time:'1:00 PM',purseUSD:25000},salary:5000}));
+          const expCtx={fantasyAccount:{username:'Test_Stable'},betaEntryReady:true,betaEntryRevision:15,betaEntryAt:Date.now(),betaEntryBusy:false,rosterMismatch:()=>false,entered:horses.map(h=>h.id),all:horses,orderHorses:x=>x,activeSort:()=>'',clockOffset:0,DATE:'2026-11-30',stableDisplayName:()=> 'Approved Stable',stableIdentity:{stableLogoUrl:'/api/fantasy/account/stable-logo?username=Test_Stable',pendingName:'Private pending name'},CAP:100000,dateText:x=>x,money:x=>'
+          assert.ok(runnerUI.includes("secondary.append(actions)")&&!runnerUI.includes("heading.append(actions)"));assert.ok(!runnerUI.includes("ff-horse-key"));assert.ok(s.includes("help.showModal()"));const rules=fs.readFileSync('public/fantasy/rules/index.html','utf8');assert.ok(rules.includes('$100,000')&&rules.includes('1–15')&&rules.includes('3:00 AM Eastern')&&rules.includes('No entry fees, prizes or cash withdrawals'));assert.ok(s.includes('help.showModal()'));console.log('COMPACT_RUNNERS_AND_BETA_RULES_PASS');
+          const manifest=JSON.parse(fs.readFileSync('public/fantasy/manifest.webmanifest','utf8'));assert.equal(manifest.start_url,'/fantasy/');assert.equal(manifest.scope,'/fantasy/');assert.equal(manifest.display,'standalone');assert.ok(manifest.icons.every(i=>fs.existsSync('public'+i.src)));assert.ok(s.includes('beforeinstallprompt')&&s.includes('ff-install-help'));console.log('FANTASY_STANDALONE_MANIFEST_AND_SHORTCUT_CONTROLS_PASS');
+          JS
+          node --check src/index.js
+      - name: Read-only live endpoint verification
+        run: |
+          python - <<'PY'
+          import urllib.request,urllib.error,json,time
+          base='https://railandryeracing.com'
+          for i in range(8):
+              try:
+                  with urllib.request.urlopen(base+'/api/fantasy/account/me',timeout=10) as f:
+                      assert json.load(f)=={'account':None}
+                  try:
+                      urllib.request.urlopen(base+'/api/fantasy/account/draft',timeout=10)
+                      raise AssertionError('Private draft unexpectedly readable')
+                  except urllib.error.HTTPError as e:
+                      assert e.code==401
+                  with urllib.request.urlopen(base+'/fantasy/?qa=account-beta',timeout=10) as f:
+                      assert 'id="ff-account"' in f.read().decode()
+                  print('LIVE_ACCOUNT_PRIVACY_SMOKE_PASS',flush=True)
+                  break
+              except Exception as e:
+                  print(str(e),flush=True)
+                  if i==7: raise
+                  time.sleep(5)
+          PY
++x,document:{fonts:null},loadExportImage:async()=>({naturalWidth:128,naturalHeight:128})};
+          const exportCode=s.slice(s.indexOf('function fullStableExportData('),s.indexOf('function renderDailyStableRecap('));
+          const exportFns=vm.runInNewContext(exportCode+';({fullStableExportData,makeFullStableImage})',expCtx);
+          const exported=exportFns.fullStableExportData();assert.equal(exported.horses.length,15);assert.equal(exported.stableName,'Approved Stable');assert.ok(!('pendingName' in exported));assert.equal(exported.horses.reduce((n,h)=>n+h.salary,0),75000);
+          const drawn=[];const canvas={getContext:()=>({fillRect(){},strokeRect(){},drawImage(){},measureText(t){return {width:String(t).length*12};},fillText(t){drawn.push(String(t));}}),toBlob(cb){cb({type:'image/png'});}};
+          await exportFns.makeFullStableImage(canvas,exported);assert.equal(canvas.width,1080);assert.equal(canvas.height,2350);assert.equal(drawn.filter(x=>x.startsWith('Test Horse ')).length,15);assert.ok(drawn.includes('railandryeracing.com/fantasy'));
+          expCtx.betaEntryBusy=true;assert.equal(exportFns.fullStableExportData(),null);
+          const adminHtml=fs.readFileSync('public/admin/fantasy-stables.html','utf8');new vm.Script(adminHtml.match(/<script>([\s\S]*?)<\/script>/)[1]);assert.ok(s.includes('Edit stable name / logo')&&s.includes('Export Stable Image'));console.log('FULL_OFFICIAL_STABLE_EXPORT_15_HORSES_AND_BRANDING_PASS');
           assert.ok(runnerUI.includes("secondary.append(actions)")&&!runnerUI.includes("heading.append(actions)"));assert.ok(!runnerUI.includes("ff-horse-key"));assert.ok(s.includes("help.showModal()"));const rules=fs.readFileSync('public/fantasy/rules/index.html','utf8');assert.ok(rules.includes('$100,000')&&rules.includes('1–15')&&rules.includes('3:00 AM Eastern')&&rules.includes('No entry fees, prizes or cash withdrawals'));assert.ok(s.includes('help.showModal()'));console.log('COMPACT_RUNNERS_AND_BETA_RULES_PASS');
           const manifest=JSON.parse(fs.readFileSync('public/fantasy/manifest.webmanifest','utf8'));assert.equal(manifest.start_url,'/fantasy/');assert.equal(manifest.scope,'/fantasy/');assert.equal(manifest.display,'standalone');assert.ok(manifest.icons.every(i=>fs.existsSync('public'+i.src)));assert.ok(s.includes('beforeinstallprompt')&&s.includes('ff-install-help'));console.log('FANTASY_STANDALONE_MANIFEST_AND_SHORTCUT_CONTROLS_PASS');
           JS
