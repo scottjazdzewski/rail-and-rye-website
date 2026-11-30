@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ['wrangler.jsonc','src/race-day-pulse.js','src/ssre-release-gate.js','src/pulse-prior-edition-gate.js','test-race-day-pulse.mjs','public/assets/race-day-pulse.js','scripts/render-pulse-social.mjs','scripts/audit-pulse-engine-output.py','.github/workflows/prepare-pulse-social.yml']
   workflow_run:
-    workflows: ['Recover exact race-level Pulse insights', 'November 29 Pulse independent track recovery', 'Pulse-only Mahoning Valley paired SSRE recovery', 'November 30 Mahoning Valley paired Sloppy Pulse publication', 'November 30 Parx Pulse independent publication']
+    workflows: ['Recover exact race-level Pulse insights', 'November 29 Pulse independent track recovery', 'Pulse-only Mahoning Valley paired SSRE recovery', 'November 30 Mahoning Valley paired Sloppy Pulse publication', 'November 30 Parx Pulse independent publication', 'November 30 Parx Pulse cumulative scratch publication']
     types: [completed]
     branches: [main]
   schedule:
