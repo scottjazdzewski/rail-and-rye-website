@@ -2,6 +2,7 @@
    Only source-matched full-field TRI and short editorial may enter the customer catalog.
    Never replace existing editions, silently change PWIN, or infer unverified odds. */
 import {storeGPTReleasedTargetList,readTargetListEdition} from './target-list.js';
+import {publishGPTProductCatalogEntry} from './gpt-product-catalog.js';
 import {releaseAt3amEastern,ensureReleaseSchedule,pdfExpiryFromRaceDate,racePdfExpired} from './publication-schedule.js';
 const stageRoot='intelligence/target-list/staging/';
 const assert=(x,msg)=>{if(!x)throw Error(msg)};
@@ -158,4 +159,32 @@ export async function prepareScheduledTargetStages(env,now=Date.now()){
  }
  if(failures.length)throw Error('Target List dated stage reconciliation: '+failures.join('; '));
  return {prepared,deferred};
+}
+// One-date repair for the independently certified, subsequently reconciled
+// November 30 Target List. No new public write API, no price overrides and no
+// mutation of other products. Only the already approved protected bytes qualify.
+export async function registerVerifiedNovember30Target(env,now=Date.now()){
+ const date='2026-11-30',due='2026-11-30T08:00:00Z',sqlDue='2026-11-30 08:00:00';
+ if(now<Date.parse(due)||now>=Date.parse('2026-12-01T08:00:00Z')||!env?.STORE_DB||!env?.CARDS_BUCKET)return;
+ const root=stageRoot+date+'/',marker=root+'customer-catalog-receipt-0001.json';
+ if(await env.CARDS_BUCKET.get(marker))return;
+ const [customer,audit,stage]=await Promise.all([
+   env.CARDS_BUCKET.get('racing-intelligence/product-tabs/target-list/'+date+'.json'),
+   env.CARDS_BUCKET.get(root+'customer-release-audit-0001.json'),
+   env.CARDS_BUCKET.get(root+'independent-revision-0001.json')
+ ]);
+ if(!customer||!audit||!stage)return;
+ const [raw,ar,sr]=await Promise.all([customer.text(),audit.text(),stage.text()]);
+ const digest=await hash(raw),q=JSON.parse(ar),p=JSON.parse(sr),ed=JSON.parse(raw);
+ assert(digest==='cc0e363a711a285570c669376e8f2c36bc328e6fdc4eddbbb290490ed263d7e1'&&customer.customMetadata?.content_sha256===digest&&customer.customMetadata?.customer_publish_approved==='true','November 30 approved customer bytes differ');
+ assert(await hash(ar)===audit.customMetadata?.sha256&&await hash(sr)===stage.customMetadata?.sha256&&q.stage_sha256===stage.customMetadata?.sha256&&q.content_sha256===digest&&q.status==='VERIFIED_CUSTOMER_PROMOTION'&&q.race_date===date&&q.release_at===due&&q.targets===6&&q.source_sha256===p.source_zip_sha256,'November 30 promotion proof differs');
+ assert(ed.race_date===date&&ed.revision===1&&ed.publication_mode==='owner-approved-gpt'&&ed.targets?.length===6,'November 30 edition differs');
+ const reader=await readTargetListEdition(env,date);
+ assert(reader?.targets?.length===6,'Protected customer reader failed');
+ const listing=await publishGPTProductCatalogEntry(env,{category:'Target List',race_date:date,track:''});
+ assert(listing?.published&&listing.id,'Target catalog publisher failed');
+ const row=await env.STORE_DB.prepare('SELECT p.id,p.category,p.race_date,p.status,s.release_at FROM products p JOIN product_release_schedule s ON s.product_id=p.id WHERE p.id=?').bind(listing.id).first();
+ assert(row?.category==='Target List'&&row.race_date===date&&row.status==='published'&&row.release_at===sqlDue,'Target catalog D1 readback failed');
+ const rec=JSON.stringify({status:'VERIFIED_CUSTOMER_CATALOG',race_date:date,product_id:row.id,targets:6,release_at:due,content_sha256:digest,verified_at:new Date(now).toISOString()});
+ await env.CARDS_BUCKET.put(marker,rec,{httpMetadata:{contentType:'application/json',cacheControl:'private,no-store'},customMetadata:{sha256:await hash(rec)}});
 }
