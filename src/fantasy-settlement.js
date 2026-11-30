@@ -40,7 +40,7 @@ export async function settleContest(env,url,date,at=Date.now(),allowCorrection=f
  return inserted?{status:"settled",revision,entries:entries.length,sourceHash:fingerprint}:{status:"concurrent_settlement"};
 }
 export function careerAggregate(snapshots,period,date){
- const start=period==="year"?date.slice(0,4)+"-01-01":period==="month"?date.slice(0,7)+"-01":period==="week"?(()=>{const d=new Date(date+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10);})():"0000-00-00";
+ const start=period==="year"?date.slice(0,4)+"-01-01":period==="month"?date.slice(0,7)+"-01":period==="week"?shiftDate(date,-6):"0000-00-00";
  const map=new Map();
  for(const s of snapshots){if(s.date<start||s.date>date)continue;for(const e of s.entries){const a=map.get(e.accountId)||{username:e.username,days:0,earnedCents:0,chargedSalary:0,rostered:0,winners:0,firsts:0,top10:0,lateTestDays:0,starters:0,effSum:0,effDays:0,capSum:0,dprSum:0,ratedDays:0};a.days++;a.earnedCents+=e.earnedCents;a.chargedSalary+=e.chargedSalary;a.rostered+=e.rostered;a.winners+=e.winners;a.starters+=(e.horses||[]).filter(h=>h.result&&h.result.status!=="scratched").length;const dpr=s.performanceVersion===PERFORMANCE_VERSION?performanceRating(e.earnedCents,s.benchmarkCents):null;if(dpr!=null){a.dprSum+=dpr;a.ratedDays++;}a.firsts+=Number(e.rank===1);a.top10+=Number(e.rank<=10);a.lateTestDays+=Number(e.lateException);if(e.salaryEfficiency!=null){a.effSum+=e.salaryEfficiency;a.effDays++;}a.capSum+=e.fullCapEfficiency;map.set(e.accountId,a);}}
  return [...map.values()].map(({effSum,effDays,capSum,dprSum,...a})=>({...a,horseWinRate:a.starters?100*a.winners/a.starters:null,avgPerformanceRating:a.ratedDays?dprSum/a.ratedDays:null,salaryEfficiency:effDays?effSum/effDays:null,fullCapEfficiency:capSum/a.days,winRate:100*a.firsts/a.days,top10Rate:100*a.top10/a.days})).sort((a,b)=>b.earnedCents-a.earnedCents||a.username.localeCompare(b.username));
@@ -57,11 +57,11 @@ export async function readBetaCareer(db,period,date=BETA_DATE){
 }
 
 // The scheduler only attempts dates with recorded entries; bounded rolling lookback.
-export async function settleRecentContests(env,url,at=Date.now()){
+export async function settleRecentContests(env,url,at=Date.now(),limit=7){
  const active=contestDate(at),oldest=shiftDate(active,-7);if(!env.STORE_DB)return [];
  const db=env.STORE_DB;await ensureSettlementSchema(db);
  const table=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='fantasy_beta_entries'").first();if(!table)return [];
- const dates=(await db.prepare("SELECT DISTINCT e.race_date FROM fantasy_beta_entries e LEFT JOIN fantasy_settlements s ON s.race_date=e.race_date WHERE e.race_date>=? AND e.race_date<? AND s.race_date IS NULL ORDER BY e.race_date").bind(oldest,active).all()).results||[];
+ const dates=(await db.prepare("SELECT DISTINCT e.race_date FROM fantasy_beta_entries e LEFT JOIN fantasy_settlements s ON s.race_date=e.race_date WHERE e.race_date>=? AND e.race_date<? AND s.race_date IS NULL ORDER BY e.race_date DESC LIMIT ?").bind(oldest,active,limit).all()).results||[];
  const out=[];for(const row of dates){try{out.push({date:row.race_date,...await settleContest(env,url,row.race_date,at)});}catch(e){out.push({date:row.race_date,status:"held",reason:String(e.message||e).slice(0,120)});}}return out;
 }
 
