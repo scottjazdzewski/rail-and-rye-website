@@ -1,4 +1,4 @@
-import {requestContestDate,activeContestDate,contestClose,FIRST_BETA_DATE} from "./fantasy-calendar.js";
+import {requestContestDate,activeContestDate,contestClose,FIRST_BETA_DATE,EARLY_BETA_OPEN} from "./fantasy-calendar.js";
 import {BETA_CLOSE,readBetaCareer,readLatestBetaSettlement,readCareerProfile} from "./fantasy-settlement.js";
 import {loadFantasyResults,rankEntries} from "./fantasy-results.js";
 // Free Fantasy beta identity, private drafts, dated beta entries and authenticated standings. No membership entitlement.
@@ -141,7 +141,7 @@ async function betaEntry(req,env,a,url,DAY){
  const problem=betaEntryProblem(input.selected,[...prior.filter(id=>!repairRemovals.includes(id)),...lateIds,...repairAdds],horses,at);
  if(problem)return fail(problem,400);
  const roster=input.selected.map(id=>{const h=horses.get(id);return {id:h.id,track:h.track,race:h.race,program:h.program,name:h.name,post:h.post,salary:h.salary};});
- const deadline=Math.min(contestClose(DAY),...input.selected.filter(id=>!prior.includes(id)&&!lateIds.includes(id)&&!repairAdds.includes(id)).map(id=>horses.get(id).post),...prior.filter(id=>!input.selected.includes(id)&&!horses.get(id).scratched&&!repairRemovals.includes(id)).map(id=>horses.get(id).post));
+ const deadline=Math.min(DAY===FIRST_BETA_DATE?EARLY_BETA_OPEN:contestClose(DAY),...input.selected.filter(id=>!prior.includes(id)&&!lateIds.includes(id)&&!repairAdds.includes(id)).map(id=>horses.get(id).post),...prior.filter(id=>!input.selected.includes(id)&&!horses.get(id).scratched&&!repairRemovals.includes(id)).map(id=>horses.get(id).post));
  const history=current?JSON.parse(current.history_json):[];
  if(history.length>=500)return fail("Beta entry update limit reached.",409);
  history.push({at,revision:input.revision+1,roster,lateException:restoreLineup?[...repairAdds,...repairRemovals]:lateIds,...(restoreLineup?{repairId:OWNER_REPAIR_V2,repairAdds,repairRemovals}:{}),exceptionReason:restoreLineup?"Owner-confirmed private beta lineup restoration after autosave defect":lateIds.length?(recovery?"Owner-authorized Overspent beta recovery; screenshot evidence, post already passed":"Owner-authorized first-day development test; post already passed"):null});
