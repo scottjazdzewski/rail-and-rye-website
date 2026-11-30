@@ -26,7 +26,18 @@ const fail=(error,status=400)=>json({error},status);
 async function payload(req){const raw=await req.text();if(raw.length>16000)throw Error("Invalid request");return JSON.parse(raw);}
 const entryValue=(r,day,f)=>({date:day,format:f.id,roster:r?JSON.parse(r.roster_json):[],revision:r?.revision||0,submittedAt:r?.updated_at||null,status:r?(JSON.parse(r.roster_json).length?"recorded":"withdrawn"):"not_entered",lateException:false,allowedLateIds:[]});
 const draftValue=(r,day,f)=>({date:day,format:f.id,selected:r?JSON.parse(r.selected_json):[],watched:r?JSON.parse(r.watched_json):[],revision:r?.revision||0});
-export function formatPrice(data,f){const priced=frozenBetaSlate(data,f.slots);const available=[...priced.horses.values()].filter(h=>!h.scratched&&!h.held&&h.salary<=f.cap);const cheapest=available.map(h=>h.salary).sort((a,b)=>a-b).slice(0,f.slots);return {...priced,feasible:cheapest.length===f.slots&&cheapest.reduce((n,x)=>n+x,0)<=f.cap};}
+export function formatPrice(data,f){
+ const priced=frozenBetaSlate(data,f.slots);
+ // Only new formats get a ceiling, computed from the frozen full field, never from live scratches.
+ // A premium horse must leave room for the cheapest remaining slots in the original slate.
+ if(f.id!=="master"&&priced.horses.size>=f.slots){
+  const cheapest=[...priced.horses.values()].map(h=>h.salary).sort((a,b)=>a-b).slice(0,f.slots-1);
+  const ceiling=Math.max(100,f.cap-cheapest.reduce((n,x)=>n+x,0));
+  for(const h of priced.horses.values())h.salary=Math.min(h.salary,ceiling);
+ }
+ const available=[...priced.horses.values()].filter(h=>!h.scratched&&!h.held&&h.salary<=f.cap),cheapest=available.map(h=>h.salary).sort((a,b)=>a-b).slice(0,f.slots);
+ return {...priced,feasible:cheapest.length===f.slots&&cheapest.reduce((n,x)=>n+x,0)<=f.cap};
+}
 const hashPrice=(priced,f)=>digest(JSON.stringify([f.id,f.slots,f.cap,"V0.3-size-1",[...priced.horses.values()].map(h=>[h.id,h.name,h.post,h.salary])]));
 async function getPrice(env,url,day,f){const response=await fantasyPreviewResponse(env,url,day);if(!response.ok)throw Error("Slate unavailable");return formatPrice(await response.json(),f);}
 async function entry(req,env,url,a,day,f){
