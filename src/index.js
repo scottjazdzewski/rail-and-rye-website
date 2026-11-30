@@ -1,3 +1,4 @@
+import {refreshHorseInbox} from "./fantasy-following.js";
 import {settleContest,settleRecentContests,BETA_DATE} from "./fantasy-settlement.js";
 import {fantasyPreviewResponse} from "./fantasy-beta-slate.js";
 import {handleFantasyAccount,recoverOwnerBetaLineup} from "./fantasy-accounts.js";
@@ -467,6 +468,7 @@ export default {
     }
     // Separate, bounded beta close job; does not change existing production rollover.
     ctx.waitUntil(recoverOwnerBetaLineup(env,new URL("https://railandryeracing.com"),controller.scheduledTime).then(r=>{if(r.status!=="outside_beta")console.log("Private beta repair",r.status,r.reason||"",r.revision||"");}).catch(e=>console.warn("Private beta repair held",String(e).slice(0,140))));
+    ctx.waitUntil(refreshHorseInbox(env,new URL("https://railandryeracing.com"),controller.scheduledTime).catch(e=>console.warn("Fantasy horse inbox refresh deferred",String(e).slice(0,100))));
     ctx.waitUntil(settleRecentContests(env,new URL("https://railandryeracing.com"),controller.scheduledTime).catch(e=>console.warn("Fantasy daily settlement deferred",String(e).slice(0,140))));
     ctx.waitUntil(capturePublishedPulseBaselines(env,controller.scheduledTime).then(out=>{
       if(out.captured)console.info('Private Pulse original-field snapshots preserved',out.captured);
