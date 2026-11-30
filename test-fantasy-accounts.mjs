@@ -1,3 +1,4 @@
+import {refreshHorseInbox,followKey} from "./src/fantasy-following.js";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {handleFantasyAccount,validateDraft,betaLeaderboard,ownerBetaException,ownerRepairLineup,recoverOwnerBetaLineup} from "./src/fantasy-accounts.js";
@@ -136,3 +137,22 @@ const nextEntry=await call("beta-entry","PUT",{date:nextSlate.date,revision:0,se
 assert.equal(nextEntry.status,200,JSON.stringify(nextEntry.body));assert.equal(nextEntry.body.entry.date,nextSlate.date);
 assert.deepEqual((await call("beta-entry?date=2026-11-29","GET",null,b)).body.entry.roster,oldEntry.roster);
 console.log("EARLY_BETA_OPEN_NEW_ENTRY_PRIOR_ENTRY_PRESERVED_PASS");
+
+const follow=await call("horse-following","POST",{action:"follow",id:nextHorse.id},b);
+assert.equal(follow.status,200,JSON.stringify(follow.body));assert.equal(follow.body.following[0].name,nextHorse.name);assert.equal(follow.body.unread,1);
+assert.equal((await call("horse-following","GET",null,a2)).body.following.length,0);
+assert.equal((await call("horse-following")).status,401);
+assert.equal((await call("horse-inbox","POST",{action:"read-all"},b,"https://evil.example")).status,403);
+await refreshHorseInbox(env,new URL(origin));await refreshHorseInbox(env,new URL(origin));
+assert.equal((await call("horse-inbox","GET",null,b)).body.notices.length,1);
+assert.equal((await call("horse-inbox","POST",{action:"read-all"},b)).body.unread,0);
+assert.equal((await call("horse-following","POST",{action:"follow",id:nextHorse.id},b)).body.notices.length,1);
+const laterSlate=structuredClone(nextSlate);laterSlate.date="2026-12-01";for(const r of laterSlate.races)r.post+=86400000;
+Date.now=()=>Date.parse("2026-12-01T04:00:00-05:00");env.ASSETS.fetch=async()=>Response.json(laterSlate);
+await refreshHorseInbox(env,new URL(origin));
+const later=await call("horse-following","GET",null,b);assert.equal(later.body.following.length,1);assert.equal(later.body.notices.length,2);assert.equal(later.body.unread,1);
+assert.equal((await call("horse-following","POST",{action:"unfollow",key:followKey(nextHorse.name)},b)).body.following.length,0);
+assert.equal((await call("horse-following","POST",{action:"follow",id:"invalid"},b)).status,400);
+assert.equal(followKey("Example (GB)"),"example (gb)");assert.notEqual(followKey("Example (GB)"),followKey("Example"));
+assert.equal(db.prepare("SELECT COUNT(*) AS n FROM fantasy_beta_entries").get().n,3);
+console.log("PERMANENT_FOLLOWING_INBOX_ROLLOVER_DEDUPLICATION_PRIVACY_PASS");
