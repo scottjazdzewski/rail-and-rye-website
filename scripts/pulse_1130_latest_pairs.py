@@ -49,7 +49,14 @@ def publish(file,slug,name,nr,nh,printed,expected):
     checks={'pwin':a['pwin_sha256']==ph,'matrix':a['feature_sha256']==mh,'roster':a['active_roster_sha256']==rh,'pace':sorted(a['pace_recomputed_races'])==sorted(g['pace_recomputed_races']),'swd':a.get('swd_interim_policy',swd)==swd,'counts':a['races']==nr and a['active_runners']==nh,'reference':a.get('prescratch_reference_output_sha256',ref)==ref}
     print('PULSE_LATEST_HASH_PARITY',slug,checks,flush=True)
     need(all(checks.values()),'exact current TRI parity')
-    need(so['Metadata']['content_sha256']==sha(sb) and st['source_pdf_sha256']==x['source_pdf_sha256'] and st['race_date']==d and st['slug']==slug and all(q.get('scoring_pdf_sha256')==x['source_pdf_sha256'] for q in p['races']),'source PDF')
+    # The current official notice may carry a compact roster proof rather than
+    # a per-race scoring PDF field. Verify the staged source, local F4 receipt,
+    # and canonical conditional roster's exact PDF identity independently.
+    roster=json.loads(get(f'projections/qa/{d}/conditional-roster/{slug}.json')[0])
+    archive=json.loads(get(f'projections/qa/{d}/staged-release.json')[0])
+    checks={'stage':so['Metadata']['content_sha256']==sha(sb) and st['source_pdf_sha256']==x['source_pdf_sha256'] and st['race_date']==d and st['slug']==slug,'f4_pdf':x['source_pdf_sha256'] in fr['source_pdf_hashes_verified_locally'].values(),'conditional_roster':roster['scoring_pdf_sha256']==x['source_pdf_sha256'] and roster['conditional_roster']==[],'official_sources':all(q.get('scoring_pdf_sha256',x['source_pdf_sha256'])==x['source_pdf_sha256'] and q.get('source_sha256') in (archive['source_sha256'],x['source_pdf_sha256']) for q in p['races'])}
+    print('PULSE_LATEST_SOURCE_PARITY',slug,checks,flush=True)
+    need(all(checks.values()),'source PDF')
     need(len(x['reference_rows'])==printed and len(x['final_rows'])==nh and len(c['races'])==nr,'full fields')
     races=[];qual=[]
     for r in c['races']:
