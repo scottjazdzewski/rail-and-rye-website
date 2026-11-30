@@ -1,3 +1,4 @@
+import {stableHistory} from "./fantasy-stable-history.js";
 import {decorateStableIdentities,handleStableIdentity,publicStableLogo,validStableName,privateNameForStable} from "./fantasy-stable-identity.js";
 import {performanceRating,PERFORMANCE_VERSION} from "./fantasy-performance.js";
 import {handleHorseFollowing} from "./fantasy-following.js";
@@ -223,6 +224,7 @@ export async function handleFantasyAccount(req,env,url){
   const a=await user(req,env);
   if(p.endsWith("/me")&&m==="GET")return json({account:a});
   if(!a)return fail("Sign in to Fantasy.",401);
+  if(p==="/api/fantasy/account/stable-history")return await stableHistory(req,env,url,a);
   if(p==="/api/fantasy/account/stable-identity"){if(m==="POST"&&!await throttle(db,"stable-identity:"+a.id,20))return fail("Too many changes. Try again shortly.",429);return await handleStableIdentity(req,db,a);}
   if(["/api/fantasy/account/horse-following","/api/fantasy/account/horse-inbox"].includes(p))return await handleHorseFollowing(req,env,url,a);
   if(p.endsWith("/username")&&m==="POST"){
