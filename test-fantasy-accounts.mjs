@@ -6,7 +6,7 @@ import fs from "node:fs";
 // Deterministic pre-rollover fixture clock; advance explicitly for early-opening tests.
 Date.now=()=>Date.parse("2026-11-29T16:30:00-05:00");
 const db=new DatabaseSync(":memory:");
-const STORE_DB={prepare(sql){let vals=[];return {bind(...v){vals=v;return this},async first(){return db.prepare(sql).get(...vals)||null},async run(){return db.prepare(sql).run(...vals)},async all(){return {results:db.prepare(sql).all(...vals)}}}},async batch(stmts){for(const s of stmts)await s.run()}};
+const STORE_DB={prepare(sql){sql=sql.replaceAll("CAST(strftime('%s','now') AS INTEGER)*1000",String(Math.floor(Date.now()/1000)*1000));let vals=[];return {bind(...v){vals=v;return this},async first(){return db.prepare(sql).get(...vals)||null},async run(){return db.prepare(sql).run(...vals)},async all(){return {results:db.prepare(sql).all(...vals)}}}},async batch(stmts){for(const s of stmts)await s.run()}};
 const date="2026-11-29",slate={date,races:[{track:"Test",num:1,horses:[{program:"1"},{program:"2"}]}]};
 const env={STORE_DB,RESEND_API_KEY:"re_test_fixture",ASSETS:{fetch:async()=>Response.json(slate)}};
 let code="";
