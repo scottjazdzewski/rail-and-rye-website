@@ -1,9 +1,10 @@
+import {enrichHistoricalRoster} from "./fantasy-stable-history.js";
 import {activeContestDate,contestClose,contestDate,shiftDate,requestContestDate,validDate,FIRST_BETA_DATE} from "./fantasy-calendar.js";
 import {fantasyPreviewResponse,frozenBetaSlate,betaEntryProblem} from "./fantasy-beta-slate.js";
-import {loadFantasyResults,rankEntries} from "./fantasy-results.js";
+import {loadFantasyResults,rankEntries,scoreRoster} from "./fantasy-results.js";
 import {buildSettlement,careerAggregate,buildCareerProfile} from "./fantasy-settlement.js";
 import {bestLegalEarnings,performanceRating,PERFORMANCE_VERSION} from "./fantasy-performance.js";
-import {decorateStableIdentities} from "./fantasy-stable-identity.js";
+import {decorateStableIdentities,privateNameForStable} from "./fantasy-stable-identity.js";
 
 // No existing Master tables or locks are modified. Additional formats use a separate namespace.
 export const FORMATS=Object.freeze({sprint:Object.freeze({id:"sprint",name:"Sprint",slots:5,cap:100000}),classic:Object.freeze({id:"classic",name:"Classic",slots:10,cap:100000}),master:Object.freeze({id:"master",name:"Master",slots:15,cap:100000})});
@@ -93,6 +94,15 @@ export async function settleFormat(env,url,day,f,at=Date.now(),allowCorrection=f
 export async function settleRecentFormats(env,url,at=Date.now()){
  if(!multiFormatEnabled(env)||!env.STORE_DB)return [];const db=env.STORE_DB;await ensureFormatSchema(db);const today=contestDate(at),oldest=shiftDate(today,-7),rows=(await db.prepare("SELECT DISTINCT e.contest_date,e.format_id FROM fantasy_format_entries e LEFT JOIN fantasy_format_settlements s ON s.contest_date=e.contest_date AND s.format_id=e.format_id WHERE e.contest_date>=? AND e.contest_date<? AND s.contest_date IS NULL ORDER BY e.contest_date").bind(oldest,today).all()).results||[];const out=[];for(const r of rows){try{out.push({date:r.contest_date,format:r.format_id,...await settleFormat(env,url,r.contest_date,formatDefinition(r.format_id),at)});}catch(e){out.push({date:r.contest_date,format:r.format_id,status:"held",reason:String(e.message).slice(0,100)});}}return out;
 }
+async function formatHistory(env,url,a,f){
+ const db=env.STORE_DB,active=activeContestDate(),day=url.searchParams.get("historyDate");
+ if(!day){const before=url.searchParams.get("before")||active;if(!validDate(before)||before>active)return fail("Invalid history cursor.");const rows=(await db.prepare("SELECT contest_date,revision,updated_at,roster_json FROM fantasy_format_entries WHERE account_id=? AND format_id=? AND contest_date<? AND json_array_length(roster_json)>0 ORDER BY contest_date DESC LIMIT 61").bind(a.id,f.id,before).all()).results||[];const dates=rows.slice(0,60).map(r=>({date:r.contest_date,revision:r.revision,savedAt:r.updated_at,rostered:JSON.parse(r.roster_json).length}));return json({dates,nextBefore:rows.length>60?dates.at(-1).date:null});}
+ if(!validDate(day)||day<FIRST_BETA_DATE||day>=active)return fail("Choose a previous competition date.");const row=await db.prepare("SELECT * FROM fantasy_format_entries WHERE account_id=? AND contest_date=? AND format_id=?").bind(a.id,day,f.id).first();if(!row||!JSON.parse(row.roster_json).length)return fail("No saved stable.",404);
+ const roster=JSON.parse(row.roster_json);let slate=null;try{const r=await env.ASSETS.fetch(new Request(new URL("/fantasy/slate-"+day+".json",url)));if(r.ok)slate=await r.json();}catch{}
+ const horses=enrichHistoricalRoster(roster,slate,day),record=await latest(db,day,f),snap=record?JSON.parse(record.snapshot_json):null,e=snap?.entries.find(x=>x.accountId===a.id);let results=new Map(),status="Results unavailable";
+ if(snap&&e?.entryRevision===row.revision&&e.horses.length===roster.length&&roster.every(h=>e.horses.some(x=>x.id===h.id&&x.salary===h.salary&&x.name===h.name))){results=new Map(e.horses.map(h=>[h.id,h.result]));status="Settled";}else if(!snap){try{const r=await loadFantasyResults(env,url,day);results=r.results;status=r.officialRaces?"Provisional results":"Results pending";}catch{}}
+ const scored=scoreRoster(horses,results),[brand]=await decorateStableIdentities(db,[{username:a.username}]);return json({stable:{...brand,date:day,format:f.id,slots:f.slots,revision:row.revision,savedAt:row.updated_at,status,settlementRevision:status==="Settled"?snap.revision:null,scored:scored.scored,earnedCents:scored.scored?scored.earnedCents:null,winners:scored.horses.filter(h=>h.result?.finish===1&&h.result.status!=="scratched").length,horses:scored.horses.map(h=>({...h,scratched:h.result?.status==="scratched"}))}});
+}
 export async function handleFormatAccount(req,env,url,a){
  const id=url.searchParams.get("format"),f=formatDefinition(id),action=url.pathname.split("/").at(-1);
  if(!f||f.id==="master"||!multiFormatEnabled(env))return fail("Competition format is not open.",404);
@@ -101,7 +111,9 @@ export async function handleFormatAccount(req,env,url,a){
  if(action==="format-draft")return draft(req,env,url,a,day,f);
  if(req.method!=="GET")return fail("Method not allowed.",405);
  if(action==="format-board")return board(env,url,a,day,f);
+ if(action==="format-history")return formatHistory(env,url,a,f);
+ if(action==="format-roster-history"){const archived=(await env.STORE_DB.prepare("SELECT revision,selected_json,watched_json,archived_at FROM fantasy_format_draft_history WHERE account_id=? AND contest_date=? AND format_id=? ORDER BY revision DESC LIMIT 100").bind(a.id,day,f.id).all()).results||[];return json({archived:archived.map(d=>({revision:d.revision,selected:JSON.parse(d.selected_json),watched:JSON.parse(d.watched_json),archivedAt:d.archived_at}))});}
  if(action==="format-career"){const period=url.searchParams.get("period")||"year";if(!["week","month","year","career"].includes(period))return fail("Invalid period.");return json({competition:"beta",format:f.id,period,entries:await decorateStableIdentities(env.STORE_DB,careerAggregate(await snapshots(env.STORE_DB,f),period,day))});}
- if(action==="format-profile"){const profile=buildCareerProfile(await snapshots(env.STORE_DB,f),a.id,a.username);return json({profile:(await decorateStableIdentities(env.STORE_DB,[{...profile,format:f.id,slots:f.slots}]))[0]});}
+ if(action==="format-profile"){const id=url.searchParams.get("stable");const name=id?await privateNameForStable(env.STORE_DB,id):a.username;const target=name?await env.STORE_DB.prepare("SELECT id,username FROM fantasy_accounts WHERE username=? COLLATE NOCASE").bind(name).first():null;if(!target)return fail("Stable not found.",404);const profile=buildCareerProfile(await snapshots(env.STORE_DB,f),target.id,target.username);return json({profile:(await decorateStableIdentities(env.STORE_DB,[{...profile,format:f.id,slots:f.slots}]))[0]});}
  return fail("Not found.",404);
 }
