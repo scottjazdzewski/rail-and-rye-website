@@ -125,6 +125,15 @@ jobs:
           assert.ok(s.includes("action:'follow',id:h.id"));
           assert.ok(!publicScript.includes('horse-following')&&!publicScript.includes('horse-inbox'));
           console.log('PRIVATE_FOLLOWING_PROFILE_AND_INBOX_UI_PASS');
+          const overview=vm.runInNewContext(s.slice(s.indexOf('function competitionOverview('),s.indexOf('function renderCompetitionOverview('))+';competitionOverview');
+          const sampleRaces=[{track:'A',post:100,purseUSD:10000,horses:[{salary:100}]},{track:'B',post:200,purseUSD:20000,horses:[{salary:100},{salary:200,scratched:true},{salary:300,fieldHeld:true}]}];
+          const overviewResult=overview(sampleRaces,100);assert.equal(overviewResult.remaining,1);assert.equal(overviewResult.remainingPurse,20000);assert.equal(overviewResult.totalPurse,30000);assert.equal(overviewResult.available,1);assert.equal(overviewResult.next.track,'B');assert.equal(overview(sampleRaces,0,true).available,0);
+          const {dailyBoardMetrics,sortOfficialBoard}=vm.runInNewContext(s.slice(s.indexOf('function dailyBoardMetrics('),s.indexOf('function boardSortControls('))+';({dailyBoardMetrics,sortOfficialBoard})');
+          const completeEntry={username:'A',earnedCents:20000,rank:1,scored:2,rosterCount:2,visible:[{salary:1000,result:{status:'finished',finish:1}},{salary:500,result:{status:'scratched'}}],performanceRating:40};
+          const metrics=dailyBoardMetrics(completeEntry,1,true);assert.equal(metrics.winners,1);assert.equal(metrics.horseWinRate,100);assert.equal(metrics.salaryEfficiency,20);assert.equal(metrics.performanceRating,40);
+          assert.equal(dailyBoardMetrics(completeEntry,1,false).horseWinRate,null);assert.equal(dailyBoardMetrics({...completeEntry,visible:[]},1,true).salaryEfficiency,null);
+          const sortedBoard=sortOfficialBoard([{username:'A',rank:1,earnedCents:200,winners:1},{username:'B',rank:2,earnedCents:100,winners:2},{username:'C',rank:3,earnedCents:0,winners:null}],'winners');assert.equal(sortedBoard[0].rank,2);assert.equal(sortedBoard[2].username,'C');
+          console.log('COMPETITION_OVERVIEW_AND_OFFICIAL_RANK_PRESERVING_SORT_PASS');
           JS
           node --check src/index.js
       - name: Read-only live endpoint verification
