@@ -2518,13 +2518,13 @@
     },
     "Mahoning Valley-4": {
       "source": "owner-supplied official changes screenshot",
+      "trackCondition": "Sloppy",
       "surface": null,
       "distance": null,
       "connections": [],
       "uncoupled": [],
       "gelding": [],
-      "asOf": "9:43 AM ET",
-      "trackCondition": "Sloppy",
+      "asOf": "11:53 AM ET",
       "scratches": [
         {
           "program": "4",
@@ -2537,6 +2537,10 @@
         {
           "program": "3",
           "name": "Improbability"
+        },
+        {
+          "program": "8",
+          "name": "Raging Cajun"
         }
       ]
     },
@@ -2721,6 +2725,114 @@
         {
           "program": "4",
           "name": "Endless Glow"
+        }
+      ]
+    },
+    "Mountaineer-1": {
+      "source": "owner-supplied official changes",
+      "trackCondition": null,
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "11:49 AM ET",
+      "scratches": [
+        {
+          "program": "2",
+          "name": "Jacarandosa"
+        },
+        {
+          "program": "9",
+          "name": "Bailey's Girl"
+        }
+      ]
+    },
+    "Mountaineer-3": {
+      "source": "owner-supplied official changes",
+      "trackCondition": null,
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "11:49 AM ET",
+      "scratches": [
+        {
+          "program": "7",
+          "name": "Team Ramajama"
+        }
+      ]
+    },
+    "Mountaineer-5": {
+      "source": "owner-supplied official changes",
+      "trackCondition": null,
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "11:49 AM ET",
+      "scratches": [
+        {
+          "program": "11",
+          "name": "Mr Hoover"
+        }
+      ]
+    },
+    "Mountaineer-6": {
+      "source": "owner-supplied official changes",
+      "trackCondition": null,
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "11:49 AM ET",
+      "scratches": [
+        {
+          "program": "2",
+          "name": "Forge in Fire"
+        }
+      ]
+    },
+    "Mountaineer-7": {
+      "source": "owner-supplied official changes",
+      "trackCondition": null,
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "11:49 AM ET",
+      "scratches": [
+        {
+          "program": "3",
+          "name": "Blockbuster Smile"
+        }
+      ]
+    },
+    "Mountaineer-8": {
+      "source": "owner-supplied official changes",
+      "trackCondition": null,
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "11:49 AM ET",
+      "scratches": [
+        {
+          "program": "5",
+          "name": "Grande Tortugon (CHI)"
+        },
+        {
+          "program": "6",
+          "name": "Dazzling Truths"
+        },
+        {
+          "program": "11",
+          "name": "Powerful Moon"
         }
       ]
     }
