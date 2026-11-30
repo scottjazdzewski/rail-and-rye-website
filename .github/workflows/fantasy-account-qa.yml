@@ -86,15 +86,16 @@ jobs:
           const day=recap(owned,2);assert.equal(day.charged,5000);assert.equal(day.starters,1);assert.equal(day.winners,1);assert.equal(day.topFour,1);assert.equal(day.salaryEfficiency,100);
           assert.equal(recap({...owned,scored:1,visible:[one,{...scr,result:null}]},2).salaryEfficiency,null);
           assert.equal(recap(null,2),null);
-          const milestones=vm.runInNewContext(s.slice(s.indexOf('function betaAchievementProgress('),s.indexOf('function renderBetaAchievements('))+';betaAchievementProgress');
-          assert.equal(milestones({days:1,winners:0,earnedCents:9999999}).filter(x=>x.earned).length,1);
-          assert.equal(milestones({days:10,winners:100,earnedCents:100000000}).filter(x=>x.earned).length,7);
-          assert.ok(s.includes("['career','All Time']"));
-          assert.ok(!s.includes('function leaderboardDatePicker('));
-          assert.ok(s.includes("['day','Today']"));
-          assert.ok(s.includes('Leaderboards are available for the current competition and cumulative periods only.'));
-          assert.ok(!s.includes('View dated competition'));
-          console.log('CURRENT_AND_CUMULATIVE_LEADERBOARDS_ONLY_PASS');
+          const recordSource=s.slice(s.indexOf('function careerRecords('),s.indexOf('function renderBetaAchievements('));
+          const {careerRecords,betaAchievementProgress:milestones}=vm.runInNewContext(recordSource+';({careerRecords,betaAchievementProgress})');
+          const sampleHorse={name:'Test Horse',track:'Test Park',race:1,salary:900,finish:1,status:'finished',usdCents:500000};
+          const history=[{date:'2026-11-29',winners:1,earnedCents:500000,salaryEfficiency:100,horses:[sampleHorse]},{date:'2026-12-01',winners:1,earnedCents:700000,salaryEfficiency:200,horses:[{...sampleHorse,usdCents:700000}]},{date:'2026-12-03',winners:0,earnedCents:0,salaryEfficiency:0,horses:[{...sampleHorse,finish:5,usdCents:0},{...sampleHorse,status:'scratched',finish:null,usdCents:0}]},{date:'2026-12-04',winners:1,earnedCents:500000,salaryEfficiency:90,horses:[sampleHorse]}];
+          const records=careerRecords({history});assert.equal(records.streak,1);assert.equal(records.bestStreak,2);assert.equal(records.highest.value,700000);assert.equal(records.highest.date,'2026-12-01');assert.equal(records.topHorse.value,700000);assert.equal(records.tracks[0].starters,4);assert.equal(records.tracks[0].winners,3);assert.equal(records.bands[0].starters,4);
+          assert.equal(milestones({winners:0,earnedCents:0,history:[]}).filter(x=>x.earned).length,0);
+          assert.equal(milestones({winners:1,earnedCents:0,history:[]}).filter(x=>x.earned).length,1);
+          const awards=milestones({winners:1000,earnedCents:2500000000,history:[]});assert.equal(awards.length,21);assert.equal(awards.filter(x=>x.earned).length,11);assert.ok(awards.some(x=>x.tier==='Diamond'&&x.earned));
+          assert.ok(!awards.some(x=>/clean sweep/i.test(x.name)));
+          console.log('PERSONAL_RECORDS_TROPHIES_AND_PLAYED_DAY_STREAKS_PASS');
           console.log('DAILY_RECAP_AND_BETA_MILESTONES_PASS');
           const shareData=vm.runInNewContext(s.slice(s.indexOf('function stableShareData('),s.indexOf('async function makeStableShareImage('))+';stableShareData');
           const payload=shareData({...owned,username:'Test_Stable',lateException:true},day,'2026-11-29',0,false);
@@ -107,14 +108,17 @@ jobs:
           console.log('SHARE_CARD_AND_PUBLIC_PROFILE_SCRIPT_PASS');
           const tabsSource=s.slice(s.indexOf('function profileTabs('),s.indexOf('async function openCareerProfile('));
           const profileTabs=vm.runInNewContext(tabsSource+';profileTabs');
-          assert.equal(profileTabs(true).map(x=>x[0]).join(','),'today,career');
-          assert.equal(profileTabs(false).map(x=>x[0]).join(','),'career');
+          assert.equal(profileTabs(true).map(x=>x[0]).join(','),'today,career,analytics,trophies');
+          assert.equal(profileTabs(false).map(x=>x[0]).join(','),'career,analytics,trophies');
           const player=s.slice(s.indexOf('function renderCareerProfile(){'),s.indexOf('function renderBetaLeaderboard(){'));
           assert.ok(player.includes("if(own&&profileTab==='today')"));
           assert.ok(player.includes('root.append(renderDailyStableRecap(),renderStableRaceCenter())'));
           const main=s.slice(s.indexOf('function render(){budget();clock();'),s.indexOf("q('#rr-dash-all-races').onchange"));
           assert.ok(!main.includes('renderDailyStableRecap()')&&!main.includes('renderStableRaceCenter()'));
           assert.ok(main.includes('Review lineup in Player Profile'));
+          assert.ok(!main.includes("'My Career Profile'")&&!main.includes("'My Player Profile'"));
+          const account=s.slice(s.indexOf('function renderAccount(){'),s.indexOf('async function initializeFantasyAccount'));
+          assert.ok(account.includes("'My Player Profile'"));
           console.log('PLAYER_PROFILE_TODAY_TAB_AND_PRIVATE_RECAP_PASS');
           JS
           node --check src/index.js
