@@ -1,3 +1,4 @@
+import {handleHorseFollowing} from "./fantasy-following.js";
 import {requestContestDate,activeContestDate,contestClose,FIRST_BETA_DATE,EARLY_BETA_OPEN} from "./fantasy-calendar.js";
 import {BETA_CLOSE,readBetaCareer,readLatestBetaSettlement,readCareerProfile} from "./fantasy-settlement.js";
 import {loadFantasyResults,rankEntries} from "./fantasy-results.js";
@@ -219,6 +220,7 @@ export async function handleFantasyAccount(req,env,url){
   const a=await user(req,env);
   if(p.endsWith("/me")&&m==="GET")return json({account:a});
   if(!a)return fail("Sign in to Fantasy.",401);
+  if(["/api/fantasy/account/horse-following","/api/fantasy/account/horse-inbox"].includes(p))return await handleHorseFollowing(req,env,url,a);
   if(p.endsWith("/username")&&m==="POST"){
    const input=await body(req),name=String(input.username||"").trim();
    if(!/^[A-Za-z0-9_]{3,24}$/.test(name)||/^(admin|support|rail_?and_?rye|moderator)/i.test(name))return fail("Choose 3–24 letters, digits or underscores.",400);
