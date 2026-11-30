@@ -2,7 +2,7 @@ name: Fantasy account beta QA
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/fantasy-account-qa.yml','test-fantasy-accounts.mjs','src/fantasy-accounts.js','src/fantasy-beta-slate.js','src/fantasy-results.js','test-fantasy-results.mjs','src/fantasy-settlement.js','src/fantasy-calendar.js','test-fantasy-calendar.mjs','prepare-fantasy-slate.mjs','test-fantasy-settlement.mjs','public/fantasy/index.html','public/fantasy/profile/index.html','public/fantasy/results-2026-11-29.json']
+    paths: ['.github/workflows/fantasy-account-qa.yml','test-fantasy-accounts.mjs','src/fantasy-accounts.js','src/fantasy-following.js','src/fantasy-beta-slate.js','src/fantasy-results.js','test-fantasy-results.mjs','src/fantasy-settlement.js','src/fantasy-calendar.js','test-fantasy-calendar.mjs','prepare-fantasy-slate.mjs','test-fantasy-settlement.mjs','public/fantasy/index.html','public/fantasy/profile/index.html','public/fantasy/results-2026-11-29.json']
   workflow_dispatch:
 permissions:
   contents: read
@@ -108,7 +108,7 @@ jobs:
           console.log('SHARE_CARD_AND_PUBLIC_PROFILE_SCRIPT_PASS');
           const tabsSource=s.slice(s.indexOf('function profileTabs('),s.indexOf('async function openCareerProfile('));
           const profileTabs=vm.runInNewContext(tabsSource+';profileTabs');
-          assert.equal(profileTabs(true).map(x=>x[0]).join(','),'today,career,analytics,trophies');
+          assert.equal(profileTabs(true).map(x=>x[0]).join(','),'today,career,analytics,trophies,following');
           assert.equal(profileTabs(false).map(x=>x[0]).join(','),'career,analytics,trophies');
           const player=s.slice(s.indexOf('function renderCareerProfile(){'),s.indexOf('function renderBetaLeaderboard(){'));
           assert.ok(player.includes("if(own&&profileTab==='today')"));
@@ -120,6 +120,11 @@ jobs:
           const account=s.slice(s.indexOf('function renderAccount(){'),s.indexOf('async function initializeFantasyAccount'));
           assert.ok(account.includes("'My Player Profile'"));
           console.log('PLAYER_PROFILE_TODAY_TAB_AND_PRIVATE_RECAP_PASS');
+          assert.ok(player.includes("if(own&&profileTab==='following')"));
+          assert.ok(account.includes("'Horse inbox / Following'"));
+          assert.ok(s.includes("action:'follow',id:h.id"));
+          assert.ok(!publicScript.includes('horse-following')&&!publicScript.includes('horse-inbox'));
+          console.log('PRIVATE_FOLLOWING_PROFILE_AND_INBOX_UI_PASS');
           JS
           node --check src/index.js
       - name: Read-only live endpoint verification
