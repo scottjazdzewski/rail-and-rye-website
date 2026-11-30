@@ -2,7 +2,7 @@ name: Fantasy account beta QA
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/fantasy-account-qa.yml','test-fantasy-accounts.mjs','src/fantasy-accounts.js','src/fantasy-following.js','src/fantasy-beta-slate.js','src/fantasy-results.js','test-fantasy-results.mjs','src/fantasy-settlement.js','src/fantasy-calendar.js','test-fantasy-calendar.mjs','prepare-fantasy-slate.mjs','test-fantasy-settlement.mjs','public/fantasy/index.html','public/fantasy/profile/index.html','public/fantasy/results-2026-11-29.json']
+    paths: ['.github/workflows/fantasy-account-qa.yml','test-fantasy-accounts.mjs','src/fantasy-accounts.js','src/fantasy-following.js','src/fantasy-beta-slate.js','src/fantasy-results.js','test-fantasy-results.mjs','src/fantasy-settlement.js','src/fantasy-performance.js','src/fantasy-calendar.js','test-fantasy-calendar.mjs','prepare-fantasy-slate.mjs','test-fantasy-settlement.mjs','public/fantasy/index.html','public/fantasy/profile/index.html','public/fantasy/results-2026-11-29.json']
   workflow_dispatch:
 permissions:
   contents: read
