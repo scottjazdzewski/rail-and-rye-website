@@ -33,3 +33,13 @@ assert.equal(db.prepare("SELECT COUNT(*) AS n FROM fantasy_format_settlements WH
 console.log("FORMAT_SETTLEMENT_COMPLETE_RESULTS_IDEMPOTENCE_CORRECTION_ISOLATION_PASS");
 // Published dates only, no historical performance claim. Full-size roster budget feasibility and top-price concentration.
 for(const day of ["2026-11-29","2026-11-30"]){const s=JSON.parse(fs.readFileSync("public/fantasy/slate-"+day+".json","utf8"));for(const f of Object.values(FORMATS)){const p=formatPrice(s,f),costs=[...p.horses.values()].filter(h=>!h.scratched&&!h.held).map(h=>h.salary).sort((a,b)=>b-a),affordable=costs.filter(x=>x<=f.cap);assert.ok(p.feasible);if(f.id!=='master')assert.equal(costs.length,affordable.length);const revised=structuredClone(s);revised.manualRaceChanges={[revised.races[0].track+'-'+revised.races[0].num]:{scratches:[revised.races[0].horses[0]]}};assert.deepEqual([...formatPrice(revised,f).horses.values()].map(h=>h.salary),[...p.horses.values()].map(h=>h.salary));console.log(JSON.stringify({day,format:f.id,horses:costs.length,unaffordable:costs.length-affordable.length,maxSalary:costs[0],medianSalary:costs[Math.floor(costs.length/2)],topFive:costs.slice(0,5).reduce((a,b)=>a+b,0),cheapestFullStable:costs.slice(-f.slots).reduce((a,b)=>a+b,0)}));}}
+
+// V0.4 track payout schedule must never rewrite prior frozen salary receipts.
+const {chartPurseProfile}=await import("./src/fantasy-purse-profiles.js");
+assert.equal(chartPurseProfile("Parx Racing").races,474);assert.equal(chartPurseProfile("Woodbine").races,662);assert.equal(chartPurseProfile("Zia Park"),null);
+const priorSlate=JSON.parse(fs.readFileSync("public/fantasy/slate-2026-11-30.json","utf8"));
+const future=structuredClone(priorSlate);future.date="2026-12-01";future.sourceManifest.pricingVersion="V0.4";for(const r of future.races)r.post+=86400000;
+const baseline=structuredClone(future);baseline.sourceManifest.pricingVersion="V0.3";
+for(const f of Object.values(FORMATS)){const prior=formatPrice(priorSlate,f),old=formatPrice(baseline,f),next=formatPrice(future,f);assert.deepEqual([...prior.horses.values()].map(h=>h.salary),[...old.horses.values()].map(h=>h.salary));assert.ok(next.feasible);assert.ok([...next.horses.values()].every(h=>Number.isInteger(h.salary)&&h.salary>=100));assert.ok([...next.horses].some(([id,h])=>h.salary!==old.horses.get(id).salary));}
+const invalid=structuredClone(priorSlate);invalid.sourceManifest.pricingVersion="V0.4";assert.throws(()=>frozenBetaSlate(invalid));
+console.log("EQUIBASE_PAYOUT_V04_FUTURE_ONLY_MASTER_CLASSIC_SPRINT_PASS");
