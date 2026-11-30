@@ -1,3 +1,4 @@
+import {decorateStableIdentities,handleStableIdentity,publicStableLogo} from "./fantasy-stable-identity.js";
 import {performanceRating,PERFORMANCE_VERSION} from "./fantasy-performance.js";
 import {handleHorseFollowing} from "./fantasy-following.js";
 import {requestContestDate,activeContestDate,contestClose,FIRST_BETA_DATE,EARLY_BETA_OPEN} from "./fantasy-calendar.js";
@@ -197,9 +198,9 @@ export function betaLeaderboard(rows,accountId,at,results=new Map()){
 async function betaBoard(env,a,url,DAY){
  const r=await env.STORE_DB.prepare("SELECT e.account_id,a.username,e.roster_json,e.history_json FROM fantasy_beta_entries e JOIN fantasy_accounts a ON a.id=e.account_id WHERE e.race_date=? AND a.username IS NOT NULL ORDER BY a.username COLLATE NOCASE").bind(DAY).all();
  const settled=await readLatestBetaSettlement(env.STORE_DB,DAY);
- if(settled){const results=new Map(settled.entries.flatMap(e=>e.horses.map(h=>[h.id,h.result])));return json({date:DAY,entries:betaLeaderboard(r.results||[],a.id,Date.now(),results).map(e=>({...e,performanceRating:settled.performanceVersion===PERFORMANCE_VERSION?performanceRating(e.earnedCents,settled.benchmarkCents):null,performanceBenchmarkCents:settled.performanceVersion===PERFORMANCE_VERSION?settled.benchmarkCents:null})),officialRaces:settled.officialRaces??76,heldRaces:0,status:"settled",settlementRevision:settled.revision});}
+ if(settled){const results=new Map(settled.entries.flatMap(e=>e.horses.map(h=>[h.id,h.result])));return json({date:DAY,entries:(await decorateStableIdentities(env.STORE_DB,betaLeaderboard(r.results||[],a.id,Date.now(),results))).map(e=>({...e,performanceRating:settled.performanceVersion===PERFORMANCE_VERSION?performanceRating(e.earnedCents,settled.benchmarkCents):null,performanceBenchmarkCents:settled.performanceVersion===PERFORMANCE_VERSION?settled.benchmarkCents:null})),officialRaces:settled.officialRaces??76,heldRaces:0,status:"settled",settlementRevision:settled.revision});}
  const data=await loadFantasyResults(env,url,DAY);
- return json({date:DAY,entries:betaLeaderboard(r.results||[],a.id,Date.now(),data.results),officialRaces:data.officialRaces,heldRaces:data.held.length,status:data.officialRaces?"partial_results":"results_pending"});
+ return json({date:DAY,entries:await decorateStableIdentities(env.STORE_DB,betaLeaderboard(r.results||[],a.id,Date.now(),data.results)),officialRaces:data.officialRaces,heldRaces:data.held.length,status:data.officialRaces?"partial_results":"results_pending"});
 }
 export async function handleFantasyAccount(req,env,url){
  if(!env.STORE_DB)return fail("Fantasy accounts unavailable.",503);
@@ -212,15 +213,17 @@ export async function handleFantasyAccount(req,env,url){
   if(p.endsWith("/member")&&m==="POST"){const email=await verifiedFantasyMemberEmail(req,env);if(!email)return fail("No active member session. Use email sign-in.",401);const a=await account(db,emailOf(email)),token=randomHex();await db.prepare("INSERT INTO fantasy_sessions(token_hash,account_id,expires_at) VALUES(?,?,?)").bind(await digest(token),a.id,now()+TTL).run();return json({account:a},200,{"Set-Cookie":cookie(token,TTL)});}
   if(p.endsWith("/logout")&&m==="POST"){const token=rawCookie(req);if(token)await db.prepare("DELETE FROM fantasy_sessions WHERE token_hash=?").bind(await digest(token)).run();return json({ok:true},200,{"Set-Cookie":cookie("",0)});}
   // Public link exposes a small allowlist of settled career aggregates only. No session, roster, email or daily history.
+  if(p==="/api/fantasy/account/stable-logo"&&m==="GET")return await publicStableLogo(db,url);
   if(p==="/api/fantasy/account/public-profile"&&m==="GET"){
    const name=url.searchParams.get("username")||"";if(!/^[A-Za-z0-9_]{3,24}$/.test(name))return fail("Valid username required.",400);
    const profile=await readCareerProfile(db,name);if(!profile)return fail("Stable not found.",404);
    const {username,competition,days,earnedCents,rostered,starters,winners,horseWinRate,firsts,top10,contestWinRate,avgDailyCents,salaryEfficiency,fullCapEfficiency,lateTestDays,bestDay}=profile;
-   return json({profile:{username,competition,days,earnedCents,rostered,starters,winners,horseWinRate,firsts,top10,contestWinRate,avgDailyCents,salaryEfficiency,fullCapEfficiency,lateTestDays,bestDayCents:bestDay?.earnedCents??null}});
+   const [safe]=await decorateStableIdentities(db,[{username,competition,days,earnedCents,rostered,starters,winners,horseWinRate,firsts,top10,contestWinRate,avgDailyCents,salaryEfficiency,fullCapEfficiency,lateTestDays,bestDayCents:bestDay?.earnedCents??null}]);return json({profile:safe});
   }
   const a=await user(req,env);
   if(p.endsWith("/me")&&m==="GET")return json({account:a});
   if(!a)return fail("Sign in to Fantasy.",401);
+  if(p==="/api/fantasy/account/stable-identity")return await handleStableIdentity(req,db,a);
   if(["/api/fantasy/account/horse-following","/api/fantasy/account/horse-inbox"].includes(p))return await handleHorseFollowing(req,env,url,a);
   if(p.endsWith("/username")&&m==="POST"){
    const input=await body(req),name=String(input.username||"").trim();
@@ -228,7 +231,7 @@ export async function handleFantasyAccount(req,env,url){
    if(a.username)return fail("Username already set.",409);
    try{const r=await db.prepare("UPDATE fantasy_accounts SET username=? WHERE id=? AND username IS NULL RETURNING id,username").bind(name,a.id).first();return r?json({account:r}):fail("Username already set.",409);}catch{return fail("Username unavailable.",409);}
   }
-  if(p.endsWith("/profile")&&m==="GET"){const name=url.searchParams.get("username")||a.username;if(!name||!/^[A-Za-z0-9_]{3,24}$/.test(name))return fail("Valid username required.",400);const profile=await readCareerProfile(db,name);return profile?json({profile}):fail("Stable not found.",404);}
+  if(p.endsWith("/profile")&&m==="GET"){const name=url.searchParams.get("username")||a.username;if(!name||!/^[A-Za-z0-9_]{3,24}$/.test(name))return fail("Valid username required.",400);const profile=await readCareerProfile(db,name);return profile?json({profile:(await decorateStableIdentities(db,[profile]))[0]}):fail("Stable not found.",404);}
   const DAY=requestContestDate(url);if(!DAY)return fail("Invalid contest date.",400);
   if(p.endsWith("/draft")&&["GET","PUT"].includes(m)){if(m==="PUT"&&DAY!==activeContestDate())return fail("Historical draft is read-only.",409);return await draft(req,env,a,DAY);}
   if(p.endsWith("/roster-history")&&m==="GET"){
@@ -240,7 +243,7 @@ export async function handleFantasyAccount(req,env,url){
   }
   if(p.endsWith("/beta-entry")&&["GET","PUT"].includes(m))return await betaEntry(req,env,a,url,DAY);
   if(p.endsWith("/beta-leaderboard")&&m==="GET")return await betaBoard(env,a,url,DAY);
-  if(p.endsWith("/beta-career")&&m==="GET"){const period=url.searchParams.get("period")||"year";if(!["week","month","year","career"].includes(period))return fail("Unknown period.",400);return json({competition:"beta",period,entries:await readBetaCareer(db,period,DAY)});}
+  if(p.endsWith("/beta-career")&&m==="GET"){const period=url.searchParams.get("period")||"year";if(!["week","month","year","career"].includes(period))return fail("Unknown period.",400);return json({competition:"beta",period,entries:await decorateStableIdentities(db,await readBetaCareer(db,period,DAY))});}
   return fail("Not found.",404);
  }catch(e){console.warn("Fantasy account request failed",String(e).slice(0,100));return fail("Fantasy account service unavailable or invalid request.",503);}
 }
