@@ -142,7 +142,21 @@ jobs:
           assert.ok(s.includes('ff-profile-tabs')&&s.includes('ff-table-scroll')&&s.includes('ff-profile-panel'));
           assert.ok(publicHtml.includes('ff-public-trophies')&&publicHtml.includes('/assets/approved/graded-trophies/'));
           console.log('FANTASY_INLINE_HORSE_ACTIONS_AND_PROFILE_STYLE_PASS');
-          const fantasyHtml=fs.readFileSync('public/fantasy/index.html','utf8');const nav=fantasyHtml.match(/<div class="ff-modebar rr-dash-mode-switch"[\s\S]*?<\/div>/)[0];assert.equal((nav.match(/data-mode=/g)||[]).length,6);assert.ok(!nav.includes('ff-nav-icon'));assert.ok(fantasyHtml.includes('background:#ede8db!important')&&fantasyHtml.includes('rr-dash-mode-button[aria-pressed=true]'));console.log('RACE_CARDS_NAV_STYLE_RESTORED_PASS');
+          const fantasyHtml=fs.readFileSync('public/fantasy/index.html','utf8');const cardHtml=fs.readFileSync('public/admin/projections-preview.html','utf8');
+          const nav=fantasyHtml.match(/<div class="rr-dash-mode-switch" id="ff-race-mode-switch"[\s\S]*?<\/div>/)[0];assert.equal((nav.match(/data-mode=/g)||[]).length,3);
+          const raceCardNav=cardHtml.match(/<div class="rr-dash-mode-switch" role="group"[\s\S]*?<\/div>/)[0];const labels=x=>Array.from(x.matchAll(/<button[^>]*>([^<]*)<\/button>/g),m=>m[1]).join('|');assert.equal(labels(nav),labels(raceCardNav));
+          assert.ok(fantasyHtml.includes('class="rr-dash-toolbar" id="ff-controls"')&&fantasyHtml.includes('class="rrp-command__controls"'));
+          const extras=fantasyHtml.match(/<div class="rr-dash-mode-switch ff-fantasy-actions"[\s\S]*?<\/div>/)[0];assert.equal((extras.match(/data-mode=/g)||[]).length,3);
+          assert.ok(fantasyHtml.indexOf('id="ff-account"')<fantasyHtml.indexOf('id="ff-status"'));
+          console.log('RACE_CARDS_NAV_STYLE_RESTORED_PASS');
+          const toggle=vm.runInNewContext(s.slice(s.indexOf('function toggleWatchIds('),s.indexOf('function toggleWatch(h)'))+';toggleWatchIds');assert.equal(toggle(toggle(['A'],'B'),'B').join(','),'A');
+          const followCode=s.slice(s.indexOf('let horseFollowData='),s.indexOf('function openHorseFollowing()'));
+          const horse={id:'Test-1-1',name:'Test Horse'},server={following:[],notices:[],unread:0},requests=[];let paints=0;
+          const ctx={fantasyAccount:{id:'a'},accountEpoch:1,mode:'track',profileTab:'today',q:()=>null,all:[],document:{querySelectorAll:()=>[]},message:t=>{throw Error(t)},render:()=>{throw Error('Race card must not rerender on follow toggle')},accountApi:async(path,method,action)=>{if(action){requests.push(action.action);if(action.action==='follow')server.following=[{key:'test horse',name:horse.name}];if(action.action==='unfollow')server.following=[];}return JSON.parse(JSON.stringify(server));}};
+          const followClient=vm.runInNewContext(followCode+';({refreshHorseFollowing,nextFollowAction,read:()=>horseFollowData})',ctx);
+          await Promise.all([followClient.refreshHorseFollowing(),followClient.refreshHorseFollowing(d=>followClient.nextFollowAction(d,horse)),followClient.refreshHorseFollowing(d=>followClient.nextFollowAction(d,horse))]);assert.equal(requests.join(','),'follow,unfollow');assert.equal(followClient.read().following.length,0);
+          await followClient.refreshHorseFollowing(d=>followClient.nextFollowAction(d,horse));assert.equal(followClient.read().following.length,1);
+          console.log('REVERSIBLE_QUEUED_HORSE_TOGGLES_PASS');
           assert.ok(runnerUI.includes("secondary.append(actions)")&&!runnerUI.includes("heading.append(actions)"));assert.ok(!runnerUI.includes("ff-horse-key"));assert.ok(s.includes("help.showModal()"));const rules=fs.readFileSync('public/fantasy/rules/index.html','utf8');assert.ok(rules.includes('$100,000')&&rules.includes('1–15')&&rules.includes('3:00 AM Eastern')&&rules.includes('No entry fees, prizes or cash withdrawals'));assert.ok(s.includes('help.showModal()'));console.log('COMPACT_RUNNERS_AND_BETA_RULES_PASS');
           const manifest=JSON.parse(fs.readFileSync('public/fantasy/manifest.webmanifest','utf8'));assert.equal(manifest.start_url,'/fantasy/');assert.equal(manifest.scope,'/fantasy/');assert.equal(manifest.display,'standalone');assert.ok(manifest.icons.every(i=>fs.existsSync('public'+i.src)));assert.ok(s.includes('beforeinstallprompt')&&s.includes('ff-install-help'));console.log('FANTASY_STANDALONE_MANIFEST_AND_SHORTCUT_CONTROLS_PASS');
           JS
