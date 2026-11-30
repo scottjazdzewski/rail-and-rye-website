@@ -1,3 +1,4 @@
+import {performanceRating,PERFORMANCE_VERSION} from "./fantasy-performance.js";
 import {handleHorseFollowing} from "./fantasy-following.js";
 import {requestContestDate,activeContestDate,contestClose,FIRST_BETA_DATE,EARLY_BETA_OPEN} from "./fantasy-calendar.js";
 import {BETA_CLOSE,readBetaCareer,readLatestBetaSettlement,readCareerProfile} from "./fantasy-settlement.js";
@@ -196,7 +197,7 @@ export function betaLeaderboard(rows,accountId,at,results=new Map()){
 async function betaBoard(env,a,url,DAY){
  const r=await env.STORE_DB.prepare("SELECT e.account_id,a.username,e.roster_json,e.history_json FROM fantasy_beta_entries e JOIN fantasy_accounts a ON a.id=e.account_id WHERE e.race_date=? AND a.username IS NOT NULL ORDER BY a.username COLLATE NOCASE").bind(DAY).all();
  const settled=await readLatestBetaSettlement(env.STORE_DB,DAY);
- if(settled){const results=new Map(settled.entries.flatMap(e=>e.horses.map(h=>[h.id,h.result])));return json({date:DAY,entries:betaLeaderboard(r.results||[],a.id,Date.now(),results),officialRaces:settled.officialRaces??76,heldRaces:0,status:"settled",settlementRevision:settled.revision});}
+ if(settled){const results=new Map(settled.entries.flatMap(e=>e.horses.map(h=>[h.id,h.result])));return json({date:DAY,entries:betaLeaderboard(r.results||[],a.id,Date.now(),results).map(e=>({...e,performanceRating:settled.performanceVersion===PERFORMANCE_VERSION?performanceRating(e.earnedCents,settled.benchmarkCents):null,performanceBenchmarkCents:settled.performanceVersion===PERFORMANCE_VERSION?settled.benchmarkCents:null})),officialRaces:settled.officialRaces??76,heldRaces:0,status:"settled",settlementRevision:settled.revision});}
  const data=await loadFantasyResults(env,url,DAY);
  return json({date:DAY,entries:betaLeaderboard(r.results||[],a.id,Date.now(),data.results),officialRaces:data.officialRaces,heldRaces:data.held.length,status:data.officialRaces?"partial_results":"results_pending"});
 }
