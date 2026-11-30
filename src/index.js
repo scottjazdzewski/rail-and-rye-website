@@ -18,7 +18,7 @@ import {handleAdminBundles,BUNDLE_KEY} from './bundles.js';
 import {syncDailyBundles,ensureUpcomingProductReleaseSchedules} from './daily-bundles.js';
 import {syncStagedRaceCardCatalog,releaseNovember30CardsEarly} from './staged-race-card-catalog.js';
 import {prepareScheduledRadarStages} from './longshot-radar-staging.js';
-import {prepareScheduledTargetStages} from './target-list-staging.js';
+import {prepareScheduledTargetStages,registerVerifiedNovember30Target} from './target-list-staging.js';
 import {handleAdminGPTProductCatalog,applySingleTrackPriceChange} from './gpt-product-catalog.js';
 import {syncExistingGPTProductCatalog} from './gpt-product-catalog-sync.js';
 import {handleAdminBundleAssets} from './bundle-assets.js';
@@ -454,7 +454,7 @@ export default {
       if(path.startsWith("/api/product-tabs/"))return handleProductTabs(request,env,url);
       if(path.startsWith("/api/race-card-alerts/"))return handleRaceCardAlerts(request,env,url);
       if(path.startsWith("/api/membership/"))return handleMembershipApi(request,env,url);
-      if(path==="/api/products"||path==="/api/checkout"){await ensureUpcomingProductReleaseSchedules(env);await releaseNovember30CardsEarly(env).catch(e=>console.warn("Early Race Cards release deferred",String(e).slice(0,140)));}
+      if(path==="/api/products"||path==="/api/checkout"){await ensureUpcomingProductReleaseSchedules(env);if(path==="/api/products")await registerVerifiedNovember30Target(env).catch(e=>console.warn("Verified Target catalog registration deferred",String(e).slice(0,140)));await releaseNovember30CardsEarly(env).catch(e=>console.warn("Early Race Cards release deferred",String(e).slice(0,140)));}
       if(path.startsWith("/api/free-download/")||path==="/api/products"||path==="/api/checkout"||path==="/api/stripe/webhook"||path==="/api/stripe/live-webhook"||path.startsWith("/api/orders/")||path==="/api/delivery/download"||path==="/api/delivery/download-all"||path==="/api/delivery/items"||path==="/api/recovery/request")return handleCommerce(request,env,url,ctx);
       if(path.startsWith("/api/"))return fail("Not found",404);
       return env.ASSETS.fetch(request);
