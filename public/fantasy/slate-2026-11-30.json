@@ -2494,61 +2494,77 @@
   "manualRaceChanges": {
     "Mahoning Valley-2": {
       "source": "owner-supplied official changes screenshot",
-      "asOf": "8:19 AM ET",
-      "trackCondition": null,
       "surface": null,
       "distance": null,
       "connections": [],
       "uncoupled": [],
       "gelding": [],
+      "asOf": "9:43 AM ET",
+      "trackCondition": "Sloppy",
       "scratches": [
         {
           "program": "2",
           "name": "Broadway Jones"
+        },
+        {
+          "program": "5",
+          "name": "C V Dynamic"
         }
       ]
     },
     "Mahoning Valley-4": {
       "source": "owner-supplied official changes screenshot",
-      "asOf": "8:19 AM ET",
-      "trackCondition": null,
       "surface": null,
       "distance": null,
       "connections": [],
       "uncoupled": [],
       "gelding": [],
+      "asOf": "9:43 AM ET",
+      "trackCondition": "Sloppy",
       "scratches": [
         {
           "program": "4",
           "name": "Shaggyinthecity"
+        },
+        {
+          "program": "1",
+          "name": "Dress Good"
+        },
+        {
+          "program": "3",
+          "name": "Improbability"
         }
       ]
     },
     "Mahoning Valley-5": {
       "source": "owner-supplied official changes screenshot",
-      "asOf": "8:19 AM ET",
-      "trackCondition": null,
       "surface": null,
       "distance": null,
       "connections": [],
       "uncoupled": [],
       "gelding": [],
+      "asOf": "9:43 AM ET",
+      "trackCondition": "Sloppy",
       "scratches": [
         {
           "program": "4",
           "name": "Chalon's First"
+        },
+        {
+          "program": "10",
+          "name": "Bella Future"
         }
       ]
     },
     "Mahoning Valley-8": {
       "source": "owner-supplied official changes screenshot",
-      "asOf": "8:19 AM ET",
-      "trackCondition": null,
       "surface": null,
       "distance": null,
       "connections": [],
       "uncoupled": [],
       "gelding": [],
+      "asOf": "9:43 AM ET",
+      "trackCondition": "Sloppy",
       "scratches": [
         {
           "program": "4",
@@ -2557,6 +2573,42 @@
         {
           "program": "5",
           "name": "No Napping"
+        }
+      ]
+    },
+    "Mahoning Valley-3": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "9:43 AM ET",
+      "trackCondition": "Sloppy",
+      "scratches": [
+        {
+          "program": "6",
+          "name": "Flyin Ryan"
+        },
+        {
+          "program": "7",
+          "name": "Sudden Shift"
+        }
+      ]
+    },
+    "Mahoning Valley-7": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "9:43 AM ET",
+      "trackCondition": "Sloppy",
+      "scratches": [
+        {
+          "program": "6",
+          "name": "Right Trappe"
         }
       ]
     }
