@@ -136,10 +136,10 @@ function bundleReleaseAt(date,products){
   if(automatic)candidates.push(automatic);
   return candidates.sort((a,b)=>Date.parse(String(b).replace(" ","T")+"Z")-Date.parse(String(a).replace(" ","T")+"Z"))[0]||null;
 }
-export async function syncDailyBundles(env){
+export async function syncDailyBundles(env,onlyDate=null){
   if(!env?.STORE_DB)return {skipped:true,created:0,updated:0};
   await ensureUpcomingProductReleaseSchedules(env);
-  const today=currentEasternDate(),lastScheduledDate=dateOffset(today,7);
+  const today=onlyDate||currentEasternDate(),lastScheduledDate=onlyDate||dateOffset(today,7);
   const result=await env.STORE_DB.prepare("SELECT p.id,p.title,p.category,p.race_date,p.track,p.price_cents,p.pdf_key,p.pdf_expires_at,p.status,s.release_at FROM products p LEFT JOIN product_release_schedule s ON s.product_id=p.id LEFT JOIN bundle_only_assets a ON a.product_id=p.id WHERE p.status='published' AND p.category IN ('Race Cards','Pick Tickets','Longshot Radar','Target List') AND p.race_date>=? AND p.race_date<=? AND p.pdf_expires_at IS NOT NULL AND datetime(p.pdf_expires_at)>CURRENT_TIMESTAMP AND COALESCE(p.pdf_key,'')<>? AND a.product_id IS NULL ORDER BY p.race_date,p.category,COALESCE(p.track,p.title),p.id LIMIT 600")
     .bind(today,lastScheduledDate,BUNDLE_KEY).all();
   const candidates=result.results||[];

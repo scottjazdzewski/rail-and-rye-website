@@ -21,7 +21,7 @@ async function listKeys(bucket,prefix){
  }while(cursor);
  return keys;
 }
-export async function syncExistingGPTProductCatalog(env,action="sync_existing"){
+export async function syncExistingGPTProductCatalog(env,action="sync_existing",onlyDate=null){
  if(!env?.STORE_DB||!env?.CARDS_BUCKET)throw Error("Store database or private product storage is not configured.");
  if(action==="publish_gpt_reviews"){
   const published=[],skipped=[];
@@ -54,6 +54,7 @@ export async function syncExistingGPTProductCatalog(env,action="sync_existing"){
  }
  const synced=[],skipped=[],seen=new Set();
  const add=async(category,race_date,track="")=>{
+  if(onlyDate&&race_date!==onlyDate)return;
   const key=category+"|"+race_date+"|"+track.toLowerCase();
   if(seen.has(key))return;
   seen.add(key);
@@ -70,7 +71,7 @@ export async function syncExistingGPTProductCatalog(env,action="sync_existing"){
    skipped.push({category,race_date,track,reason:String(error.message||error).slice(0,160)});
   }
  };
- for(const card of await readPublishedPickTicketCards(env)){
+ for(const card of await readPublishedPickTicketCards(env,onlyDate||undefined)){
   if(DATE.test(String(card?.date||""))&&typeof card?.track==="string"&&card.track.trim())
    await add("Pick Tickets",card.date,card.track.trim());
  }
@@ -79,6 +80,7 @@ export async function syncExistingGPTProductCatalog(env,action="sync_existing"){
   return /^(\d{4}-\d{2}-\d{2})\.json$/.exec(key.slice(RADAR_PREFIX.length))?.[1]||null;
  }).filter(Boolean));
  for(const race_date of [...radarDates].sort()){
+  if(onlyDate&&race_date!==onlyDate)continue;
   const edition=await readLongshotRadarEdition(env,race_date);
   if(edition?.candidates?.length)await add("Longshot Radar",race_date,"");
  }
@@ -88,6 +90,7 @@ export async function syncExistingGPTProductCatalog(env,action="sync_existing"){
   /^racing-intelligence\/product-tabs\/target-list\/(\d{4}-\d{2}-\d{2})\.json$/.exec(key)?.[1]||null
  ).filter(Boolean));
  for(const race_date of [...targetDates].sort()){
+  if(onlyDate&&race_date!==onlyDate)continue;
   const edition=await readTargetListEdition(env,race_date).catch(()=>null);
   if(edition?.targets?.length)await add("Target List",race_date,"");
  }

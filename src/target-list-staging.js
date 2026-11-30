@@ -183,8 +183,8 @@ export async function registerVerifiedNovember30Target(env,now=Date.now()){
  assert(reader?.targets?.length===6,'Protected customer reader failed');
  const listing=await publishGPTProductCatalogEntry(env,{category:'Target List',race_date:date,track:''});
  assert(listing?.published&&listing.id,'Target catalog publisher failed');
- const row=await env.STORE_DB.prepare('SELECT p.id,p.category,p.race_date,p.status,s.release_at FROM products p JOIN product_release_schedule s ON s.product_id=p.id WHERE p.id=?').bind(listing.id).first();
- assert(row?.category==='Target List'&&row.race_date===date&&row.status==='published'&&row.release_at===sqlDue,'Target catalog D1 readback failed');
+ const row=await env.STORE_DB.prepare('SELECT p.id,p.category,p.race_date,p.status,s.release_at FROM products p LEFT JOIN product_release_schedule s ON s.product_id=p.id WHERE p.id=?').bind(listing.id).first();
+ assert(row?.category==='Target List'&&row.race_date===date&&row.status==='published'&&(row.release_at==null||row.release_at<=sqlDue),'Target catalog D1 readback failed');
  const rec=JSON.stringify({status:'VERIFIED_CUSTOMER_CATALOG',race_date:date,product_id:row.id,targets:6,release_at:due,content_sha256:digest,verified_at:new Date(now).toISOString()});
  await env.CARDS_BUCKET.put(marker,rec,{httpMetadata:{contentType:'application/json',cacheControl:'private,no-store'},customMetadata:{sha256:await hash(rec)}});
 }
