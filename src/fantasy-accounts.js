@@ -1,4 +1,4 @@
-import {decorateStableIdentities,handleStableIdentity,publicStableLogo} from "./fantasy-stable-identity.js";
+import {decorateStableIdentities,handleStableIdentity,publicStableLogo,validStableName} from "./fantasy-stable-identity.js";
 import {performanceRating,PERFORMANCE_VERSION} from "./fantasy-performance.js";
 import {handleHorseFollowing} from "./fantasy-following.js";
 import {requestContestDate,activeContestDate,contestClose,FIRST_BETA_DATE,EARLY_BETA_OPEN} from "./fantasy-calendar.js";
@@ -223,11 +223,11 @@ export async function handleFantasyAccount(req,env,url){
   const a=await user(req,env);
   if(p.endsWith("/me")&&m==="GET")return json({account:a});
   if(!a)return fail("Sign in to Fantasy.",401);
-  if(p==="/api/fantasy/account/stable-identity")return await handleStableIdentity(req,db,a);
+  if(p==="/api/fantasy/account/stable-identity"){if(m==="POST"&&!await throttle(db,"stable-identity:"+a.id,20))return fail("Too many changes. Try again shortly.",429);return await handleStableIdentity(req,db,a);}
   if(["/api/fantasy/account/horse-following","/api/fantasy/account/horse-inbox"].includes(p))return await handleHorseFollowing(req,env,url,a);
   if(p.endsWith("/username")&&m==="POST"){
    const input=await body(req),name=String(input.username||"").trim();
-   if(!/^[A-Za-z0-9_]{3,24}$/.test(name)||/^(admin|support|rail_?and_?rye|moderator)/i.test(name))return fail("Choose 3–24 letters, digits or underscores.",400);
+   if(!/^[A-Za-z0-9_]{3,24}$/.test(name)||!validStableName(name.replaceAll("_"," "))||/^(admin|support|rail_?and_?rye|moderator)/i.test(name))return fail("Choose 3–24 letters, digits or underscores.",400);
    if(a.username)return fail("Username already set.",409);
    try{const r=await db.prepare("UPDATE fantasy_accounts SET username=? WHERE id=? AND username IS NULL RETURNING id,username").bind(name,a.id).first();return r?json({account:r}):fail("Username already set.",409);}catch{return fail("Username unavailable.",409);}
   }
