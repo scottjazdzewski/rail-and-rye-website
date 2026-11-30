@@ -1,5 +1,5 @@
 // Stable branding is separate from the immutable username and all contest records.
-// New names and JPEG logos remain private until an authenticated administrator reviews them.
+// Names pass server-side screening and save immediately; logos require human approval.
 const MAX_LOGO=48000;
 const TABLE="CREATE TABLE IF NOT EXISTS fantasy_stable_identity(account_id TEXT PRIMARY KEY,approved_name TEXT,pending_name TEXT,approved_logo TEXT,pending_logo TEXT,name_status TEXT NOT NULL DEFAULT 'default',logo_status TEXT NOT NULL DEFAULT 'default',revision INTEGER NOT NULL DEFAULT 0,updated_at INTEGER NOT NULL DEFAULT 0)";
 export async function ensureStableIdentity(db){await db.prepare(TABLE).run();}
@@ -9,8 +9,11 @@ export function validStableName(value){
  if(typeof value!=="string")return null;
  const name=value.normalize("NFKC").trim().replace(/ +/g," ");
  if(name.length<3||name.length>30||!/^[A-Za-z0-9][A-Za-z0-9 &'’\-]*[A-Za-z0-9]$/.test(name)||/[&'’\-]{2,}/.test(name)||!/[a-z]/i.test(name))return null;
- const compact=name.toLowerCase().replace(/0/g,"o").replace(/1/g,"i").replace(/3/g,"e").replace(/4/g,"a").replace(/5/g,"s").replace(/7/g,"t").replace(/[^a-z]/g,"");
- if(/fuck|shit|bitch|cunt|porn|nazi|nigg|fagg|whore|slut|rape|dick|cock|pussy|asshole|motherfuck|retard|killall|admin|moderator|support|officialrail/.test(compact))return null;
+ const folded=name.toLowerCase().replace(/0/g,"o").replace(/1/g,"i").replace(/3/g,"e").replace(/4/g,"a").replace(/5/g,"s").replace(/7/g,"t").replace(/8/g,"b");
+ const words=folded.split(/[^a-z]+/).filter(Boolean),compact=words.join(""),squeezed=compact.replace(/(.)\1{2,}/g,"$1");
+ // Screen joined, spaced, punctuated, common digit substitutions and exaggerated spellings.
+ const severe=/fuck|fuk|phuck|shit|shyt|bitch|biatch|cunt|kunt|porn|nazi|nigg|fagg|whore|slut|pussy|asshole|motherfuck|retard|killall|heilhitler|whitepower|admin|moderator|support|officialrail|douchebag|jackoff|jerkoff|blowjob|handjob|rimjob|cumshot|dickhead|dipshit|bastard/;
+ if(severe.test(compact)||severe.test(squeezed)||words.some(w=>/^(ass|dick|cock|cum|sex|rape|rapist|pedophile|pedo|kike|chink|spic|dyke|twat|prick|douche|wank|wanker|bollocks|penis|vagina|tits|boobs|anal|xxx|kkk)$/.test(w))||/^(ass|dick|cock|cum|sex|rape|rapist|pedo|twat|wank|xxx|kkk)(stable|stables|racing|runners|horses|barn|farm)?$/.test(compact))return null;
  return name;
 }
 export function validatedLogo(value){
@@ -30,6 +33,9 @@ export function validatedLogo(value){
 const defaultStableName=id=>"Stable "+id.slice(0,8).toUpperCase();
 async function ensurePublicIds(db){
  await ensureStableIdentity(db);
+ // Resolve old queued names once under the same filter, preserving any prior approved name on rejection.
+ const {results:pending}=await db.prepare("SELECT i.account_id,i.pending_name,i.revision,a.username FROM fantasy_stable_identity i JOIN fantasy_accounts a ON a.id=i.account_id WHERE i.pending_name IS NOT NULL LIMIT 100").all();
+ for(const r of pending||[]){const safe=validStableName(r.pending_name),allowed=safe&&safe.toLowerCase()!==String(r.username).toLowerCase();await db.prepare("UPDATE fantasy_stable_identity SET approved_name=CASE WHEN ? THEN ? ELSE approved_name END,pending_name=NULL,name_status=?,revision=revision+1 WHERE account_id=? AND revision=? AND pending_name=?").bind(allowed?1:0,safe,allowed?"approved":"rejected",r.account_id,r.revision,r.pending_name).run();}
  await db.prepare("CREATE TABLE IF NOT EXISTS fantasy_public_stables(account_id TEXT PRIMARY KEY,public_id TEXT NOT NULL UNIQUE)").run();
  await db.prepare("INSERT OR IGNORE INTO fantasy_public_stables(account_id,public_id) SELECT id,lower(hex(randomblob(16))) FROM fantasy_accounts WHERE username IS NOT NULL AND id NOT IN (SELECT account_id FROM fantasy_public_stables)").run();
 }
@@ -60,13 +66,13 @@ export async function handleStableIdentity(req,db,a){
  const size=Number(req.headers.get("content-length")||0);if(size>66000)return fail("Image too large.",413);
  const raw=await req.text();if(raw.length>66000)return fail("Image too large.",413);let input;try{input=JSON.parse(raw);}catch{return fail("Invalid request.");}
  const action=input.action;let field,value,status;
- if(action==="name"){field="name";value=validStableName(input.name);if(!value||value.toLowerCase()===a.username.toLowerCase())return fail("Choose an appropriate stable name different from your username (3–30 characters).");status="pending";}
+ if(action==="name"){field="name";value=validStableName(input.name);if(!value||value.toLowerCase()===a.username.toLowerCase())return fail("Choose an appropriate stable name different from your username (3–30 characters).");status="approved";}
  else if(action==="logo"){field="logo";value=validatedLogo(input.logo);if(!value)return fail("Use a valid small JPEG logo.");status="pending";}
  else if(action==="remove-logo"||action==="reset-name"){field=action==="remove-logo"?"logo":"name";value=null;status="default";}
  else return fail("Invalid action.");
  // Only one pending and one approved image per account; replacements overwrite pending content.
  await db.prepare("INSERT OR IGNORE INTO fantasy_stable_identity(account_id) VALUES(?)").bind(a.id).run();
- const sql=status==="pending"?`UPDATE fantasy_stable_identity SET pending_${field}=?,${field}_status=?,revision=revision+1,updated_at=? WHERE account_id=?`:`UPDATE fantasy_stable_identity SET approved_${field}=NULL,pending_${field}=?,${field}_status=?,revision=revision+1,updated_at=? WHERE account_id=?`;
+ const sql=status==="approved"?`UPDATE fantasy_stable_identity SET approved_name=?,pending_name=NULL,name_status=?,revision=revision+1,updated_at=? WHERE account_id=?`:status==="pending"?`UPDATE fantasy_stable_identity SET pending_${field}=?,${field}_status=?,revision=revision+1,updated_at=? WHERE account_id=?`:`UPDATE fantasy_stable_identity SET approved_${field}=NULL,pending_${field}=?,${field}_status=?,revision=revision+1,updated_at=? WHERE account_id=?`;
  await db.prepare(sql).bind(value,status,Date.now(),a.id).run();
  return json({identity:await state(db,a)});
 }
