@@ -514,7 +514,7 @@ export async function certifiedRaceReplay(env,current,object,date,now,diagnose=(
 // Pulse-owned, independently verified field evidence. This lane is not a
 // paid-product read or write. It uses the same official field and SSRE/F4
 // validators as the canonical lane and is superseded by a newer notice.
-async function certifiedPulseField(env,date,key,now){
+export async function certifiedPulseField(env,date,key,now){
   try{
     const object=await env.CARDS_BUCKET.get(key);
     if(!object||object.customMetadata?.scope!=='PULSE_ONLY'||object.customMetadata?.customer_publish_approved!=='true'||object.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE)return null;
