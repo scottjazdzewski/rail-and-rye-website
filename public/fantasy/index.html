@@ -553,13 +553,15 @@ function renderCompetitionOverview(){const panel=q("#ff-overview"),body=q("#ff-o
 function clock(){const time=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',second:'2-digit',month:'short',day:'numeric'}).format(new Date(now()));q('#ff-clock').textContent=(demo?'Demo clock: ':'Server-synced preview: ')+time+' ET';q('#ff-demo-clock').textContent=demo?'Return to current time':'Preview before post';}
 function orderHorses(list,order,at=Date.now()){
  const group=h=>!Number.isFinite(h.race.post)||h.race.post<=at?1:h.scratched||h.fieldHeld||h.notDrawn?2:0;
- return [...list].sort((a,b)=>{const g=group(a)-group(b);if(g)return g;
+ return [...list].sort((a,b)=>{
+ if(order==='purse-desc'||order==='purse-asc'){const av=a.race.purseUSD,bv=b.race.purseUSD,ak=Number.isFinite(av)&&av>0,bk=Number.isFinite(bv)&&bv>0;if(ak!==bk)return ak?-1:1;const diff=ak&&bk?(order==='purse-desc'?bv-av:av-bv):0;if(diff)return diff;return a.race.post-b.race.post||a.program.localeCompare(b.program,'en',{numeric:true})||String(a.id).localeCompare(String(b.id));}
+ const g=group(a)-group(b);if(g)return g;
  if(order==='salary-desc'||order==='salary-asc'){if(a.salary==null||b.salary==null){if(a.salary==null&&b.salary!=null)return 1;if(b.salary==null&&a.salary!=null)return -1;}const diff=order==='salary-desc'?(b.salary??0)-(a.salary??0):(a.salary??0)-(b.salary??0);if(diff)return diff;}
  return a.race.post-b.race.post||a.program.localeCompare(b.program,'en',{numeric:true});});
 }
 function activeSort(){return mode==='search'?sortSearch:mode==='salary'?sortGlobal:mode==='stable'?sortStable:sortRace;}
 function changeSort(v){if(mode==='search')sortSearch=v;else if(mode==='salary')sortGlobal=v;else if(mode==='stable')sortStable=v;else sortRace=v;render();}
-function sortControls(){const sort=node('div','ff-sortbar');sort.setAttribute('role','group');sort.setAttribute('aria-label','Sort horses');sort.append(node('span','','SORT:'));const items=mode==='stable'?[['post-time','Post Time ↑'],['salary-desc','Salary ↓'],['salary-asc','Salary ↑']]:mode==='salary'?[['salary-desc','Salary ↓'],['salary-asc','Salary ↑']]:[['program',mode==='search'?'Post Time':'Saddlecloth'],['salary-desc','Salary ↓'],['salary-asc','Salary ↑']];for(const [v,label] of items){const b=node('button','ff-mode',label);b.type='button';b.setAttribute('aria-pressed',String(activeSort()===v));b.setAttribute('aria-label',v==='salary-desc'?'Salary highest to lowest':v==='salary-asc'?'Salary lowest to highest':v==='post-time'?'Upcoming post times first':'Saddlecloth order');b.onclick=()=>changeSort(v);sort.append(b);}return sort;}
+function sortControls(){const sort=node('div','ff-sortbar');sort.setAttribute('role','group');sort.setAttribute('aria-label','Sort horses');sort.append(node('span','','SORT:'));const items=mode==='stable'?[['post-time','Post Time ↑'],['salary-desc','Salary ↓'],['salary-asc','Salary ↑'],['purse-desc','Purse ↓'],['purse-asc','Purse ↑']]:mode==='salary'?[['salary-desc','Salary ↓'],['salary-asc','Salary ↑']]:[['program',mode==='search'?'Post Time':'Saddlecloth'],['salary-desc','Salary ↓'],['salary-asc','Salary ↑']];for(const [v,label] of items){const b=node('button','ff-mode',label);b.type='button';b.setAttribute('aria-pressed',String(activeSort()===v));b.setAttribute('aria-label',v==='salary-desc'?'Salary highest to lowest':v==='salary-asc'?'Salary lowest to highest':v==='purse-desc'?'Race purse highest to lowest':v==='purse-asc'?'Race purse lowest to highest':v==='post-time'?'Upcoming post times first':'Saddlecloth order');b.onclick=()=>changeSort(v);sort.append(b);}return sort;}
 function rosterPostStatus(h,at,committed,inDraft=true){
  if(h.scratched)return {label:'Scratch — replace anytime',kind:'scratch'};
  if(h.fieldHeld)return {label:'Field review',kind:'hold'};
@@ -754,17 +756,17 @@ function isOwnProfile(name){return Boolean(fantasyAccount?.username&&(name==='se
 let archiveState={epoch:-1,dates:[],nextBefore:null,date:'',stable:null,busy:false,error:'',loaded:false};
 let archiveView='results',archiveSort='salary-desc';
 function orderHistoricalHorses(horses,sort){
- const winnings=sort==='earnings-desc'||sort==='earnings-asc',ascending=sort.endsWith('-asc');
+ const winnings=sort==='earnings-desc'||sort==='earnings-asc',purse=sort.startsWith('purse-'),ascending=sort.endsWith('-asc');
  return [...horses].sort((a,b)=>{
-  const av=winnings?a.result?.usdCents:a.salary,bv=winnings?b.result?.usdCents:b.salary;
-  const knownA=Number.isFinite(av),knownB=Number.isFinite(bv);
+  const av=winnings?a.result?.usdCents:purse?a.purse:a.salary,bv=winnings?b.result?.usdCents:purse?b.purse:b.salary;
+  const knownA=Number.isFinite(av)&&(!purse||av>0),knownB=Number.isFinite(bv)&&(!purse||bv>0);
   if(knownA!==knownB)return knownA?-1:1;
   return (knownA&&knownB?(ascending?av-bv:bv-av):0)||b.salary-a.salary||a.name.localeCompare(b.name)||a.id.localeCompare(b.id);
  });
 }
 function archiveSortControls(){
  const root=node('div','ff-sortbar');root.setAttribute('role','group');root.setAttribute('aria-label','Sort saved stable');root.append(node('span','','SORT:'));
- const items=[['salary-desc','Salary ↓','Salary highest to lowest'],['salary-asc','Salary ↑','Salary lowest to highest'],...(archiveView==='results'?[['earnings-desc','Winnings ↓','Winnings highest to lowest'],['earnings-asc','Winnings ↑','Winnings lowest to highest']]:[])];
+ const items=[['salary-desc','Salary ↓','Salary highest to lowest'],['salary-asc','Salary ↑','Salary lowest to highest'],['purse-desc','Purse ↓','Race purse highest to lowest'],['purse-asc','Purse ↑','Race purse lowest to highest'],...(archiveView==='results'?[['earnings-desc','Winnings ↓','Winnings highest to lowest'],['earnings-asc','Winnings ↑','Winnings lowest to highest']]:[])];
  for(const [id,label,aria] of items){const b=node('button','ff-mode',label);b.type='button';b.setAttribute('aria-pressed',String(archiveSort===id));b.setAttribute('aria-label',aria);b.onclick=()=>{archiveSort=id;render();};root.append(b);}return root;
 }
 function stableExportPayload({stableId=null,stableName='Stable',stableLogoUrl=null,date,slots=15,format='master',savedAt=null,revision,status,lateException=false,horses},scored){
