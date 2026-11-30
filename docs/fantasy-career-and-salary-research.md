@@ -134,3 +134,27 @@ Compact collapsible overview shows original listed USD purse total, remaining sc
 
 ## Fantasy visual finish — November 29
 Replace repeated Follow horse text link with outline/filled heart beside daily watchlist star in horse heading; distinct accessible action labels, small legend per list, gold active states. Keep approved saddle artwork, race-card typography, opaque sticky salary summary and navy/gold controls. Full-width block layout for overview, recap, analytics, trophy room and inbox, preserving flex layout only for entry actions. Balanced five-tab navigation, responsive stat tiles, two-column mobile trophy grid, horizontally contained wide analytics/leaderboard tables, compact account actions. Public profile uses same stat panel and earned career trophy art, only existing public aggregate data; no new private exposure. No scoring/salary/roster changes. Source-level review and regression checks are not substitute for live visual inspection on iPhone and desktop.
+
+## June 25 historical purse distribution audit — research only
+Read 14 official Equibase track chart PDFs in Drive folder 1Fu9s3SdLVxU63PpTyGEnTzijWqF8-1g6. Extracted 110 visible Value of Race blocks; 109 reconciled exactly to listed finishing-position distributions, one held (IND). No race field or morning-line data inferred from these chart payout blocks. Percentages below are medians of individual race payments divided by chart advertised Purse, not distributions normalized to 100%; each position median uses races listing that position. Total/advertised is median distributed Value of Race divided by advertised Purse; tails count reconciled races with a listed payment at sixth or lower. This is a single-date payout-block audit, not full-field runner certification or a new salary model.
+| Track file | Reconciled / detected | 1st | 2nd | 3rd | 4th | 5th | Total / advertised | Tail races |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| TDN062526USA | 6/6 | 62% | 20% | 10% | 5% | 3% | 100% | 2 |
+| PEN062526USA | 7/7 | 60% | 20% | 11% | 6% | 3% | 102% | 0 |
+| IND062526USA | 9/10 | 60% | 20% | 10% | 5% | 2% | 100% | 9 |
+| FMT062526USA | 8/8 | 59.8% | 19.9% | 11% | 6% | 3% | 100% | 5 |
+| WO062526CAN | 7/7 | 50.7% | 16.9% | 7.8% | 5.1% | 2.8% | 82.4% | 6 |
+| CT062526USA | 8/8 | 60% | 20% | 10% | 5% | 3% | 100% | 8 |
+| DEL062526USA | 9/9 | 60% | 20% | 10% | 5% | 2.3% | 103.8% | 8 |
+| EVD062526USA | 8/8 | 60% | 20% | 11% | 6% | 3% | 100% | 0 |
+| HAW062526USA | 7/7 | 60% | 20% | 11% | 6% | 3% | 100% | 2 |
+| CNL062526USA | 8/8 | 60% | 20% | 10% | 5% | 1.7% | 101% | 7 |
+| CD062526USA | 8/8 | 56.4% | 20% | 10% | 5% | 3% | 98.4% | 7 |
+| CBY062526USA | 8/8 | 60% | 19.5% | 10% | 6% | 3% | 100.4% | 4 |
+| BTP062526USA | 8/8 | 62% | 20% | 10% | 5% | 3% | 100% | 3 |
+| BAQ062526USA | 8/8 | 55% | 20% | 12% | 6% | 4% | 100% | 7 |
+
+Interpretation: Track-specific payout schedules are visible; supplements and unallocated funds make actual distribution differ from the advertised purse. Woodbine's advertised-purse winner share is notably lower in this sample. Do not normalize payout percentages to 100% of the advertised purse. Use verified multi-date evidence before changing any parameters. This audit adds independent historical payout evidence but does not fulfill the 30-complete-slate difficulty calibration requirement, which also needs original morning-line entries and purses. No TRI data or prices changed.
+
+## Owner visual authority — superseding app-style navigation
+Race Cards is the permanent visual standard. Restore shared ivory segmented menu, white active tab, muted navy text, gold border; retain existing six Fantasy actions. Remove separate navy icon navigation. Compact horse rows, smaller heart/star on secondary line, no repeating legend or permanent install explanation. Save app opens help only on demand. How to Play and beta rules linked at /fantasy/rules/. Latest build 61ed4c1bc8af2d5bb06a0e941244548570b56940 succeeded and core layout/rules regression passed; external smoke blocked HTTP 403. No production pricing changes.
