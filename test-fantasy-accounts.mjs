@@ -205,3 +205,20 @@ assert.equal((await call(historyPath,"POST",{},b)).status,405);
 assert.equal((await call("stable-history?historyDate=2026-12-01","GET",null,b)).status,400);
 assert.deepEqual((await call("beta-entry?date=2026-11-29","GET",null,b)).body.entry.roster,oldEntry.roster);env.ASSETS.fetch=previousAsset;
 console.log("PRIVATE_PAST_STABLE_ARCHIVE_FROZEN_ROSTER_AND_PENDING_RESULTS_PASS");
+
+// Multi-format beta gate and complete namespace isolation from legacy Master.
+const masterBefore=(await call("beta-entry?date=2026-11-30","GET",null,b)).body.entry;
+assert.equal((await call("format-entry?format=sprint&date=2026-11-30","GET",null,b)).status,404);
+env.FANTASY_MULTI_FORMAT="true";Date.now=()=>Date.parse("2026-11-29T20:45:00-05:00");
+const originalFetch=env.ASSETS.fetch;env.ASSETS.fetch=async req=>Response.json(new URL(req.url).pathname.includes("/results-")?{schemaVersion:1,date:nextSlate.date,races:[]}:nextSlate);
+const {formatPrice,FORMATS}=await import("./src/fantasy-formats.js");const sprint=formatPrice(nextSlate,FORMATS.sprint),classic=formatPrice(nextSlate,FORMATS.classic),master=formatPrice(nextSlate,FORMATS.master);
+assert.ok(sprint.feasible&&classic.feasible&&master.feasible);assert.equal(master.ratio,frozenBetaSlate(nextSlate).ratio);assert.ok(Math.abs(sprint.ratio*3-master.ratio)<1e-9);assert.ok(Math.abs(classic.ratio*1.5-master.ratio)<1e-9);
+const choices=[...sprint.horses.values()].filter(h=>!h.scratched&&!h.held&&h.post>Date.now()).sort((a,b)=>a.salary-b.salary);const ids=choices.slice(0,5).map(h=>h.id);
+for(const format of ["sprint","classic"]){const path="format-entry?format="+format+"&date=2026-11-30";assert.equal((await call(path,"GET",null,b)).body.entry.revision,0);const saved=await call(path,"PUT",{date:nextSlate.date,format,revision:0,selected:ids},b);assert.equal(saved.status,200,JSON.stringify(saved.body));assert.deepEqual(saved.body.entry.roster.map(h=>h.salary),ids.map(id=>(format==="sprint"?sprint:classic).horses.get(id).salary));assert.equal((await call(path,"PUT",{date:nextSlate.date,format,revision:0,selected:ids},b)).status,409);const draftPath="format-draft?format="+format+"&date=2026-11-30";assert.equal((await call(draftPath,"PUT",{date:nextSlate.date,format,revision:0,selected:ids,watched:[]},b)).status,200);assert.equal((await call(path,"GET",null,a2)).body.entry.roster.length,0);const board=await call("format-board?format="+format+"&date=2026-11-30","GET",null,a2);assert.equal(board.status,200,JSON.stringify(board.body));assert.equal(board.body.entries[0].visible.length,0);assert.ok(!("username" in board.body.entries[0]));}
+assert.equal((await call("format-entry?format=sprint&date=2026-11-30","PUT",{date:nextSlate.date,format:"sprint",revision:1,selected:choices.slice(0,6).map(h=>h.id)},b)).status,400);
+assert.equal((await call("format-entry?format=sprint&date=2026-11-30","PUT",{date:nextSlate.date,format:"classic",revision:1,selected:ids},b)).status,400);
+assert.deepEqual((await call("beta-entry?date=2026-11-30","GET",null,b)).body.entry.roster,masterBefore.roster);
+Date.now=()=>Date.parse("2026-12-01T04:00:00-05:00");assert.equal((await call("format-entry?format=sprint&date=2026-11-30","PUT",{date:nextSlate.date,format:"sprint",revision:1,selected:[]},b)).status,409);
+const oldSprint=await call("format-history?format=sprint&historyDate=2026-11-30","GET",null,b);assert.equal(oldSprint.status,200,JSON.stringify(oldSprint.body));assert.equal(oldSprint.body.stable.slots,5);assert.deepEqual(oldSprint.body.stable.horses.map(h=>h.id),ids);assert.equal((await call("format-history?format=sprint&historyDate=2026-11-30","GET",null,a2)).status,404);
+assert.equal((await call("format-profile?format=sprint","GET",null,b)).body.profile.format,"sprint");assert.equal((await call("format-entry?format=sprint")).status,401);env.ASSETS.fetch=originalFetch;delete env.FANTASY_MULTI_FORMAT;
+console.log("SPRINT_CLASSIC_MASTER_PRICE_ENTRY_DRAFT_BOARD_ARCHIVE_ISOLATION_PASS");
