@@ -1,3 +1,4 @@
+import {bestLegalEarnings,performanceRating,PERFORMANCE_VERSION} from "./fantasy-performance.js";
 import {contestClose,contestDate,shiftDate,validDate,FIRST_BETA_DATE,validStage} from "./fantasy-calendar.js";
 // Immutable dated settlement snapshots. Beta is isolated from future ranked seasons.
 import {loadFantasyResults,rankEntries} from "./fantasy-results.js";
@@ -26,14 +27,15 @@ export async function settleContest(env,url,date,at=Date.now(),allowCorrection=f
  if(result.officialRaces!==result.expectedRaces||result.held.length||result.results.size!==result.expectedHorses)return {status:"awaiting_complete_results",officialRaces:result.officialRaces,held:result.held};
  const slateResponse=await env.ASSETS.fetch(new Request(new URL("/fantasy/slate-"+date+".json",url)));
  if(!slateResponse.ok)throw Error("Frozen slate unavailable");
- const slate=await slateResponse.json();if(!validStage(slate,date))return {status:"stage_held"};const {ratio}=frozenBetaSlate(slate);
+ const slate=await slateResponse.json();if(!validStage(slate,date))return {status:"stage_held"};const {ratio,horses}=frozenBetaSlate(slate);
  const rows=(await db.prepare("SELECT e.account_id,a.username,e.roster_json,e.revision,e.history_json FROM fantasy_beta_entries e JOIN fantasy_accounts a ON a.id=e.account_id WHERE e.race_date=? ORDER BY e.account_id").bind(date).all()).results||[];
  const revisionMap=Object.fromEntries([...result.results].sort((a,b)=>a[0].localeCompare(b[0])).map(([id,h])=>[id,h.revision]));
  const fingerprint=await digest(JSON.stringify({results:[...result.results].sort((a,b)=>a[0].localeCompare(b[0])),rows,ratio}));
  if(prior?.source_hash===fingerprint)return {status:"already_settled",revision:prior.revision};
  if(prior){const old=JSON.parse(prior.snapshot_json);if(Object.keys(old.revisionMap).some(id=>revisionMap[id]<old.revisionMap[id]))throw Error("Results revision rollback");if(!Object.keys(old.revisionMap).some(id=>revisionMap[id]>old.revisionMap[id]))throw Error("Correction requires increased official race revision");}
  const entries=buildSettlement(rows,result.results,ratio),revision=(prior?.revision||0)+1;
- const snapshot={date,competition:"beta",officialRaces:result.expectedRaces,revision,sourceHash:fingerprint,settledAt:at,ratio,revisionMap,entries};
+ const benchmarkCents=bestLegalEarnings(horses,result.results);
+ const snapshot={performanceVersion:PERFORMANCE_VERSION,benchmarkCents,date,competition:"beta",officialRaces:result.expectedRaces,revision,sourceHash:fingerprint,settledAt:at,ratio,revisionMap,entries};
  const inserted=await db.prepare("INSERT INTO fantasy_settlements(race_date,revision,source_hash,settled_at,snapshot_json) SELECT ?,?,?,?,? WHERE COALESCE((SELECT MAX(revision) FROM fantasy_settlements WHERE race_date=?),0)=? ON CONFLICT(race_date,revision) DO NOTHING RETURNING revision").bind(date,revision,fingerprint,at,JSON.stringify(snapshot),date,revision-1).first();
  return inserted?{status:"settled",revision,entries:entries.length,sourceHash:fingerprint}:{status:"concurrent_settlement"};
 }
@@ -66,10 +68,11 @@ export async function settleRecentContests(env,url,at=Date.now()){
 export function buildCareerProfile(snapshots,accountId,username){
  const latest=new Map();
  for(const s of snapshots){if(s.competition!=="beta")continue;const old=latest.get(s.date);if(!old||s.revision>old.revision)latest.set(s.date,s);}
- const days=[...latest.values()].sort((a,b)=>b.date.localeCompare(a.date)).flatMap(s=>{const e=s.entries.find(x=>x.accountId===accountId);if(!e)return [];const starters=e.horses.filter(h=>h.result&&h.result.status!=="scratched").length;return [{date:s.date,revision:s.revision,rank:e.rank,fieldSize:s.entries.length,earnedCents:e.earnedCents,chargedSalary:e.chargedSalary,rostered:e.rostered,starters,winners:e.winners,lateException:e.lateException,salaryEfficiency:e.salaryEfficiency,fullCapEfficiency:e.fullCapEfficiency,horses:e.horses.map(h=>({track:h.track,race:h.race,program:h.program,name:h.name,salary:h.salary,finish:h.result?.finish??null,status:h.result?.status,usdCents:h.result?.usdCents??null}))}];});
+ const days=[...latest.values()].sort((a,b)=>b.date.localeCompare(a.date)).flatMap(s=>{const e=s.entries.find(x=>x.accountId===accountId);if(!e)return [];const starters=e.horses.filter(h=>h.result&&h.result.status!=="scratched").length;return [{date:s.date,revision:s.revision,rank:e.rank,fieldSize:s.entries.length,earnedCents:e.earnedCents,chargedSalary:e.chargedSalary,rostered:e.rostered,starters,winners:e.winners,lateException:e.lateException,salaryEfficiency:e.salaryEfficiency,fullCapEfficiency:e.fullCapEfficiency,performanceRating:s.performanceVersion===PERFORMANCE_VERSION?performanceRating(e.earnedCents,s.benchmarkCents):null,performanceBenchmarkCents:s.performanceVersion===PERFORMANCE_VERSION?s.benchmarkCents:null,horses:e.horses.map(h=>({track:h.track,race:h.race,program:h.program,name:h.name,salary:h.salary,finish:h.result?.finish??null,status:h.result?.status,usdCents:h.result?.usdCents??null}))}];});
  const sum=k=>days.reduce((s,d)=>s+d[k],0),avg=k=>{const vals=days.map(d=>d[k]).filter(Number.isFinite);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;};
+ const rated=days.filter(d=>Number.isFinite(d.performanceRating)),bestRating=rated.reduce((b,d)=>!b||d.performanceRating>b.performanceRating?d:b,null);
  const starters=sum("starters"),winners=sum("winners"),best=days.reduce((b,d)=>!b||d.earnedCents>b.earnedCents?d:b,null),firsts=days.filter(d=>d.rank===1).length;
- return {username,competition:"beta",days:days.length,earnedCents:sum("earnedCents"),chargedSalary:sum("chargedSalary"),rostered:sum("rostered"),starters,winners,horseWinRate:starters?100*winners/starters:null,firsts,top10:days.filter(d=>d.rank<=10).length,contestWinRate:days.length?100*firsts/days.length:null,avgDailyCents:avg("earnedCents"),salaryEfficiency:avg("salaryEfficiency"),fullCapEfficiency:avg("fullCapEfficiency"),lateTestDays:days.filter(d=>d.lateException).length,bestDay:best?{date:best.date,earnedCents:best.earnedCents}:null,history:days};
+ return {username,competition:"beta",days:days.length,earnedCents:sum("earnedCents"),chargedSalary:sum("chargedSalary"),rostered:sum("rostered"),starters,winners,horseWinRate:starters?100*winners/starters:null,firsts,top10:days.filter(d=>d.rank<=10).length,contestWinRate:days.length?100*firsts/days.length:null,avgDailyCents:avg("earnedCents"),avgPerformanceRating:avg("performanceRating"),ratedDays:rated.length,bestPerformanceRating:bestRating?{date:bestRating.date,value:bestRating.performanceRating}:null,salaryEfficiency:avg("salaryEfficiency"),fullCapEfficiency:avg("fullCapEfficiency"),lateTestDays:days.filter(d=>d.lateException).length,bestDay:best?{date:best.date,earnedCents:best.earnedCents}:null,history:days};
 }
 export async function readCareerProfile(db,username){
  const a=await db.prepare("SELECT id,username FROM fantasy_accounts WHERE username=? COLLATE NOCASE").bind(username).first();
