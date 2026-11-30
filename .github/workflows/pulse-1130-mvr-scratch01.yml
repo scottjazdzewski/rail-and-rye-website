@@ -1,0 +1,70 @@
+name: November 30 Mahoning Valley Pulse scratch audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pulse-1130-mvr-scratch01.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Verify and retain zero-qualifier evidence in Pulse-only storage
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,sys,json,hashlib,base64,zlib,csv,io,math,boto3
+          from pathlib import Path
+          from nacl.public import SealedBox
+          from botocore.exceptions import ClientError
+          sys.path.insert(0,'scripts')
+          from pick_private_score_bridge import private_key,BUCKET,REPO
+          def need(v,m):
+              if not v:raise RuntimeError(m)
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          def digest(t):return sha(t.encode())
+          need(os.environ['GITHUB_REPOSITORY']==REPO and os.environ['GITHUB_REF']=='refs/heads/main','identity')
+          t=json.loads(Path('private-ingest/pulse-20261130/mvr-scratch01-sealed.json').read_text());c=t['ciphertext']
+          need(t['scope']=='PULSE_ONLY_ZERO_QUALIFIER' and t['date']=='2026-11-30' and digest(c)==t['cipher_sha256'],'envelope')
+          de=zlib.decompressobj();raw=de.decompress(SealedBox(private_key()).decrypt(base64.b64decode(c,validate=True)),300001)
+          need(de.eof and not de.unused_data and len(raw)<=300000 and sha(raw)==t['raw_sha256'],'payload')
+          x=json.loads(raw);d='2026-11-30';slug='mahoning-valley';n=x['notice'];f=x['files'];tri=json.loads(f['tri-receipt.json']);f4=json.loads(f['f4-receipt.json'])
+          need(x['date']==d and x['slug']==slug and x['scope']==t['scope'] and n['date']==d and n['track']=='Mahoning Valley','date track')
+          expected={'2':{'2':'Broadway Jones'},'4':{'4':'Shaggyinthecity'},'5':{'4':"Chalon's First"},'8':{'4':"Kerri's Miracle",'5':'No Napping'}}
+          need(n['scratches']==expected and n['track_condition']=='UNKNOWN','notice')
+          need(tri['status']=='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME' and tri['scratch_recalculation_engine']['version']=='1.4.1' and tri['scratch_full_active_field_rerun'] is True and tri['starters']==59 and tri['races']==8 and tri['source_to_consumed_model_score_parity']=='PASS' and tri['rating_resolution_gate']['model_feature_count']==79,'TRI receipt')
+          need(tri['prescratch_reference_output_sha256']==digest(f['reference.csv']) and tri['scored_pwin_output_sha256']==digest(f['pwin.csv']),'paired hashes')
+          need(tri['scratch_final_utility_receipt']['survivor_probability_drops_without_pace_change']==0 and all(not r['pace_delta_applied'] for r in tri['scratch_final_utility_receipt']['race_receipts'].values()),'pace guard')
+          need(f4['status']=='PASS' and f4['starter_rows']==59 and f4['race_count']==8 and f4['pwin_output_sha256']==digest(f['pwin.csv']) and f4['pwin_receipt_sha256']==digest(f['tri-receipt.json']) and f4['parent_prescratch_receipt_sha256']==digest(f['parent-f4-receipt.json']) and f4['output_hashes']['TRI_F4_V2_20261130_SCRATCH_FINAL_RUNNER_POSITIONS.csv']==digest(f['f4-runners.csv']) and f4['probability_contract']['first_place_equals_frozen_tri_v137_pwin'],'F4 receipt')
+          s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          stage=s.get_object(Bucket=BUCKET,Key=f'race-day-pulse/staging/{d}/{slug}.json');b=stage['Body'].read();p=json.loads(b)
+          need(stage['Metadata']['content_sha256']==sha(b) and p['race_date']==d and p['slug']==slug and p['source_pdf_sha256']==f4['source_pdf_hashes_verified_locally']['11302026TFUSMVR99.pdf'],'stage identity')
+          def rows(k,col):
+              a=list(csv.DictReader(io.StringIO(f[k])));m={(r['race_key'],r['program']):(r['horse_name'],float(r[col])) for r in a}
+              need(len(m)==len(a),'unique rows');return m
+          a=rows('reference.csv','tri_v137_pwin');z=rows('pwin.csv','tri_v137_pwin');o=rows('f4-runners.csv','exact_p1')
+          need(len(a)==64 and len(z)==len(o)==59 and z.keys()==o.keys() and all(z[k][0]==o[k][0] and abs(z[k][1]-o[k][1])<1e-10 for k in z),'F4 parity')
+          staged={('20261130|MVR|'+str(r['race_number']),str(e['program_number'])):(e['horse_name'],e['win_probability_exact']/100) for r in p['races'] for e in r['entries']}
+          need(staged.keys()==a.keys() and all(staged[k][0]==a[k][0] and abs(staged[k][1]-a[k][1])<1e-9 for k in a),'original field parity')
+          removed={('20261130|MVR|'+rn,pn):name for rn,entries in expected.items() for pn,name in entries.items()}
+          need(set(a)-set(z)==set(removed) and all(a[k][0]==v for k,v in removed.items()),'scratch identities')
+          for i in range(1,9):
+              r='20261130|MVR|'+str(i);aa={k:v for k,v in a.items() if k[0]==r};zz={k:v for k,v in z.items() if k[0]==r}
+              need(abs(sum(v[1] for v in aa.values())-1)<1e-10 and abs(sum(v[1] for v in zz.values())-1)<1e-10,'mass')
+              if str(i) in expected:
+                  need(max(aa,key=lambda k:aa[k][1])==max(zz,key=lambda k:zz[k][1]) and max(abs(zz[k][1]-aa[k][1]) for k in zz)<.04,'unexpected qualifier')
+          key=f'race-day-pulse/audit/{d}/{slug}-scratch01.json';body=json.dumps({'date':d,'track':slug,'status':'VERIFIED_ZERO_QUALIFIERS','races':8,'runners':59,'scratches':5,'stage_sha256':sha(b),'payload_sha256':sha(raw),'evidence_drive_id':'1E9VbktofOuM806rBM0kF87ho3hj77xcW'},separators=(',',':')).encode()
+          try:s.put_object(Bucket=BUCKET,Key=key,Body=body,ContentType='application/json',CacheControl='private,no-store',IfNoneMatch='*')
+          except ClientError as e:
+              if e.response['ResponseMetadata']['HTTPStatusCode']!=412:raise
+          need(s.get_object(Bucket=BUCKET,Key=key)['Body'].read()==body,'readback')
+          print('PULSE_MVR_ZERO_QUALIFIER_READBACK_PASS',flush=True)
+          PY
