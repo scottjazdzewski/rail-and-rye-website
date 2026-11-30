@@ -4735,6 +4735,67 @@
     },
     {
       "track": "Mahoning Valley",
+      "race": 3,
+      "status": "official",
+      "revision": 1,
+      "sourceSha256": "bd0f93a2815889352a3960c68363a54728f5450b86a0d089437428009613a7e7",
+      "sourceRef": "MVR112926USA p3",
+      "currency": "USD",
+      "distributedCents": 1580000,
+      "runners": [
+        {
+          "program": "4",
+          "name": "Boogie Boogee",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 948000
+        },
+        {
+          "program": "3",
+          "name": "Mandolin Breeze",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 316000
+        },
+        {
+          "program": "2",
+          "name": "Danza Magic",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 158000
+        },
+        {
+          "program": "5",
+          "name": "Spice Ice",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 79000
+        },
+        {
+          "program": "1",
+          "name": "High Fire",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 47400
+        },
+        {
+          "program": "7",
+          "name": "Shes a Storm",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 15800
+        },
+        {
+          "program": "6",
+          "name": "Penny's Treasure",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 15800
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
       "race": 4,
       "status": "official",
       "revision": 1,
