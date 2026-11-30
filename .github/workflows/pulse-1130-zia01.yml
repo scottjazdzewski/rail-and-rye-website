@@ -1,0 +1,62 @@
+name: November 30 Zia Park Pulse scratch publication
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pulse-1130-zia01.yml','scripts/pulse_1130_zia01.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pulse-1130-zia01
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Publish current verified paired comparisons
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/pulse_1130_zia01.py
+      - name: Verify production selector
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          mkdir -p /tmp/pulse-expected
+          PULSE_PRIVATE_REHEARSAL_DIR=/tmp/pulse-expected python scripts/audit-pulse-engine-output.py
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const a=JSON.parse(fs.readFileSync('/tmp/pulse-expected/2026-11-30.json','utf8')), q=JSON.parse(fs.readFileSync('/tmp/pulse-latest-expected.json','utf8'));
+          const sig=v=>JSON.stringify(v.map(x=>JSON.stringify(x)).sort());
+          for(const [track,expected] of Object.entries(q))assert.equal(sig(a.items.filter(x=>x.track===track&&x.kind!=='PACE_ADVANTAGE').map(x=>[x.race_number,x.horse,x.kind])),sig(expected));
+          console.log('PULSE_LATEST_SELECTOR_PASS',Object.keys(q),a.items.length);
+          JS
+      - name: Verify exact public feed
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const expected=JSON.parse(fs.readFileSync('/tmp/pulse-expected/2026-11-30.json','utf8'));
+          const sig=f=>JSON.stringify(f.items.map(i=>[i.id,i.kind,i.metric]).sort((a,b)=>a[0].localeCompare(b[0])));
+          for(let i=0;i<12;i++){
+            try{
+              const response=await fetch('https://railandryeracing.com/api/race-day-pulse',{headers:{'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1.0'}});
+              if(response.ok){const live=await response.json();if(live.date===expected.date&&live.status==='ok'&&sig(live)===sig(expected)){
+                console.log('PULSE_LATEST_LIVE_PASS',JSON.stringify(live.items.map(x=>[x.track,x.race_number,x.horse,x.kind,x.metric])));process.exit(0);
+              }}
+              console.log('Live readback status',response.status);
+            }catch(e){console.log('Live readback retry',e.name);}
+            await new Promise(r=>setTimeout(r,5000));
+          }
+          throw Error('Public feed not verified');
+          JS
