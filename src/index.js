@@ -1,3 +1,4 @@
+import {moderateStableIdentity} from "./fantasy-stable-identity.js";
 import {refreshHorseInbox} from "./fantasy-following.js";
 import {settleContest,settleRecentContests,BETA_DATE} from "./fantasy-settlement.js";
 import {fantasyPreviewResponse} from "./fantasy-beta-slate.js";
@@ -333,6 +334,8 @@ export default {
       if(path==="/sitemap.xml")return handleSitemap(env,request.method);
       if(path.startsWith("/api/admin/")||path==="/admin"||path.startsWith("/admin/")) {
         const auth=await verifyAdmin(request,env); if(!auth.ok)return auth.response;
+        if(path==="/api/admin/fantasy-stable-identity"){if(request.method!=="GET"&&!trustedOrigin(request))return fail("Same-origin request required",403);if(!env.STORE_DB)return fail("Database unavailable",503);return moderateStableIdentity(request,env.STORE_DB);}
+        if(path==="/admin/fantasy-stables"||path==="/admin/fantasy-stables/")return env.ASSETS.fetch(new Request(new URL("/admin/fantasy-stables.html",url),request));
         if(path==="/api/admin/fantasy-settlement"&&request.method==="POST"){if(!trustedOrigin(request))return fail("Same-origin request required",403);return json(await settleContest(env,url,url.searchParams.get("date")||BETA_DATE,Date.now(),true));}
         if(path==="/admin/owner-access"||path==="/admin/owner-access/")return openVerifiedOwnerHub(request,env,auth.email);
         if(path==="/api/admin/gpt-product-catalog"){
