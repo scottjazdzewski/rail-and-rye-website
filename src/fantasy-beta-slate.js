@@ -95,7 +95,7 @@ export function frozenBetaSlate(data){
  const identity=(p,n)=>String(p).trim().toUpperCase()+"|"+String(n).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
  const horses=new Map();
  for(const r of races){const key=r.track+"-"+r.num,m=data.raceMetadata?.[key],u=data.manualRaceChanges?.[key];const scratched=new Set([...(m?.scratchCertified?m.scratches||[]:[]),...(u?.scratches||[])].map(h=>identity(h.program,h.name)));
- for(const h of r.horses){const id=key+"-"+h.program;horses.set(id,{id,track:r.track,race:r.num,program:h.program,name:h.name,post:r.post,salary:Math.max(100,Math.round(h.expected/ratio/100)*100),scratched:scratched.has(identity(h.program,h.name)),held:Boolean(m?.scratchCertified&&((m.unrecognized||[]).includes(h.program)||(m.notDrawn||[]).some(x=>identity(x.program,x.name)===identity(h.program,h.name))))});}}
+ for(const h of r.horses){const id=key+"-"+h.program;horses.set(id,{id,track:r.track,race:r.num,program:h.program,name:h.name,post:r.post,ml:h.ml,jockey:h.jockey||null,trainer:h.trainer||null,time:r.time,purse:r.purseUSD,salary:Math.max(100,Math.round(h.expected/ratio/100)*100),scratched:scratched.has(identity(h.program,h.name)),held:Boolean(m?.scratchCertified&&((m.unrecognized||[]).includes(h.program)||(m.notDrawn||[]).some(x=>identity(x.program,x.name)===identity(h.program,h.name))))});}}
  return {horses,ratio};
 }
 export function betaEntryProblem(ids,prior,horses,at){
