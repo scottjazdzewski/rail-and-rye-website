@@ -529,7 +529,7 @@ async function certifiedPulseField(env,date,key,now){
     const [notice,stage]=await Promise.all([env.CARDS_BUCKET.get(nk),env.CARDS_BUCKET.get(sk)]);
     if(!notice||!stage)return null;
     const nt=await notice.text(),st=await stage.text(),n=JSON.parse(nt),b=JSON.parse(st);
-    if(n.latest_notice_sha256!==proof.latest_notice_sha256||Date.parse(n.latest_notice_received_at)!==Date.parse(proof.latest_notice_received_at)||await digest(st)!==v.stage_sha256||stage.customMetadata?.content_sha256!==v.stage_sha256||b.source_pdf_sha256!==v.source_pdf_sha256||b.race_date!==date||b.slug!==t)return null;
+    if(n.latest_notice_sha256!==proof.latest_notice_sha256||!Number.isFinite(Date.parse(n.latest_notice_received_at))||Date.parse(n.latest_notice_received_at)<Date.parse(proof.latest_notice_received_at)||Date.parse(n.latest_notice_received_at)>now+60000||await digest(st)!==v.stage_sha256||stage.customMetadata?.content_sha256!==v.stage_sha256||b.source_pdf_sha256!==v.source_pdf_sha256||b.race_date!==date||b.slug!==t)return null;
     const seen=new Set(),norm=x=>String(x??'').trim().toLowerCase();
     for(const r of current.races){
       const o=original.races.find(x=>x.race_number===r.race_number),sr=b.races.find(x=>x.race_number===r.race_number),q=proof.races.find(x=>x.race_number===r.race_number);
