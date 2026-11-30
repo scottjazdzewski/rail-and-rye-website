@@ -194,3 +194,14 @@ const finalPublic=(await call(publicPath)).body.profile;assert.equal(finalPublic
 for(const bad of ["F U C K","Fukk Racing","Sh1t Stable","White Power","P0rn Racing","XXX Stable","Admin Racing"])assert.equal(validStableName(bad),null,bad);
 for(const good of ["Bluegrass Stable","Cocktail Racing","Grape Vine Stable","Stretch Drive","Rail & Rye Racing"])assert.equal(validStableName(good),good);
 const ownId=(await call("me","GET",null,b)).body.account.id;db.prepare("UPDATE fantasy_stable_identity SET pending_name=?,name_status='pending' WHERE account_id=?").run("Morning Glory Stable",ownId);assert.equal((await call("stable-identity","GET",null,b)).body.identity.stableName,"Morning Glory Stable");db.prepare("UPDATE fantasy_stable_identity SET pending_name=?,name_status='pending' WHERE account_id=?").run("F U C K",ownId);const rejected=(await call("stable-identity","GET",null,b)).body.identity;assert.equal(rejected.stableName,"Morning Glory Stable");assert.equal(rejected.nameStatus,"rejected");console.log("AUTOMATIC_STABLE_NAME_SCREENING_AND_LEGACY_PENDING_MIGRATION_PASS");
+
+// The personal archive reads only the authenticated owner's previous saved entries.
+const previousAsset=env.ASSETS.fetch;env.ASSETS.fetch=async req=>{const path=new URL(req.url).pathname;const dateMatch=path.match(/2026-11-(29|30)/);if(!dateMatch)return new Response(null,{status:404});const day="2026-11-"+dateMatch[1];return Response.json(path.includes("/results-")?{schemaVersion:1,date:day,races:[]}:day==="2026-11-29"?real:nextSlate);};
+assert.equal((await call("stable-history")).status,401);
+const archived=await call("stable-history","GET",null,b);assert.equal(archived.status,200,JSON.stringify(archived.body));assert.deepEqual(archived.body.dates.map(d=>d.date),["2026-11-30","2026-11-29"]);
+const historyPath="stable-history?historyDate=2026-11-29";const saved=await call(historyPath,"GET",null,b);assert.equal(saved.status,200,JSON.stringify(saved.body));assert.deepEqual(saved.body.stable.horses.map(h=>[h.id,h.salary]),oldEntry.roster.map(h=>[h.id,h.salary]));assert.equal(saved.body.stable.revision,oldEntry.revision);assert.equal(saved.body.stable.earnedCents,null);assert.equal(saved.body.stable.scored,0);assert.ok(saved.body.stable.horses.every(h=>h.ml&&h.purse>0));assert.ok(!("username" in saved.body.stable));
+const opponentArchive=await call(historyPath,"GET",null,a2);assert.ok(opponentArchive.status===404||JSON.stringify(opponentArchive.body.stable.horses.map(h=>h.id))!==JSON.stringify(saved.body.stable.horses.map(h=>h.id)));
+assert.equal((await call(historyPath,"POST",{},b)).status,405);
+assert.equal((await call("stable-history?historyDate=2026-12-01","GET",null,b)).status,400);
+assert.deepEqual((await call("beta-entry?date=2026-11-29","GET",null,b)).body.entry.roster,oldEntry.roster);env.ASSETS.fetch=previousAsset;
+console.log("PRIVATE_PAST_STABLE_ARCHIVE_FROZEN_ROSTER_AND_PENDING_RESULTS_PASS");
