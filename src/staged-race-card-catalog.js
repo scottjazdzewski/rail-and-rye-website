@@ -47,3 +47,39 @@ export async function syncStagedRaceCardCatalog(env,now=Date.now()){
  }
  return {registered};
 }
+
+// One-time owner-authorized November 30 early release for Fantasy development.
+// Leave the staged manifest, F4, today's cards, other categories, bundles and
+// all subsequent dates on their original schedules.
+export async function releaseNovember30CardsEarly(env,now=Date.now()){
+ const date="2026-11-30",due="2026-11-30T08:00:00Z",sqlDue="2026-11-30 08:00:00";
+ if(now<Date.parse("2026-11-30T03:27:00Z")||now>=Date.parse(due)||!env?.STORE_DB||!env?.CARDS_BUCKET)return;
+ const prefix="projections/qa/"+date+"/",proofKey=prefix+"owner-early-release-receipt.json";
+ if(await env.CARDS_BUCKET.get(proofKey))return;
+ const expected=new Map([["Mountaineer",[8,70]],["Mahoning Valley",[8,64]],["Parx Racing",[9,66]],["Zia Park",[10,82]]]);
+ const need=(ok,msg)=>{if(!ok)throw Error("November 30 early release: "+msg);};
+ const [mf,qf]=await Promise.all([env.CARDS_BUCKET.get(prefix+"staged-release.json"),env.CARDS_BUCKET.get(prefix+"staged-catalog-receipt.json")]);
+ need(mf&&qf&&mf.customMetadata?.customer_publish_approved==="true","stage missing");
+ const m=await mf.json(),q=await qf.json();
+ need(m.status==="VERIFIED_STAGED"&&m.scope==="VERIFIED_COMPLETE_SLATE"&&m.race_date===date&&q.race_date===date&&m.release_at===due&&q.release_at===due&&m.source_sha256===q.source_sha256&&m.tracks.length===4&&q.tracks.length===4,"stage identity");
+ need(new Set(m.tracks.map(t=>t.name)).size===4&&new Set(q.tracks.map(t=>t.track)).size===4&&m.tracks.every(t=>expected.has(t.name))&&q.tracks.every(t=>expected.has(t.track)&&t.release_at===sqlDue),"track identity");
+ const ids=[];
+ for(const t of m.tracks){
+  const [c,f]=await Promise.all([env.CARDS_BUCKET.get("projections/dashboard/"+date+"/"+t.slug+".json"),env.CARDS_BUCKET.get("projections/f4-ordered/"+date+"/"+t.slug+".json")]);
+  need(c&&f&&c.customMetadata?.customer_publish_approved==="true"&&c.customMetadata?.release_at===due&&f.customMetadata?.release_at===due,"card approval");
+  const [cb,fb]=await Promise.all([c.arrayBuffer(),f.arrayBuffer()]);
+  need(await digest(cb)===t.dashboard_sha256&&await digest(fb)===t.ordered_sha256,"hash mismatch");
+  const card=JSON.parse(new TextDecoder().decode(cb)),model=JSON.parse(new TextDecoder().decode(fb)),[nr,nh]=expected.get(t.name);
+  need(card.race_date===date&&card.track_name===t.name&&card.races.length===nr&&card.races.reduce((n,r)=>n+r.entries.length,0)===nh&&card.swd_interim_policy?.gamma===0.925&&model.f4_receipt_sha256===card.model_receipts?.f4_sha256,"scoring identity");
+  ids.push(q.tracks.find(v=>v.track===t.name).id);
+ }
+ need(new Set(ids).size===4&&ids.every(id=>/^[a-f0-9-]{36}$/i.test(id)),"catalog ids");
+ const db=env.STORE_DB,marks=ids.map(()=>"?").join(","),stamp=new Date(now).toISOString().replace("T"," ").slice(0,19);
+ const read=()=>db.prepare("SELECT p.id,p.track,p.status,p.category,p.race_date,p.pdf_expires_at,s.release_at FROM products p JOIN product_release_schedule s ON p.id=s.product_id WHERE p.id IN ("+marks+")").bind(...ids).all();
+ const before=(await read()).results||[];
+ need(before.length===4&&new Set(before.map(r=>r.track)).size===4&&before.every(r=>expected.has(r.track)&&r.status==="published"&&r.category==="Race Cards"&&r.race_date===date&&r.pdf_expires_at==="2026-12-01 08:00:00"&&(r.release_at===sqlDue||r.release_at<=stamp)),"catalog state");
+ await db.prepare("UPDATE product_release_schedule SET release_at=? WHERE product_id IN ("+marks+") AND release_at=? AND (SELECT COUNT(*) FROM products WHERE id IN ("+marks+") AND category='Race Cards' AND race_date=? AND status='published')=4").bind(stamp,...ids,sqlDue,...ids,date).run();
+ const after=(await read()).results||[];
+ need(after.length===4&&after.every(r=>r.release_at<=stamp),"D1 readback");
+ await env.CARDS_BUCKET.put(proofKey,JSON.stringify({status:"VERIFIED_EARLY_RELEASE",race_date:date,original_release_at:due,verified_at:new Date(now).toISOString(),tracks:after.map(r=>({track:r.track,id:r.id,release_at:r.release_at})),races:35,runners:282,source_sha256:m.source_sha256}),{httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"}});
+}
