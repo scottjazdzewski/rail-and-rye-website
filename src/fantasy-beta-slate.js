@@ -1,4 +1,4 @@
-import {requestContestDate,contestDate,validStage,FIRST_BETA_DATE} from "./fantasy-calendar.js";
+import {requestContestDate,activeContestDate,validStage,FIRST_BETA_DATE} from "./fantasy-calendar.js";
 // Single source for Fantasy preview and server-side beta entry validation. No premium runner probabilities.
 export async function fantasyPreviewResponse(env,url,selectedDate=null){
         // Fixed, source-neutral design snapshot. Never reads private model outputs.
@@ -7,10 +7,10 @@ export async function fantasyPreviewResponse(env,url,selectedDate=null){
         if(!date)return response({date:null,races:[],complete:false,serverTime:Date.now()},400);
         const asset=new URL("/fantasy/slate-"+date+".json",url);
         const stored=await env.ASSETS.fetch(new Request(asset.toString()));
-        if(!stored.ok)return response({date,races:[],complete:false,status:"awaiting_stage",activeDate:contestDate(),serverTime:Date.now()},200);
+        if(!stored.ok)return response({date,races:[],complete:false,status:"awaiting_stage",activeDate:activeContestDate(),serverTime:Date.now()},200);
         const data=await stored.json();
-        if(!validStage(data,date))return response({date,races:[],complete:false,status:"stage_held",activeDate:contestDate(),serverTime:Date.now()},200);
-        let pricing;try{pricing=frozenBetaSlate(data);}catch{return response({date,races:[],complete:false,status:"pricing_held",activeDate:contestDate(),serverTime:Date.now()},200);}
+        if(!validStage(data,date))return response({date,races:[],complete:false,status:"stage_held",activeDate:activeContestDate(),serverTime:Date.now()},200);
+        let pricing;try{pricing=frozenBetaSlate(data);}catch{return response({date,races:[],complete:false,status:"pricing_held",activeDate:activeContestDate(),serverTime:Date.now()},200);}
         // Read only the same published Race Cards metadata; never return runner metrics or probabilities.
         const canonicalTrack=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
         const aliases={"belmontpark":["belmontpark","belmontataqueduct","belmont","aqueduct"],"churchilldowns":["churchilldowns"],"delmar":["delmar"],"gulfstreampark":["gulfstreampark","gulfstream"],"laurelpark":["laurelpark","laurel"],"mountaineer":["mountaineer","mountaineercasinoresort","mountaineerpark"],"mahoningvalley":["mahoningvalley","mahoningvalleyracecourse","hollywoodgamingatmahoningvalley"],"woodbine":["woodbine"]};
@@ -61,7 +61,7 @@ export async function fantasyPreviewResponse(env,url,selectedDate=null){
         }catch(e){console.warn("Fantasy metadata unavailable",String(e).slice(0,100));}
         // Public response has an explicit runner allowlist; source-only metadata cannot leak TRI inputs.
         const publicRaces=data.races.map(r=>({track:r.track,num:r.num,time:r.time,post:r.post,purse:r.purse,condition:r.condition,grade:r.grade,surface:r.surface,distance:r.distance,currency:r.currency,horses:r.horses.map(h=>({program:h.program,name:h.name,ml:h.ml,jockey:h.jockey||"",trainer:h.trainer||""}))}));
-        return response({date:data.date,complete:data.complete,races:publicRaces,manualRaceChanges:data.manualRaceChanges||{},sourceManifest:data.sourceManifest?{expectedRaces:data.sourceManifest.expectedRaces,expectedHorses:data.sourceManifest.expectedHorses,pricingVersion:data.sourceManifest.pricingVersion,sourceSha256:data.sourceManifest.sourceSha256,tracks:data.sourceManifest.tracks.map(t=>({track:t.track,races:t.races})),fxUsdPerCad:data.sourceManifest.fxUsdPerCad,fxSource:data.sourceManifest.fxSource,fxAsOf:data.sourceManifest.fxAsOf}:undefined,raceMetadata:meta,activeDate:contestDate(),pricing:{ratio:pricing.ratio,salaries:Object.fromEntries([...pricing.horses].map(([id,h])=>[id,h.salary]))},serverTime:Date.now()});
+        return response({date:data.date,complete:data.complete,races:publicRaces,manualRaceChanges:data.manualRaceChanges||{},sourceManifest:data.sourceManifest?{expectedRaces:data.sourceManifest.expectedRaces,expectedHorses:data.sourceManifest.expectedHorses,pricingVersion:data.sourceManifest.pricingVersion,sourceSha256:data.sourceManifest.sourceSha256,tracks:data.sourceManifest.tracks.map(t=>({track:t.track,races:t.races})),fxUsdPerCad:data.sourceManifest.fxUsdPerCad,fxSource:data.sourceManifest.fxSource,fxAsOf:data.sourceManifest.fxAsOf}:undefined,raceMetadata:meta,activeDate:activeContestDate(),pricing:{ratio:pricing.ratio,salaries:Object.fromEntries([...pricing.horses].map(([id,h])=>[id,h.salary]))},serverTime:Date.now()});
       
 }
 const mlWeight=ml=>{const s=String(ml).trim();if(/^even$/i.test(s))return .5;const m=s.match(/^(\d+(?:\.\d+)?)(?:[-/](\d+(?:\.\d+)?))?$/);if(!m)return null;const a=Number(m[1]),b=Number(m[2]||1);return a>=0&&b>0?b/(a+b):null;};
