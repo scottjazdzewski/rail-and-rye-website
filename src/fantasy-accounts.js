@@ -1,4 +1,4 @@
-import {decorateStableIdentities,handleStableIdentity,publicStableLogo,validStableName} from "./fantasy-stable-identity.js";
+import {decorateStableIdentities,handleStableIdentity,publicStableLogo,validStableName,privateNameForStable} from "./fantasy-stable-identity.js";
 import {performanceRating,PERFORMANCE_VERSION} from "./fantasy-performance.js";
 import {handleHorseFollowing} from "./fantasy-following.js";
 import {requestContestDate,activeContestDate,contestClose,FIRST_BETA_DATE,EARLY_BETA_OPEN} from "./fantasy-calendar.js";
@@ -215,7 +215,7 @@ export async function handleFantasyAccount(req,env,url){
   // Public link exposes a small allowlist of settled career aggregates only. No session, roster, email or daily history.
   if(p==="/api/fantasy/account/stable-logo"&&m==="GET")return await publicStableLogo(db,url);
   if(p==="/api/fantasy/account/public-profile"&&m==="GET"){
-   const name=url.searchParams.get("username")||"";if(!/^[A-Za-z0-9_]{3,24}$/.test(name))return fail("Valid username required.",400);
+   const name=await privateNameForStable(db,url.searchParams.get("stable"));if(!name)return fail("Stable not found.",404);
    const profile=await readCareerProfile(db,name);if(!profile)return fail("Stable not found.",404);
    const {username,competition,days,earnedCents,rostered,starters,winners,horseWinRate,firsts,top10,contestWinRate,avgDailyCents,salaryEfficiency,fullCapEfficiency,lateTestDays,bestDay}=profile;
    const [safe]=await decorateStableIdentities(db,[{username,competition,days,earnedCents,rostered,starters,winners,horseWinRate,firsts,top10,contestWinRate,avgDailyCents,salaryEfficiency,fullCapEfficiency,lateTestDays,bestDayCents:bestDay?.earnedCents??null}]);return json({profile:safe});
@@ -231,7 +231,7 @@ export async function handleFantasyAccount(req,env,url){
    if(a.username)return fail("Username already set.",409);
    try{const r=await db.prepare("UPDATE fantasy_accounts SET username=? WHERE id=? AND username IS NULL RETURNING id,username").bind(name,a.id).first();return r?json({account:r}):fail("Username already set.",409);}catch{return fail("Username unavailable.",409);}
   }
-  if(p.endsWith("/profile")&&m==="GET"){const name=url.searchParams.get("username")||a.username;if(!name||!/^[A-Za-z0-9_]{3,24}$/.test(name))return fail("Valid username required.",400);const profile=await readCareerProfile(db,name);return profile?json({profile:(await decorateStableIdentities(db,[profile]))[0]}):fail("Stable not found.",404);}
+  if(p.endsWith("/profile")&&m==="GET"){const id=url.searchParams.get("stable");if(url.searchParams.has("username"))return fail("Use a stable profile link.",400);const name=id?await privateNameForStable(db,id):a.username;if(!name)return fail("Stable not found.",404);const profile=await readCareerProfile(db,name);return profile?json({profile:(await decorateStableIdentities(db,[profile]))[0]}):fail("Stable not found.",404);}
   const DAY=requestContestDate(url);if(!DAY)return fail("Invalid contest date.",400);
   if(p.endsWith("/draft")&&["GET","PUT"].includes(m)){if(m==="PUT"&&DAY!==activeContestDate())return fail("Historical draft is read-only.",409);return await draft(req,env,a,DAY);}
   if(p.endsWith("/roster-history")&&m==="GET"){
