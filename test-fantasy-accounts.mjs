@@ -173,15 +173,14 @@ assert.equal(validStableName("Rail Birds Stable"),"Rail Birds Stable");assert.eq
 assert.equal(validatedLogo(logo),logo);assert.equal(validatedLogo(btoa("<svg onload='alert(1)'/>")),null);
 assert.equal((await call("stable-identity")).status,401);
 assert.equal((await call("stable-identity","POST",{action:"name",name:"F U C K"},b)).status,400);
-const submitName=await call("stable-identity","POST",{action:"name",name:"Rail Birds Stable"},b);assert.equal(submitName.status,200);assert.equal(submitName.body.identity.nameStatus,"pending");assert.equal(submitName.body.identity.stableName,defaultName);
+const submitName=await call("stable-identity","POST",{action:"name",name:"Rail Birds Stable"},b);assert.equal(submitName.status,200);assert.equal(submitName.body.identity.nameStatus,"approved");assert.equal(submitName.body.identity.stableName,"Rail Birds Stable");assert.equal(submitName.body.identity.pendingName,null);assert.equal((await call(publicPath)).body.profile.stableName,"Rail Birds Stable");
 const submitLogo=await call("stable-identity","POST",{action:"logo",logo},b);assert.equal(submitLogo.status,200);assert.equal(submitLogo.body.identity.logoStatus,"pending");
 assert.equal((await call(publicPath)).body.profile.stableLogoUrl,null);
-assert.equal((await call(publicPath)).body.profile.stableName,defaultName);
+assert.equal((await call(publicPath)).body.profile.stableName,"Rail Birds Stable");
 assert.equal((await call("stable-identity","GET",null,a2)).body.identity.hasPendingLogo,false);
 const review=async(field,decision,revision)=>moderateStableIdentity(new Request(origin+"/api/admin/fantasy-stable-identity",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:"Rail_Rye",field,decision,revision})}),STORE_DB);
 assert.equal((await review("name","approve",submitName.body.identity.revision)).status,409);
-const accepted=await review("name","approve",submitLogo.body.identity.revision);assert.equal(accepted.status,200);
-const acceptedLogo=await review("logo","approve",(await accepted.json()).revision);assert.equal(acceptedLogo.status,200);
+const acceptedLogo=await review("logo","approve",submitLogo.body.identity.revision);assert.equal(acceptedLogo.status,200);
 const publicBrand=(await call(publicPath)).body.profile;assert.equal(publicBrand.stableName,"Rail Birds Stable");assert.ok(publicBrand.stableLogoUrl);
 const logoRequest=new URL(publicBrand.stableLogoUrl,origin);const served=await handleFantasyAccount(new Request(logoRequest),env,logoRequest);assert.equal(served.headers.get("Content-Type"),"image/jpeg");assert.equal(Buffer.from(await served.arrayBuffer()).toString("base64"),logo);
 assert.equal((await call("stable-identity","POST",{action:"remove-logo"},b)).body.identity.stableLogoUrl,null);
@@ -191,3 +190,7 @@ assert.deepEqual((await call("beta-entry?date=2026-11-30","GET",null,b)).body.en
 console.log("MODERATED_STABLE_IDENTITY_PRIVATE_PENDING_APPROVED_PUBLIC_LOGO_AND_ROSTER_SAFETY_PASS");
 
 const finalPublic=(await call(publicPath)).body.profile;assert.equal(finalPublic.stableId,stableId);assert.ok(!JSON.stringify(finalPublic).includes("Rail_Rye"));const ownProfile=(await call("profile","GET",null,b)).body.profile;assert.equal(ownProfile.stableId,stableId);assert.ok(!("username" in ownProfile));assert.equal((await call("stable-identity","POST",{action:"name",name:"Rail_Rye"},b)).status,400);assert.equal((await call("stable-logo?username=Rail_Rye")).status,404);console.log("PRIVATE_USERNAME_PUBLIC_STABLE_ID_BOUNDARY_PASS");
+
+for(const bad of ["F U C K","Fukk Racing","Sh1t Stable","White Power","P0rn Racing","XXX Stable","Admin Racing"])assert.equal(validStableName(bad),null,bad);
+for(const good of ["Bluegrass Stable","Cocktail Racing","Grape Vine Stable","Stretch Drive","Rail & Rye Racing"])assert.equal(validStableName(good),good);
+const ownId=(await call("me","GET",null,b)).body.account.id;db.prepare("UPDATE fantasy_stable_identity SET pending_name=?,name_status='pending' WHERE account_id=?").run("Morning Glory Stable",ownId);assert.equal((await call("stable-identity","GET",null,b)).body.identity.stableName,"Morning Glory Stable");db.prepare("UPDATE fantasy_stable_identity SET pending_name=?,name_status='pending' WHERE account_id=?").run("F U C K",ownId);const rejected=(await call("stable-identity","GET",null,b)).body.identity;assert.equal(rejected.stableName,"Morning Glory Stable");assert.equal(rejected.nameStatus,"rejected");console.log("AUTOMATIC_STABLE_NAME_SCREENING_AND_LEGACY_PENDING_MIGRATION_PASS");
