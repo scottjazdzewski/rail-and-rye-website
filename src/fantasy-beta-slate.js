@@ -1,3 +1,4 @@
+import {chartPurseProfile,PURSE_PROFILE_VERSION} from "./fantasy-purse-profiles.js";
 import {requestContestDate,activeContestDate,validStage,FIRST_BETA_DATE} from "./fantasy-calendar.js";
 // Single source for Fantasy preview and server-side beta entry validation. No premium runner probabilities.
 export async function fantasyPreviewResponse(env,url,selectedDate=null){
@@ -78,7 +79,7 @@ function estimate(r){
  const groups=new Map();for(let i=0;i<n;i++){const k=r.horses[i].program.match(/^\d+/)?.[0]||r.horses[i].program;const a=groups.get(k)||[];a.push(i);groups.set(k,a);}
  for(const a of groups.values())if(a.length>1){const weight=w[a[0]];for(const i of a)w[i]=weight/a.length;}
  const preset=r.track==='Los Alamitos'?[.60,.20,.12,.06,.02]:/Belmont|Aqueduct/i.test(r.track)?[.55,.20,.12,.06,.04]:/Churchill|Mountaineer|Mahoning|Laurel/i.test(r.track)?[.60,.20,.10,.05,.03]:[.60,.20,.11,.05,.02];
- const rule=purseRulesV03[r.track];const payout=(rule?.top||preset).slice(0,Math.min(5,n)),remaining=Math.max(0,1-payout.reduce((a,b)=>a+b,0));const tail=n<=5?0:rule?(rule.tailFixed!=null?rule.tailFixed/r.purse:rule.tailShare):remaining/(n-5);
+ const calibrated=r.pricingVersion===PURSE_PROFILE_VERSION?chartPurseProfile(r.track):null;const rule=calibrated||purseRulesV03[r.track];const payout=(rule?.top||preset).slice(0,Math.min(5,n)),remaining=Math.max(0,1-payout.reduce((a,b)=>a+b,0));const tail=n<=5?0:rule?(rule.tailFixed!=null?rule.tailFixed/r.purse:rule.tailShare):remaining/(n-5);
  if(n<=5&&!rule){const z=payout.reduce((a,b)=>a+b,0);for(let i=0;i<payout.length;i++)payout[i]/=z;}
  const out=Array(n).fill(0);let states=new Map([[0,1]]);
  for(let pos=0;pos<payout.length;pos++){const next=new Map();for(const [mask,p] of states){let denom=0;for(let i=0;i<n;i++)if(!(mask&(1<<i)))denom+=w[i];for(let i=0;i<n;i++){if(mask&(1<<i))continue;const z=p*w[i]/denom;out[i]+=z*payout[pos];const key=mask|(1<<i);next.set(key,(next.get(key)||0)+z);}}states=next;}
@@ -90,7 +91,7 @@ function estimate(r){
 export function frozenBetaSlate(data,slots=15){
  if(![5,10,15].includes(slots))throw Error('Invalid competition size');
  if(!validStage(data,data.date))throw Error("Incomplete beta slate");
- const races=data.races.map(r=>({...r,fxUsdPerCad:data.date===FIRST_BETA_DATE?.72:data.sourceManifest?.fxUsdPerCad,horses:r.horses.map(h=>({...h}))}));
+ const races=data.races.map(r=>({...r,pricingVersion:data.sourceManifest?.pricingVersion,fxUsdPerCad:data.date===FIRST_BETA_DATE?.72:data.sourceManifest?.fxUsdPerCad,horses:r.horses.map(h=>({...h}))}));
  if(!races.map(estimate).every(Boolean))throw Error("Unpriced slate");
  const ratio=races.reduce((s,r)=>s+r.purseUSD,0)/races.reduce((n,r)=>n+r.horses.length,0)*slots*1.8/100000;
  const identity=(p,n)=>String(p).trim().toUpperCase()+"|"+String(n).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
