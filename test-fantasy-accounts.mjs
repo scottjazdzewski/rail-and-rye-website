@@ -1,3 +1,4 @@
+import {validStableName,validatedLogo,moderateStableIdentity} from "./src/fantasy-stable-identity.js";
 import {refreshHorseInbox,followKey} from "./src/fantasy-following.js";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
@@ -117,7 +118,7 @@ assert.equal((await recoverOwnerBetaLineup(env,new URL(origin),Date.parse("2026-
 console.log("SCHEDULED_OWNER_REPAIR_AND_ARCHIVED_DRAFT_PASS");
 
 const pub=await call("public-profile?username=Rail_Rye");assert.equal(pub.status,200,JSON.stringify(pub.body));assert.equal(pub.body.profile.username,"Rail_Rye");assert.equal(pub.body.profile.days,0);
-assert.deepEqual(Object.keys(pub.body.profile).sort(),["username","competition","days","earnedCents","rostered","starters","winners","horseWinRate","firsts","top10","contestWinRate","avgDailyCents","salaryEfficiency","fullCapEfficiency","lateTestDays","bestDayCents"].sort());
+assert.deepEqual(Object.keys(pub.body.profile).sort(),["username","competition","days","earnedCents","rostered","starters","winners","horseWinRate","firsts","top10","contestWinRate","avgDailyCents","salaryEfficiency","fullCapEfficiency","lateTestDays","bestDayCents","stableName","stableLogoUrl"].sort());
 assert.equal((await call("public-profile?username=Unknown_Stable")).status,404);
 assert.equal((await call("public-profile?username=bad%40example.com")).status,400);
 assert.equal((await call("profile?username=Rail_Rye")).status,401);
@@ -166,3 +167,25 @@ assert.equal((await call("horse-following","POST",{action:"follow",id:"invalid"}
 assert.equal(followKey("Example (GB)"),"example (gb)");assert.notEqual(followKey("Example (GB)"),followKey("Example"));
 assert.equal(db.prepare("SELECT COUNT(*) AS n FROM fantasy_beta_entries").get().n,3);
 console.log("PERMANENT_FOLLOWING_INBOX_ROLLOVER_DEDUPLICATION_PRIVACY_PASS");
+
+const logo="/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAQABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDyiiiivVPPP//Z";
+assert.equal(validStableName("Rail Birds Stable"),"Rail Birds Stable");assert.equal(validStableName("F U C K"),null);assert.equal(validStableName("https://example.com"),null);
+assert.equal(validatedLogo(logo),logo);assert.equal(validatedLogo(btoa("<svg onload='alert(1)'/>")),null);
+assert.equal((await call("stable-identity")).status,401);
+assert.equal((await call("stable-identity","POST",{action:"name",name:"F U C K"},b)).status,400);
+const submitName=await call("stable-identity","POST",{action:"name",name:"Rail Birds Stable"},b);assert.equal(submitName.status,200);assert.equal(submitName.body.identity.nameStatus,"pending");assert.equal(submitName.body.identity.stableName,"Rail_Rye");
+const submitLogo=await call("stable-identity","POST",{action:"logo",logo},b);assert.equal(submitLogo.status,200);assert.equal(submitLogo.body.identity.logoStatus,"pending");
+assert.equal((await call("public-profile?username=Rail_Rye")).body.profile.stableLogoUrl,null);
+assert.equal((await call("public-profile?username=Rail_Rye")).body.profile.stableName,"Rail_Rye");
+assert.equal((await call("stable-identity","GET",null,a2)).body.identity.hasPendingLogo,false);
+const review=async(field,decision,revision)=>moderateStableIdentity(new Request(origin+"/api/admin/fantasy-stable-identity",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:"Rail_Rye",field,decision,revision})}),STORE_DB);
+assert.equal((await review("name","approve",submitName.body.identity.revision)).status,409);
+const accepted=await review("name","approve",submitLogo.body.identity.revision);assert.equal(accepted.status,200);
+const acceptedLogo=await review("logo","approve",(await accepted.json()).revision);assert.equal(acceptedLogo.status,200);
+const publicBrand=(await call("public-profile?username=Rail_Rye")).body.profile;assert.equal(publicBrand.stableName,"Rail Birds Stable");assert.ok(publicBrand.stableLogoUrl);
+const logoRequest=new URL(publicBrand.stableLogoUrl,origin);const served=await handleFantasyAccount(new Request(logoRequest),env,logoRequest);assert.equal(served.headers.get("Content-Type"),"image/jpeg");assert.equal(Buffer.from(await served.arrayBuffer()).toString("base64"),logo);
+assert.equal((await call("stable-identity","POST",{action:"remove-logo"},b)).body.identity.stableLogoUrl,null);
+assert.equal((await call("public-profile?username=Rail_Rye")).body.profile.stableLogoUrl,null);
+assert.equal((await call("stable-identity","POST",{action:"reset-name"},b)).body.identity.stableName,"Rail_Rye");
+assert.deepEqual((await call("beta-entry?date=2026-11-30","GET",null,b)).body.entry.roster,nextEntry.body.entry.roster);
+console.log("MODERATED_STABLE_IDENTITY_PRIVATE_PENDING_APPROVED_PUBLIC_LOGO_AND_ROSTER_SAFETY_PASS");
