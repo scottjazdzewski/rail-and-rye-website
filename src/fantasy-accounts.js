@@ -1,4 +1,4 @@
-import {requestContestDate,contestDate,contestClose,FIRST_BETA_DATE} from "./fantasy-calendar.js";
+import {requestContestDate,activeContestDate,contestClose,FIRST_BETA_DATE} from "./fantasy-calendar.js";
 import {BETA_CLOSE,readBetaCareer,readLatestBetaSettlement,readCareerProfile} from "./fantasy-settlement.js";
 import {loadFantasyResults,rankEntries} from "./fantasy-results.js";
 // Free Fantasy beta identity, private drafts, dated beta entries and authenticated standings. No membership entitlement.
@@ -99,7 +99,7 @@ async function betaEntry(req,env,a,url,DAY){
  const unpack=r=>({date:DAY,roster:r?JSON.parse(r.roster_json):[],revision:r?.revision||0,submittedAt:r?.updated_at||null,status:r?(JSON.parse(r.roster_json).length?"recorded":"withdrawn"):"not_entered",lateException:r?JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length):false,confirmedRepairApplied:r?JSON.parse(r.history_json||"[]").some(h=>h.repairId===OWNER_REPAIR_V2):false,allowedLateIds:(DAY===FIRST_BETA_DATE?ownerBetaException(a,r?.revision||0,Date.now()):[])});
  const current=await read();
  if(req.method==="GET")return json({entry:unpack(current),history:current?JSON.parse(current.history_json||"[]").map(h=>({at:h.at,revision:h.revision,ids:(h.roster||[]).map(r=>r.id)})):[]});
- if(DAY!==contestDate()||Date.now()>=contestClose(DAY))return fail("Contest closed.",409);
+ if(DAY!==activeContestDate()||Date.now()>=contestClose(DAY))return fail("Contest closed.",409);
  if(!a.username)return fail("Save your public username first.",400);
  const input=await body(req);
  if(input.date!==DAY||!Number.isSafeInteger(input.revision)||input.revision<0)return fail("Invalid beta entry revision.",400);
@@ -153,7 +153,7 @@ async function betaEntry(req,env,a,url,DAY){
 // Owner authorized exact private-beta correction. Internal scheduled execution only; no public admin bypass.
 export async function recoverOwnerBetaLineup(env,url,at=Date.now()){
  const day=FIRST_BETA_DATE;
- if(!env.STORE_DB||contestDate(at)!==day||at>=contestClose(day))return {status:"outside_beta"};
+ if(!env.STORE_DB||activeContestDate(at)!==day||at>=contestClose(day))return {status:"outside_beta"};
  const db=env.STORE_DB;await schema(db);
  const a=await db.prepare("SELECT id,username FROM fantasy_accounts WHERE username=? COLLATE NOCASE").bind("Rail_Rye").first();
  if(!a||a.username!=="Rail_Rye")return {status:"account_missing"};
@@ -227,7 +227,7 @@ export async function handleFantasyAccount(req,env,url){
   }
   if(p.endsWith("/profile")&&m==="GET"){const name=url.searchParams.get("username")||a.username;if(!name||!/^[A-Za-z0-9_]{3,24}$/.test(name))return fail("Valid username required.",400);const profile=await readCareerProfile(db,name);return profile?json({profile}):fail("Stable not found.",404);}
   const DAY=requestContestDate(url);if(!DAY)return fail("Invalid contest date.",400);
-  if(p.endsWith("/draft")&&["GET","PUT"].includes(m)){if(m==="PUT"&&DAY!==contestDate())return fail("Historical draft is read-only.",409);return await draft(req,env,a,DAY);}
+  if(p.endsWith("/draft")&&["GET","PUT"].includes(m)){if(m==="PUT"&&DAY!==activeContestDate())return fail("Historical draft is read-only.",409);return await draft(req,env,a,DAY);}
   if(p.endsWith("/roster-history")&&m==="GET"){
    const entry=await db.prepare("SELECT roster_json,revision,history_json FROM fantasy_beta_entries WHERE account_id=? AND race_date=?").bind(a.id,DAY).first();
    const draft=await db.prepare("SELECT selected_json,watched_json,revision FROM fantasy_drafts WHERE account_id=? AND race_date=?").bind(a.id,DAY).first();
