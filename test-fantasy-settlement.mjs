@@ -65,3 +65,6 @@ for(let cap=100;cap<=1000;cap+=100)for(let slots=1;slots<=4;slots++){
  assert.equal(bestLegalEarnings(h,r,cap,slots),best);
 }
 console.log("DPR_EXACT_CAP_AND_SLOT_BENCHMARK_CORRECTION_AND_CAREER_PASS");
+
+const updatedCareer=await readBetaCareer(STORE_DB,"year");assert.equal(updatedCareer[0].starters,1);assert.equal(updatedCareer[0].horseWinRate,100);assert.equal(updatedCareer[0].ratedDays,1);assert.equal(updatedCareer[0].avgPerformanceRating,profile.avgPerformanceRating);
+console.log("CUMULATIVE_LEADERBOARD_STARTER_WIN_RATE_AND_DPR_PASS");
