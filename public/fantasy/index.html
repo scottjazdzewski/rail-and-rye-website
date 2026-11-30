@@ -899,7 +899,7 @@ async function makeStableShareImage(canvas,p){
  if(p.best){text('TOP EARNER',540,1010,25,navy);text(p.best.name+' · '+earnedMoney(p.best.usdCents),540,1059,39,navy,'Tinos');}
  text(p.efficiency==null?'Salary efficiency pending':'Salary efficiency '+p.efficiency.toFixed(1),540,1120,27,navy);
  text(p.status+(p.lateException?' · LATE TEST EXCEPTION':'')+(p.stale?' · LAST VERIFIED':''),540,1170,23,navy);
- ctx.fillStyle=navy;ctx.fillRect(36,1205,1008,109);text('railandryeracing.com/fantasy',540,1250,30,cream);text('Free beta · Purse earnings are fantasy scores, not prizes',540,1286,20,'#f0c875');
+ ctx.fillStyle=navy;ctx.fillRect(36,1205,1008,109);text('railandryeracing.com',540,1270,30,cream);
  return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('PNG export unavailable.')),'image/png'));
 }
 async function openStableShareCard(data,full=false){
@@ -930,7 +930,7 @@ async function makeFullStableImage(canvas,p){
  const chips=new Map();await Promise.all([...new Set(p.horses.map(h=>String(h.program).match(/^\d+/)?.[0]).filter(Boolean))].map(async n=>{try{chips.set(n,await loadExportImage('/assets/approved/saddlecloths/'+n+'.png'));}catch{}}));
  for(const [i,h] of p.horses.entries()){const y=top+i*rowHeight;ctx.fillStyle='#fffdf8';ctx.fillRect(36,y,1008,rowHeight-5);ctx.strokeStyle='#d6c9aa';ctx.lineWidth=2;ctx.strokeRect(36,y,1008,rowHeight-5);const m=String(h.program).match(/^(\d+)(.*)$/),chip=m&&chips.get(m[1]);if(chip){contain(chip,48,y+27,64,64);if(m[2])text(m[2],105,y+95,19);}else text(h.program,80,y+65,32,navy,'Tinos','center',64);
  text(h.name+(h.scratched?' · SCR':'')+(h.ml?'  M/L '+h.ml:''),132,y+31,30,navy,'Inter','left',690);text([h.jockey,h.trainer].filter(Boolean).join(' | '),132,y+58,22,navy,'Inter','left',690);text(h.track+' · R'+h.race+' · '+(h.time||new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}).format(new Date(h.post)))+' ET',132,y+85,23,navy,'Inter','left',690);text('Purse: '+(Number.isFinite(h.purse)?money(h.purse):'—'),132,y+111,22);text(money(h.salary),1020,y+(scoredView?40:65),38,navy,'Tinos','right',190);if(scoredView)text(officialResultLabel(h.result),1020,y+88,24,h.result?.finish===1?'#15794a':navy,'Inter','right',255);}
- const foot=height-108;ctx.fillStyle=navy;ctx.fillRect(24,foot,1032,84);text('railandryeracing.com/fantasy',540,foot+35,30,'#fff9e9','Inter','center');text(scoredView?'Free beta · No cash prizes · Results as exported':'Free beta · No cash prizes · Lineup as exported',540,foot+63,20,'#f0c875','Inter','center');
+ const foot=height-108;ctx.fillStyle=navy;ctx.fillRect(24,foot,1032,84);text('railandryeracing.com',540,foot+52,30,'#fff9e9','Inter','center');
  return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('PNG export unavailable.')),'image/png'));
 }
 function renderDailyStableRecap(){
