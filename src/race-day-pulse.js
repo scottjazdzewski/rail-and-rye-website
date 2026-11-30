@@ -511,8 +511,41 @@ export async function certifiedRaceReplay(env,current,object,date,now,diagnose=(
     return {original:{...r,races:valid},proof,baselineHash:rh};
   }catch(error){return fail('validator exception: '+String(error.message||error).slice(0,140));}
 }
+// Pulse-owned, independently verified field evidence. This lane is not a
+// paid-product read or write. It uses the same official field and SSRE/F4
+// validators as the canonical lane and is superseded by a newer notice.
+async function certifiedPulseField(env,date,key,now){
+  try{
+    const object=await env.CARDS_BUCKET.get(key);
+    if(!object||object.customMetadata?.scope!=='PULSE_ONLY'||object.customMetadata?.customer_publish_approved!=='true'||object.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE)return null;
+    const raw=await object.text(),v=JSON.parse(raw);
+    if(await digest(raw)!==object.customMetadata.content_sha256||v.schema_version!==1||v.scope!=='PULSE_ONLY'||v.date!==date||key!=='race-day-pulse/certified-field/'+date+'/'+slug(v.track)+'.json')return null;
+    const current=JSON.parse(v.dashboard),original=JSON.parse(v.baseline),ordered=JSON.parse(v.ordered),proof=v.proof,a=proof.ssre,t=slug(v.track);
+    if(!verifiedFinal(current)||current.race_date!==date||current.track_name!==v.track||current.ssre_version!==PULSE_REQUIRED_SSRE||!cardValid(original)||original.projection_status!=='prescratch'||original.race_date!==date||original.track_name!==v.track||original.races.length!==current.races.length)return null;
+    if(await digest(v.dashboard)!==proof.dashboard_sha256||await digest(v.ordered)!==proof.ordered_sha256||await digest(v.baseline)!==v.baseline_sha256)return null;
+    verifyFinalFieldReceipt(proof,current,ordered,now);requireSSRERelease(proof,current,ordered);
+    if(a.swd_interim_policy?.gamma!==0.925||a.swd_interim_policy?.paired_prescratch_verified!==true||a.pace_recomputed_races.length||v.replay_pwin_sha256!==a.pwin_sha256||v.replay_feature_sha256!==a.feature_sha256||v.replay_roster_sha256!==a.active_roster_sha256||!HASH.test(v.replay_tri_receipt_sha256||'')||!HASH.test(v.reference_sha256||'')||(a.prescratch_reference_output_sha256!=null&&a.prescratch_reference_output_sha256!==v.reference_sha256))return null;
+    const nk='projections/qa/'+date+'/final-fields/'+t+'.json',sk='race-day-pulse/staging/'+date+'/'+t+'.json';
+    const [notice,stage]=await Promise.all([env.CARDS_BUCKET.get(nk),env.CARDS_BUCKET.get(sk)]);
+    if(!notice||!stage)return null;
+    const nt=await notice.text(),st=await stage.text(),n=JSON.parse(nt),b=JSON.parse(st);
+    if(n.latest_notice_sha256!==proof.latest_notice_sha256||Date.parse(n.latest_notice_received_at)!==Date.parse(proof.latest_notice_received_at)||await digest(st)!==v.stage_sha256||stage.customMetadata?.content_sha256!==v.stage_sha256||b.source_pdf_sha256!==v.source_pdf_sha256||b.race_date!==date||b.slug!==t)return null;
+    const seen=new Set(),norm=x=>String(x??'').trim().toLowerCase();
+    for(const r of current.races){
+      const o=original.races.find(x=>x.race_number===r.race_number),sr=b.races.find(x=>x.race_number===r.race_number),q=proof.races.find(x=>x.race_number===r.race_number);
+      if(seen.has(r.race_number)||!o||!sr||!q||['surface','track_condition','distance','temporary_rail_feet'].some(k=>norm(o[k])!==norm(r[k])))return null;
+      seen.add(r.race_number);const before=runners(o),after=runners(r),staged=runners(sr);
+      if(!before||!after||!staged||before.size!==staged.size||before.size!==q.original.length||Math.abs([...before.values()].reduce((m,x)=>m+x.win,0)-100)>1e-6||[...before].some(([k,x])=>staged.get(k)?.horse!==x.horse)||q.original.some(x=>before.get(x.program)?.horse!==x.horse))return null;
+      const scratches=new Set(r.scratches.map(x=>x.program_number));
+      if([...before].some(([k,x])=>!after.has(k)&&!scratches.has(k))||[...after].some(([k,x])=>before.get(k)?.horse!==x.horse||x.win+1e-7<before.get(k).win))return null;
+    }
+    const [again,n2]=await Promise.all([env.CARDS_BUCKET.get(key),env.CARDS_BUCKET.get(nk)]);
+    if(!again||!n2||again.customMetadata?.customer_publish_approved!=='true'||await again.text()!==raw||await n2.text()!==nt)return null;
+    return {current,original,baselineHash:v.baseline_sha256,updatedAt:proof.verified_at};
+  }catch{return null;}
+}
 export async function readRaceDayPulse(env,now=Date.now()){
-  const date=newYorkCutoff(now),items=[];
+  const date=newYorkCutoff(now),items=[],handledTracks=new Set();
   if(!env?.CARDS_BUCKET)return {date,items,status:'unavailable'};
   const references=[];let cursor;
   do{const listing=await env.CARDS_BUCKET.list({prefix:DASH_PREFIX+date+'/',limit:100,...(cursor?{cursor}:{})});references.push(...(listing.objects||[]));if(listing.truncated&&!listing.cursor)throw Error('Incomplete Pulse source listing');cursor=listing.truncated?listing.cursor:null;}while(cursor);
@@ -533,6 +566,7 @@ export async function readRaceDayPulse(env,now=Date.now()){
     if(date>=PULSE_SSRE_CUTOVER&&!priorEdition){
       const verified=await certifiedSameState(env,current,object,date,now)||await certifiedRaceReplay(env,current,object,date,now);
       if(!verified)continue;
+      handledTracks.add(slug(current.track_name));
       const earlier=new Map(verified.original.races.map(r=>[r.race_number,r]));
       const updatedAt=object.customMetadata?.uploaded_at||reference.uploaded?.toISOString?.()||null;
       const a=verified.proof.ssre;
@@ -586,6 +620,26 @@ export async function readRaceDayPulse(env,now=Date.now()){
         items.push(...paceInsightsForRace(date,current.track_name,earlier.get(race.race_number),race,updatedAt,revision).map(x=>priorEdition?{...x,edition_engine:'1.4.0'}:x));
       }
     }
+  }
+  if(date>=PULSE_SSRE_CUTOVER){
+    const prefix='race-day-pulse/certified-field/'+date+'/';let next;
+    do{
+      const list=await env.CARDS_BUCKET.list({prefix,limit:100,...(next?{cursor:next}:{})});
+      for(const ref of list.objects||[]){
+        if(!ref.key.startsWith(prefix)||!/^[a-z0-9-]+\.json$/.test(ref.key.slice(prefix.length))||handledTracks.has(ref.key.slice(prefix.length,-5)))continue;
+        const v=await certifiedPulseField(env,date,ref.key,now);if(!v)continue;
+        const {current,original,baselineHash,updatedAt}=v;
+        for(const r of current.races){
+          if(rosterHeld(date,current.track_name,r))continue;
+          const prior=original.races.find(x=>x.race_number===r.race_number);
+          const revision=PULSE_REQUIRED_SSRE+'|'+baselineHash+'|'+current.model_receipts.f4_sha256+'|'+current.model_receipts.official_changes_sha256;
+          const post=insightForRace(date,current.track_name,prior,r,updatedAt,revision,true);
+          if(post&&post.metric?.before!==null)items.push(post);
+        }
+      }
+      if(list.truncated&&!list.cursor)throw Error('Incomplete Pulse field listing');
+      next=list.truncated?list.cursor:null;
+    }while(next);
   }
   items.sort((a,b)=>b.priority-a.priority||a.track.localeCompare(b.track)||a.race_number-b.race_number);
   const publicItems=choosePulseInsights(items).map(({priority,...rest})=>rest);
