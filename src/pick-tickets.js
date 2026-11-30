@@ -1,5 +1,5 @@
 import {assertTicketFloor} from "./pick-ticket-hard-floor.js";
-import {requireFinalPickField,requiresFinalPickField} from "./pick-final-field-gate.js";
+import {requireFinalPickField,requiresFinalPickField,verifyEquivalentPublishedPickField} from "./pick-final-field-gate.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
 import {pickPostTimes} from "./pick-tickets-post-times.js";
 import {buildV34TrialCard,PICK_V34_ENGINE,PICK_V34_TRIAL_SCALES,usesV34,hasV34ReceiptPair} from './pick-tickets-v34.js';
@@ -302,7 +302,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
   const file=await env.CARDS_BUCKET.get(object.key);
   if(!file||file.customMetadata?.customer_publish_approved!=="true")continue;
   try{
-   const raw=JSON.parse(await file.text());
+   const rawText=await file.text(),raw=JSON.parse(rawText);
    const ownerRelease=raw?.publication_mode==="owner-approved-gpt";
    if(ownerRelease!== (file.customMetadata?.publication_mode==="owner-approved-gpt"))continue;
    const card=normalizePickTickets(raw),scratches=publicScratches(raw?.scratches_by_race);
@@ -324,8 +324,25 @@ export async function readPublishedPickTicketCards(env,raceDate){
      const staged=JSON.parse(stagedText),row=staged.tracks?.find(r=>r.card?.track===card.track);
      if(staged.date!==card.date||staged.prescratch!==true||staged.revision!==1||!row||JSON.stringify(requireCustomerPickPwin(normalizePickTickets(row.card)))!==JSON.stringify(card)||md.staged_release_at!==staged.release_at||Date.now()<Date.parse(staged.release_at))throw Error("Initial edition differs from verified stage or is not yet released");
     }else{
-     if(!file.customMetadata?.published_at)throw Error("Missing final-field publication timestamp");
-     await requireFinalPickField(env,card,{publishedAt:file.customMetadata.published_at});
+     const md=file.customMetadata||{};
+     if(!md.published_at)throw Error("Missing final-field publication timestamp");
+     try{await requireFinalPickField(env,card,{publishedAt:md.published_at});}
+     catch(currentError){
+      // A newer/pending receipt cannot revoke an already issued customer edition.
+      // Only authenticated, checksum-bound, full-menu approved bytes qualify.
+      // No stale selections are ever presented as freshly scored.
+      if(!ownerRelease||md.content_sha256!==await sha256(rawText)||md.source_sha256!==card.source_input_sha256||String(card.revision)!==md.revision||!Number.isFinite(Date.parse(md.published_at))||Date.parse(md.published_at)>Date.now()+60000||card.status!=="scratch_updated")throw currentError;
+      const stage=await env.CARDS_BUCKET.get("pick-tickets/staging/"+card.date+"/revision-0001.json");
+      if(!stage||stage.customMetadata?.stage_only!=="true")throw currentError;
+      const st=await stage.text(),batch=JSON.parse(st);
+      if(await sha256(st)!==stage.customMetadata.sha256||batch.date!==card.date||batch.revision!==1||batch.prescratch!==true||!Number.isFinite(Date.parse(batch.release_at))||Date.parse(batch.release_at)>Date.now())throw currentError;
+      const initial=batch.tracks?.find(x=>x.card?.track===card.track)?.card;
+      const menu=c=>c.sequences.map(q=>JSON.stringify([q.name,q.start_race,q.end_race,q.tickets[0].unit_cents])).sort();
+      if(!initial||JSON.stringify(menu(initial))!==JSON.stringify(menu(card)))throw currentError;
+      requireCustomerPickPwin(card);for(const q of card.sequences)assertTicketFloor(q);
+      try{await verifyEquivalentPublishedPickField(env,card);}
+      catch{card.last_published_reference={status:"UPDATE_PENDING",published_at:md.published_at};}
+     }
     }
    }
    if(card.date===match[1])cards.push({...card,...(scratches?{scratches_by_race:scratches}:{})});

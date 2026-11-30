@@ -359,9 +359,11 @@
   left.append(node("h2","",activeSeq.name+" · Races "+activeSeq.start_race+"–"+activeSeq.end_race));
   const post=item.post_times_by_race?.[String(activeSeq.start_race)];
   if(post)left.append(node("span","rr-pt-sequence-post","POST TIME · "+post));
-  const historical=activeSeq.historical_reference;
+  const pending=card.last_published_reference?.status==="UPDATE_PENDING";
+  const historical=activeSeq.historical_reference||pending;
    head.append(left,state(activeSeq.play_status));
   box.append(head);
+  if(pending){const notice=node("p","rr-pt-wager-meta","Last published ticket — update pending. Selections and percentages may not reflect the latest scratches.");notice.setAttribute("role","status");box.append(notice);}
   if(historical)activeMode="rail";
   else box.append(modeControls());
   if(activeMode==="builder")box.append(builder());
