@@ -70,7 +70,7 @@ def publish(file,slug,name,nr,nh,printed,expected):
         if not any(str(k).split('|')[-1]==str(n) for k in a['pace_recomputed_races']):need(all(actual[k][1]+1e-7>=before[k] for k in actual),'unexplained decline')
         if slug!='mountaineer':need(str(r['track_condition']).lower()=='sloppy','Sloppy condition')
         else:need(str(r.get('track_condition','')).lower() in ('unknown','not reported','none',''),'unconfirmed condition must not be inferred')
-        races.append({'race_number':n,'surface':r['surface'],'track_condition':r['track_condition'],'distance':r['distance'],'temporary_rail_feet':r.get('temporary_rail_feet'),'entries':[{'program_number':z[1],'horse_name':z[2],'win_probability_exact':z[3]} for z in rr]})
+        races.append({'race_number':n,'surface':r['surface'],'track_condition':r.get('track_condition'),'distance':r['distance'],'temporary_rail_feet':r.get('temporary_rail_feet'),'entries':[{'program_number':z[1],'horse_name':z[2],'win_probability_exact':z[3]} for z in rr]})
         if expected.get(n):
             old=max(before,key=before.get);new=max(actual,key=lambda k:actual[k][1]);big=max(actual,key=lambda k:abs(actual[k][1]-before[k]))
             if old!=new:qual.append([n,actual[new][0],'NEW_FAVORITE' if old in actual else 'FAVORITE_SCRATCHED'])
