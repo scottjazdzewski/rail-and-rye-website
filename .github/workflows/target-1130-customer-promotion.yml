@@ -1,0 +1,104 @@
+name: November 30 Target List verified customer promotion
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/target-1130-customer-promotion.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: target-1130-customer-promotion
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Promote only exact source-matched selections
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib,math,re,subprocess,urllib.request,time
+          from datetime import datetime,timezone
+          from botocore.exceptions import ClientError
+          d='2026-11-30';due=d+'T08:00:00Z';b='rail-and-rye-private-cards';root='intelligence/target-list/staging/'+d+'/'
+          assert datetime.fromisoformat(due.replace('Z','+00:00'))<=datetime.now(timezone.utc)<datetime.fromisoformat('2026-12-01T08:00:00+00:00')
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              try:
+                  o=s.get_object(Bucket=b,Key=k);return o['Body'].read(),o.get('Metadata',{})
+              except ClientError as e:
+                  if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None,{}
+                  raise
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          compact=lambda x:json.dumps(x,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
+          def put(k,raw,meta):
+              old,om=get(k)
+              if old is None:s.put_object(Bucket=b,Key=k,Body=raw,ContentType='application/json',CacheControl='private,no-store',Metadata=meta,IfNoneMatch='*')
+              else:assert old==raw and all(om.get(x)==v for x,v in meta.items() if x!='published_at'),'Existing edition differs'
+              cb,cm=get(k);assert cb==raw and all(cm.get(x)==v for x,v in meta.items() if x!='published_at'),'Readback failed'
+          raw,meta=get(root+'independent-revision-0001.json');assert sha(raw)==meta['sha256']=='b16f5bfe5c4270d62561e970b83b058d7ef58a4a1bebf4a9ee828b11fd2271cc'
+          p=json.loads(raw);pr,pm=get(root+'source-v41-receipts-0001.json');assert sha(pr)==p['raw_v41_proof_sha256'];proof=json.loads(pr)
+          qr,qm=get(root+'independent-qa-0001.json');assert sha(qr)==qm['sha256'] and json.loads(qr)['status']=='INDEPENDENT_PRIVATE_STAGE_VERIFIED'
+          mr,mm=get('projections/qa/'+d+'/staged-release.json');m=json.loads(mr);assert sha(mr)=='fc4c148515dcac1c39ee51c6818002ae7bc547d94711b040c71a6071d4226334' and m['status']=='VERIFIED_STAGED' and m['scope']=='VERIFIED_COMPLETE_SLATE' and m['source_sha256']==p['source_zip_sha256'] and mm['customer_publish_approved']=='true'
+          scores={x['slug']:x['rows'] for x in proof['score_rows']};target={(x['track'],x['race_number']):x for x in p['targets']};assert len(target)==7
+          def ml(v):
+              a,c=map(int,str(v).replace('-','/').split('/'));assert c>0;return a/c
+          def norm(v):return re.sub('[^a-z0-9]','',str(v).lower())
+          accepted=[];holds=[];diff=[];canonical_qualifiers=0
+          for t in m['tracks']:
+              slug=t['slug'];name=t['name'];cb,cm=get('projections/dashboard/'+d+'/'+slug+'.json');fb,fm=get('projections/f4-ordered/'+d+'/'+slug+'.json');assert sha(cb)==t['dashboard_sha256'] and sha(fb)==t['ordered_sha256'] and cm['customer_publish_approved']=='true' and cm['source_sha256']==p['source_zip_sha256']
+              card=json.loads(cb);assert card['projection_status']=='prescratch' and card['swd_interim_policy']['gamma']==0.925
+              for race in card['races']:
+                  n=race['race_number'];key=(name,n);item=target.get(key);a={str(x[1]):x for x in scores[slug] if x[0]==n};c={str(x['program_number']):x for x in race['entries']}
+                  assert abs(sum(x['win_probability_exact'] for x in c.values())-100)<1e-6 and all(abs(x['f4_probabilities']['exact_p1']*100-x['win_probability_exact'])<1e-6 for x in c.values())
+                  reason=None
+                  if set(a)!=set(c):reason='ROSTER_DISCREPANCY'
+                  elif any(any(norm(a[k][i])!=norm(c[k][j]) for i,j in [(2,'horse_name'),(3,'trainer'),(4,'jockey')]) or ml(a[k][5])!=ml(c[k]['morning_line']) for k in a):reason='IDENTITY_DISCREPANCY'
+                  elif any(abs(a[k][6]-c[k]['win_probability_exact'])>=.05 or math.floor(a[k][6]*10+.5)!=math.floor(c[k]['win_probability_exact']*10+.5) for k in a):reason='PWIN_DISPLAY_DISCREPANCY'
+                  if reason:
+                      diff.append(dict(track=name,race=n,reason=reason))
+                      if item:holds.append(dict(track=name,race=n,reason=reason))
+                      continue
+                  g=sorted(c.values(),key=lambda x:ml(x['morning_line']));f=g[0];passers=[x for x in g[1:] if ml(f['morning_line'])<ml(g[1]['morning_line']) and x['win_probability_exact']-f['win_probability_exact']>=10 and ml(x['morning_line'])>max(ml(f['morning_line']),100/x['win_probability_exact']-1)]
+                  canonical_qualifiers+=len(passers)
+                  if item:
+                      att=next(x for x in passers if str(x['program_number'])==str(item['attack']['program_number']))
+                      assert str(f['program_number'])==str(item['favorite']['program_number'])
+                      for role,x in [('favorite',f),('attack',att)]:
+                          h=item[role];assert norm(h['horse_name'])==norm(x['horse_name']) and h['win_probability']==math.floor(x['win_probability_exact']*10+.5)/10 and abs(h['win_probability_exact']-x['win_probability_exact'])<1e-9
+                      accepted.append(item)
+          assert len(accepted)==6 and len(holds)==1 and holds[0]['track']=='Mountaineer' and holds[0]['race']==6 and len(diff)==4
+          accepted.sort(key=lambda x:x['rank'])
+          accepted=[dict(x,rank=i+1) for i,x in enumerate(accepted)]
+          ed=dict(p['customer_edition'],targets=accepted,source={'editorial_sha256':sha(compact(accepted))})
+          js="""import {storeGPTReleasedTargetList,readTargetListEdition} from './src/target-list.js';import {webcrypto} from 'node:crypto';globalThis.crypto??=webcrypto;let s='';for await(const c of process.stdin)s+=c;const ed=JSON.parse(s),saved=new Map();const env={CARDS_BUCKET:{get:async k=>saved.get(k)||null,list:async()=>({objects:[],truncated:false}),put:async(k,v,o)=>saved.set(k,{text:async()=>v,customMetadata:o.customMetadata,raw:v})}};await storeGPTReleasedTargetList(env,ed);const r=await readTargetListEdition(env,ed.race_date);if(r?.targets?.length!==ed.targets.length)throw Error('Reader failed');const v=[...saved.values()][0];process.stdout.write(JSON.stringify({raw:v.raw,meta:v.customMetadata}));"""
+          proc=subprocess.run(['node','--input-type=module','-e',js],input=compact(ed),capture_output=True);assert proc.returncode==0,'Website validator failed'
+          v=json.loads(proc.stdout);body=v['raw'].encode();assert sha(body)==v['meta']['content_sha256']
+          audit=compact(dict(status='VERIFIED_CUSTOMER_PROMOTION',race_date=d,release_at=due,stage_sha256=sha(raw),manifest_sha256=sha(mr),targets=6,held=holds,field_discrepancies=diff,content_sha256=sha(body),source_sha256=p['source_zip_sha256']))
+          put(root+'customer-release-audit-0001.json',audit,{'sha256':sha(audit)})
+          put('racing-intelligence/product-tabs/target-list/'+d+'.json',body,v['meta'])
+          print('TARGET_1130_CUSTOMER_STORAGE_PASS targets=6 held=1 sha='+sha(body),flush=True)
+          for i in range(12):
+              try:
+                  req=urllib.request.Request('https://railandryeracing.com/api/products?qa=target1130-'+str(i),headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+                  with urllib.request.urlopen(req,timeout=8) as res:products=json.load(res)['products']
+                  rows=products+[x for p in products for x in p.get('included_products',[])]
+                  live=[x for x in rows if x.get('category')=='Target List' and x.get('race_date')==d]
+                  if live:
+                      print('TARGET_1130_CATALOG_LIVE',live[0]['id'],flush=True);break
+              except Exception:pass
+              time.sleep(3)
+          else:print('TARGET_1130_CATALOG_NOT_YET_VERIFIED',flush=True)
+          PY
