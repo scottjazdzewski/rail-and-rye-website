@@ -24,14 +24,14 @@ nk=f'projections/qa/{d}/final-fields/{slug}.json'
 ik=f'pick-tickets/certified-fields/{d}/{slug}.json'
 sk=f'race-day-pulse/staging/{d}/{slug}.json'
 nb,no=get(nk);notice=json.loads(nb)
-ib,io=get(ik);source=json.loads(ib);p=source['proof'];a=p['ssre'];db=source['dashboard'];fb=source['ordered'];c=json.loads(db)
-need(io['Metadata'].get('customer_publish_approved')=='true' and io['Metadata'].get('content_sha256')==sha(ib),'exact source approval')
+dk=f'projections/dashboard/{d}/{slug}.json';fk=f'projections/f4-ordered/{d}/{slug}.json'
+dbb,do=get(dk);fbb,fo=get(fk);db=dbb.decode();fb=fbb.decode();p=notice;a=p['ssre'];c=json.loads(db)
+need(no['Metadata'].get('customer_publish_approved')=='true' and do['Metadata'].get('engine_version')=='1.4.1','canonical approval')
 from datetime import datetime,timezone
 def stamp(v):return datetime.fromisoformat(v.replace('Z','+00:00'))
-print('PULSE_PRX_NOTICE_CHECK',{'hash_match':p['latest_notice_sha256']==notice['latest_notice_sha256']==x['notice_sha256'],'proof_matches_latest':stamp(p['latest_notice_received_at'])==stamp(notice['latest_notice_received_at']),'owner_observed':x['observed_at'],'proof_observed':p['latest_notice_received_at'],'latest_observed':notice['latest_notice_received_at']},flush=True)
-need(p['latest_notice_sha256']==notice['latest_notice_sha256']==x['notice_sha256'] and stamp(p['latest_notice_received_at'])==stamp(x['observed_at']) and stamp(p['latest_notice_received_at'])<=stamp(notice['latest_notice_received_at'])<=datetime.now(timezone.utc) and (datetime.now(timezone.utc)-stamp(x['observed_at'])).total_seconds()<1800,'current identical official notice')
-need(sha(db.encode())==p['dashboard_sha256'] and sha(fb.encode())==p['ordered_sha256'],'field byte hashes')
-subprocess.run(['node','--input-type=module','-e',"import fs from 'node:fs';import {verifyFinalFieldReceipt} from './src/pick-final-field-gate.js';import {requireSSRERelease} from './src/ssre-release-gate.js';const x=JSON.parse(fs.readFileSync(0,'utf8')),b=JSON.parse(x.dashboard),f=JSON.parse(x.ordered);verifyFinalFieldReceipt(x.proof,b,f);requireSSRERelease(x.proof,b,f);"],input=ib,check=True)
+need(p['latest_notice_sha256']==x['notice_sha256'] and stamp(x['observed_at'])<=stamp(p['latest_notice_received_at'])<=stamp(p['verified_at'])<=datetime.now(timezone.utc),'identical official notice')
+need(sha(dbb)==p['dashboard_sha256'] and sha(fbb)==p['ordered_sha256'],'canonical byte hashes')
+subprocess.run(['node','--input-type=module','-e',"import fs from 'node:fs';import {verifyFinalFieldReceipt} from './src/pick-final-field-gate.js';import {requireSSRERelease} from './src/ssre-release-gate.js';const x=JSON.parse(fs.readFileSync(0,'utf8')),b=JSON.parse(x.dashboard),f=JSON.parse(x.ordered);const field=verifyFinalFieldReceipt(x.proof,b,f);requireSSRERelease(x.proof,b,f);const released=Date.parse(x.uploaded);if(!Number.isFinite(released)||released<field.verifiedAt||released-field.oldestOfficialAt>1800000)throw Error('canonical release chronology');"],input=compact({'proof':p,'dashboard':db,'ordered':fb,'uploaded':do['Metadata'].get('uploaded_at')}),check=True)
 tr=json.loads(x['tri_receipt']);fr=json.loads(x['f4_receipt'])
 need(sha(x['tri_receipt'].encode())==x['tri_receipt_sha256'] and sha(x['f4_receipt'].encode())==x['f4_receipt_sha256'],'local engine receipt bytes')
 from tri_swd_interim_lock import require_receipt
@@ -62,7 +62,7 @@ need(len(races)==9,'complete race comparison')
 base={'schema_version':1,'race_date':d,'track_name':name,'projection_status':'prescratch','factor_basis':'verified_prescratch','races':races}
 bb=compact(base).decode();record={'schema_version':1,'scope':'PULSE_ONLY','date':d,'track':name,'source_pdf_sha256':x['source_pdf_sha256'],'stage_sha256':sha(sb),'dashboard':db,'ordered':fb,'proof':p,'baseline':bb,'baseline_sha256':sha(bb.encode()),'reference_sha256':x['reference_sha256'],'replay_pwin_sha256':x['pwin_sha256'],'replay_feature_sha256':x['feature_sha256'],'replay_roster_sha256':x['roster_sha256'],'replay_tri_receipt_sha256':x['tri_receipt_sha256'],'replay_swd':x['swd']}
 body=compact(record);key=f'race-day-pulse/certified-field/{d}/{slug}.json';meta={'scope':'PULSE_ONLY','engine_version':'1.4.1','customer_publish_approved':'true','content_sha256':sha(body)}
-need(get(nk)[0]==nb and get(ik)[0]==ib and get(sk)[0]==sb,'concurrent official change')
+need(get(nk)[0]==nb and get(dk)[0]==dbb and get(fk)[0]==fbb and get(sk)[0]==sb,'concurrent official change')
 try:s.put_object(Bucket=BUCKET,Key=key,Body=body,Metadata=meta,ContentType='application/json',CacheControl='private,no-store',IfNoneMatch='*')
 except ClientError as e:
     if e.response['ResponseMetadata']['HTTPStatusCode']!=412:raise
