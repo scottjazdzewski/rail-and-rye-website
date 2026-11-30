@@ -1,0 +1,41 @@
+name: Verify November 30 Universal Access live
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-1130-universal-live.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Verify live catalog and complete bundle membership
+        run: |
+          python - <<'PY'
+          import json,time,urllib.request
+          d='2026-11-30'
+          cats={'Race Cards','Pick Tickets','Longshot Radar','Target List'}
+          tracks={'Mountaineer','Mahoning Valley','Parx Racing','Zia Park'}
+          for i in range(8):
+           try:
+            q=urllib.request.Request('https://railandryeracing.com/api/products?qa=universal1130-'+str(i),headers={'User-Agent':'RailRyeReleaseQA/1','Cache-Control':'no-cache'})
+            with urllib.request.urlopen(q,timeout=18) as r: products=json.load(r)['products']
+            today=[p for p in products if p.get('race_date')==d]
+            singles=[p for p in today if p.get('kind')=='single']
+            from collections import Counter
+            print('LIVE_CATEGORY_COUNTS',dict(Counter(p['category'] for p in singles)),flush=True)
+            bundle=next((p for p in today if p.get('kind')=='bundle' and p.get('title')=='Universal Access'),None)
+            if bundle:
+             children=bundle['included_products']; ids={p['id'] for p in children}
+             print('BUNDLE',bundle['price_cents'],dict(Counter(p['category'] for p in children)),flush=True)
+             assert bundle['price_cents']==600 and {p['category'] for p in children}==cats and all(p['race_date']==d for p in children)
+             assert {p['track'] for p in children if p['category']=='Race Cards'}==tracks
+             assert {p['id'] for p in singles}<=ids
+             print('UNIVERSAL_ACCESS_LIVE_PASS price=$6 all published products included',flush=True)
+             break
+           except Exception as e: print('PROBE',type(e).__name__,str(e)[:160],flush=True)
+           time.sleep(7)
+          else: raise SystemExit('Universal bundle not confirmed')
+          PY
