@@ -142,6 +142,7 @@ jobs:
           assert.ok(s.includes('ff-profile-tabs')&&s.includes('ff-table-scroll')&&s.includes('ff-profile-panel'));
           assert.ok(publicHtml.includes('ff-public-trophies')&&publicHtml.includes('/assets/approved/graded-trophies/'));
           console.log('FANTASY_INLINE_HORSE_ACTIONS_AND_PROFILE_STYLE_PASS');
+          const manifest=JSON.parse(fs.readFileSync('public/fantasy/manifest.webmanifest','utf8'));assert.equal(manifest.start_url,'/fantasy/');assert.equal(manifest.scope,'/fantasy/');assert.equal(manifest.display,'standalone');assert.ok(manifest.icons.every(i=>fs.existsSync('public'+i.src)));assert.ok(s.includes('beforeinstallprompt')&&s.includes('ff-install-help'));console.log('FANTASY_STANDALONE_MANIFEST_AND_SHORTCUT_CONTROLS_PASS');
           JS
           node --check src/index.js
       - name: Read-only live endpoint verification
