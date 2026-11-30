@@ -1,0 +1,25 @@
+{
+  "id": "/fantasy/",
+  "name": "Rail & Rye Fantasy",
+  "short_name": "R&R Fantasy",
+  "description": "Daily Thoroughbred racing fantasy, stables and standings.",
+  "start_url": "/fantasy/",
+  "scope": "/fantasy/",
+  "display": "standalone",
+  "background_color": "#f4f0e6",
+  "theme_color": "#102d53",
+  "icons": [
+    {
+      "src": "/assets/approved/brand/rail-rye-ivory-logo.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
