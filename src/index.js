@@ -1,3 +1,4 @@
+import {formatCatalog,formatDefinition,multiFormatEnabled,formatPrice,settleFormat,settleRecentFormats} from "./fantasy-formats.js";
 import {moderateStableIdentity} from "./fantasy-stable-identity.js";
 import {refreshHorseInbox} from "./fantasy-following.js";
 import {settleContest,settleRecentContests,BETA_DATE} from "./fantasy-settlement.js";
@@ -329,14 +330,14 @@ export default {
     const url=new URL(request.url),path=url.pathname;
     try{
       if(path.startsWith("/api/fantasy/account/"))return handleFantasyAccount(request,env,url);
-      if(path==="/api/fantasy-preview"&&request.method==="GET"){await releaseNovember30CardsEarly(env).catch(e=>console.warn("Early Race Cards release deferred",String(e).slice(0,140)));return fantasyPreviewResponse(env,url);}
+      if(path==="/api/fantasy-preview"&&request.method==="GET"){await releaseNovember30CardsEarly(env).catch(e=>console.warn("Early Race Cards release deferred",String(e).slice(0,140)));const preview=await fantasyPreviewResponse(env,url);if(!preview.ok)return preview;const data=await preview.json();const id=url.searchParams.get("format")||"master",f=formatDefinition(id);if(!f||id!=="master"&&!multiFormatEnabled(env))return new Response(JSON.stringify({error:"Competition format not open."}),{status:404,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});data.formats=formatCatalog(env);data.format=f;if(id!=="master"&&data.complete){try{const priced=formatPrice(data,f);data.pricing={ratio:priced.ratio,salaries:Object.fromEntries([...priced.horses].map(([id,h])=>[id,h.salary]))};data.formatFeasible=priced.feasible;}catch{data.complete=false;data.pricing=null;data.status="pricing_held";}}return new Response(JSON.stringify(data),{status:preview.status,headers:preview.headers});}
       if(path==="/api/health"&&request.method==="GET") return json({website:"Rail & Rye",status:"online",storage:env.CARDS_BUCKET?"connected":"not connected",database:env.STORE_DB?"bound":"not bound"});
       if(path==="/sitemap.xml")return handleSitemap(env,request.method);
       if(path.startsWith("/api/admin/")||path==="/admin"||path.startsWith("/admin/")) {
         const auth=await verifyAdmin(request,env); if(!auth.ok)return auth.response;
         if(path==="/api/admin/fantasy-stable-identity"){if(request.method!=="GET"&&!trustedOrigin(request))return fail("Same-origin request required",403);if(!env.STORE_DB)return fail("Database unavailable",503);return moderateStableIdentity(request,env.STORE_DB);}
         if(path==="/admin/fantasy-stables"||path==="/admin/fantasy-stables/")return env.ASSETS.fetch(new Request(new URL("/admin/fantasy-stables.html",url),request));
-        if(path==="/api/admin/fantasy-settlement"&&request.method==="POST"){if(!trustedOrigin(request))return fail("Same-origin request required",403);return json(await settleContest(env,url,url.searchParams.get("date")||BETA_DATE,Date.now(),true));}
+        if(path==="/api/admin/fantasy-settlement"&&request.method==="POST"){if(!trustedOrigin(request))return fail("Same-origin request required",403);const id=url.searchParams.get("format")||"master",f=formatDefinition(id);if(!f)return fail("Invalid format",400);if(id!=="master"){if(!multiFormatEnabled(env))return fail("Format not open",409);return json(await settleFormat(env,url,url.searchParams.get("date")||BETA_DATE,f,Date.now(),true));}return json(await settleContest(env,url,url.searchParams.get("date")||BETA_DATE,Date.now(),true));}
         if(path==="/admin/owner-access"||path==="/admin/owner-access/")return openVerifiedOwnerHub(request,env,auth.email);
         if(path==="/api/admin/gpt-product-catalog"){
           const result=await handleAdminGPTProductCatalog(request,env,(bundleRequest,bundlePath)=>handleAdminBundles(bundleRequest,env,bundlePath),syncExistingGPTProductCatalog);
@@ -473,6 +474,7 @@ export default {
     ctx.waitUntil(recoverOwnerBetaLineup(env,new URL("https://railandryeracing.com"),controller.scheduledTime).then(r=>{if(r.status!=="outside_beta")console.log("Private beta repair",r.status,r.reason||"",r.revision||"");}).catch(e=>console.warn("Private beta repair held",String(e).slice(0,140))));
     ctx.waitUntil(refreshHorseInbox(env,new URL("https://railandryeracing.com"),controller.scheduledTime).catch(e=>console.warn("Fantasy horse inbox refresh deferred",String(e).slice(0,100))));
     ctx.waitUntil(settleRecentContests(env,new URL("https://railandryeracing.com"),controller.scheduledTime).catch(e=>console.warn("Fantasy daily settlement deferred",String(e).slice(0,140))));
+    ctx.waitUntil(settleRecentFormats(env,new URL("https://railandryeracing.com"),controller.scheduledTime).catch(e=>console.warn("Fantasy format settlement deferred",String(e).slice(0,140))));
     ctx.waitUntil(capturePublishedPulseBaselines(env,controller.scheduledTime).then(out=>{
       if(out.captured)console.info('Private Pulse original-field snapshots preserved',out.captured);
     }).catch(e=>console.warn('Pulse baseline safety net deferred',String(e).slice(0,130))));
