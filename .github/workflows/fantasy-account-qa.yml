@@ -134,6 +134,14 @@ jobs:
           assert.equal(dailyBoardMetrics(completeEntry,1,false).horseWinRate,null);assert.equal(dailyBoardMetrics({...completeEntry,visible:[]},1,true).salaryEfficiency,null);
           const sortedBoard=sortOfficialBoard([{username:'A',rank:1,earnedCents:200,winners:1},{username:'B',rank:2,earnedCents:100,winners:2},{username:'C',rank:3,earnedCents:0,winners:null}],'winners');assert.equal(sortedBoard[0].rank,2);assert.equal(sortedBoard[2].username,'C');
           console.log('COMPETITION_OVERVIEW_AND_OFFICIAL_RANK_PRESERVING_SORT_PASS');
+          const runnerUI=s.slice(s.indexOf('function rows('),s.indexOf('function fantasyScratchList('));
+          assert.ok(runnerUI.includes("actions.append(watchButton(h))"));
+          assert.ok(runnerUI.includes("actions.append(followHorseButton(h))"));
+          assert.ok(!runnerUI.includes("horse.append(followHorseButton(h))"));
+          assert.ok(s.includes("on?'♥':'♡'"));
+          assert.ok(s.includes('ff-profile-tabs')&&s.includes('ff-table-scroll')&&s.includes('ff-profile-panel'));
+          assert.ok(publicHtml.includes('ff-public-trophies')&&publicHtml.includes('/assets/approved/graded-trophies/'));
+          console.log('FANTASY_INLINE_HORSE_ACTIONS_AND_PROFILE_STYLE_PASS');
           JS
           node --check src/index.js
       - name: Read-only live endpoint verification
