@@ -26,17 +26,32 @@ export function validatedLogo(value){
  pos+=n;
  }return null;
 }
-const defaultStableName=username=>validStableName(String(username||"").replaceAll("_"," "))?username:"Stable";
-const logoUrl=(username,revision)=>"/api/fantasy/account/stable-logo?username="+encodeURIComponent(username)+"&v="+revision;
+// Public identifiers are random, independent of private usernames and account IDs.
+const defaultStableName=id=>"Stable "+id.slice(0,8).toUpperCase();
+async function ensurePublicIds(db){
+ await ensureStableIdentity(db);
+ await db.prepare("CREATE TABLE IF NOT EXISTS fantasy_public_stables(account_id TEXT PRIMARY KEY,public_id TEXT NOT NULL UNIQUE)").run();
+ await db.prepare("INSERT OR IGNORE INTO fantasy_public_stables(account_id,public_id) SELECT id,lower(hex(randomblob(16))) FROM fantasy_accounts WHERE username IS NOT NULL AND id NOT IN (SELECT account_id FROM fantasy_public_stables)").run();
+}
+const logoUrl=(id,revision)=>"/api/fantasy/account/stable-logo?stable="+encodeURIComponent(id)+"&v="+revision;
+export async function privateNameForStable(db,id){
+ if(typeof id!=="string"||! /^[a-f0-9]{32}$/.test(id))return null;
+ await ensurePublicIds(db);
+ return (await db.prepare("SELECT a.username FROM fantasy_public_stables p JOIN fantasy_accounts a ON a.id=p.account_id WHERE p.public_id=?").bind(id).first())?.username||null;
+}
 export async function decorateStableIdentities(db,rows){
  if(!rows.length)return rows;
- await ensureStableIdentity(db);
- const {results}=await db.prepare("SELECT a.username,i.approved_name,CASE WHEN i.approved_logo IS NOT NULL THEN 1 ELSE 0 END AS has_logo,i.revision FROM fantasy_accounts a JOIN fantasy_stable_identity i ON i.account_id=a.id WHERE a.username IS NOT NULL").all();
+ await ensurePublicIds(db);
+ const {results}=await db.prepare("SELECT a.username,p.public_id,i.approved_name,CASE WHEN i.approved_logo IS NOT NULL THEN 1 ELSE 0 END AS has_logo,i.revision FROM fantasy_accounts a JOIN fantasy_public_stables p ON p.account_id=a.id LEFT JOIN fantasy_stable_identity i ON i.account_id=a.id").all();
  const map=new Map((results||[]).map(r=>[r.username.toLowerCase(),r]));
- return rows.map(row=>{const r=map.get(String(row.username).toLowerCase());return {...row,stableName:r?.approved_name||defaultStableName(row.username),stableLogoUrl:r?.has_logo?logoUrl(row.username,r.revision):null};});
+ return rows.map(({username,...row})=>{const r=map.get(String(username).toLowerCase());return {...row,stableId:r?.public_id||null,stableName:r?.approved_name&&r.approved_name.toLowerCase()!==String(username).toLowerCase()?r.approved_name:r?defaultStableName(r.public_id):"Stable",stableLogoUrl:r?.has_logo?logoUrl(r.public_id,r.revision):null};});
 }
-async function state(db,a){const r=await db.prepare("SELECT approved_name,pending_name,approved_logo IS NOT NULL AS has_logo,pending_logo IS NOT NULL AS has_pending_logo,name_status,logo_status,revision FROM fantasy_stable_identity WHERE account_id=?").bind(a.id).first();return {stableName:r?.approved_name||defaultStableName(a.username),stableLogoUrl:r?.has_logo?logoUrl(a.username,r.revision):null,pendingName:r?.pending_name||null,hasPendingLogo:Boolean(r?.has_pending_logo),nameStatus:r?.name_status||"default",logoStatus:r?.logo_status||"default",revision:r?.revision||0};}
-export async function publicStableLogo(db,url){await ensureStableIdentity(db);const name=url.searchParams.get("username")||"";if(!/^[A-Za-z0-9_]{3,24}$/.test(name))return fail("Not found",404);const r=await db.prepare("SELECT i.approved_logo AS logo FROM fantasy_stable_identity i JOIN fantasy_accounts a ON a.id=i.account_id WHERE a.username=? COLLATE NOCASE").bind(name).first();if(!r?.logo)return fail("Not found",404);return new Response(Uint8Array.from(atob(r.logo),c=>c.charCodeAt(0)),{headers:{"Content-Type":"image/jpeg","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'"}});}
+async function state(db,a){
+ await ensurePublicIds(db);
+ const r=await db.prepare("SELECT p.public_id,i.approved_name,i.pending_name,i.approved_logo IS NOT NULL AS has_logo,i.pending_logo IS NOT NULL AS has_pending_logo,i.name_status,i.logo_status,i.revision FROM fantasy_public_stables p LEFT JOIN fantasy_stable_identity i ON i.account_id=p.account_id WHERE p.account_id=?").bind(a.id).first();
+ return {stableId:r?.public_id||null,stableName:r?.approved_name&&r.approved_name.toLowerCase()!==a.username.toLowerCase()?r.approved_name:r?defaultStableName(r.public_id):"Stable",stableLogoUrl:r?.has_logo?logoUrl(r.public_id,r.revision):null,pendingName:r?.pending_name||null,hasPendingLogo:Boolean(r?.has_pending_logo),nameStatus:r?.name_status||"default",logoStatus:r?.logo_status||"default",revision:r?.revision||0};
+}
+export async function publicStableLogo(db,url){await ensurePublicIds(db);const id=url.searchParams.get("stable")||"";if(!/^[a-f0-9]{32}$/.test(id))return fail("Not found",404);const r=await db.prepare("SELECT i.approved_logo AS logo FROM fantasy_stable_identity i JOIN fantasy_public_stables p ON p.account_id=i.account_id WHERE p.public_id=?").bind(id).first();if(!r?.logo)return fail("Not found",404);return new Response(Uint8Array.from(atob(r.logo),c=>c.charCodeAt(0)),{headers:{"Content-Type":"image/jpeg","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'"}});}
 export async function handleStableIdentity(req,db,a){
  if(!a.username)return fail("Choose a username first.",409);
  await ensureStableIdentity(db);
@@ -45,7 +60,7 @@ export async function handleStableIdentity(req,db,a){
  const size=Number(req.headers.get("content-length")||0);if(size>66000)return fail("Image too large.",413);
  const raw=await req.text();if(raw.length>66000)return fail("Image too large.",413);let input;try{input=JSON.parse(raw);}catch{return fail("Invalid request.");}
  const action=input.action;let field,value,status;
- if(action==="name"){field="name";value=validStableName(input.name);if(!value)return fail("Choose an appropriate stable name of 3–30 characters.");status="pending";}
+ if(action==="name"){field="name";value=validStableName(input.name);if(!value||value.toLowerCase()===a.username.toLowerCase())return fail("Choose an appropriate stable name different from your username (3–30 characters).");status="pending";}
  else if(action==="logo"){field="logo";value=validatedLogo(input.logo);if(!value)return fail("Use a valid small JPEG logo.");status="pending";}
  else if(action==="remove-logo"||action==="reset-name"){field=action==="remove-logo"?"logo":"name";value=null;status="default";}
  else return fail("Invalid action.");
