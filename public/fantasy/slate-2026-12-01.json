@@ -2881,9 +2881,14 @@
       "connections": [],
       "uncoupled": [],
       "gelding": [],
-      "scratches": [],
+      "scratches": [
+        {
+          "program": "2",
+          "name": "Countthebrave"
+        }
+      ],
       "trackCondition": "Good",
-      "asOf": "9:58 AM ET"
+      "asOf": "10:11 AM ET"
     },
     "Parx Racing-6": {
       "source": "owner-supplied official changes screenshot",
@@ -2919,9 +2924,14 @@
       "connections": [],
       "uncoupled": [],
       "gelding": [],
-      "scratches": [],
+      "scratches": [
+        {
+          "program": "2",
+          "name": "Cody Pass"
+        }
+      ],
       "trackCondition": "Good",
-      "asOf": "9:58 AM ET"
+      "asOf": "10:11 AM ET"
     },
     "Parx Racing-9": {
       "source": "owner-supplied official changes screenshot",
