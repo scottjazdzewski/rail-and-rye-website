@@ -2736,5 +2736,203 @@
       ]
     }
   ],
-  "manualRaceChanges": {}
+  "manualRaceChanges": {
+    "Mahoning Valley-1": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Muddy",
+      "asOf": "9:47 AM ET"
+    },
+    "Mahoning Valley-2": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Muddy",
+      "asOf": "9:47 AM ET"
+    },
+    "Mahoning Valley-3": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [
+        {
+          "program": "6",
+          "name": "Gunn's Roar"
+        }
+      ],
+      "trackCondition": "Muddy",
+      "asOf": "9:47 AM ET"
+    },
+    "Mahoning Valley-4": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Muddy",
+      "asOf": "9:47 AM ET"
+    },
+    "Mahoning Valley-5": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Muddy",
+      "asOf": "9:47 AM ET"
+    },
+    "Mahoning Valley-6": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Muddy",
+      "asOf": "9:47 AM ET"
+    },
+    "Mahoning Valley-7": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Muddy",
+      "asOf": "9:47 AM ET"
+    },
+    "Mahoning Valley-8": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Muddy",
+      "asOf": "9:47 AM ET"
+    },
+    "Parx Racing-1": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Good",
+      "asOf": "9:58 AM ET"
+    },
+    "Parx Racing-2": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Good",
+      "asOf": "9:58 AM ET"
+    },
+    "Parx Racing-3": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Good",
+      "asOf": "9:58 AM ET"
+    },
+    "Parx Racing-4": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Good",
+      "asOf": "9:58 AM ET"
+    },
+    "Parx Racing-5": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Good",
+      "asOf": "9:58 AM ET"
+    },
+    "Parx Racing-6": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [
+        {
+          "program": "4",
+          "name": "Psalmist"
+        }
+      ],
+      "scratches": [],
+      "trackCondition": "Good",
+      "asOf": "9:58 AM ET"
+    },
+    "Parx Racing-7": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Good",
+      "asOf": "9:58 AM ET"
+    },
+    "Parx Racing-8": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Good",
+      "asOf": "9:58 AM ET"
+    },
+    "Parx Racing-9": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [],
+      "trackCondition": "Good",
+      "asOf": "9:58 AM ET"
+    }
+  }
 }
