@@ -1,3 +1,4 @@
+import {approvedPickStage,mainPickStageKey,supplementalPickStagePrefix} from "./pick-stage-sources.js";
 // Owner-approved dated staging; all content remains in private R2.
 import {normalizePickTickets,requireCustomerPickPwin} from "./pick-tickets.js";
 import {PICK_V34_ENGINE} from "./pick-tickets-v34.js";
@@ -191,6 +192,41 @@ export async function prepareScheduledPickStages(env,now=Date.now()){
   const receipt={date,sha256:digest,prepared_at:new Date(now).toISOString(),release_at:batch.release_at,tracks:results};
   await env.CARDS_BUCKET.put(marker,JSON.stringify(receipt),{httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"}});
   prepared+=results.length;
+ }
+ const extra=await prepareSupplementalPickStages(env,now);return {prepared:prepared+extra.prepared};
+}
+
+export async function prepareSupplementalPickStages(env,now=Date.now()){
+ if(!env?.CARDS_BUCKET||!env?.STORE_DB)return {prepared:0};
+ const date=easternDates(now)[1],b=env.CARDS_BUCKET;
+ const main=await approvedPickStage(b,mainPickStageKey(date),date);
+ if(!main||Date.parse(main.batch.release_at)>now)return {prepared:0};
+ const prefix=supplementalPickStagePrefix(date),list=await b.list({prefix,limit:25});
+ check(!list.truncated,"Incomplete supplemental Pick stage inventory");
+ let prepared=0;
+ for(const item of list.objects||[]){
+  if(!item.key.startsWith(prefix)||!item.key.endsWith(".json"))continue;
+  const extra=await approvedPickStage(b,item.key,date,{supplement:true});
+  check(extra&&extra.batch.release_at===main.batch.release_at,"Supplemental stage rollover mismatch");
+  const row=extra.batch.tracks[0];check(!main.batch.tracks.some(r=>r.card.track===row.card.track)&&row.independent_source&&!row.canonical_source,"Duplicate or nonindependent late track");
+  const marker="pick-tickets/staging/"+date+"/supplement-prepared/"+slug(row.card.track)+".json";
+  const done=await b.get(marker);if(done&&JSON.parse(await done.text()).sha256===extra.sha)continue;
+  const [card]=validateStagedPickBatch(extra.batch),content=JSON.stringify(card),target=customerPrefix+date+"/"+slug(card.track)+".json";
+  let current=await b.get(target);
+  if(!current){
+   await b.put(target,content,{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"},customMetadata:{customer_publish_approved:"true",publication_mode:card.publication_mode,revision:String(card.revision),source_sha256:card.source_input_sha256,content_sha256:await sha(content),staged_release_at:extra.batch.release_at,initial_stage_sha256:extra.sha,published_at:new Date(now).toISOString()}});
+   current=await b.get(target);
+  }
+  check(current?.customMetadata?.customer_publish_approved==="true","Late-track customer object not approved");
+  const raw=await current.text(),stored=requireCustomerPickPwin(normalizePickTickets(JSON.parse(raw)));
+  check(await sha(raw)===current.customMetadata.content_sha256&&stored.date===date&&stored.track===card.track,"Late-track readback mismatch");
+  if(stored.status==="initial_current")check(raw===content&&current.customMetadata.initial_stage_sha256===extra.sha,"Late-track initial binding mismatch");
+  const listing=await publishGPTProductCatalogEntry(env,{category:"Pick Tickets",race_date:date,track:card.track,title:card.track+" — "+date+" Pick Tickets"});
+  check(listing?.published,"Late-track catalog write failed");
+  const catalog=await env.STORE_DB.prepare("SELECT p.id,p.status,p.pdf_expires_at,s.release_at FROM products p LEFT JOIN product_release_schedule s ON p.id=s.product_id WHERE p.id=?").bind(listing.id).first();
+  check(catalog?.status==="published"&&catalog.pdf_expires_at===pdfExpiryFromRaceDate(date),"Late-track catalog readback failed");
+  await b.put(marker,JSON.stringify({date,track:card.track,sha256:extra.sha,product_id:listing.id,prepared_at:new Date(now).toISOString(),sequence_count:stored.sequences.length}),{httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"}});
+  prepared++;
  }
  return {prepared};
 }

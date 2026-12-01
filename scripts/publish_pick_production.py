@@ -57,7 +57,16 @@ def main():
     batch=json.loads(stage);need(batch["date"]==d and batch["revision"]==1 and batch["prescratch"] is True,"Initial stage identity")
     node("scripts/verify_pick_production.mjs",{"mode":"stage","batch":batch})
     menus={slug(r["card"]["track"]):r["card"] for r in batch["tracks"]}
-    need(len(menus)==len(batch["tracks"]) and set(x.track)<=set(menus),"Invalid stage track inventory")
+    need(len(menus)==len(batch["tracks"]),"Invalid stage track inventory")
+    stage_bindings={k:(stkey,stage) for k in menus}
+    for page in s.get_paginator("list_objects_v2").paginate(Bucket=B,Prefix=f"pick-tickets/staging/{d}/supplements/"):
+        for obj in page.get("Contents",[]):
+            ek=obj["Key"]; extra,eo=get(ek);eb=json.loads(extra)
+            need(eo["Metadata"].get("stage_only")=="true" and eo["Metadata"].get("source_kind")=="OWNER_APPROVED_LATE_TRACK_V1" and eo["Metadata"].get("sha256")==sha(extra) and eb["date"]==d and eb["release_at"]==batch["release_at"] and len(eb["tracks"])==1,"Supplemental stage identity")
+            node("scripts/verify_pick_production.mjs",{"mode":"stage","batch":eb})
+            card=eb["tracks"][0]["card"];k=slug(card["track"]);need(k not in menus and ek==f"pick-tickets/staging/{d}/supplements/{k}.json","Duplicate supplemental stage")
+            menus[k]=card;stage_bindings[k]=(ek,extra)
+    need(set(x.track)<=set(menus),"Unknown requested track")
     keys=[k for k in menus if not x.track or k in x.track]
     print("PICK_PRODUCTION_STAGE_PASS",d,len(menus),sum(len(c["sequences"]) for c in menus.values()),flush=True)
     results=[];holds=[]
@@ -115,7 +124,7 @@ def main():
             node("scripts/verify_pick_final_release.mjs",{**payload,"card":card})
             archive(f"pick-tickets/customer-revisions/{d}/{k}/r{prior['revision']:05d}-{sha(old)[:16]}.json",old,co["Metadata"])
             bindings=[(ik,ib),(pk,shared_notice)] if independent else [(bk,b),(ok,o),(pk,p)]
-            for key,v in [(stkey,stage),(ck,old),*bindings]:need(get(key)[0]==v,"Concurrent source/notice change")
+            for key,v in [stage_bindings[k],(ck,old),*bindings]:need(get(key)[0]==v,"Concurrent source/notice change")
             need(len(card["sequences"])==len(menu["sequences"]),"Full scratch-adjusted display menu required")
             s.put_object(Bucket=B,Key=ck,Body=body,Metadata=meta,ContentType="application/json",CacheControl="private,no-store",IfMatch=co["ETag"])
             saved,so=get(ck);need(saved==body and all(so["Metadata"].get(a)==v for a,v in meta.items()),"Customer readback")

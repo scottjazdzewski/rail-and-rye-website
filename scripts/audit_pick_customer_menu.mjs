@@ -9,6 +9,7 @@ const {date,objects}=JSON.parse(fs.readFileSync(0,"utf8"));
 const stage=objects["pick-tickets/staging/"+date+"/revision-0001.json"];
 if(!stage||stage.md.stage_only!=="true"||await digest(stage.raw)!==stage.md.sha256)throw Error("Approved stage identity mismatch");
 const expected=validateStagedPickBatch(JSON.parse(stage.raw));
+for(const [key,extra] of Object.entries(objects))if(key.startsWith("pick-tickets/staging/"+date+"/supplements/")){if(extra.md.stage_only!=="true"||extra.md.source_kind!=="OWNER_APPROVED_LATE_TRACK_V1"||await digest(extra.raw)!==extra.md.sha256)throw Error("Supplemental stage identity");const [card]=validateStagedPickBatch(JSON.parse(extra.raw));if(!card||expected.some(c=>c.track===card.track))throw Error("Duplicate supplemental track");expected.push(card);}
 const env={CARDS_BUCKET:{get:async k=>objects[k]?{customMetadata:objects[k].md,text:async()=>objects[k].raw}:null,list:async({prefix})=>({objects:Object.keys(objects).filter(k=>k.startsWith(prefix)).map(key=>({key})),truncated:false})}};
 const cards=await readPublishedPickTicketCards(env,date);
 const views=(await restoreDailyPickMenus(env,date,cards)).map(publicPick).filter(Boolean);

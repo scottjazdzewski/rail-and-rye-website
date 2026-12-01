@@ -23,6 +23,7 @@ def prefix(p):
             if x["Key"].endswith(".json"):get(x["Key"])
 stage=get("pick-tickets/staging/"+D+"/revision-0001.json")
 if stage is None:raise RuntimeError("Missing approved daily stage")
+prefix("pick-tickets/staging/"+D+"/supplements/")
 for p in ["racing-intelligence/product-tabs/pick-tickets/","pick-tickets/customer-revisions/","pick-tickets/construction-revisions/","pick-tickets/certified-fields/","projections/dashboard/","projections/f4-ordered/","projections/qa/"]:
     prefix(p+D+("/final-fields/" if p=="projections/qa/" else "/"))
 # Historical migration scripts archived under the SSRE QA path. They are not
