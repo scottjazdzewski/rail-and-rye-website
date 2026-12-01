@@ -1,0 +1,110 @@
+name: December 1 Target List editorial correction
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/target-1201-tup-r3-editorial.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: target-1201-tup-r3-editorial
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet pynacl==1.5.0 boto3==1.40.36
+      - name: Verify original scoring evidence and append approved editorial correction
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,base64,zlib,math,boto3,subprocess,urllib.request
+          from pathlib import Path
+          from datetime import datetime,timezone
+          from nacl.public import SealedBox
+          from scripts.target_list_private_review_bridge import private_key
+          from botocore.exceptions import ClientError
+          d='2026-12-01';slug='turf-paradise';b='rail-and-rye-private-cards';root='intelligence/target-list/staging/'+d+'/'
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          compact=lambda x:json.dumps(x,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
+          assert os.environ['GITHUB_REPOSITORY']=='scottjazdzewski/rail-and-rye-website' and os.environ['GITHUB_REF']=='refs/heads/main'
+          cutoff=datetime.fromisoformat(d+'T21:55:00+00:00')
+          assert datetime.fromisoformat(d+'T08:00:00+00:00')<=datetime.now(timezone.utc)<cutoff,'Scheduled post cutoff; no late insertion'
+          enc=Path('private-ingest/20261201/tup-r3-editorial.enc').read_bytes();assert sha(enc)=='cbc189b6b3c134dad99a6b5c09b1fb6c47ead609353181889201a65b573dc8e2'
+          dec=zlib.decompressobj();raw=dec.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),20001)
+          assert dec.eof and not dec.unused_data and len(raw)<=20000 and sha(raw)=='f893cf21ae17897899c34b7b2226630739f07e2ee6604da33f680b450cc05636'
+          x=json.loads(raw);t=x['target'];assert x['date']==d and x['editorial_decision']=='OWNER_APPROVED_EDITORIAL_CORRECTION' and t['track']=='Turf Paradise' and t['race_number']==3 and t['post_time_et']=='4:55 PM' and len(t['analysis'].split())==47
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k,optional=False):
+              try:
+                  o=s.get_object(Bucket=b,Key=k);return o['Body'].read(),o
+              except ClientError as e:
+                  if optional and e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None,None
+                  raise
+          def archive(k,body,meta):
+              old,_=get(k,True)
+              if old is None:s.put_object(Bucket=b,Key=k,Body=body,ContentType='application/json',CacheControl='private,no-store',Metadata=meta,IfNoneMatch='*')
+              else:assert old==body,'Immutable audit conflict'
+              assert get(k)[0]==body
+          st,so=get(root+'independent-revision-0001.json');assert sha(st)==so['Metadata']['sha256']==x['parent_stage_sha256']
+          p=json.loads(st);pr,po=get(root+'source-v41-receipts-0001.json');assert sha(pr)==p['raw_v41_proof_sha256'];proof=json.loads(pr)
+          r=next(v for v in p['source_receipts'] if v['track']=='Turf Paradise');assert r['pdf_sha256']==x['source_pdf_sha256'] and r['receipt_status']=='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME' and r['tj_role_receipt']['all_roles_complete'] and r['tj_role_receipt']['exact_consumed_model_matrix_verified']
+          rows=[v for v in next(v['rows'] for v in proof['score_rows'] if v['slug']==slug) if v[0]==3];assert rows==x['rows'] and len(rows)==5 and abs(sum(v[6] for v in rows)-100)<1e-6 and all(abs(v[6]-v[7])<1e-8 for v in rows)
+          ledger=next(v for v in proof['editorial_ledger'] if v['track']==t['track'] and v['race']==3);assert ledger==x['original_review'] and ledger['unique_favorite'] and ledger['candidates'][0]['review']['status']=='HOLD'
+          def ml(v):
+              a,q=map(int,str(v).replace('-','/').split('/'));assert q>0;return a/q
+          g=sorted(rows,key=lambda v:ml(v[5]));fav=g[0];att=next(v for v in g if v[1]==t['attack']['program_number'])
+          assert ml(fav[5])<ml(g[1][5]) and att[6]-fav[6]>=10 and ml(att[5])>max(ml(fav[5]),100/att[6]-1)
+          for role,v in [('favorite',fav),('attack',att)]:
+              h=t[role];assert [h[k] for k in ('program_number','horse_name','trainer','jockey','morning_line')]==v[1:6] and h['win_probability']==math.floor(v[6]*10+.5)/10
+          bk='projections/dashboard/'+d+'/'+slug+'.json';fk='projections/f4-ordered/'+d+'/'+slug+'.json'
+          cb,bo=get(bk);fb,fo=get(fk);c=json.loads(cb);f=json.loads(fb)
+          assert bo['Metadata']['customer_publish_approved']=='true' and fo['Metadata']['customer_publish_approved']=='true' and c['race_date']==d and c['track_name']==t['track'] and c['swd_interim_policy']['gamma']==.925
+          assert c['model_receipts']['f4_sha256']==f['f4_receipt_sha256']
+          race=next(v for v in c['races'] if v['race_number']==3);assert not race.get('scratches') and len(race['entries'])==5 and race['post_time_et']==t['post_time_et'] and race['surface']==t['surface'] and race['distance']==t['distance']
+          for v in rows:
+              e=next(e for e in race['entries'] if str(e['program_number'])==v[1]);assert [e[k] for k in ('horse_name','trainer','jockey')]==v[2:5] and ml(e['morning_line'])==ml(v[5]) and abs(e['win_probability_exact']-v[6])<1e-9 and abs(e['f4_probabilities']['exact_p1']*100-v[6])<1e-8
+          key='racing-intelligence/product-tabs/target-list/'+d+'.json';prior,oldobj=get(key);old=json.loads(prior)
+          assert oldobj['Metadata']['customer_publish_approved']=='true' and sha(prior)==oldobj['Metadata']['content_sha256'] and old['race_date']==d and old['revision']>=3
+          match=[v for v in old['targets'] if v['track']==t['track'] and v['race_number']==3]
+          if match:
+              assert len(match)==1 and match[0]['analysis']==t['analysis'],'Conflicting published race'
+              print('TARGET_EDITORIAL_ALREADY_LIVE revision='+str(old['revision']),flush=True);raise SystemExit(0)
+          assert len(old['targets'])<100
+          # Preserve all previously published selections and their rank positions.
+          rev=old['revision']+1;t=dict(t,rank=max(v['rank'] for v in old['targets'])+1)
+          targets=old['targets']+[t];edition=dict(old,revision=rev,status='editorial_update',targets=targets,source={'editorial_sha256':sha(compact(targets))})
+          # Do not overwrite a receipt-validated revision that is ahead of this edition.
+          prefix='racing-intelligence/target-list/'+d+'/'
+          page=s.list_objects_v2(Bucket=b,Prefix=prefix,MaxKeys=1000);assert not page.get('IsTruncated')
+          import re
+          for v in page.get('Contents',[]):
+              m=re.fullmatch(re.escape(prefix)+r'revision-(\d+)\.json',v['Key'])
+              if m:assert int(m.group(1))<rev,'Newer certified revision'
+          js="""import {storeGPTReleasedTargetList,readTargetListEdition} from './src/target-list.js';import {webcrypto} from 'node:crypto';globalThis.crypto??=webcrypto;let r='';for await(const c of process.stdin)r+=c;const {prior,meta,edition}=JSON.parse(r),key='racing-intelligence/product-tabs/target-list/'+edition.race_date+'.json',m=new Map([[key,{text:async()=>prior,customMetadata:meta}]]);const env={CARDS_BUCKET:{get:async k=>m.get(k)||null,list:async()=>({objects:[],truncated:false}),put:async(k,v,o)=>m.set(k,{text:async()=>v,customMetadata:o.customMetadata,raw:v})}};await storeGPTReleasedTargetList(env,edition);const read=await readTargetListEdition(env,edition.race_date);if(read?.targets?.length!==edition.targets.length||read.revision!==edition.revision)throw Error('Reader failed');const v=m.get(key);process.stdout.write(JSON.stringify({raw:v.raw,meta:v.customMetadata}));"""
+          proc=subprocess.run(['node','--input-type=module','-e',js],input=compact(dict(prior=prior.decode(),meta=oldobj['Metadata'],edition=edition)),capture_output=True);assert proc.returncode==0,'Protected reader validation failed'
+          v=json.loads(proc.stdout);body=v['raw'].encode();meta=v['meta'];out=json.loads(body)
+          assert sha(body)==meta['content_sha256'] and out['revision']==rev and out['targets'][:-1]==old['targets'] and len(out['targets'])==len(targets) and out['targets'][-1]['analysis']==t['analysis']
+          suffix=str(rev).zfill(4)
+          archive(root+'editorial-parent-'+suffix+'.json',prior,{'sha256':sha(prior),'customer_publish_approved':'false'})
+          archive(root+'editorial-correction-evidence-'+suffix+'.json',raw,{'sha256':sha(raw),'customer_publish_approved':'false'})
+          assert get(bk)[0]==cb and get(fk)[0]==fb and get(key)[0]==prior and datetime.now(timezone.utc)<cutoff,'Concurrent change or post cutoff'
+          s.put_object(Bucket=b,Key=key,Body=body,ContentType='application/json',CacheControl='private,no-store',Metadata=meta,IfMatch=oldobj['ETag'])
+          rb,ro=get(key);assert rb==body and ro['Metadata']['content_sha256']==sha(body) and ro['Metadata']['customer_publish_approved']=='true'
+          receipt=compact(dict(status='VERIFIED_EDITORIAL_CORRECTION',race_date=d,revision=rev,targets=len(targets),parent_sha256=sha(prior),content_sha256=sha(body),source_evidence_sha256=sha(raw),canonical_dashboard_sha256=sha(cb),canonical_f4_sha256=sha(fb),published_at=meta['published_at']))
+          archive(root+'editorial-correction-release-'+suffix+'.json',receipt,{'sha256':sha(receipt)})
+          print('TARGET_EDITORIAL_CUSTOMER_READBACK_PASS revision='+str(rev)+' targets='+str(len(targets)),flush=True)
+          req=urllib.request.Request('https://railandryeracing.com/api/products?qa=target1201-editorial',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+          with urllib.request.urlopen(req,timeout=30) as resp:products=json.load(resp)['products']
+          items=products+[a for p in products for a in p.get('included_products',[])]
+          assert any(a.get('category')=='Target List' and a.get('race_date')==d and a.get('id')=='0f08f09d-79f6-54a6-824d-daca369e9d4f' for a in items)
+          print('TARGET_EDITORIAL_LIVE_CATALOG_PASS',flush=True)
+          PY
