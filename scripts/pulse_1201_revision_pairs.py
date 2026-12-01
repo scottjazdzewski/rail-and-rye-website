@@ -62,6 +62,7 @@ def publish(file,slug,name,nr,nh,printed,expected):
         need(all(ids[k]==v[0] for k,v in after.items()) and after.keys()==actual.keys() and all(after[k][0]==actual[k][0] for k in after),'exact official active roster '+str(n))
         print('PULSE_INDEPENDENT_COMPARISON',slug,n,'maximum_point_difference',max(abs(after[k][1]-actual[k][1]) for k in after),flush=True)
         need(all(abs(after[k][1]-actual[k][1])<1e-8 for k in after),'PWIN parity failure; no divergent publication')
+        need(all(abs(actual[e['program_number']][1]-100*e['f4_probabilities']['exact_p1'])<1e-7 for e in r['entries']),'Final PWIN/F4 parity')
         need(all(math.isfinite(z[3]) and 0<=z[3]<=100 for z in rr+ff) and abs(sum(before.values())-100)<1e-6 and abs(sum(z[1] for z in after.values())-100)<1e-6,'mass')
         pace=any(str(k).split('|')[-1]==str(n) for k in g['pace_recomputed_races'])
         if not pace:need(all(after[k][1]+1e-7>=before[k] for k in after),'unexplained decline')
