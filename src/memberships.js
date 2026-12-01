@@ -543,8 +543,9 @@ async function memberDownload(request,env,url,inline=false){
   }});
 }
 export async function hasActiveMembershipSession(request,env){
-  if(!env.STORE_DB)return false;
-  await ensureMembershipSchema(env);
+  if(!env.STORE_DB||!cookieValue(request))return false;
+  // The session issuer has already provisioned the schema. Access validation
+  // is read-only: never run schema migrations or bulk order updates on login reads.
   const email=await sessionEmail(request,env);
   return !!email;
 }

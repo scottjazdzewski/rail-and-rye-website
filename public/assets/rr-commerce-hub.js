@@ -22,6 +22,8 @@ const nextRollover=()=>{
 let products=[],days=[],universal=false,accessKnown=false,catalogKnown=false,checkoutReady=false,live=false;
 const note=s=>{if(notice)notice.textContent=s};
 if(!date)return;
+// Restore a fresh access decision after browser back/forward-cache restoration.
+window.addEventListener("pageshow",event=>{if(event.persisted)location.reload()});
 if(!location.hash.match(/^#edition-[a-f0-9-]{36}$/i)){
  const rolloverDelay=Math.max(0,nextRollover()-Date.now()+1000);
  setTimeout(()=>location.replace("/store/"),rolloverDelay);
@@ -69,11 +71,23 @@ function render(){
  full.disabled=true;full.onclick=null;
  if(accessKnown&&(universal||owned===4)){full.disabled=false;full.textContent="Full Access Active";full.disabled=true;full.onclick=null}
  else if(catalogKnown&&accessKnown&&bundle&&checkoutReady&&live){full.disabled=false;full.textContent="Purchase Full Access";full.onclick=()=>checkout(bundle,full)}
+ else if(!accessKnown||!catalogKnown){full.textContent="Check access";full.disabled=false;full.onclick=()=>location.reload()}
  else full.textContent=bundle?"Checkout unavailable":"Full Access not yet available";
 }
-async function load(path){const r=await fetch(path,{cache:"no-store",credentials:"same-origin"});if(!r.ok)throw Error("Unavailable");return r.json()}
+async function load(path){
+ let last;
+ for(let i=0;i<3;i++){
+  if(i)await new Promise(resolve=>setTimeout(resolve,i===1?350:900));
+  try{
+   const r=await fetch(path,{cache:"no-store",credentials:"same-origin"});
+   if(!r.ok){last=Error("Unavailable");if(r.status<500&&r.status!==408&&r.status!==429)throw last;continue}
+   return await r.json();
+  }catch(e){last=e}
+ }
+ throw last||Error("Unavailable");
+}
 (async()=>{
- const [catalog,access]=await Promise.allSettled([load("/api/products"),load("/api/product-tabs/library")]);
+ const [catalog,access]=await Promise.allSettled([load("/api/products"),load("/api/product-tabs/access")]);
  if(catalog.status==="fulfilled"&&Array.isArray(catalog.value.products)){products=catalog.value.products.filter(p=>p&&typeof p.id==="string"&&Number.isInteger(p.price_cents));catalogKnown=true;checkoutReady=catalog.value.checkout_ready===true;live=catalog.value.checkout_mode==="live"}
  if(access.status==="fulfilled"&&Array.isArray(access.value.days)){days=access.value.days;universal=access.value.universal_access===true;accessKnown=true}
  const dates=new Set([today()]);for(const p of products){if(p.kind==="single"&&visibleCats.includes(p.category)&&validDate(p.race_date))dates.add(p.race_date);for(const i of bundleItems(p))if(visibleCats.includes(i.category)&&validDate(i.race_date))dates.add(i.race_date)}for(const i of days)if(visibleCats.includes(i.category)&&validDate(i.race_date))dates.add(i.race_date);

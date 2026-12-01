@@ -1,0 +1,34 @@
+name: Verify resilient signed-in Intelligence Hub access
+on:
+  push:
+    branches: [main]
+    paths: ['src/product-tabs.js','src/memberships.js','public/assets/rr-commerce-hub.js','test-hub-access-resilience.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node test-hub-access-resilience.mjs
+          node test-lifetime-owner-access.mjs
+          node test-owner-single-sign-on.mjs
+          node test-product-track-entitlements.mjs
+          node test-customer-direct-readers.mjs
+      - name: Check the live public access endpoint and refreshed hub asset
+        run: |
+          for attempt in $(seq 1 12); do
+            if curl -fsS --max-time 10 -H 'Cache-Control: no-cache' 'https://railandryeracing.com/api/product-tabs/access' -o /tmp/access.json && node -e 'const a=require("/tmp/access.json");if(a.universal_access!==false||!Array.isArray(a.days)||a.days.length)process.exit(1)' && curl -fsS --max-time 10 'https://railandryeracing.com/store/?access-qa=8' -o /tmp/hub.html && grep -q 'rr-commerce-hub.js?v=8' /tmp/hub.html; then
+              echo "LIVE_HUB_ACCESS_ENDPOINT_PASS"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "LIVE_DEPLOYMENT_NOT_CONFIRMED"
+          exit 1

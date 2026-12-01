@@ -89,8 +89,11 @@ async function productCatalog(env,readerScope=null){
 }
 
 async function currentAccess(request,env){
- const [purchase,member]=await Promise.all([accessCookie(request,env),hasActiveMembershipSession(request,env)]);
- return {scopes:purchase.scopes,access_expires_at:purchase.expires_at,universal:member};
+ // A verified all-access session is sufficient. Do not let obsolete purchase
+ // cookies or unrelated order-table errors block an authenticated member.
+ if(await hasActiveMembershipSession(request,env))return {scopes:[],access_expires_at:0,universal:true};
+ const purchase=await accessCookie(request,env);
+ return {scopes:purchase.scopes,access_expires_at:purchase.expires_at,universal:false};
 }
 function publicDay(product,access){
  return {product_id:product.id,category:product.category,race_date:product.race_date,track:product.track||'',title:product.title||'',
@@ -120,6 +123,13 @@ async function activate(request,env){
  const retained=[token,...(previous.tokens||[]).filter(value=>!value.startsWith(orderId+'.'))].slice(0,24);
  const maxAge=Math.max(0,Math.max(expires,Math.floor(previous.expires_at/1000))-Math.floor(Date.now()/1000));
  return json({ok:true,next:'/store/'},200,{'Set-Cookie':COOKIE+'='+encodeURIComponent(retained.join('~'))+'; Path=/; Max-Age='+maxAge+'; Secure; HttpOnly; SameSite=Lax'});
+}
+// Lightweight, read-only entitlement check. The hub already has the public
+// catalog; re-reading every R2 product here wastes the Worker request budget.
+async function accessStatus(request,env){
+ const access=await currentAccess(request,env);
+ return json({days:access.scopes.map(({product_id,category,race_date,track,title})=>({product_id,category,race_date,track,title,unlocked:true})),
+  universal_access:access.universal,access_expires_at:access.access_expires_at||null});
 }
 async function library(request,env){
  const [catalog,access]=await Promise.all([productCatalog(env),currentAccess(request,env)]);
@@ -161,6 +171,7 @@ export async function handleProductTabs(request,env,url){
  if(!env.STORE_DB)return error('Product access is temporarily unavailable.',503);
  try{
   if(url.pathname==='/api/product-tabs/activate')return await activate(request,env);
+  if(url.pathname==='/api/product-tabs/access'&&request.method==='GET')return await accessStatus(request,env);
   if(url.pathname==='/api/product-tabs/library'&&request.method==='GET')return await library(request,env);
   if(url.pathname==='/api/product-tabs/edition'&&request.method==='GET')return await edition(request,env,url);
   if(url.pathname==='/api/product-tabs/projections-f4'&&request.method==='GET')return await customerF4(request,env,url);
