@@ -31,7 +31,7 @@ jobs:
           from pathlib import Path
           from datetime import datetime,timezone
           from nacl.public import SealedBox
-          from scripts.pick_private_score_bridge import private_key
+          from scripts.target_list_private_review_bridge import private_key
           from botocore.exceptions import ClientError
           d='2026-12-02';due=d+'T08:00:00Z';b='rail-and-rye-private-cards';root='intelligence/target-list/staging/'+d+'/'
           sha=lambda x:hashlib.sha256(x).hexdigest()
