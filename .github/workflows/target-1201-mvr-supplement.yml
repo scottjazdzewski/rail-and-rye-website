@@ -1,0 +1,138 @@
+name: December 1 Target List Mahoning Valley supplement
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/target-1201-mvr-supplement.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: target-1201-mvr-supplement
+  cancel-in-progress: false
+jobs:
+  stage-and-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet pynacl==1.5.0 boto3==1.40.36
+      - name: Certify supplement, preserve parent and publish only source-matched edition
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,base64,zlib,math,re,boto3,subprocess,urllib.request
+          from pathlib import Path
+          from datetime import datetime,timezone
+          from nacl.public import SealedBox
+          from scripts.target_list_private_review_bridge import private_key
+          from botocore.exceptions import ClientError
+          d='2026-12-01';src='d77d7e3a46fb745e50493a15a16ff420466b875688c96bfebaf6d32813d6335f';due=d+'T08:00:00Z';b='rail-and-rye-private-cards';root='intelligence/target-list/staging/'+d+'/'
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          compact=lambda x:json.dumps(x,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
+          assert os.environ['GITHUB_REPOSITORY']=='scottjazdzewski/rail-and-rye-website'
+          assert datetime.fromisoformat(due.replace('Z','+00:00'))<=datetime.now(timezone.utc)<datetime.fromisoformat('2026-12-02T08:00:00+00:00')
+          enc=Path('private-ingest/20261201/target-mvr-supplement.enc').read_bytes();assert sha(enc)=='7d78faaeb4121c614677ea432d3eee04b5fdb4bad42f6fab61466ca162a82e5b'
+          dec=zlib.decompressobj();raw=dec.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),100001)
+          assert dec.eof and not dec.unused_data and len(raw)<=100000 and sha(raw)=='58728bb5d9c29d3a69965c0d70539ea046b2aa66968417a5436734770e5ba18a'
+          x=json.loads(raw);assert x['date']==d and x['source_pdf_sha256']==src and x['status']=='CERTIFIED_SUPPLEMENT'
+          r=x['source_receipt'];a=json.loads(x['receipt_raw']);f=json.loads(x['f4_receipt_raw']);tj=a['permanent_tj_v4_role_proof']
+          assert sha(x['receipt_raw'].encode())==r['receipt_sha256']==f['pwin_receipt_sha256'] and sha(x['f4_receipt_raw'].encode())==r['f4_receipt_sha256']
+          assert a['status']=='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME' and a['frozen_runtime_archive_sha256']=='bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b'
+          assert a['permanent_tj_v4_policy_id']=='TRI_TJ_NEUTRAL_MEAN_V4_ALWAYS_ON' and a['permanent_v4_both_roles_before_pwin'] and a['source_to_consumed_model_score_parity']=='PASS' and tj['all_roles_complete'] and tj['exact_consumed_model_matrix_verified']
+          assert a['gamma']==.925 and a['swd_interim_policy']['effective_params_sha256']=='b1634e0b524e8a80eb274a743f5cc08192ba5546cefbe6002d18c8821d6925b2' and a['swd_interim_policy']['status']=='PASS'
+          assert not a['market_data_used'] and not a['winner_or_result_ledger_used'] and a['max_race_probability_mass_error']<1e-9
+          assert a['starters']==r['runners']==r['listed_runners']==f['starter_rows']==tj['complete_active_runner_count']==54 and a['races']==r['races']==f['race_count']==8 and tj['trainer_jockey_roles_proven']==108
+          assert a['scored_pwin_output_sha256']==r['score_sha256']==f['pwin_output_sha256'] and a['scored_79_feature_matrix_sha256']==r['effective_79_sha256']==f['consumed_feature_matrix_sha256'] and a['trainer_jockey_model_input_audit_sha256']==r['audit_sha256']
+          assert f['probability_contract']['first_place_equals_frozen_tri_v137_pwin'] and not f['pwin_mutated'] and f['model_id']=='TRI_F4_ORDERING_MODEL_V2_RANK_OFFSET'
+          assert r['pdf_sha256']==src and sha(compact(x['targets']))==x['editorial_sha256']
+          def ml(v):
+              n,q=map(int,str(v).replace('-','/').split('/'));assert q>0;return n/q
+          def norm(v):return re.sub('[^a-z0-9]','',str(v).lower())
+          rows=x['rows'];ledger={y['race']:y for y in x['ledger']};targets={y['race_number']:y for y in x['targets']};fields={y['race']:y for y in x['selected_fields']}
+          assert len(rows)==54 and len({(y[0],y[1]) for y in rows})==54 and set(ledger)==set(range(1,9)) and set(targets)==set(fields)=={1,5,6,8}
+          tote=[(1,5),(2,5),(1,2),(3,5),(4,5),(1,1),(6,5),(7,5),(3,2),(8,5),(9,5),(2,1),(5,2),(3,1),(7,2),(4,1),(9,2),(5,1),(6,1),(7,1),(8,1),(9,1),(10,1),(12,1),(15,1),(20,1),(25,1),(30,1),(40,1),(50,1),(60,1),(80,1),(100,1)]
+          def fair(p):
+              n,q=min(tote,key=lambda t:abs(t[0]/t[1]-(100/p-1)));return f'{n}/{q}'
+          count=0
+          for n in sorted(ledger):
+              g=sorted([y for y in rows if y[0]==n],key=lambda y:ml(y[5]))
+              assert len(g)==[6,6,6,6,8,7,6,9][n-1] and abs(sum(y[6] for y in g)-100)<1e-6 and all(abs(y[6]-y[7])<1e-8 and y[2] and y[3] and y[4] for y in g)
+              fav=g[0];unique=ml(fav[5])<ml(g[1][5]);pas=[y for y in g[1:] if unique and y[6]-fav[6]>=10 and ml(y[5])>max(ml(fav[5]),100/y[6]-1)]
+              l=ledger[n];assert l['unique_favorite']==unique and {(y[1],fav[1]) for y in pas}=={(y['attack'],y['favorite']) for y in l['candidates']}
+              keep=[y for y in l['candidates'] if y['review']['status']=='PROVISIONAL_KEEP'];assert len(keep)<=1 and bool(keep)==(n in targets)
+              if keep:
+                  t=targets[n];att=next(y for y in pas if y[1]==keep[0]['attack']);assert t['analysis']==keep[0]['review']['notes']
+                  for role,y in [('favorite',fav),('attack',att)]:
+                      h=t[role];assert [h[k] for k in ('program_number','horse_name','trainer','jockey','morning_line','win_probability_exact')]==y[1:7] and h['win_probability']==math.floor(y[6]*10+.5)/10 and h['fair_odds']==fair(y[6])
+                  fld=fields[n];assert fld['field_count']==len(g)==len(fld['runners'])
+                  assert {tuple(y[k] for k in ('program_number','horse_name','trainer','jockey','morning_line','win_probability_exact')) for y in fld['runners']}=={tuple(y[1:7]) for y in g}
+              count+=len(pas)
+          assert count==5
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              try:
+                  o=s.get_object(Bucket=b,Key=k);return o['Body'].read(),o.get('Metadata',{}),o['ETag']
+              except ClientError as e:
+                  if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None,{},None
+                  raise
+          def immutable(k,raw,meta):
+              old,om,_=get(k)
+              if old is None:s.put_object(Bucket=b,Key=k,Body=raw,ContentType='application/json',CacheControl='private,no-store',Metadata=meta,IfNoneMatch='*')
+              else:assert old==raw and all(om.get(a)==v for a,v in meta.items()),'Immutable conflict'
+              chk,cm,_=get(k);assert chk==raw and all(cm.get(a)==v for a,v in meta.items()),'Readback failed'
+          stage_meta={'sha256':sha(raw),'stage_only':'true','source_sha256':src,'customer_publish_approved':'false'}
+          immutable(root+'mahoning-supplement-0002.json',raw,stage_meta)
+          qa=compact(dict(status='VERIFIED_SUPPLEMENT_STAGE',race_date=d,source_pdf_sha256=src,stage_sha256=sha(raw),races=8,runners=54,roles=108,numerical_qualifiers=5,targets=4,parent_customer_sha256=x['parent_customer_sha256']))
+          immutable(root+'mahoning-supplement-qa-0002.json',qa,{**stage_meta,'sha256':sha(qa)})
+          print('TARGET_MVR_STAGE_READBACK_PASS races=8 runners=54 roles=108 targets=4',flush=True)
+          # Existing customer release may not be rewritten from a different field.
+          # A missing independent Race Cards source is a publication-only hold.
+          cb,cm,_=get('projections/dashboard/'+d+'/mahoning-valley.json');fb,fm,_=get('projections/f4-ordered/'+d+'/mahoning-valley.json')
+          if not cb or not fb:
+              print('TARGET_MVR_HOLD_CANONICAL_CARD_NOT_YET_PRESENT',flush=True);raise SystemExit(0)
+          card=json.loads(cb);model=json.loads(fb)
+          assert cm.get('customer_publish_approved')=='true' and card['race_date']==d and card['track_name']=='Mahoning Valley' and card['projection_status']=='prescratch'
+          assert card['swd_interim_policy']['gamma']==.925 and model['f4_receipt_sha256']==card['model_receipts']['f4_sha256']
+          assert len(card['races'])==8 and sum(len(y['entries']) for y in card['races'])==54
+          maxdelta=0
+          for rr in card['races']:
+              n=rr['race_number'];g={y[1]:y for y in rows if y[0]==n};c={str(y['program_number']):y for y in rr['entries']}
+              assert not rr.get('scratches') and set(g)==set(c),'Canonical field or scratch changed'
+              for k,e in c.items():
+                  y=g[k];assert all(norm(y[i])==norm(e[j]) for i,j in [(2,'horse_name'),(3,'trainer'),(4,'jockey')]) and ml(y[5])==ml(e['morning_line'])
+                  diff=abs(y[6]-e['win_probability_exact']);maxdelta=max(maxdelta,diff);assert diff<1e-9 and abs(e['win_probability_exact']-100*e['f4_probabilities']['exact_p1'])<1e-8,'Canonical PWIN/F4 differs'
+          key='racing-intelligence/product-tabs/target-list/'+d+'.json'
+          prior,pm,etag=get(key);assert prior and pm.get('customer_publish_approved')=='true'
+          old=json.loads(prior)
+          if old['revision']==2 and len(old['targets'])==15:
+              print('TARGET_MVR_ALREADY_RELEASED revision=2 targets=15',flush=True);raise SystemExit(0)
+          assert sha(prior)==pm['content_sha256']==x['parent_customer_sha256'] and old['revision']==1 and len(old['targets'])==11 and not any(y['track']=='Mahoning Valley' for y in old['targets']),'Parent edition changed; reconcile before append'
+          # Retain immutable parent and append new targets without changing existing ranks.
+          edition=dict(old,revision=2,status='editorial_update',targets=old['targets']+x['targets'])
+          edition['source']={'editorial_sha256':sha(compact(edition['targets']))}
+          js="""import {storeGPTReleasedTargetList,readTargetListEdition} from './src/target-list.js';import {webcrypto} from 'node:crypto';globalThis.crypto??=webcrypto;let raw='';for await(const c of process.stdin)raw+=c;const {prior,meta,edition}=JSON.parse(raw),key='racing-intelligence/product-tabs/target-list/'+edition.race_date+'.json',m=new Map([[key,{text:async()=>prior,customMetadata:meta}]]);const env={CARDS_BUCKET:{get:async k=>m.get(k)||null,list:async()=>({objects:[],truncated:false}),put:async(k,v,o)=>m.set(k,{text:async()=>v,customMetadata:o.customMetadata,raw:v})}};await storeGPTReleasedTargetList(env,edition);const read=await readTargetListEdition(env,edition.race_date);if(read?.targets?.length!==15||read.revision!==2)throw Error('Reader failed');const v=m.get(key);process.stdout.write(JSON.stringify({raw:v.raw,meta:v.customMetadata}));"""
+          proc=subprocess.run(['node','--input-type=module','-e',js],input=compact(dict(prior=prior.decode(),meta=pm,edition=edition)),capture_output=True);assert proc.returncode==0,'Protected writer/reader failed'
+          out=json.loads(proc.stdout);body=out['raw'].encode();meta=out['meta'];v=json.loads(body);assert sha(body)==meta['content_sha256'] and v['targets'][:11]==old['targets'] and len(v['targets'])==15 and v['revision']==2
+          immutable(root+'customer-edition-0001-archive.json',prior,{'sha256':sha(prior),'customer_publish_approved':'false'})
+          immutable(root+'mahoning-customer-revision-0002.json',body,{'sha256':sha(body),'customer_publish_approved':'false'})
+          # Conditional update prevents overwriting a concurrent scratch or editorial revision.
+          s.put_object(Bucket=b,Key=key,Body=body,ContentType='application/json',CacheControl='private,no-store',Metadata=meta,IfMatch=etag)
+          chk,cm,_=get(key);assert chk==body and cm['content_sha256']==sha(body) and cm['customer_publish_approved']=='true'
+          proof=compact(dict(status='VERIFIED_CUSTOMER_SUPPLEMENT',race_date=d,revision=2,original_targets=11,added_targets=4,targets=15,stage_sha256=sha(raw),parent_sha256=sha(prior),content_sha256=sha(body),canonical_dashboard_sha256=sha(cb),canonical_f4_sha256=sha(fb),max_delta_pp=maxdelta))
+          immutable(root+'mahoning-customer-release-0002.json',proof,{'sha256':sha(proof)})
+          print('TARGET_MVR_CUSTOMER_READBACK_PASS revision=2 targets=15',flush=True)
+          req=urllib.request.Request('https://railandryeracing.com/api/products?qa=target1201-mvr',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+          with urllib.request.urlopen(req,timeout=25) as resp:products=json.load(resp)['products']
+          items=products+[v for p in products for v in p.get('included_products',[])]
+          assert any(y.get('category')=='Target List' and y.get('race_date')==d and y.get('id')=='0f08f09d-79f6-54a6-824d-daca369e9d4f' for y in items)
+          print('TARGET_MVR_LIVE_CATALOG_PASS existing product retained',flush=True)
+          PY
