@@ -1,0 +1,74 @@
+name: Withdraw December 1 Target List editorial addition
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/target-1201-tup-r3-withdraw.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: target-1201-tup-r3-editorial
+  cancel-in-progress: false
+jobs:
+  withdraw:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Remove only withdrawn editorial entry
+        env:
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,subprocess,boto3,urllib.request
+          from datetime import datetime,timezone
+          from botocore.exceptions import ClientError
+          d='2026-12-01';b='rail-and-rye-private-cards';root='intelligence/target-list/staging/'+d+'/'
+          assert os.environ['GITHUB_REPOSITORY']=='scottjazdzewski/rail-and-rye-website' and os.environ['GITHUB_REF']=='refs/heads/main'
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          compact=lambda x:json.dumps(x,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k,optional=False):
+              try:
+                  o=s.get_object(Bucket=b,Key=k);return o['Body'].read(),o
+              except ClientError as e:
+                  if optional and e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None,None
+                  raise
+          def archive(k,body):
+              old,_=get(k,True)
+              if old is None:s.put_object(Bucket=b,Key=k,Body=body,ContentType='application/json',CacheControl='private,no-store',Metadata={'sha256':sha(body),'customer_publish_approved':'false'},IfNoneMatch='*')
+              else:assert old==body
+              assert get(k)[0]==body
+          key='racing-intelligence/product-tabs/target-list/'+d+'.json'
+          prior,po=get(key);old=json.loads(prior)
+          assert po['Metadata']['customer_publish_approved']=='true' and sha(prior)==po['Metadata']['content_sha256'] and old['race_date']==d
+          match=[v for v in old['targets'] if v['track']=='Turf Paradise' and v['race_number']==3]
+          if not match:
+              print('TARGET_WITHDRAW_ALREADY_ABSENT',flush=True);raise SystemExit(0)
+          assert old['revision']==4 and len(match)==1 and len(old['targets'])==16
+          receipt,_=get(root+'editorial-correction-release-0004.json');r=json.loads(receipt)
+          assert r['status']=='VERIFIED_EDITORIAL_CORRECTION' and r['content_sha256']==sha(prior) and r['pre_race_credit']==False
+          parent,_=get(root+'editorial-parent-0004.json');p=json.loads(parent)
+          assert sha(parent)==r['parent_sha256'] and p['revision']==3
+          targets=[v for v in old['targets'] if v not in match]
+          assert targets==p['targets'] and len(targets)==15
+          edition=dict(old,revision=5,status='editorial_update',targets=targets,source={'editorial_sha256':sha(compact(targets))})
+          js="""import {storeGPTReleasedTargetList,readTargetListEdition} from './src/target-list.js';import {webcrypto} from 'node:crypto';globalThis.crypto??=webcrypto;let r='';for await(const c of process.stdin)r+=c;const {prior,meta,edition}=JSON.parse(r),key='racing-intelligence/product-tabs/target-list/'+edition.race_date+'.json',m=new Map([[key,{text:async()=>prior,customMetadata:meta}]]);const env={CARDS_BUCKET:{get:async k=>m.get(k)||null,list:async()=>({objects:[],truncated:false}),put:async(k,v,o)=>m.set(k,{text:async()=>v,customMetadata:o.customMetadata,raw:v})}};await storeGPTReleasedTargetList(env,edition);const read=await readTargetListEdition(env,edition.race_date);if(read?.targets?.length!==15||read.revision!==5||read.targets.some(t=>t.track==='Turf Paradise'&&t.race_number===3))throw Error('Reader failed');const v=m.get(key);process.stdout.write(JSON.stringify({raw:v.raw,meta:v.customMetadata}));"""
+          proc=subprocess.run(['node','--input-type=module','-e',js],input=compact(dict(prior=prior.decode(),meta=po['Metadata'],edition=edition)),capture_output=True);assert proc.returncode==0,'Protected reader validation failed'
+          v=json.loads(proc.stdout);body=v['raw'].encode();meta=v['meta'];out=json.loads(body)
+          assert sha(body)==meta['content_sha256'] and out['revision']==5 and out['targets']==p['targets']
+          archive(root+'editorial-withdrawal-parent-0005.json',prior)
+          assert get(key)[0]==prior
+          s.put_object(Bucket=b,Key=key,Body=body,ContentType='application/json',CacheControl='private,no-store',Metadata=meta,IfMatch=po['ETag'])
+          rb,ro=get(key);assert rb==body and ro['Metadata']['content_sha256']==sha(body) and ro['Metadata']['customer_publish_approved']=='true'
+          archive(root+'editorial-withdrawal-release-0005.json',compact(dict(status='VERIFIED_OWNER_WITHDRAWAL',race_date=d,revision=5,targets=15,withdrawn_track='Turf Paradise',withdrawn_race=3,parent_sha256=sha(prior),content_sha256=sha(body),published_at=meta['published_at'])))
+          print('TARGET_WITHDRAW_CUSTOMER_READBACK_PASS targets=15 revision=5',flush=True)
+          PY
