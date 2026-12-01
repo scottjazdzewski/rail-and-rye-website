@@ -225,8 +225,8 @@ export async function handleFantasyAccount(req,env,url){
   if(p==="/api/fantasy/account/public-profile"&&m==="GET"){
    const name=await privateNameForStable(db,url.searchParams.get("stable"));if(!name)return fail("Stable not found.",404);
    const profile=await readCareerProfile(db,name);if(!profile)return fail("Stable not found.",404);
-   const {username,competition,days,earnedCents,rostered,starters,winners,horseWinRate,firsts,top10,contestWinRate,avgDailyCents,salaryEfficiency,fullCapEfficiency,lateTestDays,bestDay}=profile;
-   const [safe]=await decorateStableIdentities(db,[{username,competition,days,earnedCents,rostered,starters,winners,horseWinRate,firsts,top10,contestWinRate,avgDailyCents,salaryEfficiency,fullCapEfficiency,lateTestDays,bestDayCents:bestDay?.earnedCents??null}]);return json({profile:safe});
+   const {username,competition,days,earnedCents,rostered,starters,winners,horseWinRate,firsts,top10,contestWinRate,avgDailyCents,salaryEfficiency,fullCapEfficiency,lateTestDays,bestDay,trophyCase}=profile;
+   const [safe]=await decorateStableIdentities(db,[{username,competition,days,earnedCents,rostered,starters,winners,horseWinRate,firsts,top10,contestWinRate,avgDailyCents,salaryEfficiency,fullCapEfficiency,lateTestDays,bestDayCents:bestDay?.earnedCents??null,trophyCase}]);return json({profile:safe});
   }
   const a=await user(req,env);
   if(p.endsWith("/me")&&m==="GET")return json({account:a,formats:formatCatalog(env)});
