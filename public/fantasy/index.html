@@ -824,20 +824,23 @@ function careerRecords(p){
  const sorted=m=>[...m.values()].sort((a,b)=>b.earnedCents-a.earnedCents||a.label.localeCompare(b.label));
  return {highest,mostWins,topFourDay,bestEfficiency,topHorse,streak,bestStreak,tracks:sorted(tracks),bands:sorted(bands)};
 }
-function betaAchievementProgress(p){
- const r=careerRecords(p),tiers=['Bronze','Silver','Gold','Platinum','Diamond'],rows=[];
- const series=(category,value,targets,format)=>targets.forEach((target,i)=>rows.push({category,tier:tiers[i],name:format(target),value,target,earned:value>=target,grade:i===0?'G3':i===1?'G2':'G1'}));
- series('Career winners',p.winners||0,[10,50,100,500,1000],n=>n.toLocaleString('en-US')+' winners');
- series('Career purse earnings',p.earnedCents||0,[10000000,50000000,100000000,1000000000,2500000000],n=>'$'+(n/100).toLocaleString('en-US')+' earned');
- series('Winning-day streak',r.bestStreak,[3,5,10,20,30],n=>n+' winning days played');
- series('Single-day winners',r.mostWins?.value||0,[3,5,8,10,12],n=>n+' winners in one day');
- return [{category:'First milestones',tier:'Bronze',name:'Winner’s Circle',value:p.winners||0,target:1,earned:(p.winners||0)>=1,grade:'G3'},...rows];
-}
 function renderBetaAchievements(p){
- const root=node('section','ff-entry-box ff-profile-panel'),awards=betaAchievementProgress(p);root.append(node('h3','ff-track-name','Trophy Room'),node('p','ff-lb-note',awards.filter(a=>a.earned).length+' / '+awards.length+' trophies earned · Completed competitions. No scoring bonuses.'));
- for(const category of [...new Set(awards.map(a=>a.category))]){root.append(node('h4','ff-trophy-category',category));const grid=node('div','ff-trophy-grid');for(const a of awards.filter(x=>x.category===category)){const card=node('div','ff-trophy-card');card.dataset.tier=a.tier.toLowerCase();card.dataset.earned=String(a.earned);const img=node('img');img.src='/assets/approved/graded-trophies/graded_trophy_'+a.grade+'.png?v=original-verified-2';img.alt='';img.loading='lazy';const label=node('strong','',a.name),tier=node('span','ff-trophy-tier',a.tier),progress=node('progress');progress.max=a.target;progress.value=Math.min(a.value,a.target);progress.setAttribute('aria-label',a.name+' progress');const fmt=n=>a.category==='Career purse earnings'?earnedMoney(n):n.toLocaleString('en-US');card.append(img,tier,label,node('span','ff-lb-note',a.earned?'Earned':fmt(Math.min(a.value,a.target))+' / '+fmt(a.target)),progress);grid.append(card);}root.append(grid);}
- root.append(node('p','ff-lb-note','Winning streaks count consecutive settled competitions you played with at least one winner. Days off do not break the streak. Unsettled days are not counted yet.'));
- return root;
+ const root=node('section','ff-entry-box ff-profile-panel'),awards=p.trophyCase;root.append(node('h3','ff-track-name','Trophy Room'));
+ if(!awards){root.append(node('p','ff-lb-note','Trophy Room unavailable. Reload your profile.'));return root;}
+ root.append(node('p','ff-lb-note',awards.earnedCount+' trophies earned · Completed competitions'));
+ if(awards.winnerCircle)root.append(node('p','ff-lb-note','Winner’s Circle · First career winner (milestone)'));
+ root.append(node('h4','ff-trophy-category','Career trophies'));
+ const grid=node('div','ff-trophy-grid');
+ for(const a of awards.categories){
+  const card=node('div','ff-trophy-card');card.dataset.tier=(a.tier||'Bronze').toLowerCase();card.dataset.earned=String(a.earned);
+  const img=node('img');img.src='/assets/approved/graded-trophies/graded_trophy_'+a.grade+'.png?v=original-verified-2';img.alt='';img.loading='lazy';
+  const fmt=n=>a.id==='earnings'?earnedMoney(n):n.toLocaleString('en-US');
+  const progress=node('progress');progress.max=a.nextTarget??a.target;progress.value=Math.min(a.value,progress.max);progress.setAttribute('aria-label',a.category+' progress');
+  card.append(img,node('span','ff-trophy-tier',a.earned?a.tier:'Locked'),node('strong','',a.category),node('span','ff-lb-note',a.nextTarget==null?'Diamond earned':(a.earned?'Next: '+a.nextTier+' · ':'Bronze · ')+fmt(a.value)+' / '+fmt(a.nextTarget)),progress);grid.append(card);
+ }root.append(grid,node('h4','ff-trophy-category','Championship trophies'));
+ const champions=node('div','ff-trophy-grid');
+ for(const a of awards.championships){const card=node('div','ff-trophy-card');card.dataset.earned=String(a.count>0);card.dataset.tier='gold';const img=node('img');img.src='/assets/approved/graded-trophies/graded_trophy_G1.png?v=original-verified-2';img.alt='';img.loading='lazy';card.append(img,node('span','ff-trophy-tier',a.count?a.count+' won':'Locked'),node('strong','',a.name),node('span','ff-lb-note',a.minDays+' days played · '+a.minPlayers+' qualified stables'));if(a.lastWon)card.append(node('span','ff-lb-note','Latest: '+a.lastWon.end));champions.append(card);}
+ root.append(champions,node('p','ff-lb-note','A winning day requires at least five winners. Days off do not break a streak. Championship periods are completed calendar weeks (Monday–Sunday), months and years, ranked by official earnings among qualified stables; tied leaders share the title. Late-exception days do not count toward championships.'));return root;
 }
 function renderCareerAnalytics(p){
  const r=careerRecords(p),root=node('section','ff-entry-box ff-profile-panel');root.append(node('h3','ff-track-name','Personal Records'),node('p','ff-lb-note','Official settled beta results only · Records update after corrections.'));

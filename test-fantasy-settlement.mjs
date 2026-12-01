@@ -1,3 +1,4 @@
+import {buildTrophyCase} from "./src/fantasy-trophies.js";
 import {bestLegalEarnings,performanceRating} from "./src/fantasy-performance.js";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
@@ -68,3 +69,18 @@ console.log("DPR_EXACT_CAP_AND_SLOT_BENCHMARK_CORRECTION_AND_CAREER_PASS");
 
 const updatedCareer=await readBetaCareer(STORE_DB,"year");assert.equal(updatedCareer[0].starters,1);assert.equal(updatedCareer[0].horseWinRate,100);assert.equal(updatedCareer[0].ratedDays,1);assert.equal(updatedCareer[0].avgPerformanceRating,profile.avgPerformanceRating);
 console.log("CUMULATIVE_LEADERBOARD_STARTER_WIN_RATE_AND_DPR_PASS");
+
+const early=buildTrophyCase({winners:14,earnedCents:70000000,history:[{date:"2026-11-29",winners:7},{date:"2026-11-30",winners:7}]},[],"test","2026-12-01");
+assert.equal(early.earnedCount,0);assert.equal(early.winnerCircle,true);
+const high=buildTrophyCase({winners:1000,earnedCents:10000000000,history:[{date:"2026-11-29",winners:15}]},[],"test","2026-12-01");
+assert.equal(high.earnedCount,3);assert.equal(high.categories[0].tier,"Diamond");
+const streak=buildTrophyCase({history:[5,5,4,5,5].map((w,i)=>({date:"2026-12-0"+(i+1),winners:w}))},[],"test","2026-12-08");assert.equal(streak.categories[2].value,2);
+const titleFixtures=[1,2,3].map(n=>({date:"2026-12-0"+n,competition:"beta",revision:1,entries:Array.from({length:10},(_,i)=>({accountId:String(i),rostered:15,earnedCents:i===0?10000:5000,lateException:false}))}));
+assert.equal(buildTrophyCase({},titleFixtures,"0","2026-12-07").championships[0].count,1);
+assert.equal(buildTrophyCase({},titleFixtures,"0","2026-12-06").championships[0].count,0);
+assert.equal(buildTrophyCase({},titleFixtures,"0","2026-12-07",["2026-12-04"]).championships[0].count,0);
+assert.equal(buildTrophyCase({},titleFixtures.map(s=>({...s,entries:s.entries.slice(0,9)})),"0","2026-12-07").championships[0].count,0);
+assert.equal(buildTrophyCase({},titleFixtures.map(s=>({...s,entries:s.entries.map(e=>e.accountId==="0"?{...e,lateException:true}:e)})),"0","2026-12-07").championships[0].count,0);
+
+assert.equal(profile.trophyCase.earnedCount,0);
+console.log("TROPHY_V2_PASS");
