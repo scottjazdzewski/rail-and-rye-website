@@ -110,3 +110,50 @@ export function betaEntryProblem(ids,prior,horses,at,slots=15){
  if(ids.reduce((s,id)=>s+horses.get(id).salary,0)>100000)return "Over salary cap.";
  return "";
 }
+
+// Single owner-authorized Dec 1 source omission correction. No general repricing of active slates.
+const DEC1_CORRECTION_DATE="2026-12-01";
+const DEC1_CORRECTION_SHA="86fd0614012e85e3d9684338dddc7c1f83131f35b7c3dae024911c6b863a0b29";
+const DEC1_ORIGINAL_SHA="e17fd42726e7b159a18edcc49376e316e0d3a7ba5d2dfdae6acdecef1a70dbf4";
+export function dec1PricingCorrection(data){
+ if(data?.date!==DEC1_CORRECTION_DATE||data.sourceManifest?.sourceSha256!==DEC1_CORRECTION_SHA)return null;
+ const races=data.races.filter(r=>r.track!=="Mahoning Valley");
+ const original={...data,races,sourceManifest:{...data.sourceManifest,sourceSha256:DEC1_ORIGINAL_SHA,expectedRaces:33,expectedHorses:249,tracks:data.sourceManifest.tracks.filter(t=>t.track!=="Mahoning Valley")}};
+ const before=frozenBetaSlate(original),after=frozenBetaSlate(data);
+ if(before.horses.size!==249||after.horses.size!==303||data.races.length!==41)throw Error("Unexpected Dec 1 correction scope");
+ for(const [id,h] of before.horses){const n=after.horses.get(id);if(!n||n.name!==h.name||n.post!==h.post||Math.abs(n.salary-h.salary)>100)throw Error("Unexpected Dec 1 correction delta");}
+ return {before,after};
+}
+const correctionLedger=priced=>JSON.stringify([...priced.horses.values()].map(h=>[h.id,h.name,h.post,h.salary]));
+const correctionDigest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,"0")).join("");
+export function matchesCorrectionRoster(roster,priced){
+ return Array.isArray(roster)&&roster.every(h=>{const p=priced.horses.get(h.id);return p&&p.name===h.name&&p.post===h.post&&p.salary===h.salary;});
+}
+export async function reconcileDec1MasterPricing(env,url,date){
+ if(date!==DEC1_CORRECTION_DATE||!env.STORE_DB)return null;
+ const response=await env.ASSETS.fetch(new Request(new URL("/fantasy/slate-"+date+".json",url)));
+ if(!response.ok)return null;
+ const correction=dec1PricingCorrection(await response.json());if(!correction)return null;
+ const {before,after}=correction,oldSha=await correctionDigest(correctionLedger(before)),newSha=await correctionDigest(correctionLedger(after)),db=env.STORE_DB;
+ const state={oldSha,newSha,before,after};
+ const table=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='fantasy_price_locks'").first();
+ if(!table)return state;
+ const lock=await db.prepare("SELECT price_sha FROM fantasy_price_locks WHERE race_date=?").bind(date).first();
+ if(!lock)return state;
+ if(lock.price_sha!==oldSha&&lock.price_sha!==newSha)throw Error("Unrecognized Dec 1 price lock");
+ const rows=(await db.prepare("SELECT account_id,roster_json,revision,history_json FROM fantasy_beta_entries WHERE race_date=? AND price_sha=?").bind(date,oldSha).all()).results||[];
+ const ops=[];
+ for(const row of rows){
+  const prior=JSON.parse(row.roster_json);
+  if(!matchesCorrectionRoster(prior,before))throw Error("Saved Dec 1 entry does not match original pricing");
+  const roster=prior.map(h=>({...h,salary:after.horses.get(h.id).salary}));
+  // Preserve any previously committed roster that would exceed the corrected cap; it can be edited under the new cap.
+  if(roster.reduce((n,h)=>n+h.salary,0)>100000)continue;
+  const history=JSON.parse(row.history_json||"[]");
+  history.push({at:Date.now(),revision:row.revision+1,roster,priceCorrection:"DEC1_MVR_SOURCE_ADDITION",priorSalaryLedger:prior.map(h=>({id:h.id,salary:h.salary})),lateException:[]});
+  ops.push(db.prepare("UPDATE fantasy_beta_entries SET roster_json=?,price_sha=?,history_json=?,revision=revision+1 WHERE race_date=? AND account_id=? AND price_sha=? AND revision=?").bind(JSON.stringify(roster),newSha,JSON.stringify(history),date,row.account_id,oldSha,row.revision));
+ }
+ if(lock.price_sha===oldSha)ops.unshift(db.prepare("UPDATE fantasy_price_locks SET price_sha=? WHERE race_date=? AND price_sha=?").bind(newSha,date,oldSha));
+ for(let i=0;i<ops.length;i+=50)await db.batch(ops.slice(i,i+50));
+ return state;
+}

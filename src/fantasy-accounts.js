@@ -8,7 +8,7 @@ import {BETA_CLOSE,readBetaCareer,readLatestBetaSettlement,readCareerProfile,set
 import {loadFantasyResults,rankEntries} from "./fantasy-results.js";
 // Free Fantasy beta identity, private drafts, dated beta entries and authenticated standings. No membership entitlement.
 import {verifiedFantasyMemberEmail} from "./memberships.js";
-import {fantasyPreviewResponse,frozenBetaSlate,betaEntryProblem} from "./fantasy-beta-slate.js";
+import {fantasyPreviewResponse,frozenBetaSlate,betaEntryProblem,reconcileDec1MasterPricing,matchesCorrectionRoster} from "./fantasy-beta-slate.js";
 const SCHEMA=["CREATE TABLE IF NOT EXISTS fantasy_accounts (id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,username TEXT COLLATE NOCASE UNIQUE,created_at INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_sessions (token_hash TEXT PRIMARY KEY,account_id TEXT NOT NULL REFERENCES fantasy_accounts(id),expires_at INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_codes (email TEXT PRIMARY KEY,salt TEXT NOT NULL,code_hash TEXT NOT NULL,expires_at INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0)","CREATE TABLE IF NOT EXISTS fantasy_rate_limits (key TEXT PRIMARY KEY,window_start INTEGER NOT NULL,count INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS fantasy_drafts (account_id TEXT NOT NULL REFERENCES fantasy_accounts(id),race_date TEXT NOT NULL,selected_json TEXT NOT NULL,watched_json TEXT NOT NULL,revision INTEGER NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(account_id,race_date))","CREATE TABLE IF NOT EXISTS fantasy_beta_entries (account_id TEXT NOT NULL REFERENCES fantasy_accounts(id),race_date TEXT NOT NULL,roster_json TEXT NOT NULL,price_sha TEXT NOT NULL,revision INTEGER NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,history_json TEXT NOT NULL,PRIMARY KEY(account_id,race_date))","CREATE INDEX IF NOT EXISTS fantasy_session_expiry ON fantasy_sessions(expires_at)"];
 const COOKIE="__Host-rr_fantasy",TTL=30*86400;
 const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow"};
@@ -99,7 +99,7 @@ export function ownerRepairLineup(prior){
  return [...prior.filter(id=>!remove.has(id)),...add.filter(id=>!prior.includes(id))];
 }
 async function betaEntry(req,env,a,url,DAY){
- const db=env.STORE_DB;
+ const db=env.STORE_DB;const correction=await reconcileDec1MasterPricing(env,url,DAY);
  const read=()=>db.prepare("SELECT roster_json,price_sha,revision,created_at,updated_at,history_json FROM fantasy_beta_entries WHERE account_id=? AND race_date=?").bind(a.id,DAY).first();
  const unpack=r=>({date:DAY,roster:r?JSON.parse(r.roster_json):[],revision:r?.revision||0,submittedAt:r?.updated_at||null,status:r?(JSON.parse(r.roster_json).length?"recorded":"withdrawn"):"not_entered",lateException:r?JSON.parse(r.history_json||"[]").some(h=>h.lateException?.length):false,confirmedRepairApplied:r?JSON.parse(r.history_json||"[]").some(h=>h.repairId===OWNER_REPAIR_V2):false,allowedLateIds:(DAY===FIRST_BETA_DATE?ownerBetaException(a,r?.revision||0,Date.now()):[])});
  const current=await read();
@@ -118,7 +118,7 @@ async function betaEntry(req,env,a,url,DAY){
  await db.prepare("INSERT INTO fantasy_price_locks(race_date,price_sha,locked_at) VALUES(?,?,?) ON CONFLICT(race_date) DO NOTHING").bind(DAY,priceSha,Date.now()).run();
  const priceLock=await db.prepare("SELECT price_sha FROM fantasy_price_locks WHERE race_date=?").bind(DAY).first();
  if(priceLock?.price_sha!==priceSha)return fail("Frozen daily salary ledger mismatch. Entry held.",409);
- if(current&&current.price_sha!==priceSha)return fail("Frozen slate differs from saved entry. Manual reconciliation required.",409);
+ if(current&&current.price_sha!==priceSha&&!(correction&&priceSha===correction.newSha&&current.price_sha===correction.oldSha&&matchesCorrectionRoster(JSON.parse(current.roster_json),correction.before)))return fail("Frozen slate differs from saved entry. Manual reconciliation required.",409);
  const prior=current?JSON.parse(current.roster_json).map(h=>h.id):[];
  const at=Date.now(),allowedLateIds=DAY===FIRST_BETA_DATE?ownerBetaException(a,current?.revision||0,at):[];
  const recoveryId="Laurel Park-6-9",recoveryHistory=current?JSON.parse(current.history_json):[];
@@ -198,6 +198,7 @@ export function betaLeaderboard(rows,accountId,at,results=new Map()){
  return rankEntries(all,results).map(r=>({username:r.username,lateException:r.lateException,own:r.accountId===accountId,rosterCount:r.roster.length,lockedCount:r.roster.filter(h=>Number.isFinite(h.post)&&h.post<=at).length,rank:r.rank,earnedCents:r.earnedCents,scored:r.scored,pending:r.pending,visible:r.horses.filter(h=>r.accountId===accountId||Number.isFinite(h.post)&&h.post<=at).map(h=>({...h,locked:h.post<=at,ownership:h.post<=at?100*(counts.get(h.id)||0)/all.length:null}))}));
 }
 async function betaBoard(env,a,url,DAY){
+ await reconcileDec1MasterPricing(env,url,DAY);
  const r=await env.STORE_DB.prepare("SELECT e.account_id,a.username,e.roster_json,e.history_json FROM fantasy_beta_entries e JOIN fantasy_accounts a ON a.id=e.account_id WHERE e.race_date=? AND a.username IS NOT NULL ORDER BY a.username COLLATE NOCASE").bind(DAY).all();
  const settled=await readLatestBetaSettlement(env.STORE_DB,DAY);
  if(settled){const results=new Map(settled.entries.flatMap(e=>e.horses.map(h=>[h.id,h.result])));return json({date:DAY,entries:(await decorateStableIdentities(env.STORE_DB,betaLeaderboard(r.results||[],a.id,Date.now(),results))).map(e=>({...e,performanceRating:settled.performanceVersion===PERFORMANCE_VERSION?performanceRating(e.earnedCents,settled.benchmarkCents):null,performanceBenchmarkCents:settled.performanceVersion===PERFORMANCE_VERSION?settled.benchmarkCents:null})),officialRaces:settled.officialRaces??76,heldRaces:0,status:"settled",settlementRevision:settled.revision});}
