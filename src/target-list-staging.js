@@ -21,11 +21,11 @@ const ml=value=>{
  assert(m&&+m[2]>0,'One runner is missing its authentic North American morning line');
  return +m[1]/+m[2];
 };
-export async function prepareScheduledTargetStages(env,now=Date.now()){
+export async function prepareScheduledTargetStages(env,now=Date.now(),currentOnly=false){
  if(!env?.CARDS_BUCKET||!env?.STORE_DB)return {prepared:0,deferred:0};
  let prepared=0,deferred=0;
  const failures=[];
- for(const date of todayAndTomorrow(now)){
+ for(const date of (currentOnly?todayAndTomorrow(now).slice(0,1):todayAndTomorrow(now))){
   try{
   const expiration=pdfExpiryFromRaceDate(date);
   if(!expiration||racePdfExpired(expiration,now))continue;
@@ -145,8 +145,11 @@ export async function prepareScheduledTargetStages(env,now=Date.now()){
   await ensureReleaseSchedule(env);
   const published=await storeGPTReleasedTargetList(env,approved);
   assert(published?.race_date===date&&published.targets===approved.targets.length&&published.product_id,'Target List customer catalogue release not registered');
-  const catalog=await env.STORE_DB.prepare('SELECT p.id,p.status,s.release_at FROM products p JOIN product_release_schedule s ON s.product_id=p.id WHERE p.id=?').bind(published.product_id).first();
-  assert(catalog?.status==='published'&&catalog.release_at===release,'Target List catalogue does not honor the 3AM cutoff');
+  const catalog=await env.STORE_DB.prepare('SELECT p.id,p.status,s.release_at FROM products p LEFT JOIN product_release_schedule s ON s.product_id=p.id WHERE p.id=?').bind(published.product_id).first();
+  // The existing catalog publisher intentionally omits a release schedule when
+  // the 3AM cutoff is already past. Only accept that state after the cutoff.
+  const alreadyDue=now>=Date.parse(meta.release_at);
+  assert(catalog?.status==='published'&&(catalog.release_at===release||(alreadyDue&&catalog.release_at==null)),'Target List catalogue does not honor the 3AM cutoff');
   const reader=await readTargetListEdition(env,date);
   assert(reader?.targets?.length===approved.targets.length,'Published Target List not readable');
   const receipt={date,sha256:digest,release_at:meta.release_at,editorial_sha256:packet.editorial_sha256,source_sha256:packet.source_zip_sha256,product_id:published.product_id,targets:approved.targets.length,original_targets:packet.targets.length,heldSelections,display_source_parity:true,max_scored_site_pct_delta:Math.round(maxSourceDelta*1e7)/1e7,catalog_release_at:catalog.release_at,prepared_at:new Date().toISOString()};
