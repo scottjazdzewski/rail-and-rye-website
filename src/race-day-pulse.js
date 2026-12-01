@@ -545,6 +545,35 @@ export async function certifiedPulseField(env,date,key,now){
     return {current,original,baselineHash:v.baseline_sha256,updatedAt:proof.verified_at};
   }catch{return null;}
 }
+// Independently validated race pairs, bound to exact current verified Race Card
+// revision bytes. Never promote an unresolved reserve or draw-in to official.
+export async function certifiedRevisionPairs(env,current,object,date,now){
+  try{
+    const t=slug(current.track_name),key='race-day-pulse/revision-pairs/'+date+'/'+t+'.json';
+    const v=await env.CARDS_BUCKET.get(key);
+    if(!v||v.customMetadata?.customer_publish_approved!=='true'||v.customMetadata?.scope!=='PULSE_ONLY'||v.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE)return null;
+    const raw=await v.text(),p=JSON.parse(raw);
+    if(await digest(raw)!==v.customMetadata.content_sha256||p.status!=='VERIFIED_RACE_REVISION_PAIRS'||p.date!==date||p.track!==current.track_name||current.ssre_version!==PULSE_REQUIRED_SSRE||object.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE||object.customMetadata?.customer_publish_approved!=='true'||!Array.isArray(p.races)||!p.races.length)return null;
+    if(!['tri_sha256','f4_sha256','reference_sha256','feature_sha256','roster_sha256','dashboard_sha256','ordered_sha256','stage_sha256','notice_sha256'].every(k=>HASH.test(p[k]||''))||p.gamma!==0.925||p.notice_sha256!==current.model_receipts.official_changes_sha256)return null;
+    const [fresh,ordered,stage]=await Promise.all([env.CARDS_BUCKET.get(trackKey(current)),env.CARDS_BUCKET.get('projections/f4-ordered/'+date+'/'+t+'.json'),env.CARDS_BUCKET.get('race-day-pulse/staging/'+date+'/'+t+'.json')]);
+    if(!fresh||!ordered||!stage||fresh.etag!==object.etag||await digest(await fresh.text())!==p.dashboard_sha256||await digest(await ordered.text())!==p.ordered_sha256)return null;
+    const st=await stage.text(),b=JSON.parse(st);
+    if(await digest(st)!==p.stage_sha256||stage.customMetadata?.content_sha256!==p.stage_sha256||b.race_date!==date||b.track_name!==current.track_name)return null;
+    const seen=new Set(),races=[];
+    for(const prior of p.races){
+      const n=prior.race_number,r=current.races.find(x=>x.race_number===n),sr=b.races.find(x=>x.race_number===n);
+      if(seen.has(n)||!r||!sr||rosterHeld(date,current.track_name,r)||!compareRaces(prior,r,true))return null;
+      seen.add(n);
+      const a=runners(prior),z=runners(r),ss=runners(sr),replay=runners({entries:prior.replay_final});
+      const norm=x=>String(x??'').trim().toLowerCase();
+      if(!a||!z||!ss||!replay||a.size!==ss.size||z.size!==replay.size||['surface','track_condition','distance','temporary_rail_feet'].some(k=>norm(prior[k])!==norm(r[k]))||[...a].some(([k,x])=>ss.get(k)?.horse!==x.horse)||[...z].some(([k,x])=>replay.get(k)?.horse!==x.horse||Math.abs(replay.get(k).win-x.win)>=1e-8||(!prior.pace_recomputed&&x.win+1e-7<a.get(k).win)))return null;
+      races.push(prior);
+    }
+    const again=await env.CARDS_BUCKET.get(key),check=await env.CARDS_BUCKET.get(trackKey(current));
+    if(!again||!check||again.etag!==v.etag||check.etag!==fresh.etag)return null;
+    return {races,baselineHash:p.reference_sha256};
+  }catch{return null;}
+}
 export async function readRaceDayPulse(env,now=Date.now()){
   const date=newYorkCutoff(now),items=[],handledTracks=new Set();
   if(!env?.CARDS_BUCKET)return {date,items,status:'unavailable'};
@@ -566,7 +595,18 @@ export async function readRaceDayPulse(env,now=Date.now()){
     const priorEdition=date===priorEditionDay&&current.ssre_version===PRIOR_VERSION;
     if(date>=PULSE_SSRE_CUTOVER&&!priorEdition){
       const verified=await certifiedSameState(env,current,object,date,now)||await certifiedRaceReplay(env,current,object,date,now);
-      if(!verified)continue;
+      if(!verified){
+        const pair=await certifiedRevisionPairs(env,current,object,date,now);
+        if(!pair)continue;
+        handledTracks.add(slug(current.track_name));
+        for(const prior of pair.races){
+          const race=current.races.find(r=>r.race_number===prior.race_number);
+          const revision=PULSE_REQUIRED_SSRE+'|'+pair.baselineHash+'|'+current.model_receipts.f4_sha256+'|'+current.model_receipts.official_changes_sha256;
+          const post=insightForRace(date,current.track_name,prior,race,object.customMetadata?.uploaded_at||null,revision,true);
+          if(post&&post.metric?.before!==null)items.push(post);
+        }
+        continue;
+      }
       handledTracks.add(slug(current.track_name));
       const earlier=new Map(verified.original.races.map(r=>[r.race_number,r]));
       const updatedAt=object.customMetadata?.uploaded_at||reference.uploaded?.toISOString?.()||null;
