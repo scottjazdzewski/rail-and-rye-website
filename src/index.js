@@ -13,7 +13,6 @@ import {handleAdminLongshotRadar,handleAdminLongshotEditorialPreview,publishLong
 import {handleAdminPickTickets} from './pick-tickets.js';
 import {handleAdminTargetList,readAdminTargetListReview} from './target-list.js';
 import { handleCommerce, sendQueuedEmails, checkoutReadiness, replacePdfAndNotifyBuyers, publicProductForShare } from './commerce.js';
-import {handleRacingWire,handleAdminRacingWire,refreshRacingWire} from './racing-wire.js';
 import {handleAdminBundles,BUNDLE_KEY} from './bundles.js';
 import {syncDailyBundles,ensureUpcomingProductReleaseSchedules} from './daily-bundles.js';
 import {repairNovember30Universal} from './nov30-universal-repair.js';
@@ -365,7 +364,7 @@ export default {
           return handleAdminBundleAssets(request,env,path);
         }
         if(path.startsWith("/api/admin/articles"))return handleAdminJournal(request,env,path);
-        if(path==="/api/admin/racing-wire-editorial")return handleAdminRacingWire(request,env);
+        if(path==="/api/admin/racing-wire-editorial")return fail("Racing Wire is disabled",410);
         if(path.startsWith("/api/admin/")){
           const result=await handleAdminAPI(request,env,path,ctx);
           if(request.method!=="GET"&&result.ok)ctx.waitUntil(syncDailyBundles(env).catch(e=>console.warn("Daily bundles sync deferred",String(e).slice(0,140))));
@@ -451,7 +450,7 @@ export default {
       if(pulseImage)return handlePulseImage(request,env,pulseImage);
       const pulseRoute=path.match(/^\/pulse\/(\d{4}-\d{2}-\d{2})\/([a-z0-9-]+)\/?$/);
       if(pulseRoute)return handlePulsePage(request,env,pulseRoute);
-      if(path==="/api/racing-wire")return handleRacingWire(request,env);
+      if(path==="/api/racing-wire")return fail("Racing Wire is disabled",410);
       if(path.startsWith("/api/product-tabs/"))return handleProductTabs(request,env,url);
       if(path.startsWith("/api/race-card-alerts/"))return handleRaceCardAlerts(request,env,url);
       if(path.startsWith("/api/membership/"))return handleMembershipApi(request,env,url);
@@ -471,40 +470,48 @@ export default {
       }).catch(error=>console.warn('Pulse scratch watch gate deferred',String(error).slice(0,130))));
       return;
     }
+    // FREE-TIER COST LOCK: no paid services or upgrades. Keep the 10-minute
+    // trigger for queues and exact ET rollover, but gate noncritical work.
+    // Use the scheduled timestamp, not wall clock, for DST-safe daily windows.
+    const easternParts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(controller.scheduledTime)).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
+    const hour=Number(easternParts.hour),minute=Number(easternParts.minute);
+    const rolloverWindow=hour===3&&minute<=20;
+    const catalogDue=minute===0||minute===30||rolloverWindow;
+    const hourlyDue=minute===40;
+    const settlementDue=minute===50;
+    const cleanupDue=minute===20&&[4,10,16,22].includes(hour);
     // Separate, bounded beta close job; does not change existing production rollover.
     ctx.waitUntil(recoverOwnerBetaLineup(env,new URL("https://railandryeracing.com"),controller.scheduledTime).then(r=>{if(r.status!=="outside_beta")console.log("Private beta repair",r.status,r.reason||"",r.revision||"");}).catch(e=>console.warn("Private beta repair held",String(e).slice(0,140))));
-    ctx.waitUntil(refreshHorseInbox(env,new URL("https://railandryeracing.com"),controller.scheduledTime).catch(e=>console.warn("Fantasy horse inbox refresh deferred",String(e).slice(0,100))));
-    ctx.waitUntil(settleRecentContests(env,new URL("https://railandryeracing.com"),controller.scheduledTime).then(rows=>{for(const r of rows)console.info("Fantasy daily settlement",r.date,r.status,r.reason||"");}).catch(e=>console.warn("Fantasy daily settlement deferred",String(e).slice(0,140))));
-    ctx.waitUntil(settleRecentFormats(env,new URL("https://railandryeracing.com"),controller.scheduledTime).catch(e=>console.warn("Fantasy format settlement deferred",String(e).slice(0,140))));
+    if(hourlyDue||rolloverWindow)ctx.waitUntil(refreshHorseInbox(env,new URL("https://railandryeracing.com"),controller.scheduledTime).catch(e=>console.warn("Fantasy horse inbox refresh deferred",String(e).slice(0,100))));
+    if(settlementDue||rolloverWindow)ctx.waitUntil(settleRecentContests(env,new URL("https://railandryeracing.com"),controller.scheduledTime).then(rows=>{for(const r of rows)console.info("Fantasy daily settlement",r.date,r.status,r.reason||"");}).catch(e=>console.warn("Fantasy daily settlement deferred",String(e).slice(0,140))));
+    if(settlementDue||rolloverWindow)ctx.waitUntil(settleRecentFormats(env,new URL("https://railandryeracing.com"),controller.scheduledTime).catch(e=>console.warn("Fantasy format settlement deferred",String(e).slice(0,140))));
     ctx.waitUntil(capturePublishedPulseBaselines(env,controller.scheduledTime).then(out=>{
       if(out.captured)console.info('Private Pulse original-field snapshots preserved',out.captured);
     }).catch(e=>console.warn('Pulse baseline safety net deferred',String(e).slice(0,130))));
-    ctx.waitUntil(applySingleTrackPriceChange(env).then(result=>{if(result.applied)console.info('Single-track default price updated',result.updated_count);}).catch(e=>console.warn('Single-track price update deferred',String(e.message||e).slice(0,140))));
-    ctx.waitUntil(prepareScheduledPickStages(env).then(result=>{
+    if(catalogDue)ctx.waitUntil(applySingleTrackPriceChange(env).then(result=>{if(result.applied)console.info('Single-track default price updated',result.updated_count);}).catch(e=>console.warn('Single-track price update deferred',String(e.message||e).slice(0,140))));
+    if(catalogDue)ctx.waitUntil(prepareScheduledPickStages(env).then(result=>{
       if(result.prepared)console.info("Dated Pick Tickets prepared for scheduled release",result.prepared);
     }).catch(e=>console.warn("Scheduled Pick Tickets preparation deferred",String(e.message||e).slice(0,140))));
-    ctx.waitUntil(prepareScheduledRadarStages(env).then(result=>{
+    if(catalogDue)ctx.waitUntil(prepareScheduledRadarStages(env).then(result=>{
       if(result.prepared)console.info('Dated Radar prepared for scheduled release',result.prepared);
     }).catch(e=>console.warn('Scheduled Radar preparation deferred',String(e.message||e).slice(0,140))));
-    ctx.waitUntil(prepareScheduledTargetStages(env).then(result=>{
+    if(catalogDue)ctx.waitUntil(prepareScheduledTargetStages(env).then(result=>{
       if(result.prepared)console.info('Dated Target List queued for 3AM Eastern release',result.prepared);
       if(result.deferred)console.info('Target List awaits matching source projections',result.deferred);
     }).catch(e=>console.warn('Target List stage reconciliation deferred',String(e.message||e).slice(0,140))));
-    ctx.waitUntil(syncExistingGPTProductCatalog(env,'sync_existing').then(result=>{
+    if(catalogDue)ctx.waitUntil(syncExistingGPTProductCatalog(env,'sync_existing').then(result=>{
       if(result.synced_count)console.info('Published GPT product tabs reconciled with catalog',result.synced_count);
     }).catch(e=>console.warn('GPT product catalog reconciliation deferred',String(e.message||e).slice(0,140))));
-    ctx.waitUntil(syncStagedRaceCardCatalog(env).then(()=>syncDecember1MvrSupplement(env)).then(()=>releaseNovember30CardsEarly(env)).then(()=>repairNovember30Universal(env)).then(()=>syncDailyBundles(env)).then(result=>{
+    if(catalogDue)ctx.waitUntil(syncStagedRaceCardCatalog(env).then(()=>syncDecember1MvrSupplement(env)).then(()=>releaseNovember30CardsEarly(env)).then(()=>repairNovember30Universal(env)).then(()=>syncDailyBundles(env)).then(result=>{
       if(result.created||result.updated)console.info("Daily product bundles synchronized",result);
     }).catch(e=>console.warn("Daily bundles sync deferred",String(e).slice(0,160))));
-    ctx.waitUntil(refreshRacingWire(env).then(result=>{
-      if(result.checked)console.info('Racing Wire feeds refreshed',result);
-    }).catch(e=>console.warn('Racing Wire feed refresh deferred',String(e).slice(0,140))));
+    // Racing Wire intentionally disabled: no background ingestion or API calls.
     ctx.waitUntil(publishScheduledJournalArticles(env).catch(e=>console.warn('Scheduled Journal publication deferred',String(e).slice(0,160))));
     ctx.waitUntil(sendQueuedEmails(env,8));
     ctx.waitUntil(sendRaceCardAlerts(env,20).catch(e=>console.warn('Race Card alert queue retry deferred',String(e).slice(0,120))));
-    ctx.waitUntil(reconcileMemberships(env,25));
-    ctx.waitUntil(purgeExpiredRacePdfs(env,8).catch(e=>console.warn('Expired PDF cleanup deferred',String(e).slice(0,140))));
-    ctx.waitUntil(purgeStaleRacingStaging(env,24).then(result=>{
+    if(hourlyDue)ctx.waitUntil(reconcileMemberships(env,25));
+    if(cleanupDue)ctx.waitUntil(purgeExpiredRacePdfs(env,8).catch(e=>console.warn('Expired PDF cleanup deferred',String(e).slice(0,140))));
+    if(cleanupDue)ctx.waitUntil(purgeStaleRacingStaging(env,24).then(result=>{
       if(result.catalog_archived||result.private_pdfs_purged)console.info('Stale racing staging cleaned',result);
     }).catch(e=>console.warn('Stale racing staging cleanup deferred',String(e).slice(0,140))));
   }
