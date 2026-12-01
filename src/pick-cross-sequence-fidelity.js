@@ -8,6 +8,7 @@ export const usesCSF=date=>typeof date==="string"&&date>=PICK_CSF_EFFECTIVE_DATE
 const eps=1e-12;
 const need=(v,m)=>{if(!v)throw Error("PICK_CSF: "+m)};
 const ranked=l=>[...l.entries].sort((a,b)=>b.pwin-a.pwin||(a.program<b.program?-1:a.program>b.program?1:0));
+const max=x=>Math.max(0,...x);
 const spread=t=>Math.max(...t.leg_coverage)-Math.min(...t.leg_coverage);
 const objective=(t,scale)=>Math.log(t.hit_probability)-t.total_cents/100/scale;
 const signature=x=>JSON.stringify(x.picks);
@@ -31,34 +32,35 @@ export function reconcileCrossSequenceFidelity(rows){
    const a=ranked(l),wanted=new Set(core.get(l.race_number).programs);let mass=0;const result=[];
    for(let k=1;k<=a.length;k++){
     mass+=a[k-1].pwin;
-    if(mass>=.4)result.push({picks:a.slice(0,k).map(e=>e.program),mass,missing:a.slice(k).reduce((v,e)=>v+(wanted.has(e.program)?e.pwin:0),0)});
+    if(mass>=.4)result.push({picks:a.slice(0,k).map(e=>e.program),mass,missing:a.slice(k).reduce((v,e)=>v+(wanted.has(e.program)?e.pwin:0),0),largest:max(a.slice(k).filter(e=>wanted.has(e.program)).map(e=>e.pwin))});
    }
    return result;
   });
   const omission=t=>ls.reduce((v,l,i)=>v+l.entries.reduce((s,e)=>s+(core.get(l.race_number).programs.includes(e.program)&&!t.picks[i].includes(e.program)?e.pwin:0),0),0);
-  let best=base,bestMissing=omission(base);
+  const largestOmission=t=>max(ls.flatMap((l,i)=>l.entries.filter(e=>core.get(l.race_number).programs.includes(e.program)&&!t.picks[i].includes(e.program)).map(e=>e.pwin)));
+  let best=base,bestMissing=omission(base),bestLargest=largestOmission(base);
   const score0=objective(base,scale);
   const minimum=opts.map(o=>o[0]?.picks.length??Infinity),suffix=[1];
   for(let i=minimum.length-1;i>=0;i--)suffix.unshift(suffix[0]*minimum[i]);
-  function visit(i,n,h,missing,picks,cov){
-   if(n*suffix[i]>base.combinations||missing>bestMissing+eps)return;
+  function visit(i,n,h,missing,largest,picks,cov){
+   if(n*suffix[i]>base.combinations||largest>bestLargest+eps||Math.abs(largest-bestLargest)<=eps&&missing>bestMissing+eps)return;
    if(i===ls.length){
     const t={...base,picks,leg_coverage:cov,combinations:n,total_cents:n*r.unit,hit_probability:h};
-    if(h<base.hit_probability*.90-eps||objective(t,scale)<score0+Math.log(.95)-eps)return;
-    const better=missing<bestMissing-eps;
-    const equal=Math.abs(missing-bestMissing)<=eps;
+    if(h<base.hit_probability*.85-eps||objective(t,scale)<score0+Math.log(.90)-eps)return;
+    const better=largest<bestLargest-eps||Math.abs(largest-bestLargest)<=eps&&missing<bestMissing-eps;
+    const equal=Math.abs(largest-bestLargest)<=eps&&Math.abs(missing-bestMissing)<=eps;
     // Do not change an already faithful ticket just for cosmetic uniformity.
-    if(better||equal&&bestMissing<omission(base)-eps&&(spread(t)<spread(best)-eps||Math.abs(spread(t)-spread(best))<=eps&&(objective(t,scale)>objective(best,scale)+eps||Math.abs(objective(t,scale)-objective(best,scale))<=eps&&(t.total_cents<best.total_cents||t.total_cents===best.total_cents&&signature(t)<signature(best))))){
-     best=t;bestMissing=missing;
+    if(better||equal&&(bestLargest<largestOmission(base)-eps||bestMissing<omission(base)-eps)&&(spread(t)<spread(best)-eps||Math.abs(spread(t)-spread(best))<=eps&&(objective(t,scale)>objective(best,scale)+eps||Math.abs(objective(t,scale)-objective(best,scale))<=eps&&(t.total_cents<best.total_cents||t.total_cents===best.total_cents&&signature(t)<signature(best))))){
+     best=t;bestMissing=missing;bestLargest=largest;
     }
     return;
    }
-   for(const o of opts[i])visit(i+1,n*o.picks.length,h*o.mass,missing+o.missing,[...picks,o.picks],[...cov,o.mass]);
+   for(const o of opts[i])visit(i+1,n*o.picks.length,h*o.mass,missing+o.missing,Math.max(largest,o.largest),[...picks,o.picks],[...cov,o.mass]);
   }
-  if(bestMissing>eps)visit(0,1,1,0,[],[]);
+  if(bestMissing>eps)visit(0,1,1,0,0,[],[]);
   const changed=signature(best)!==signature(base);
   return {ticket:best,classification:r.baseline.classification==="PASS"?"PASS":sequenceQuality(r.legs,best).classification,
-   audit:{version:PICK_CSF_VERSION,changed,core_omission_before:omission(base),core_omission_after:bestMissing,exception:bestMissing>eps?"BUDGET_OR_MODELED_OBJECTIVE_BOUND":null,baseline_cost_cents:base.total_cents,baseline_hit:base.hit_probability}};
+   audit:{version:PICK_CSF_VERSION,changed,core_omission_before:omission(base),core_omission_after:bestMissing,largest_connector_omission_before:largestOmission(base),largest_connector_omission_after:bestLargest,exception:bestMissing>eps?"BUDGET_OR_MODELED_OBJECTIVE_BOUND":null,baseline_cost_cents:base.total_cents,baseline_hit:base.hit_probability}};
  });
 }
 export function applyFidelityTicket(sequence,legs,result){
