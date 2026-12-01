@@ -176,8 +176,8 @@ export async function handleProductTabs(request,env,url){
   if(url.pathname==='/api/product-tabs/edition'&&request.method==='GET')return await edition(request,env,url);
   if(url.pathname==='/api/product-tabs/projections-f4'&&request.method==='GET')return await customerF4(request,env,url);
   return error('Not found',404);
- }catch(error){
-  console.error('Product tab request failed',String(error).slice(0,140));
+ }catch(cause){
+  console.error('Product tab request failed',String(cause).slice(0,140));
   return error('Product tabs are temporarily unavailable.',503);
  }
 }
