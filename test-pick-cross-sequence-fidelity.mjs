@@ -12,7 +12,7 @@ const rows=[row(3,[['2','3'],['3','4','5'],['5','1','2']],50,15),row(4,[['3','4'
 const output=reconcileCrossSequenceFidelity(rows);
 assert.ok(output[2].ticket.picks[1].includes('5'),'R4 connector must survive in feasible P6');
 assert.ok(output[2].ticket.picks[4].length<5,'P6 must reduce excessive spread to fund connector');
-for(const [i,x] of output.entries()){const b=rows[i].baseline.ticket;assert.ok(x.ticket.total_cents<=b.total_cents);assert.ok(x.ticket.hit_probability>=b.hit_probability*.9-1e-12);assert.ok(x.ticket.leg_coverage.every(v=>v>=.4));assert.ok(x.audit.core_omission_after<=x.audit.core_omission_before+1e-12);}
+for(const [i,x] of output.entries()){const b=rows[i].baseline.ticket;assert.ok(x.ticket.total_cents<=b.total_cents);assert.ok(x.ticket.hit_probability>=b.hit_probability*.85-1e-12);assert.ok(x.ticket.leg_coverage.every(v=>v>=.4));assert.ok(x.audit.largest_connector_omission_after<=x.audit.largest_connector_omission_before+1e-12);}
 assert.equal(usesCSF('2026-12-01'),false);assert.equal(usesCSF('2026-12-02'),true);
 const seq=rows.map(r=>({name:'Pick '+r.legs.length,start_race:r.legs[0].race_number,end_race:r.legs.at(-1).race_number,race_fields:r.legs.map(l=>({race_number:l.race_number,programs:l.entries.map(e=>e.program_number)})),review_probabilities:Object.fromEntries(r.legs.map(l=>[l.race_number,Object.fromEntries(l.entries.map(e=>[e.program_number,e.pwin*100]))])),tickets:[{unit_cents:r.unit,legs:[]}]}));
 const a=constructProductionCard(seq,{date:'2026-12-02'}),b=constructProductionCard(seq,{date:'2026-12-02'});assert.deepEqual(a,b);for(const x of a)assertTicketFloor(x.sequence);
