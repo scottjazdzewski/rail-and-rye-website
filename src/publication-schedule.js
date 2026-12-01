@@ -37,6 +37,18 @@ export async function ensureRacePdfExpirySchema(env){
       }
       await db.prepare('CREATE INDEX IF NOT EXISTS idx_products_pdf_expires_at ON products(pdf_expires_at)').run();
       await db.prepare("CREATE TABLE IF NOT EXISTS publication_policy_migrations (migration_id TEXT PRIMARY KEY,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      // Additive, one-time indexes for the actual public catalog and dated product lookups.
+      // Never make checkout depend on an optional performance migration.
+      try{
+        const indexMigration=await db.prepare("SELECT migration_id FROM publication_policy_migrations WHERE migration_id=?").bind("rr-cost-indexes-v1").first();
+        if(!indexMigration){
+          await db.batch([
+            db.prepare("CREATE INDEX IF NOT EXISTS idx_rr_products_status_date_created ON products(status,race_date DESC,created_at DESC)"),
+            db.prepare("CREATE INDEX IF NOT EXISTS idx_rr_products_category_date ON products(category,race_date)"),
+            db.prepare("INSERT OR IGNORE INTO publication_policy_migrations (migration_id) VALUES (?)").bind("rr-cost-indexes-v1")
+          ]);
+        }
+      }catch(error){console.warn("Catalog performance index migration deferred",String(error).slice(0,100));}
       const cutoffMigration=await db.prepare("SELECT migration_id FROM publication_policy_migrations WHERE migration_id=?").bind("racing-edition-3am-cutoff-v1").first();
       if(!cutoffMigration){
         // Move dated racing editions to the 3:00 AM Eastern next-day cutoff.
