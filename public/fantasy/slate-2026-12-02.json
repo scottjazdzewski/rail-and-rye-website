@@ -39,7 +39,8 @@
       }
     ],
     "sourceSha256": "6f93f8031c066ab612d2e08d902f4c202937b283b529fe319999d6fb33f51887",
-    "pricingVersion": "V0.4"
+    "pricingVersion": "V0.4",
+    "postTimeZone": "America/New_York"
   },
   "races": [
     {
@@ -724,8 +725,8 @@
     {
       "track": "Delta Downs",
       "num": 2,
-      "time": "6:08 PM",
-      "post": 1796252880000,
+      "time": "6:10 PM",
+      "post": 1796253000000,
       "purse": 46000,
       "condition": "Allowance Optional Claiming",
       "grade": "",
@@ -794,8 +795,8 @@
     {
       "track": "Delta Downs",
       "num": 3,
-      "time": "6:36 PM",
-      "post": 1796254560000,
+      "time": "6:40 PM",
+      "post": 1796254800000,
       "purse": 43000,
       "condition": "Maiden Special Weight",
       "grade": "",
@@ -892,8 +893,8 @@
     {
       "track": "Delta Downs",
       "num": 4,
-      "time": "7:04 PM",
-      "post": 1796256240000,
+      "time": "7:10 PM",
+      "post": 1796256600000,
       "purse": 36000,
       "condition": "Allowance Optional Claiming",
       "grade": "",
@@ -969,8 +970,8 @@
     {
       "track": "Delta Downs",
       "num": 5,
-      "time": "7:32 PM",
-      "post": 1796257920000,
+      "time": "7:40 PM",
+      "post": 1796258400000,
       "purse": 13000,
       "condition": "Claiming",
       "grade": "",
@@ -1032,8 +1033,8 @@
     {
       "track": "Delta Downs",
       "num": 6,
-      "time": "8:00 PM",
-      "post": 1796259600000,
+      "time": "8:10 PM",
+      "post": 1796260200000,
       "purse": 25000,
       "condition": "Claiming",
       "grade": "",
@@ -1102,8 +1103,8 @@
     {
       "track": "Delta Downs",
       "num": 7,
-      "time": "8:28 PM",
-      "post": 1796261280000,
+      "time": "8:40 PM",
+      "post": 1796262000000,
       "purse": 44000,
       "condition": "Allowance Optional Claiming",
       "grade": "",
@@ -1165,8 +1166,8 @@
     {
       "track": "Delta Downs",
       "num": 8,
-      "time": "8:56 PM",
-      "post": 1796262960000,
+      "time": "9:10 PM",
+      "post": 1796263800000,
       "purse": 15000,
       "condition": "Starter Optional Claiming",
       "grade": "",

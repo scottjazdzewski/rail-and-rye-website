@@ -1,6 +1,6 @@
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {chartPurseProfile,PURSE_PROFILE_VERSION} from "./fantasy-purse-profiles.js";
-import {requestContestDate,activeContestDate,validStage,FIRST_BETA_DATE} from "./fantasy-calendar.js";
+import {requestContestDate,activeContestDate,validStage,FIRST_BETA_DATE,easternPostTime} from "./fantasy-calendar.js";
 // Single source for Fantasy preview and server-side beta entry validation. No premium runner probabilities.
 export async function fantasyPreviewResponse(env,url,selectedDate=null){
         // Fixed, source-neutral design snapshot. Never reads private model outputs.
@@ -62,7 +62,7 @@ export async function fantasyPreviewResponse(env,url,selectedDate=null){
           }
         }catch(e){console.warn("Fantasy metadata unavailable",String(e).slice(0,100));}
         // Public response has an explicit runner allowlist; source-only metadata cannot leak TRI inputs.
-        const publicRaces=data.races.map(r=>({track:r.track,num:r.num,time:r.time,post:r.post,purse:r.purse,condition:r.condition,grade:r.grade,surface:r.surface,distance:r.distance,currency:r.currency,horses:r.horses.map(h=>({program:h.program,name:h.name,ml:h.ml,jockey:h.jockey||"",trainer:h.trainer||""}))}));
+        const publicRaces=data.races.map(r=>({track:r.track,num:r.num,time:easternPostTime(r.post),post:r.post,purse:r.purse,condition:r.condition,grade:r.grade,surface:r.surface,distance:r.distance,currency:r.currency,horses:r.horses.map(h=>({program:h.program,name:h.name,ml:h.ml,jockey:h.jockey||"",trainer:h.trainer||""}))}));
         return response({date:data.date,complete:data.complete,races:publicRaces,manualRaceChanges:data.manualRaceChanges||{},sourceManifest:data.sourceManifest?{expectedRaces:data.sourceManifest.expectedRaces,expectedHorses:data.sourceManifest.expectedHorses,pricingVersion:data.sourceManifest.pricingVersion,sourceSha256:data.sourceManifest.sourceSha256,tracks:data.sourceManifest.tracks.map(t=>({track:t.track,races:t.races})),fxUsdPerCad:data.sourceManifest.fxUsdPerCad,fxSource:data.sourceManifest.fxSource,fxAsOf:data.sourceManifest.fxAsOf}:undefined,raceMetadata:meta,activeDate:activeContestDate(),pricing:{ratio:pricing.ratio,salaries:Object.fromEntries([...pricing.horses].map(([id,h])=>[id,h.salary]))},serverTime:Date.now()});
       
 }
@@ -98,7 +98,7 @@ export function frozenBetaSlate(data,slots=15){
  const identity=(p,n)=>String(p).trim().toUpperCase()+"|"+String(n).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
  const horses=new Map();
  for(const r of races){const key=r.track+"-"+r.num,m=data.raceMetadata?.[key],u=data.manualRaceChanges?.[key];const scratched=new Set([...(m?.scratchCertified?m.scratches||[]:[]),...(u?.scratches||[])].map(h=>identity(h.program,h.name)));
- for(const h of r.horses){const id=key+"-"+h.program;horses.set(id,{id,track:r.track,race:r.num,program:h.program,name:h.name,post:r.post,ml:h.ml,jockey:h.jockey||null,trainer:h.trainer||null,time:r.time,purse:r.purseUSD,salary:Math.max(100,Math.round(h.expected/ratio/100)*100),scratched:scratched.has(identity(h.program,h.name)),held:Boolean(m?.scratchCertified&&((m.unrecognized||[]).includes(h.program)||(m.notDrawn||[]).some(x=>identity(x.program,x.name)===identity(h.program,h.name))))});}}
+ for(const h of r.horses){const id=key+"-"+h.program;horses.set(id,{id,track:r.track,race:r.num,program:h.program,name:h.name,post:r.post,ml:h.ml,jockey:h.jockey||null,trainer:h.trainer||null,time:easternPostTime(r.post),purse:r.purseUSD,salary:Math.max(100,Math.round(h.expected/ratio/100)*100),scratched:scratched.has(identity(h.program,h.name)),held:Boolean(m?.scratchCertified&&((m.unrecognized||[]).includes(h.program)||(m.notDrawn||[]).some(x=>identity(x.program,x.name)===identity(h.program,h.name))))});}}
  return {horses,ratio};
 }
 export function betaEntryProblem(ids,prior,horses,at,slots=15){

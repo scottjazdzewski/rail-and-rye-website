@@ -19,9 +19,11 @@ export function validStage(data,date){
  const count=data.races.reduce((n,r)=>n+(Array.isArray(r.horses)?r.horses.length:0),0);
  if(date===FIRST_BETA_DATE)return data.races.length===76&&count===697;
  const m=data.sourceManifest;if(!m||m.expectedRaces!==data.races.length||m.expectedHorses!==count||!hexSha(m.sourceSha256)||!Array.isArray(m.tracks)||!(m.pricingVersion==="V0.3"||m.pricingVersion==="V0.4"&&date>="2026-12-01"))return false;
+ if(m.postTimeZone!=null&&m.postTimeZone!=="America/New_York")return false;
  const tracks=new Map(),ids=new Set();
  for(const r of data.races){
   if(typeof r.track!=="string"||!r.track.trim()||!Number.isSafeInteger(r.num)||r.num<1||!Number.isFinite(r.post)||contestDate(r.post)!==date||!Number.isFinite(r.purse)||r.purse<=0||!["USD","CAD"].includes(r.currency)||!r.horses?.length||r.horses.length>30)return false;
+  if(m.postTimeZone==="America/New_York"&&r.time!==easternPostTime(r.post))return false;
   const key=r.track+"-"+r.num;if(ids.has(key))return false;ids.add(key);tracks.set(r.track,(tracks.get(r.track)||0)+1);
   const programs=new Set();for(const h of r.horses){if(typeof h.program!=="string"||!/^\d{1,2}[A-Z]?$/.test(h.program)||programs.has(h.program)||typeof h.name!=="string"||!h.name.trim()||typeof h.ml!=="string")return false;programs.add(h.program);}
  }
@@ -29,3 +31,7 @@ export function validStage(data,date){
  if(data.races.some(r=>r.currency==="CAD")&&(!Number.isFinite(m.fxUsdPerCad)||m.fxUsdPerCad<=0||m.fxUsdPerCad>2||!m.fxSource||!m.fxAsOf))return false;
  return true;
 }
+
+// Display authority: derive Eastern wall time from the same absolute timestamp used by entry locks.
+const postFormatter=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit",hour12:true});
+export function easternPostTime(post){return Number.isFinite(post)?postFormatter.format(new Date(post)):"Pending";}
