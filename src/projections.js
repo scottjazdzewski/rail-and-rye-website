@@ -420,7 +420,19 @@ export async function handleAdminProjectionBatchUpload(request,env){
 async function readProjectionCards(env,products,onlyCurrent=false){
  if(!env.CARDS_BUCKET)return [];
  const eligible=(products||[]).filter(item=>item.category==="Race Cards");
- const legacy=await Promise.all(eligible.slice(0,250).map(async item=>{
+ // The dashboard already wins the merge. Avoid legacy reads for an exact, validated
+ // product/date/track match; preserve the original fallback for missing or ambiguous data.
+ const feed=await readDashboardCards(env,eligible,onlyCurrent);
+ const covered=new Set();
+ if(onlyCurrent){
+  for(const item of eligible){
+   const track=foldTrack(item.track);
+   if(!track)continue;
+   const matches=feed.filter(row=>row.product_id===item.id&&row.race_date===item.race_date&&foldTrack(row.card?.track_name)===track&&foldTrack(row.track)===track);
+   if(matches.length===1)covered.add(item.id);
+  }
+ }
+ const legacy=await Promise.all(eligible.slice(0,250).filter(item=>!covered.has(item.id)).map(async item=>{
   try{
    const file=await env.CARDS_BUCKET.get(projectionKey(item.id));
    if(!file)return null;
@@ -432,7 +444,6 @@ async function readProjectionCards(env,products,onlyCurrent=false){
    return null;
   }
  }));
- const feed=await readDashboardCards(env,eligible,onlyCurrent);
  const merged=new Map();
  for(const item of legacy.filter(Boolean))merged.set(cardIdentity(item),item);
  for(const item of feed)merged.set(cardIdentity(item),item);
