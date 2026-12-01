@@ -553,7 +553,7 @@ export async function certifiedRevisionPairs(env,current,object,date,now){
     const v=await env.CARDS_BUCKET.get(key);
     if(!v||v.customMetadata?.customer_publish_approved!=='true'||v.customMetadata?.scope!=='PULSE_ONLY'||v.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE)return null;
     const raw=await v.text(),p=JSON.parse(raw);
-    if(await digest(raw)!==v.customMetadata.content_sha256||p.status!=='VERIFIED_INDEPENDENT_RACE_REVISION_PAIRS'||p.date!==date||p.track!==current.track_name||current.ssre_version!==PULSE_REQUIRED_SSRE||object.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE||object.customMetadata?.customer_publish_approved!=='true'||!Array.isArray(p.races)||!p.races.length)return null;
+    if(await digest(raw)!==v.customMetadata.content_sha256||p.status!=='VERIFIED_RACE_REVISION_PAIRS'||p.date!==date||p.track!==current.track_name||current.ssre_version!==PULSE_REQUIRED_SSRE||object.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE||object.customMetadata?.customer_publish_approved!=='true'||!Array.isArray(p.races)||!p.races.length)return null;
     if(!['tri_sha256','f4_sha256','reference_sha256','feature_sha256','roster_sha256','dashboard_sha256','ordered_sha256','stage_sha256','notice_sha256'].every(k=>HASH.test(p[k]||''))||p.gamma!==0.925||p.notice_sha256!==current.model_receipts.official_changes_sha256)return null;
     const [fresh,ordered,stage]=await Promise.all([env.CARDS_BUCKET.get(trackKey(current)),env.CARDS_BUCKET.get('projections/f4-ordered/'+date+'/'+t+'.json'),env.CARDS_BUCKET.get('race-day-pulse/staging/'+date+'/'+t+'.json')]);
     if(!fresh||!ordered||!stage||fresh.etag!==object.etag||await digest(await fresh.text())!==p.dashboard_sha256||await digest(await ordered.text())!==p.ordered_sha256)return null;
@@ -566,7 +566,7 @@ export async function certifiedRevisionPairs(env,current,object,date,now){
       seen.add(n);
       const a=runners(prior),z=runners(r),ss=runners(sr),replay=runners({entries:prior.replay_final});
       const norm=x=>String(x??'').trim().toLowerCase();
-      if(!a||!z||!ss||!replay||a.size!==ss.size||z.size!==replay.size||['surface','track_condition','distance','temporary_rail_feet'].some(k=>norm(prior[k])!==norm(r[k]))||[...a].some(([k,x])=>ss.get(k)?.horse!==x.horse)||[...z].some(([k,x])=>replay.get(k)?.horse!==x.horse||(!a.has(k))||(!prior.pace_recomputed&&replay.get(k).win+1e-7<a.get(k).win)))return null;
+      if(!a||!z||!ss||!replay||a.size!==ss.size||z.size!==replay.size||['surface','track_condition','distance','temporary_rail_feet'].some(k=>norm(prior[k])!==norm(r[k]))||[...a].some(([k,x])=>ss.get(k)?.horse!==x.horse)||[...z].some(([k,x])=>replay.get(k)?.horse!==x.horse||!a.has(k)||Math.abs(replay.get(k).win-x.win)>=1e-8||(!prior.pace_recomputed&&x.win+1e-7<a.get(k).win)))return null;
       const revised={...r,entries:r.entries.map(e=>({...e,win_probability_exact:replay.get(String(e.program_number).toUpperCase()).win}))};
       if(!compareRaces(prior,revised,true))return null;
       races.push({...prior,revised});
