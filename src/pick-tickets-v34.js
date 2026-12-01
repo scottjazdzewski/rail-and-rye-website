@@ -1,3 +1,4 @@
+import {usesCSF,reconcileCrossSequenceFidelity,applyFidelityTicket} from "./pick-cross-sequence-fidelity.js";
 // Owner-approved engineering lock effective 2026-11-24. Private production review only.
 // V3.3 remains a reproducible baseline; scoring and customer release gates stay unchanged.
 import {exactV32Frontier,normalizeV32Legs} from "./pick-tickets-v32.js";
@@ -69,14 +70,15 @@ export function buildV34TrialCard(review){
  if(!review?.review_only||!usesV34(review.date)||
     review.formula_version!=="V3.3-TRI-ONLY-SINGLE-RECTANGLE-COVER50")
   throw Error("Only a current-date audited source review is eligible for V3.4");
- const sequences=review.sequences.map(s=>{
+ const cardwide=usesCSF(review.date)?constructProductionCard(review.sequences,{date:review.date}):null;
+ const sequences=review.sequences.map((s,index)=>{
   const old=s.tickets?.[0];
   if(s.tickets?.length!==1||!old||!s.race_fields||!s.review_probabilities)throw Error("Complete audited V3.3 source required");
   const legs=s.race_fields.map(l=>({race_number:l.race_number,entries:l.programs.map(program=>({
    program_number:program,pwin:s.review_probabilities[String(l.race_number)]?.[program]/100
   }))}));
   if(legs.length!==s.end_race-s.start_race+1||legs[0].race_number!==s.start_race)throw Error("Wrong sequence field");
-  const production=review.date>=PICK_BALANCED_EFFECTIVE_DATE?constructProductionSequence(s,legs):null;
+  const production=review.date>=PICK_BALANCED_EFFECTIVE_DATE?(cardwide?.[index]??constructProductionSequence(s,legs)):null;
   const base=production?production.baseline:chooseV34(legs,old.unit_cents);
   const locked=production??{ticket:base,classification:sequenceQuality(legs,base).classification};
   const x=locked.ticket,quality={...sequenceQuality(legs,x),classification:locked.classification};
@@ -96,4 +98,18 @@ export function buildV34TrialCard(review){
  });
  return {...review,formula_version:PICK_V34_ENGINE,optimizer_basis:PICK_V34_ENGINE,
   review_only:true,sequences,source_type:"PRIVATE_AUDITED_TRI_V34_ENGINEERING_LOCK"};
+}
+
+// Card-wide constructor: future initial stages and fresh scratch revisions use
+// exactly the same baseline + connector reconciliation. Historical corrections
+// and previously issued dates retain the prior construction rules.
+export function constructProductionCard(sequences,{date="",mode="fresh",fieldFor=null}={}){
+ const rows=sequences.map(s=>{
+  const legs=fieldFor?fieldFor(s):s.race_fields.map(f=>({race_number:f.race_number,entries:f.programs.map(program_number=>({program_number,pwin:s.review_probabilities[String(f.race_number)][program_number]/100}))}));
+  const built=constructProductionSequence(s,legs,{mode});
+  return {legs,built,unit:s.tickets[0].unit_cents,baseline:{ticket:built.ticket,classification:built.classification}};
+ });
+ if(!usesCSF(date)||mode!=="fresh")return rows.map(r=>r.built);
+ const results=reconcileCrossSequenceFidelity(rows);
+ return rows.map((r,i)=>({...r.built,...results[i],sequence:applyFidelityTicket(r.built.sequence,r.legs,results[i])}));
 }

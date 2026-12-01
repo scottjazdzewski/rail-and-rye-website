@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {createHash,webcrypto} from 'node:crypto';
-import {constructProductionSequence} from '../src/pick-tickets-v34.js';
+import {constructProductionCard} from '../src/pick-tickets-v34.js';
 import {requireSSRERelease} from '../src/ssre-release-gate.js';
 import {verifyFinalFieldReceipt,verifyPickAgainstFinalField,requireFinalPickField,finalFieldReceiptKey,independentPickFieldKey} from '../src/pick-final-field-gate.js';
 import {normalizePickTickets,requireCustomerPickPwin,readPublishedPickTicketCards} from '../src/pick-tickets.js';
@@ -18,9 +18,10 @@ need(menu(prior)===menu(stage),'Wager menu changed');
 if(mode==='correction')verifyPickAgainstFinalField(prior,field);
 const c=structuredClone(prior);c.publication_mode='owner-approved-gpt';if(x.independent)c.source_scope='pick-certified-field-v1';else delete c.source_scope;c.revision=prior.revision+1;c.status='scratch_updated';c.source_input_sha256=p.dashboard_sha256;c.scratch_verified_at=p.verified_at;c.scratches_by_race=Object.fromEntries([...field.scratches].map(([n,s])=>[String(n),[...s]]).filter(([,s])=>s.length));
 let classes={PLAY:0,CONDITIONAL:0,PASS:0},changes=[];
-c.sequences=c.sequences.map(s=>{
- const t=s.tickets[0],legs=Array.from({length:s.end_race-s.start_race+1},(_,i)=>{const n=s.start_race+i;return {race_number:n,entries:[...field.fields.get(n)].map(([program_number,v])=>({program_number,pwin:v/100}))};});
- const built=constructProductionSequence(s,legs,{mode}),next=built.sequence,a=built.ticket;
+const fieldFor=s=>Array.from({length:s.end_race-s.start_race+1},(_,i)=>{const n=s.start_race+i;return {race_number:n,entries:[...field.fields.get(n)].map(([program_number,v])=>({program_number,pwin:v/100}))};});
+const builtCard=constructProductionCard(c.sequences,{date:c.date,mode,fieldFor});
+c.sequences=c.sequences.map((s,i)=>{
+ const t=s.tickets[0],legs=fieldFor(s),built=builtCard[i],next=built.sequence,a=built.ticket;
  // Preserve exact canonical percentages, not round-trip float approximations.
  next.review_probabilities=Object.fromEntries(legs.map(l=>[String(l.race_number),Object.fromEntries(field.fields.get(l.race_number))]));
  if(JSON.stringify(t.legs)!==JSON.stringify(next.tickets[0].legs)||s.play_status!==next.play_status)changes.push({name:s.name,start:s.start_race,end:s.end_race,old:built.baseline.leg_coverage,new:a.leg_coverage,cost_before:t.total_cents,cost_after:a.total_cents,classification:next.play_status});
