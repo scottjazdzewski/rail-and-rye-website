@@ -40,5 +40,19 @@ form?.addEventListener("submit",async event=>{
  }catch(e){set(msg,e.message);}
  finally{save.disabled=false;save.textContent="Save membership rates";}
 });
+const recovery=document.querySelector("#recovery-form");
+recovery?.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const output=document.querySelector("#recovery-result"),buttons=[...recovery.querySelectorAll("button")];
+ const send=event.submitter?.value==="send";
+ for(const button of buttons)button.disabled=true;
+ set(output,send?"Verifying membership and requesting email…":"Verifying live Stripe subscription…");
+ try{
+  const response=await fetch("/api/admin/membership-recovery",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:document.querySelector("#recovery-email").value,subscription_id:document.querySelector("#recovery-subscription").value,send})});
+  const data=await response.json();
+  set(output,[data.message||data.error||"Request failed.",data.previous_status?"Previous website status: "+data.previous_status+".":"",data.status?"Current status: "+data.status+".":"",data.period_end?"Paid through: "+new Date(data.period_end*1000).toLocaleDateString("en-US",{timeZone:"America/New_York"})+".":"",data.provider_id?"Resend ID: "+data.provider_id:""].filter(Boolean).join(" "));
+ }catch(e){set(output,"Recovery request failed. Retry or check the admin session.");}
+ finally{for(const button of buttons)button.disabled=false;}
+});
 load();
 })();
