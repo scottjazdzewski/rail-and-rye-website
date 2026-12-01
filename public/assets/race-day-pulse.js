@@ -469,7 +469,7 @@
     selected=best;prev.disabled=next.disabled=rail.children.length<=1;updatePosition();fitActiveCard();
   },{passive:true});
   async function load(){
-    if(pending)return;pending=true;
+    if(pending||document.hidden)return;pending=true;
     try{
       const response=await fetch('/api/race-day-pulse',{cache:'no-store'});
       if(!response.ok)throw Error('Feed unavailable');
@@ -497,7 +497,9 @@
   // Reuse the existing sitewide North American tote formatting authority.
   import('/assets/rr-race-titles.js').catch(()=>{}).finally(()=>{
     if(detailMode){try{const item=JSON.parse(shell.dataset.pulseItem);rail.replaceChildren(buildCard(item));shell.hidden=false;document.getElementById('rr-pulse-detail-fallback')?.remove();scrollToIndex(0,'instant');}catch(error){console.warn('Pulse detail unavailable',error.message);}return;}
+    // Keep active-view freshness; hidden tabs must not poll Cloudflare.
     load();setInterval(load,60000);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});
   });
   if(!detailMode&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     setInterval(()=>{if(!matchMedia('(max-width:640px)').matches&&!shell.hidden&&!paused&&!expanded&&!closeShare&&!document.hidden&&rail.children.length>1)scrollToIndex(selected+1);},6500);
