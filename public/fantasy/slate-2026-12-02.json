@@ -1,0 +1,4947 @@
+{
+  "date": "2026-12-02",
+  "complete": true,
+  "sourceManifest": {
+    "expectedRaces": 65,
+    "expectedHorses": 570,
+    "tracks": [
+      {
+        "track": "Charles Town",
+        "races": 8
+      },
+      {
+        "track": "Delta Downs",
+        "races": 8
+      },
+      {
+        "track": "Mountaineer",
+        "races": 8
+      },
+      {
+        "track": "Parx Racing",
+        "races": 9
+      },
+      {
+        "track": "Remington Park",
+        "races": 8
+      },
+      {
+        "track": "Tampa Bay",
+        "races": 8
+      },
+      {
+        "track": "Turfway Park",
+        "races": 9
+      },
+      {
+        "track": "Turf Paradise",
+        "races": 7
+      }
+    ],
+    "sourceSha256": "6f93f8031c066ab612d2e08d902f4c202937b283b529fe319999d6fb33f51887",
+    "pricingVersion": "V0.4"
+  },
+  "races": [
+    {
+      "track": "Charles Town",
+      "num": 1,
+      "time": "7:00 PM",
+      "post": 1796256000000,
+      "purse": 14600,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "4 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Tafaany",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Mesa's Spunky Girl",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "S S Island Fun",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Arrivedercci",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Conceptualize",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Honor Her",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Knickoletta",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Charles Town",
+      "num": 2,
+      "time": "7:30 PM",
+      "post": 1796257800000,
+      "purse": 17000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "4 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Zio Lorenzo",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Larz",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Uncle William",
+          "ml": "9-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Uniwinner",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Pops Harper",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Pay Zone",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Summerstateofmind",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Fully Connected",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Charles Town",
+      "num": 3,
+      "time": "7:57 PM",
+      "post": 1796259420000,
+      "purse": 17000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Authentic Appeal",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Infastuation",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Ready to Rocknroll",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Mabee Luckynwild",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Equal Success",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Entitled Defense",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Smoked Peach",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Dame Catherine",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Charles Town",
+      "num": 4,
+      "time": "8:25 PM",
+      "post": 1796261100000,
+      "purse": 13300,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Jaker",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Good Willie",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Rum Room",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Policy Change",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "City of Bling",
+          "ml": "7-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "El Rabano",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Awegod",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Daytona Moonshine",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Market Watch",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Charles Town",
+      "num": 5,
+      "time": "8:53 PM",
+      "post": 1796262780000,
+      "purse": 32900,
+      "condition": "Maiden Special Weight",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "4 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Jubhill",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Anatolian Bullet",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Graciously",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Cut the Mischief",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Adding Dixie",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Kasmo",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Made for Me",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Monomoy Woman",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Aloha Carrie",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Alpenperle",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Branda Jo",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "12",
+          "name": "Aviannas Butterfly",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Charles Town",
+      "num": 6,
+      "time": "9:21 PM",
+      "post": 1796264460000,
+      "purse": 32900,
+      "condition": "Maiden Special Weight",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "7 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Working On It",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Soul Healer",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Spill the Sugar",
+          "ml": "1-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Lookinforjoybaloo",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Voodoo",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Lilys Back",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Beautiful Justify",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Cajun Prime",
+          "ml": "50-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Charles Town",
+      "num": 7,
+      "time": "9:49 PM",
+      "post": 1796266140000,
+      "purse": 34100,
+      "condition": "Allowance",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "7 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Summon the Glam",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Sweet N Tricky",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Jeannette the Jet",
+          "ml": "9-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Can't Deny This",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Panchita",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Golden Plunge",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Candy Tricks",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Ivyleaguedropout",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Charles Town",
+      "num": 8,
+      "time": "10:17 PM",
+      "post": 1796267820000,
+      "purse": 13300,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Bull Rider",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Camp Crystal Lake",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Ziggy Stardust",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Ed's Prophecy",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Rock n'Opportunity",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Notorious Hall",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Fearnought",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Trust the Climb",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Grandpa Joe",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Tup's to Take",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Dr. Buzzy",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Delta Downs",
+      "num": 1,
+      "time": "5:40 PM",
+      "post": 1796251200000,
+      "purse": 22000,
+      "condition": "Starter Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "4 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Give Em Hail Gayle",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Golden Beauty",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Ranch Rebel",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Cajun Cattitude",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Dr Stricklands Ace",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "True Chief",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Jaydyn Cat",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Dolly's Guitar",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Delta Downs",
+      "num": 2,
+      "time": "6:08 PM",
+      "post": 1796252880000,
+      "purse": 46000,
+      "condition": "Allowance Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "7 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Lola and Rose",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Blessed Assurance",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Serious Rock",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Whisper Me a Smile",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Precious Money",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Magnolia Avenue",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Miss Priority",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Incognito Burrito",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Delta Downs",
+      "num": 3,
+      "time": "6:36 PM",
+      "post": 1796254560000,
+      "purse": 43000,
+      "condition": "Maiden Special Weight",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "5 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Brooke Town",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Gladiator Strong",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "My Urban Legend",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Widdle Man",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "C. F. Gold On Gold",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Dewey's Doubloon",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Lay Money",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Open Fist",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Parole Pass",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Our Friend Armando",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Hexed",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "12",
+          "name": "Visions of War",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Delta Downs",
+      "num": 4,
+      "time": "7:04 PM",
+      "post": 1796256240000,
+      "purse": 36000,
+      "condition": "Allowance Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "7 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Hit Song",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Blue Heavenly",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Lady Orient",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Spun Up",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Rose Darling",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Blue Ridge Queen",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Best Performer",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Ice Cold Blonde",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Cassy Cassy",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Delta Downs",
+      "num": 5,
+      "time": "7:32 PM",
+      "post": 1796257920000,
+      "purse": 13000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "1 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Gomarkgo",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Hwy Twenty Ride",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Sherkhan",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "El Chavo",
+          "ml": "9-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Spoken Code",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Parole Drama",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Cause I'm Rollin",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Delta Downs",
+      "num": 6,
+      "time": "8:00 PM",
+      "post": 1796259600000,
+      "purse": 25000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "7 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Pitchatizzy",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Factor of Time",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "McKinzie Magic",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Kingston Lady",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Aunt Alex",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Pure Breeze",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Authentic Queen",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "It's Been Real",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Delta Downs",
+      "num": 7,
+      "time": "8:28 PM",
+      "post": 1796261280000,
+      "purse": 44000,
+      "condition": "Allowance Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Last Two Dollars",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Maximum Return",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Louisiana Sis",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "My Hintof Platinum",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Wicked No Mo",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Cairo's Chic",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "True Fire",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Delta Downs",
+      "num": 8,
+      "time": "8:56 PM",
+      "post": 1796262960000,
+      "purse": 15000,
+      "condition": "Starter Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Donegal Freedom",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Luv to Win",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Barricade",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Chupapi Munyayo",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Northernreflection",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Powerful",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Huey Duey",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Asaasy",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Highly Flammable",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer",
+      "num": 1,
+      "time": "7:00 PM",
+      "post": 1796256000000,
+      "purse": 7000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Verbier",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Gilligan",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Alvin",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Judge Rules",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Abuelo Paps",
+          "ml": "7-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Sonny the Great",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Fregon",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Christensen",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Candy Nun",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer",
+      "num": 2,
+      "time": "7:25 PM",
+      "post": 1796257500000,
+      "purse": 12000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "5 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "I've Had Enough",
+          "ml": "7-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Khnum",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Upscuttled",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Moonlight Tango",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Little Value Added",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Betty Pack",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Rizz",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Prix",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Botita",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer",
+      "num": 3,
+      "time": "7:50 PM",
+      "post": 1796259000000,
+      "purse": 15000,
+      "condition": "Starter Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "1 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Tempus",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Semper Anticus",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Ante Antman",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Train and Trust",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Khozando",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Ramesses",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Tojo's Mojo",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Royal Salute",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer",
+      "num": 4,
+      "time": "8:15 PM",
+      "post": 1796260500000,
+      "purse": 8500,
+      "condition": "Maiden Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "5 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Keydini",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Snookie Jones",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Christina of Milan",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Pure Electrum",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Kellie the Ripper",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Aintnofearoverhere",
+          "ml": "7-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Asian Sun",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Invidia Del Coco",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "You Signed It",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer",
+      "num": 5,
+      "time": "8:40 PM",
+      "post": 1796262000000,
+      "purse": 17000,
+      "condition": "Starter Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "5 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Just for the Money",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Misterchilliwilli",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Magic Connection",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Lord of Mischief",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Pallino",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "White Series",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Mitico",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Zealous Storm",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Dropkick Murphy",
+          "ml": "7-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Time to Toast",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer",
+      "num": 6,
+      "time": "9:05 PM",
+      "post": 1796263500000,
+      "purse": 7000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "5 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "My Balboa",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Sagcy",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Rocky Colavito",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Four Beach Friends",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Whatnowdaddy",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "After Sunrise",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer",
+      "num": 7,
+      "time": "9:30 PM",
+      "post": 1796265000000,
+      "purse": 20000,
+      "condition": "Allowance Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "5 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "A Ok",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Adios Kid",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Bureau",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Southern Bullet",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Dance Code",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Thunderian",
+          "ml": "7-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Lobo Salvaje",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Better Have Cash",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Committee of One",
+          "ml": "6-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Johnnyfrenchfri",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer",
+      "num": 8,
+      "time": "9:55 PM",
+      "post": 1796266500000,
+      "purse": 9000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "1 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Dave Did It",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Principote",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Klimtster",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Wilding Lane",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "He's a Daredevil",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Giacomo Casanova",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Art Handler",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Bout Tree Fiddy",
+          "ml": "7-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Hunted Prayer",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Briarcliff",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Northside Tap",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Parx Racing",
+      "num": 1,
+      "time": "12:05 PM",
+      "post": 1796231100000,
+      "purse": 25000,
+      "condition": "Starter Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "1 M 70 Y",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Shes the Tall One",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Maureen's Empire",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Berlinwin",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Miss Mo Magic",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Ranting and Raving",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Banco Di Sicilia",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Irish Banba",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Parx Racing",
+      "num": 2,
+      "time": "12:32 PM",
+      "post": 1796232720000,
+      "purse": 21000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Reverse the Curse",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Week's Strong",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Z Storm Is Coming",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "What It Tiz",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Fielding",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Register",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Stanford Dropout",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Parx Racing",
+      "num": 3,
+      "time": "12:59 PM",
+      "post": 1796234340000,
+      "purse": 18000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "1 M 70 Y",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Transcendental",
+          "ml": "6-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Run Cory Run",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Sagamore Mischief",
+          "ml": "8-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Riley's Rockstar",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Traffic Master",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Tapizar's Temper",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Parx Racing",
+      "num": 4,
+      "time": "1:26 PM",
+      "post": 1796235960000,
+      "purse": 26000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "5 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Cisco Kid",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Young Squire",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Best Bet",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Korrongo",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Battle Anthem",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Hoppy Time",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Parx Racing",
+      "num": 5,
+      "time": "1:53 PM",
+      "post": 1796237580000,
+      "purse": 23000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "1 M 70 Y",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Foil",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "The Fridge",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Leo's Foo",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "We Miss Neil",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "No Mor Stones",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Extrasexymcsteemee",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Geostoblame",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Horse of the Sea",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Easter Blessing",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Parx Racing",
+      "num": 6,
+      "time": "2:20 PM",
+      "post": 1796239200000,
+      "purse": 26000,
+      "condition": "Starter Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "1 M 70 Y",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Dean of Belonging",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Courageous Fergie",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Tap and a Hug",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Gingersayschill",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "American Select",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Pittore d'Oro",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Rosie Outlook",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Dakota Cam",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Always in Play",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Smokin Hot Wife",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Parx Racing",
+      "num": 7,
+      "time": "2:47 PM",
+      "post": 1796240820000,
+      "purse": 30000,
+      "condition": "Starter Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "1 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Electric Eel",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Southern Dream",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Silent Mode",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Guaponess",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Carentan",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Recker Point",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Parx Racing",
+      "num": 8,
+      "time": "3:14 PM",
+      "post": 1796242440000,
+      "purse": 61000,
+      "condition": "Allowance",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Great Composer",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "My Detroit City",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Okie Den Den",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Let'smakeitadouble",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "King Deivys",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Bobo Liver",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Lex",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Flyin Hawaiian",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Au Some Warrior",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Parx Racing",
+      "num": 9,
+      "time": "3:41 PM",
+      "post": 1796244060000,
+      "purse": 23000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Gus' Ten",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "World Wide Web",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Glider Infantry",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Next Level Beau",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Johnny Bay Goode",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Lovemeakaren",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Introubleagain",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "If I Can Dream",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "King of Salsa",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Arch Competitor",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Dirty Cash",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "12",
+          "name": "Petey Motto",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Remington Park",
+      "num": 1,
+      "time": "7:30 PM",
+      "post": 1796257800000,
+      "purse": 11000,
+      "condition": "Maiden Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Overthrow",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "What a Secret",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Itty Bitty Kitty",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Love Me Some Candy",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Melly's Birkin",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "More Coffee",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Grayrock Lady",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Sasa",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Bodeca",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Remington Park",
+      "num": 2,
+      "time": "7:58 PM",
+      "post": 1796259480000,
+      "purse": 11500,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Photoshopped",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Brody's Chrome",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Luckyblingmountain",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Boozeintheblender",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Gospel Don",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Gonnabeagoodday",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Stoops Tornado",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Remington Park",
+      "num": 3,
+      "time": "8:26 PM",
+      "post": 1796261160000,
+      "purse": 15000,
+      "condition": "Maiden Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "7 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Susan Yvonne",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Raffy the Stakes",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Desert Following",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Shake That Thing",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Clocked",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Crime Scene",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Miss Dixie Belle",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Remington Park",
+      "num": 4,
+      "time": "8:54 PM",
+      "post": 1796262840000,
+      "purse": 33000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Knock Knock Joke",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Grand Academic",
+          "ml": "8-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Palace Guard",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Mighty Message",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Kauai Dan",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Flashy Fritz",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Legacy Account",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Remington Park",
+      "num": 5,
+      "time": "9:22 PM",
+      "post": 1796264520000,
+      "purse": 12000,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Our Moon Pie",
+          "ml": "9-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Major Payne",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Battle Pass Posse",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Social Sooner",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Work Zone",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Chi Town Road",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Washita Valley",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Gunny Highway",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Remington Park",
+      "num": 6,
+      "time": "9:50 PM",
+      "post": 1796266200000,
+      "purse": 39000,
+      "condition": "Allowance",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Runaway Okie",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Momacya",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "From the Top Rope",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Ship Her West",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Code Aurie",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "The Cougars Den",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Everyone Nos Wendy",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Remington Park",
+      "num": 7,
+      "time": "10:18 PM",
+      "post": 1796267880000,
+      "purse": 39000,
+      "condition": "Allowance",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Ashes and Diamonds",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Harvey's Finnish",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Lottery Ticket",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Blingster",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Rockbar",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "So Jordan",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Kiss My Dice",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Remington Park",
+      "num": 8,
+      "time": "10:46 PM",
+      "post": 1796269560000,
+      "purse": 21000,
+      "condition": "Maiden Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "5 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Cross Posh",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Gospel Gail W",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Angel Passage",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Husker Cat",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Real Eyes",
+          "ml": "8-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Ms Madd Code Bdub",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Miss Neigh Neigh",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Lucky Lass",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Gigi's Six Pack",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Tampa Bay",
+      "num": 1,
+      "time": "12:40 PM",
+      "post": 1796233200000,
+      "purse": 21500,
+      "condition": "Maiden Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "7 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Tranquila Ruby",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Nifty's Spirit",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Silver Juani",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "She's Wicked Hot",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Bundalay",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Balitea",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Shesa Mischieflady",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Tampa Bay",
+      "num": 2,
+      "time": "1:15 PM",
+      "post": 1796235300000,
+      "purse": 18500,
+      "condition": "Maiden Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "1 M 40 Y",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Ruby Scooby Doo",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Regal Rules",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Lookin Lovely",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Baby Gun",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "D Orbie's Girl",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Tiz Awesome",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Ashweee",
+          "ml": "9-5",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Tampa Bay",
+      "num": 3,
+      "time": "1:45 PM",
+      "post": 1796237100000,
+      "purse": 19800,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "7 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Loan Me a Dime",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Zaino",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Stasino (ARG)",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Protest",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Street Moment",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Astridshadowmoon",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Ky Thirty Won",
+          "ml": "6-5",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Tampa Bay",
+      "num": 4,
+      "time": "2:15 PM",
+      "post": 1796238900000,
+      "purse": 22300,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Turf",
+      "distance": "1 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Starship Magellan",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "I'm Due",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Two Dollar Bill",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Axcel",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Metaphor",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Juan Camaney",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "King Faliero",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Freestate",
+          "ml": "8-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Stone Cold Jones",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Tampa Bay",
+      "num": 5,
+      "time": "2:45 PM",
+      "post": 1796240700000,
+      "purse": 56000,
+      "condition": "Allowance Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Country Economics",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Curlene's Spirit",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Chloe's Toy",
+          "ml": "4-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Precious Cat",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Lady Valor",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Fly Life",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Tampa Bay",
+      "num": 6,
+      "time": "3:20 PM",
+      "post": 1796242800000,
+      "purse": 57000,
+      "condition": "Allowance Optional Claiming",
+      "grade": "",
+      "surface": "Turf",
+      "distance": "1 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Aegon Targaryen",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Tapit Kissit Winit",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Knick's Honor",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Ready to Fly",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Straight Arrow",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Zeus's Echo",
+          "ml": "6-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Maximum Faith",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Lastabitlonger",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Hard as Life",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Eldest Son",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Tampa Bay",
+      "num": 7,
+      "time": "3:50 PM",
+      "post": 1796244600000,
+      "purse": 18500,
+      "condition": "Maiden Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Illustration",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Three Kingdoms",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Jimmy the Saint",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Kenric",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Far Right",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Dan Gamble",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Give It Time",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Prospector",
+          "ml": "7-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Reproche",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "H Abarrio",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Holder's Hope",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "12",
+          "name": "Shadidelbas",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Tampa Bay",
+      "num": 8,
+      "time": "4:20 PM",
+      "post": 1796246400000,
+      "purse": 21500,
+      "condition": "Maiden Claiming",
+      "grade": "",
+      "surface": "Turf",
+      "distance": "1 1/16 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Primordial",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Stan Theman Musial",
+          "ml": "1-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Fifteen Hundred R",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Dufoof",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Troegeneightor",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "D Rembrandt",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Goldinthesky",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Great Hunt",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Stuck in Traffic",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Azario",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Grand Liam",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turfway Park",
+      "num": 1,
+      "time": "5:55 PM",
+      "post": 1796252100000,
+      "purse": 17900,
+      "condition": "Maiden Claiming",
+      "grade": "",
+      "surface": "Synthetic",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Boujeeonabudget",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Muscle Mommy",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "No Solution",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Spirit Moves Me",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Gorda",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Bright Note",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Right and Tight",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Take It All",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Valiant War Girl",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Laughing Kathy",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Birkin Elegance",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "12",
+          "name": "Sharp Mindset",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "13",
+          "name": "Dodecahedron",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "14",
+          "name": "Elsie's Legacy",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turfway Park",
+      "num": 2,
+      "time": "6:25 PM",
+      "post": 1796253900000,
+      "purse": 30800,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Synthetic",
+      "distance": "1 1/16 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Bloodline",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Struck",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Fire Wire",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Shiesty to Chase",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Race Day Rebal",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Monumentaljustice",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Woodcock Flight (IRE)",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Coni's Coup",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Ocean Pointe",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Ice Minister",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Downtown Connector",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "12",
+          "name": "Discombobulaator",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "13",
+          "name": "Pilkington",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "14",
+          "name": "Onore",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turfway Park",
+      "num": 3,
+      "time": "6:55 PM",
+      "post": 1796255700000,
+      "purse": 19100,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Synthetic",
+      "distance": "1 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Acting Debut",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Baytown Anubis",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Cash App Mike",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Handsome Jimmy",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Howard's Grit",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Punkin Boy",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Akkadian",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Longstrider",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Money Monday",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Chasing Gray",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Spirit Rags",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turfway Park",
+      "num": 4,
+      "time": "7:25 PM",
+      "post": 1796257500000,
+      "purse": 38400,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Synthetic",
+      "distance": "6 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Miss Clarke",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "So Far So Good",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Liuzza",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Over and Above",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Fancy Fascinator",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Bindi",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Crushed Ice",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Tiger Division",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Mombayla",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Cora's Legacy",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Caumsett",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "12",
+          "name": "Ocean Windows",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "13",
+          "name": "Molly's Potion",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "14",
+          "name": "Don't Cross Alexis",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turfway Park",
+      "num": 5,
+      "time": "7:55 PM",
+      "post": 1796259300000,
+      "purse": 100000,
+      "condition": "Maiden Special Weight",
+      "grade": "",
+      "surface": "Synthetic",
+      "distance": "1 1/16 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Miss Blue Kentucky",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Ai Magic",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Compass Sixty",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Jordan's Wish",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "By Her Decree",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Bredkorn",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Time for a Star",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Sapphire Song",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Grace Alone",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Speak for Yourself",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Proper English",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "12",
+          "name": "Lady Carmen",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "13",
+          "name": "Ninetales",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turfway Park",
+      "num": 6,
+      "time": "8:25 PM",
+      "post": 1796261100000,
+      "purse": 39600,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Synthetic",
+      "distance": "1 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Aguila Negra",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Mister Positivity",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Mi Sargento",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Aspenite",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Fletcher Bay",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Gene and Jude",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Cptbobsbtwentynine",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Earl's Outlaw",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Jujubee",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Extravagant Prince",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Ur Benja",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "12",
+          "name": "Hyperbolize",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turfway Park",
+      "num": 7,
+      "time": "8:55 PM",
+      "post": 1796262900000,
+      "purse": 100000,
+      "condition": "Maiden Special Weight",
+      "grade": "",
+      "surface": "Synthetic",
+      "distance": "1 1/4 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Massachusetts",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "In the Books",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Indy Flyer",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Safety Off",
+          "ml": "4-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Jericho",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Turnback",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Still Sober",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Delancey Street",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "America Wins",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "New Fund",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Shirley's Boyz",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turfway Park",
+      "num": 8,
+      "time": "9:25 PM",
+      "post": 1796264700000,
+      "purse": 102000,
+      "condition": "Allowance Optional Claiming",
+      "grade": "",
+      "surface": "Synthetic",
+      "distance": "6 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Briland",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Zoom Zoom Ayla",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Full Card",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Right Now",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Miranda's Rocky",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Now Or Nevermore",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Let's Go Barbie",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Flight Moon",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Jill Jitterbug",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Di Natale (CHI)",
+          "ml": "9-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "Stormy Paradise",
+          "ml": "30-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "12",
+          "name": "Wine Party",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "13",
+          "name": "Turf Rocket",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "14",
+          "name": "Vicki Rose",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turfway Park",
+      "num": 9,
+      "time": "9:55 PM",
+      "post": 1796266500000,
+      "purse": 34500,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Synthetic",
+      "distance": "5 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Figurine",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Doc's Luv",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Click",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "But Seriously",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Downtownritabrown",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Joy Girl",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Tumbleweed Queen",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Toodelirious (IRE)",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Vibora",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "10",
+          "name": "Collected Mist",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "11",
+          "name": "B D's Angel",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "12",
+          "name": "Plume",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "13",
+          "name": "Mika's Way",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "14",
+          "name": "Sang",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turf Paradise",
+      "num": 2,
+      "time": "3:27 PM",
+      "post": 1796243220000,
+      "purse": 9500,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "4 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Lotsa Kitty",
+          "ml": "4-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Riveralation",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Inorbit",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Oh My It's a Party",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Mrazek's Old Dream",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turf Paradise",
+      "num": 3,
+      "time": "3:55 PM",
+      "post": 1796244900000,
+      "purse": 19000,
+      "condition": "Allowance Optional Claiming",
+      "grade": "",
+      "surface": "Turf",
+      "distance": "1 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Mendelssohn Joy",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Street Vendor",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Athens Moon",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Dancing Porky",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Baie Longue",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Senor Tequilas",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turf Paradise",
+      "num": 4,
+      "time": "4:23 PM",
+      "post": 1796246580000,
+      "purse": 12000,
+      "condition": "Starter Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "4 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Arizona Reina",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Pepper N Mint",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Eyelight",
+          "ml": "4-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Stanford Holiday",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Stormylux",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turf Paradise",
+      "num": 5,
+      "time": "4:51 PM",
+      "post": 1796248260000,
+      "purse": 12000,
+      "condition": "Starter Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Kind Kismet",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Annika's Song",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Perfect Life",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Carita Linda",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Gi Gis Map",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turf Paradise",
+      "num": 6,
+      "time": "5:19 PM",
+      "post": 1796249940000,
+      "purse": 17000,
+      "condition": "Maiden Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "5 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Schoolofhardknocks",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Touch of Mischief",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Smart Effort",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Treasured Means",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Prince of Shadows",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Strike Commander",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Sound of Lute",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turf Paradise",
+      "num": 7,
+      "time": "5:47 PM",
+      "post": 1796251620000,
+      "purse": 18000,
+      "condition": "Allowance Optional Claiming",
+      "grade": "",
+      "surface": "Turf",
+      "distance": "1 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Nephele",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Catalina Cocktail",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Guiltyofhavingfun",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Hattie Bloom",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Island Jive",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Rebel Gal",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Turf Paradise",
+      "num": 8,
+      "time": "6:15 PM",
+      "post": 1796253300000,
+      "purse": 12000,
+      "condition": "Starter Optional Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "5 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Winds of Freedom",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Nabers",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Coyster",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Poco Yo",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Midnight Fury",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Upright",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    }
+  ],
+  "manualRaceChanges": {}
+}
