@@ -455,7 +455,7 @@ export default {
       if(path.startsWith("/api/product-tabs/"))return handleProductTabs(request,env,url);
       if(path.startsWith("/api/race-card-alerts/"))return handleRaceCardAlerts(request,env,url);
       if(path.startsWith("/api/membership/"))return handleMembershipApi(request,env,url);
-      if(path==="/api/products"||path==="/api/checkout"){await ensureUpcomingProductReleaseSchedules(env);if(path==="/api/products")await repairNovember30Universal(env).catch(e=>console.warn("November 30 Universal repair deferred",String(e).slice(0,140)));await releaseNovember30CardsEarly(env).catch(e=>console.warn("Early Race Cards release deferred",String(e).slice(0,140)));}
+      if(path==="/api/products"||path==="/api/checkout"){await ensureUpcomingProductReleaseSchedules(env);if(path==="/api/products")await prepareScheduledTargetStages(env,Date.now(),true).catch(e=>console.warn("Target List catalog reconciliation deferred",String(e.message||e).slice(0,140)));if(path==="/api/products")await repairNovember30Universal(env).catch(e=>console.warn("November 30 Universal repair deferred",String(e).slice(0,140)));await releaseNovember30CardsEarly(env).catch(e=>console.warn("Early Race Cards release deferred",String(e).slice(0,140)));}
       if(path.startsWith("/api/free-download/")||path==="/api/products"||path==="/api/checkout"||path==="/api/stripe/webhook"||path==="/api/stripe/live-webhook"||path.startsWith("/api/orders/")||path==="/api/delivery/download"||path==="/api/delivery/download-all"||path==="/api/delivery/items"||path==="/api/recovery/request")return handleCommerce(request,env,url,ctx);
       if(path.startsWith("/api/"))return fail("Not found",404);
       return env.ASSETS.fetch(request);
