@@ -1,0 +1,21 @@
+name: December 1 TRI cross-product parity diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pulse-1201-parity-diagnostic.yml','scripts/pulse_1201_parity_diagnostic.py']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - run: python scripts/pulse_1201_parity_diagnostic.py
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
