@@ -1,3 +1,4 @@
+import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {chartPurseProfile,PURSE_PROFILE_VERSION} from "./fantasy-purse-profiles.js";
 import {requestContestDate,activeContestDate,validStage,FIRST_BETA_DATE} from "./fantasy-calendar.js";
 // Single source for Fantasy preview and server-side beta entry validation. No premium runner probabilities.
@@ -24,7 +25,7 @@ export async function fantasyPreviewResponse(env,url,selectedDate=null){
         try{
           const listed=await env.CARDS_BUCKET.list({prefix,limit:100});
           const published=(await Promise.all((listed.objects||[]).filter(o=>o.key.endsWith(".json")).map(async o=>{try{
-            const obj=await env.CARDS_BUCKET.get(o.key);if(!obj)return null;
+            const obj=await readListedJsonObject(env.CARDS_BUCKET,o);if(!obj)return null;
             const raw=await obj.text(),card=JSON.parse(raw),slug=o.key.slice(prefix.length,-5);
             if(card.race_date!==date||!Array.isArray(card.races))return null;
             const receipt=await env.CARDS_BUCKET.get("projections/qa/"+date+"/final-fields/"+slug+".json");

@@ -1,3 +1,4 @@
+import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {approvedPickStageForTrack} from "./pick-stage-sources.js";
 // Preserve the complete approved daily wager menu without rewriting a closed ticket.
 // Historical references are never live picks and never fed to the scratch scorer.
@@ -53,7 +54,7 @@ export function completePickMenu(card,menu,archives=[],now=Date.now()){
 }
 async function readVerifiedArchive(bucket,object){
  try{
-  const f=await bucket.get(object.key),md=f?.customMetadata;
+  const f=await readListedJsonObject(bucket,object),md=f?.customMetadata;
   if(md?.customer_publish_approved!=="true"||!md.content_sha256||!md.published_at||md.display_only_revision==="true")return null;
   const raw=await f.text();if(await hash(raw)!==md.content_sha256)return null;
   const c=requireCustomerPickPwin(normalizePickTickets(JSON.parse(raw)));
