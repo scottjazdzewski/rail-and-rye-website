@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -49,3 +50,11 @@ jobs:
           assert r["track"]=="Mahoning Valley" and r["date"]=="2026-12-01" and r["sequence_count"]==10 and r["sha256"]=="4fe9b8b16a48ea09213c5147914d29f26a292285fdb451e32c3c47cd1790e815"
           print("LIVE_MVR_PICK_PREPARED_PASS",r["prepared_at"],r["sequence_count"],flush=True)
           PY
+
+      - name: Audit all customer editions with single-use R2 bodies
+        if: always()
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/audit_pick_customer_menu.py 2026-12-01
