@@ -1,0 +1,65 @@
+name: Verify December 1 Zia published tickets and daily continuity
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-1201-zia-readback.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Exact published probability and menu verification
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib,subprocess
+          d="2026-12-01";slug="zia-park";suffix=d+"/"+slug+".json"
+          s=boto3.client("s3",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"].strip()+".r2.cloudflarestorage.com",region_name="auto",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"].strip(),aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"].strip())
+          def get(k):
+              o=s.get_object(Bucket="rail-and-rye-private-cards",Key=k);raw=o["Body"].read();return raw,o["Metadata"]
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          cb,cm=get("racing-intelligence/product-tabs/pick-tickets/"+suffix)
+          bb,bm=get("projections/dashboard/"+suffix)
+          fb,fm=get("projections/f4-ordered/"+suffix)
+          pb,pm=get("projections/qa/"+d+"/final-fields/"+slug+".json")
+          c=json.loads(cb);b=json.loads(bb);p=json.loads(pb)
+          expected={"2":{"3","4"},"6":{"6"}}
+          actual={str(k):set(v) for k,v in c.get("scratches_by_race",{}).items() if v}
+          print("ZIA_READBACK",c["revision"],c["status"],len(c["sequences"]),{k:sorted(v) for k,v in actual.items()},c["source_input_sha256"]==sha(bb),cm.get("content_sha256")==sha(cb),flush=True)
+          assert c["status"]=="scratch_updated" and len(c["sequences"])==5 and actual==expected and c["source_input_sha256"]==sha(bb) and cm.get("content_sha256")==sha(cb)
+          fields={str(r["race_number"]):{str(e["program_number"]):e["win_probability_exact"] for e in r["entries"]} for r in b["races"]}
+          assert sum(map(len,fields.values()))==76
+          for q in c["sequences"]:
+              for rn,probs in q["review_probabilities"].items():
+                  assert set(probs)==set(fields[rn]) and all(abs(probs[k]-fields[rn][k])<1e-7 for k in probs)
+              for t in q["tickets"]:
+                  for leg in t["legs"]:
+                      assert not set(leg["programs"])&expected.get(str(leg["race_number"]),set())
+          subprocess.run(["node","scripts/verify_pick_final_release.mjs"],input=json.dumps({"proof":p,"dashboard":bb.decode(),"ordered":fb.decode(),"card":c}).encode(),check=True)
+          print("ZIA_5_OF_5_EXACT_PWIN_READBACK_PASS",flush=True)
+          PY
+          python scripts/audit_pick_customer_menu.py 2026-12-01
+      - name: Verify live catalog
+        run: |
+          node --input-type=module <<'JS'
+          const r=await fetch('https://railandryeracing.com/api/products',{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(60000)});
+          if(!r.ok)throw Error('HTTP '+r.status);
+          const v=await r.json(),a=v.products.flatMap(p=>p.kind==='bundle'?p.included_products||[]:[p]);
+          const tracks=[...new Set(a.filter(p=>p.category==='Pick Tickets'&&p.race_date==='2026-12-01').map(p=>p.track))].sort();
+          console.log('PICK_LIVE_CATALOG_TRACKS',JSON.stringify(tracks));
+          if(JSON.stringify(tracks)!==JSON.stringify(['Mahoning Valley','Mountaineer','Parx Racing','Turf Paradise','Zia Park']))throw Error('Missing daily catalog track');
+          JS
