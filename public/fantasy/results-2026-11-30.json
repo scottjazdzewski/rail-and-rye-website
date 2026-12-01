@@ -943,6 +943,199 @@
       ]
     },
     {
+      "track": "Mahoning Valley",
+      "race": 6,
+      "status": "canceled",
+      "revision": 1,
+      "sourceSha256": "cf3c0afbfa050a1a529813729f18fcd9e85547bad4815582e54687c2cfcf2806",
+      "sourceRef": "MVR113026USA p6",
+      "cancellationReason": "Track Conditions",
+      "currency": "USD",
+      "distributedCents": 0,
+      "runners": [
+        {
+          "program": "1",
+          "name": "Kettle Coalmine",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "2",
+          "name": "Tom's Avatar",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Sadie's Ghost",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Kickstart",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "5",
+          "name": "Calorese",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Rico Suave",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "7",
+          "name": "Mor Stormy",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "race": 7,
+      "status": "canceled",
+      "revision": 1,
+      "sourceSha256": "cf3c0afbfa050a1a529813729f18fcd9e85547bad4815582e54687c2cfcf2806",
+      "sourceRef": "MVR113026USA p7",
+      "cancellationReason": "Track Conditions",
+      "currency": "USD",
+      "distributedCents": 0,
+      "runners": [
+        {
+          "program": "1",
+          "name": "Goshen",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "2",
+          "name": "Don't Tell Tammo",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Pounds in Town",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Holiday Lights",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "5",
+          "name": "Hialeah Hottie",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Right Trappe",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "7",
+          "name": "Chess Not Checkers",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "race": 8,
+      "status": "canceled",
+      "revision": 1,
+      "sourceSha256": "cf3c0afbfa050a1a529813729f18fcd9e85547bad4815582e54687c2cfcf2806",
+      "sourceRef": "MVR113026USA p8",
+      "cancellationReason": "Track Conditions",
+      "currency": "USD",
+      "distributedCents": 0,
+      "runners": [
+        {
+          "program": "1",
+          "name": "Compute This",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "2",
+          "name": "Instigation",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Delightful Cat",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Kerri's Miracle",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "5",
+          "name": "No Napping",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Mizzen the Point",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "7",
+          "name": "Drill Blitz",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "8",
+          "name": "Kozy Night",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ]
+    },
+    {
       "track": "Parx Racing",
       "race": 1,
       "status": "official",

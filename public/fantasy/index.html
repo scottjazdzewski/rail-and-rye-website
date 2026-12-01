@@ -419,7 +419,7 @@ function accountNote(text,error=false){const n=q('#ff-account-message');if(n){n.
 function guestSnapshot(){return {selected:[...selected],watched:[...watched],entered:[...entered]};}
 function applyBetaEntry(e){betaEntryRevision=e.revision;betaAllowedLateIds=e.allowedLateIds||[];betaLateException=Boolean(e.lateException);entered=e.roster.map(h=>h.id);betaEntryAt=e.submittedAt;betaEntryReady=true;}
 const earnedMoney=cents=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:cents%100?2:0,maximumFractionDigits:2}).format(cents/100);
-function officialResultLabel(result){if(!result)return 'Pending';if(result.status==='scratched')return 'Scratched · $0';const finish=result.finish==null?result.status.toUpperCase():String(result.finish)+([11,12,13].includes(result.finish%100)?'th':({1:'st',2:'nd',3:'rd'}[result.finish%10]||'th'));return finish+' · '+earnedMoney(result.usdCents);}
+function officialResultLabel(result){if(!result)return 'Pending';if(result.status==='scratched')return 'Scratched · $0';if(result.status==='canceled')return 'Canceled · $0';const finish=result.finish==null?result.status.toUpperCase():String(result.finish)+([11,12,13].includes(result.finish%100)?'th':({1:'st',2:'nd',3:'rd'}[result.finish%10]||'th'));return finish+' · '+earnedMoney(result.usdCents);}
 async function refreshBetaBoard(){if(!fantasyAccount)return false;const accountId=fantasyAccount.id,before=JSON.stringify([betaBoard,betaOfficialRaces,betaHeldRaces,betaBoardError,betaSettlementRevision]);try{const r=await accountApi('beta-leaderboard');if(fantasyAccount?.id!==accountId)return false;betaBoard=r.entries;betaOfficialRaces=r.officialRaces||0;betaHeldRaces=r.heldRaces||0;betaSettlementRevision=r.settlementRevision||0;betaBoardError='';}catch(e){if(fantasyAccount?.id!==accountId)return false;betaBoardError=e.message;}return before!==JSON.stringify([betaBoard,betaOfficialRaces,betaHeldRaces,betaBoardError,betaSettlementRevision]);}
 let confirmedRepairBusy=false,confirmedRepairDone=false;
 const repairIds=ids=>[...ids.filter(id=>!['Belmont Park-6-6','Churchill Downs-6-11'].includes(id)),...['Laurel Park-6-9','Del Mar-7-3'].filter(id=>!ids.includes(id))];
@@ -694,7 +694,7 @@ async function fetchBetaCareer(period){
  betaCareerLoading.add(key);try{const data=await accountApi('beta-career?period='+period);if(fantasyAccount?.id===accountId)betaCareerCache[key]=data.entries||[];}catch(e){betaCareerCache[key]={error:e.message};}finally{betaCareerLoading.delete(key);if(mode==='leaderboard'&&lbPeriod===period)render();}
 }
 function dailyBoardMetrics(e,ratio,settled){
- const scored=(e.visible||[]).filter(h=>h.result&&h.result.status!=='scratched'),winners=scored.filter(h=>h.result.finish===1).length;
+ const scored=(e.visible||[]).filter(h=>h.result&&!['scratched','canceled'].includes(h.result.status)),winners=scored.filter(h=>h.result.finish===1).length;
  const complete=e.scored===e.rosterCount&&(e.visible||[]).length===e.rosterCount;
  const charged=complete?scored.reduce((n,h)=>n+h.salary,0):0;
  return {...e,winners,horseWinRate:settled&&complete&&scored.length?100*winners/scored.length:null,salaryEfficiency:settled&&complete&&charged>0&&ratio>0?100*(e.earnedCents/100)/(charged*ratio):null,performanceRating:settled&&Number.isFinite(e.performanceRating)?e.performanceRating:null};
@@ -814,7 +814,7 @@ function careerRecords(p){
   if(!mostWins||d.winners>mostWins.value)mostWins={date:d.date,value:d.winners};
   if(!highest||d.earnedCents>highest.value)highest={date:d.date,value:d.earnedCents};
   if(Number.isFinite(d.salaryEfficiency)&&(!bestEfficiency||d.salaryEfficiency>bestEfficiency.value))bestEfficiency={date:d.date,value:d.salaryEfficiency};
-  let topFour=0;for(const h of d.horses||[]){if(!h.status||h.status==='scratched'||!Number.isFinite(h.usdCents))continue;
+  let topFour=0;for(const h of d.horses||[]){if(!h.status||['scratched','canceled'].includes(h.status)||!Number.isFinite(h.usdCents))continue;
    topFour+=Number(Number.isInteger(h.finish)&&h.finish>=1&&h.finish<=4);
    if(!topHorse||h.usdCents>topHorse.value)topHorse={date:d.date,value:h.usdCents,name:h.name,track:h.track,race:h.race};
    if(h.track)bump(tracks,h.track,h);
@@ -907,8 +907,8 @@ function stableRaceCenterRows(horses,ids,results,at){
 }
 function dailyStableRecap(own,ratio){
  if(!own)return null;
- const horses=own.visible||[],scored=horses.filter(h=>h.result),starters=scored.filter(h=>h.result.status!=='scratched'),winners=starters.filter(h=>h.result.finish===1).length,topFour=starters.filter(h=>Number.isInteger(h.result.finish)&&h.result.finish>=1&&h.result.finish<=4).length;
- const charged=horses.reduce((n,h)=>n+(h.result?.status==='scratched'?0:h.salary),0);
+ const horses=own.visible||[],scored=horses.filter(h=>h.result),starters=scored.filter(h=>!['scratched','canceled'].includes(h.result.status)),winners=starters.filter(h=>h.result.finish===1).length,topFour=starters.filter(h=>Number.isInteger(h.result.finish)&&h.result.finish>=1&&h.result.finish<=4).length;
+ const charged=horses.reduce((n,h)=>n+(['scratched','canceled'].includes(h.result?.status)?0:h.salary),0);
  const finished=own.scored===own.rosterCount&&horses.length===own.rosterCount&&scored.length===own.rosterCount;
  const best=[...starters].sort((a,b)=>b.result.usdCents-a.result.usdCents)[0]||null;
  return {earnedCents:own.earnedCents,rank:own.rank,scored:scored.length,rosterCount:own.rosterCount,starters:starters.length,winners,topFour,charged,finished,best,salaryEfficiency:finished&&charged>0&&ratio>0?100*(own.earnedCents/100)/(charged*ratio):null,performanceRating:finished&&Number.isFinite(own.performanceRating)?own.performanceRating:null,performanceBenchmarkCents:own.performanceBenchmarkCents??null};
