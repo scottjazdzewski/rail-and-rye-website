@@ -1,0 +1,93 @@
+name: December 1 Mahoning Valley Pulse supplemental staging
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pulse-1201-mvr-stage.yml','private-ingest/pulse-20261201/mvr-supplement-sealed.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pulse-1201-prescratch
+  cancel-in-progress: false
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Verify Mahoning baseline and extend manifest without modifying other tracks
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import sys,os,json,hashlib,base64,zlib,re,math,boto3
+          from pathlib import Path
+          from nacl.public import SealedBox
+          from botocore.exceptions import ClientError
+          sys.path.insert(0,'scripts')
+          from pick_private_score_bridge import private_key,BUCKET,REPO
+          def need(v,m):
+              if not v:raise RuntimeError(m)
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          def compact(o):return json.dumps(o,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode()
+          need(os.environ.get('GITHUB_REPOSITORY')==REPO and os.environ.get('GITHUB_REF')=='refs/heads/main','Unauthorized staging')
+          d='2026-12-01';cut=d+'T08:00:00Z';slug='mahoning-valley';source='d77d7e3a46fb745e50493a15a16ff420466b875688c96bfebaf6d32813d6335f'
+          t=json.loads(Path('private-ingest/pulse-20261201/mvr-supplement-sealed.json').read_text())
+          need(t['scope']=='PULSE_ONLY' and t['date']==d and t['schema_version']==1,'Envelope')
+          c=t['ciphertext'];need(sha(c.encode())==t['cipher_sha256'],'Cipher hash')
+          de=zlib.decompressobj();raw=de.decompress(SealedBox(private_key()).decrypt(base64.b64decode(c,validate=True)),60001)
+          need(de.eof and not de.unused_data and len(raw)<=60000 and sha(raw)==t['raw_sha256'],'Payload integrity')
+          x=json.loads(raw);q=x['qa']
+          need(x['schema_version']==1 and x['scope']=='PULSE_ONLY' and x['race_date']==d and x['release_at']==cut and x['slug']==slug and x['track_name']=='Mahoning Valley' and x['engine_version']=='1.4.1' and x['projection_status']=='prescratch' and x['roster_status']=='PRINTED_FIELD_PENDING_OFFICIAL_DISPOSITIONS' and x['source_type']=='SUPPLEMENTAL_PDF' and x['source_pdf_sha256']==source and x['source_archive_sha256'] is None and x['source_drive_file_id']=='1RZUvyq4gfBiiPpRVwSkWX_UBRYwdN4HG','Track identity')
+          need(q['pwin_status']=='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME' and q['f4_status']=='PASS' and q['roles']==108 and q['feature_count']==79 and q['pwin_first_place_parity'] is True and q['source_sha_verified'] is True and q['races']==8 and q['runners']==54 and q['neutral_roles']=={'jockey':2,'trainer':0},'Scoring evidence')
+          need(all(re.fullmatch('[a-f0-9]{64}',h) for h in x['model_receipts'].values()),'Receipt digests')
+          need(len(x['races'])==8 and {r['race_number'] for r in x['races']}==set(range(1,9)) and sum(len(r['entries']) for r in x['races'])==54,'Full roster')
+          for r in x['races']:
+              es=r['entries'];need(len(es)>=2 and len({e['program_number'] for e in es})==len(es),'Unique field')
+              need(abs(sum(e['win_probability_exact'] for e in es)-100)<1e-7,'PWIN mass')
+              for e in es:
+                  p=e['win_probability_exact'];f=e['f4_probabilities'];need(math.isfinite(p) and 0<=p<=100 and abs(f['exact_p1']*100-p)<1e-9,'PWIN/F4 parity')
+                  need(all(math.isfinite(v) and -1e-10<=v<=1+1e-10 for v in f.values()) and abs(sum(f[k] for k in ('exact_p1','exact_p2','exact_p3','exact_p4','exact_p5','p6_plus'))-1)<1e-8,'F4 mass')
+          s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          root=f'race-day-pulse/staging/{d}/';mk=root+'manifest.json'
+          def get(key):
+              o=s.get_object(Bucket=BUCKET,Key=key);return o['Body'].read(),o
+          def immutable(key,body,meta):
+              try:s.put_object(Bucket=BUCKET,Key=key,Body=body,Metadata=meta,ContentType='application/json',CacheControl='private,no-store',IfNoneMatch='*')
+              except ClientError as e:
+                  if e.response['ResponseMetadata']['HTTPStatusCode']!=412:raise
+              rb,ro=get(key);need(rb==body and all(ro['Metadata'].get(k)==v for k,v in meta.items()),'Immutable readback '+key)
+          old,mo=get(mk);m=json.loads(old)
+          need(mo['Metadata']['content_sha256']==sha(old) and m['date']==d and m['scope']=='PULSE_ONLY' and m['release_at']==cut and m['source_archive_sha256']=='e17fd42726e7b159a18edcc49376e316e0d3a7ba5d2dfdae6acdecef1a70dbf4' and m['public_insights_authorized'] is False,'Original manifest')
+          expected={'mountaineer':(8,74),'parx-racing':(9,58),'turf-paradise':(6,38),'zia-park':(10,79)}
+          originals=[a for a in m['tracks'] if a['track']!=slug]
+          need(len(originals)==4 and {a['track'] for a in originals}==set(expected),'Original coverage')
+          for a in originals:
+              rb,ro=get(root+a['track']+'.json')
+              need((a['races'],a['runners'])==expected[a['track']] and sha(rb)==a['content_sha256']==ro['Metadata']['content_sha256'] and ro['Metadata']['customer_publish_approved']=='false','Original track unchanged')
+          body=compact(x);meta={'scope':'pulse-only','stage':'PRESCRATCH_PRINTED_FIELD','engine_version':'1.4.1','content_sha256':sha(body),'release_at':cut,'customer_publish_approved':'false'}
+          immutable(root+slug+'.json',body,meta)
+          item={'track':slug,'races':8,'runners':54,'content_sha256':sha(body)}
+          supplement={'track':slug,'source_drive_file_id':x['source_drive_file_id'],'source_pdf_sha256':source,'evidence_drive_file_id':'1Q6ayPkg7hvcn6vWv9izo1_z9yNTXiK7l'}
+          if len(m['tracks'])==4:
+              immutable(root+'manifest-history/'+sha(old)+'.json',old,mo['Metadata'])
+              m['tracks'].append(item);m['supplemental_sources']=[supplement]
+              nb=compact(m);nm={**mo['Metadata'],'content_sha256':sha(nb)}
+              need(get(mk)[0]==old,'Concurrent manifest change')
+              s.put_object(Bucket=BUCKET,Key=mk,Body=nb,Metadata=nm,ContentType='application/json',CacheControl='private,no-store',IfMatch=mo['ETag'])
+          else:
+              need(len(m['tracks'])==5 and m['tracks'][-1]==item and m['supplemental_sources']==[supplement],'Conflicting supplemental manifest')
+              nb=old;nm=mo['Metadata']
+          rb,ro=get(mk);need(rb==nb and ro['Metadata']['content_sha256']==sha(nb),'Manifest readback')
+          n=json.loads(rb)
+          need(len(n['tracks'])==5 and sum(a['races'] for a in n['tracks'])==41 and sum(a['runners'] for a in n['tracks'])==303 and n['public_insights_authorized'] is False,'Expanded slate')
+          for a in n['tracks']:
+              v,o=get(root+a['track']+'.json');need(sha(v)==a['content_sha256']==o['Metadata']['content_sha256'],'All track readback')
+          print('PULSE_MVR_STAGE_READBACK_PASS 8 races 54 runners',flush=True)
+          print('PULSE_DEC01_EXPANDED_MANIFEST_PASS 5 tracks 41 races 303 runners',flush=True)
+          PY
