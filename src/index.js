@@ -27,7 +27,7 @@ import {handleSitemap,serveJournalDocument,serveProductDocument} from './seo.js'
 import {ensureReleaseSchedule,validReleaseAt,pdfExpiryFromRaceDate,releaseAt3amEastern} from './publication-schedule.js';
 import {purgeExpiredRacePdfs} from './race-pdf-expiry.js';
 import {purgeStaleRacingStaging} from './staging-cleanup.js';
-import {handleMembershipApi,handleAdminMembershipPlans,reconcileMemberships,ownerSessionCookie,openVerifiedOwnerHub} from './memberships.js';
+import {handleMembershipApi,handleAdminMembershipPlans,handleAdminMembershipRecovery,reconcileMemberships,ownerSessionCookie,openVerifiedOwnerHub} from './memberships.js';
 import {handleProductTabs} from './product-tabs.js';
 import {serveCustomerReader,customerReaderPath} from './customer-readers.js';
 import {readyProductTabProductIds} from './product-tab-content.js';
@@ -350,6 +350,7 @@ export default {
           if(request.method!=="GET"&&result.ok)ctx.waitUntil(syncDailyBundles(env).catch(e=>console.warn("Daily bundles sync deferred",String(e).slice(0,140))));
           return result;
         }
+        if(path==='/api/admin/membership-recovery')return handleAdminMembershipRecovery(request,env);
         if(path==='/api/admin/membership-plans')return handleAdminMembershipPlans(request,env);
         if(path.startsWith('/api/admin/bundles'))return handleAdminBundlesWithRaceAlerts(request,env,path,ctx);
         if(path.startsWith('/api/admin/bundle-assets')){
