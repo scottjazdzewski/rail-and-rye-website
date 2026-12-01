@@ -61,6 +61,7 @@ def publish(file,slug,name,nr,nh,printed,expected):
         need(set(ids)-set(after)==scratches=={e['program_number'] for e in r['scratches']},'official scratch list')
         need(all(ids[k]==v[0] for k,v in after.items()) and after.keys()==actual.keys() and all(after[k][0]==actual[k][0] for k in after),'exact official active roster '+str(n))
         print('PULSE_INDEPENDENT_COMPARISON',slug,n,'maximum_point_difference',max(abs(after[k][1]-actual[k][1]) for k in after),flush=True)
+        need(all(abs(after[k][1]-actual[k][1])<1e-8 for k in after),'PWIN parity failure; no divergent publication')
         need(all(math.isfinite(z[3]) and 0<=z[3]<=100 for z in rr+ff) and abs(sum(before.values())-100)<1e-6 and abs(sum(z[1] for z in after.values())-100)<1e-6,'mass')
         pace=any(str(k).split('|')[-1]==str(n) for k in g['pace_recomputed_races'])
         if not pace:need(all(after[k][1]+1e-7>=before[k] for k in after),'unexplained decline')
@@ -71,7 +72,7 @@ def publish(file,slug,name,nr,nh,printed,expected):
         old=max(before,key=before.get);new=max(after,key=lambda k:after[k][1]);big=max(after,key=lambda k:abs(after[k][1]-before[k]))
         if old!=new:qual.append([n,after[new][0],'NEW_FAVORITE' if old in after else 'FAVORITE_SCRATCHED'])
         elif abs(after[big][1]-before[big])>=4:qual.append([n,after[big][0],'WIN_SHIFT'])
-    record={'status':'VERIFIED_INDEPENDENT_RACE_REVISION_PAIRS','date':d,'track':name,'tri_sha256':th,'f4_sha256':sha(x['f4_receipt'].encode()),'reference_sha256':ref,'feature_sha256':mh,'roster_sha256':rh,'dashboard_sha256':sha(db),'ordered_sha256':sha(fb),'stage_sha256':sha(sb),'notice_sha256':notice,'gamma':swd['gamma'],'races':pairs}
+    record={'status':'VERIFIED_RACE_REVISION_PAIRS','date':d,'track':name,'tri_sha256':th,'f4_sha256':sha(x['f4_receipt'].encode()),'reference_sha256':ref,'feature_sha256':mh,'roster_sha256':rh,'dashboard_sha256':sha(db),'ordered_sha256':sha(fb),'stage_sha256':sha(sb),'notice_sha256':notice,'gamma':swd['gamma'],'races':pairs}
     body=compact(record);key=f'race-day-pulse/revision-pairs/{d}/{slug}.json'
     need(get(dk)[0]==db and get(fk)[0]==fb and get(rk)[0]==rb,'concurrent revision')
     old,o=get(key,True)
