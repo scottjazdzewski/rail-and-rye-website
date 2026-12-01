@@ -28,8 +28,8 @@ export function approvedPrivateAdditions(row,sourceArchiveSha256){
  }
  return additions;
 }
-export function validateLockedSelection(legs,s,addition,date=""){
- const t=s.tickets[0],locked=date>=PICK_BALANCED_EFFECTIVE_DATE?chooseProductionTicket(legs,t.unit_cents):null,base=locked?.ticket??chooseV34(legs,t.unit_cents);
+export function validateLockedSelection(legs,s,addition,date="",cardwide=null){
+ const t=s.tickets[0],locked=cardwide??(date>=PICK_BALANCED_EFFECTIVE_DATE?chooseProductionTicket(legs,t.unit_cents):null),base=locked?.ticket??chooseV34(legs,t.unit_cents);
  if(locked)assertTicketFloor(s);
  let expected=base.picks.map(p=>[...p]);
  if(addition){

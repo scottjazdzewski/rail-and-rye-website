@@ -1,7 +1,8 @@
+import {usesCSF} from "./pick-cross-sequence-fidelity.js";
 import {approvedPickStage,mainPickStageKey,supplementalPickStagePrefix} from "./pick-stage-sources.js";
 // Owner-approved dated staging; all content remains in private R2.
 import {normalizePickTickets,requireCustomerPickPwin} from "./pick-tickets.js";
-import {PICK_V34_ENGINE} from "./pick-tickets-v34.js";
+import {PICK_V34_ENGINE,constructProductionCard} from "./pick-tickets-v34.js";
 import {approvedPrivateAdditions,validateLockedSelection} from "./pick-tickets-output-validation.js";
 import {releaseAt3amEastern,pdfExpiryFromRaceDate,racePdfExpired} from "./publication-schedule.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
@@ -65,11 +66,12 @@ export function validateStagedPickBatch(batch){
   const card=requireCustomerPickPwin(normalizePickTickets(raw));
   const races=new Map();
   const approved=approvedPrivateAdditions(row,batch.source_archive_sha256);
+  const cardwide=usesCSF(date)?constructProductionCard(card.sequences,{date}):null;
   for(const [sequenceIndex,s] of card.sequences.entries()){
    check(s.tickets.length===1&&s.tickets[0].role==="BEST_POSSIBLE","Expected one complete ticket, including PASS");
    const legs=s.race_fields.map(f=>({race_number:f.race_number,entries:f.programs.map(program=>({program_number:program,pwin:s.review_probabilities[String(f.race_number)][program]/100}))}));
    for(const l of legs){const canonical=l.entries.map(e=>[e.program_number,e.pwin]).sort((a,b)=>a[0].localeCompare(b[0]));if(races.has(l.race_number))check(equal(races.get(l.race_number),canonical),"Repeated race has different PWIN");else races.set(l.race_number,canonical)}
-   validateLockedSelection(legs,s,approved.get(sequenceIndex),date);
+   validateLockedSelection(legs,s,approved.get(sequenceIndex),date,cardwide?.[sequenceIndex]);
   }
   // Coupled wagering interests are one selectable program but may contain multiple scored runners.
   // Require the complete receipt-linked runner vector for any coupled race; verify exact summed mass.

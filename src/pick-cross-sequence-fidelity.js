@@ -1,0 +1,68 @@
+// Owner-approved forward construction policy, independent of TRI/F4/SQR coefficients.
+import {normalizeV32Legs} from "./pick-tickets-v32.js";
+import {sequenceQuality} from "./pick-tickets-sqr.js";
+import {assertTicketFloor} from "./pick-ticket-hard-floor.js";
+export const PICK_CSF_VERSION="CSF-1.0";
+export const PICK_CSF_EFFECTIVE_DATE="2026-12-02";
+export const usesCSF=date=>typeof date==="string"&&date>=PICK_CSF_EFFECTIVE_DATE;
+const eps=1e-12;
+const need=(v,m)=>{if(!v)throw Error("PICK_CSF: "+m)};
+const ranked=l=>[...l.entries].sort((a,b)=>b.pwin-a.pwin||(a.program<b.program?-1:a.program>b.program?1:0));
+const spread=t=>Math.max(...t.leg_coverage)-Math.min(...t.leg_coverage);
+const objective=(t,scale)=>Math.log(t.hit_probability)-t.total_cents/100/scale;
+const signature=x=>JSON.stringify(x.picks);
+export function reconcileCrossSequenceFidelity(rows){
+ const fields=new Map(),core=new Map();
+ for(const r of rows){
+  const ls=normalizeV32Legs(r.legs),t=r.baseline.ticket;
+  need(ls.length===t.picks.length&&r.unit>0,"invalid baseline");
+  for(const [i,l] of ls.entries()){
+   const a=ranked(l),key=JSON.stringify(a);
+   if(fields.has(l.race_number))need(fields.get(l.race_number)===key,"conflicting overlapping field");
+   else fields.set(l.race_number,key);
+   const old=core.get(l.race_number),n=ls.length,k=t.picks[i].length;
+   if(!old||n<old.length||n===old.length&&k>old.count)core.set(l.race_number,{length:n,count:k,programs:t.picks[i]});
+  }
+ }
+ return rows.map(r=>{
+  const ls=normalizeV32Legs(r.legs),base=r.baseline.ticket,scale=base.soft_cost_scale_dollars;
+  need(Number.isFinite(scale)&&scale>0,"missing cost scale");
+  const opts=ls.map(l=>{
+   const a=ranked(l),wanted=new Set(core.get(l.race_number).programs);let mass=0;const result=[];
+   for(let k=1;k<=a.length;k++){
+    mass+=a[k-1].pwin;
+    if(mass>=.4)result.push({picks:a.slice(0,k).map(e=>e.program),mass,missing:a.slice(k).reduce((v,e)=>v+(wanted.has(e.program)?e.pwin:0),0)});
+   }
+   return result;
+  });
+  const omission=t=>ls.reduce((v,l,i)=>v+l.entries.reduce((s,e)=>s+(core.get(l.race_number).programs.includes(e.program)&&!t.picks[i].includes(e.program)?e.pwin:0),0),0);
+  let best=base,bestMissing=omission(base);
+  const score0=objective(base,scale);
+  const minimum=opts.map(o=>o[0]?.picks.length??Infinity),suffix=[1];
+  for(let i=minimum.length-1;i>=0;i--)suffix.unshift(suffix[0]*minimum[i]);
+  function visit(i,n,h,missing,picks,cov){
+   if(n*suffix[i]>base.combinations||missing>bestMissing+eps)return;
+   if(i===ls.length){
+    const t={...base,picks,leg_coverage:cov,combinations:n,total_cents:n*r.unit,hit_probability:h};
+    if(h<base.hit_probability*.90-eps||objective(t,scale)<score0+Math.log(.95)-eps)return;
+    const better=missing<bestMissing-eps;
+    const equal=Math.abs(missing-bestMissing)<=eps;
+    // Do not change an already faithful ticket just for cosmetic uniformity.
+    if(better||equal&&bestMissing<omission(base)-eps&&(spread(t)<spread(best)-eps||Math.abs(spread(t)-spread(best))<=eps&&(objective(t,scale)>objective(best,scale)+eps||Math.abs(objective(t,scale)-objective(best,scale))<=eps&&(t.total_cents<best.total_cents||t.total_cents===best.total_cents&&signature(t)<signature(best))))){
+     best=t;bestMissing=missing;
+    }
+    return;
+   }
+   for(const o of opts[i])visit(i+1,n*o.picks.length,h*o.mass,missing+o.missing,[...picks,o.picks],[...cov,o.mass]);
+  }
+  if(bestMissing>eps)visit(0,1,1,0,[],[]);
+  const changed=signature(best)!==signature(base);
+  return {ticket:best,classification:r.baseline.classification==="PASS"?"PASS":sequenceQuality(r.legs,best).classification,
+   audit:{version:PICK_CSF_VERSION,changed,core_omission_before:omission(base),core_omission_after:bestMissing,exception:bestMissing>eps?"BUDGET_OR_MODELED_OBJECTIVE_BOUND":null,baseline_cost_cents:base.total_cents,baseline_hit:base.hit_probability}};
+ });
+}
+export function applyFidelityTicket(sequence,legs,result){
+ const t=result.ticket,old=sequence.tickets[0],hit=(100*t.hit_probability).toFixed(1)+"%";
+ const next={...sequence,play_status:result.classification,hit_rate_display:hit,recommendation:"",tickets:[{...old,notes:"",combinations:t.combinations,total_cents:t.total_cents,hit_rate_display:hit,legs:t.picks.map((programs,i)=>({race_number:legs[i].race_number,programs}))}]};
+ assertTicketFloor(next);return next;
+}
