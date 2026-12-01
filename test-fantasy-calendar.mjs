@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import {contestDate,activeContestDate,EARLY_BETA_OPEN,contestClose,requestContestDate,validStage} from "./src/fantasy-calendar.js";
+import {contestDate,activeContestDate,EARLY_BETA_OPEN,contestClose,requestContestDate,validStage,easternPostTime} from "./src/fantasy-calendar.js";
 import {frozenBetaSlate,fantasyPreviewResponse,dec1PricingCorrection,matchesCorrectionRoster} from "./src/fantasy-beta-slate.js";
 const at=s=>Date.parse(s);
 assert.equal(contestDate(at("2026-11-30T07:59:59Z")),"2026-11-29");
@@ -61,3 +61,13 @@ for(const id of ["Parx Racing-4-1","Parx Racing-4-6","Parx Racing-6-5","Zia Park
 assert.ok(matchesCorrectionRoster([before.horses.get("Parx Racing-4-1")],before));assert.ok(!matchesCorrectionRoster([before.horses.get("Parx Racing-4-1")],after));
 assert.equal(dec1PricingCorrection(nov30),null);
 console.log("DEC1_SOURCE_CORRECTION_FULL_REPRICE_AND_LEGACY_LEDGER_PASS");
+
+// Eastern post display follows the absolute entry-lock instant, including DST.
+assert.equal(easternPostTime(Date.parse("2026-12-02T13:27:00-07:00")),"3:27 PM");
+assert.equal(easternPostTime(Date.parse("2027-07-01T13:27:00-07:00")),"4:27 PM");
+assert.equal(easternPostTime(Date.parse("2026-12-02T18:30:00-06:00")),"7:30 PM");
+const etStage=JSON.parse(fs.readFileSync("public/fantasy/slate-2026-12-02.json","utf8"));
+assert.ok(validStage(etStage,etStage.date));
+assert.ok(etStage.races.every(r=>r.time===easternPostTime(r.post)));
+assert.equal(validStage({...etStage,races:etStage.races.map((r,i)=>i===0?{...r,time:"1:00 AM"}:r)},etStage.date),false);
+console.log("FANTASY_EASTERN_POST_TIME_LOCK_ALIGNMENT_PASS");
