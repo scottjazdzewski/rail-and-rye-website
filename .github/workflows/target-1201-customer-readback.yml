@@ -32,8 +32,12 @@ jobs:
           a,am=get('intelligence/target-list/staging/'+d+'/customer-release-audit-0001.json');q=json.loads(a)
           assert m['customer_publish_approved']=='true' and digest==m['content_sha256']==q['content_sha256'] and e['race_date']==d and len(e['targets'])==q['targets']==11 and not q['held'] and not q['field_discrepancies']
           print('TARGET_1201_PROTECTED_CUSTOMER_READBACK_PASS targets=11 sha='+digest,flush=True)
+          try:
+              prepared,pm=get('intelligence/target-list/staging/'+d+'/prepared-0001.json');p=json.loads(prepared);assert p['date']==d and p['targets']==11 and p['product_id'] and p['display_source_parity'] is True and p['release_at']=='2026-12-01T08:00:00Z'
+              print('TARGET_1201_D1_RECEIPT_PASS product_id='+p['product_id'],flush=True)
+          except s.exceptions.NoSuchKey:print('TARGET_1201_D1_RECEIPT_ABSENT',flush=True)
           req=urllib.request.Request('https://railandryeracing.com/api/products?qa=target1201-independent',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
-          with urllib.request.urlopen(req,timeout=15) as resp:products=json.load(resp)['products']
+          with urllib.request.urlopen(req,timeout=45) as resp:products=json.load(resp)['products']
           rows=products+[x for p in products for x in p.get('included_products',[])]
           live=[x for x in rows if x.get('category')=='Target List' and x.get('race_date')==d]
           assert live,'Target List not yet visible in live catalog'
