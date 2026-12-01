@@ -1,0 +1,90 @@
+name: Register verified Mahoning Valley supplement in live catalog
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/rr-1201-mvr-catalog.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rr-1201-mvr-catalog
+  cancel-in-progress: false
+jobs:
+  catalog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Reconcile only the already-certified MVR product
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.TRI_CLOUDFLARE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,uuid,urllib.request,urllib.error,time,sys
+          from datetime import datetime,timezone
+          import boto3
+          d='2026-12-01';name='Mahoning Valley';slug='mahoning-valley';due=d+'T08:00:00Z';expiry='2026-12-02 08:00:00'
+          assert datetime.fromisoformat(due.replace('Z','+00:00'))<=datetime.now(timezone.utc)<datetime.fromisoformat('2026-12-02T08:00:00+00:00')
+          account=os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()
+          b='rail-and-rye-private-cards'
+          s=boto3.client('s3',endpoint_url='https://'+account+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'],aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'])
+          sha=lambda x:hashlib.sha256(x).hexdigest()
+          def read(key):
+              obj=s.get_object(Bucket=b,Key=key);return obj['Body'].read(),obj['Metadata']
+          base='projections/qa/'+d+'/'
+          sr,sm=read(base+'supplemental-release/'+slug+'.json');m=json.loads(sr)
+          assert sm['customer_publish_approved']=='true' and m['status']=='VERIFIED_SUPPLEMENT' and m['release_at']==due and m['race_date']==d and m['source_sha256']=='d77d7e3a46fb745e50493a15a16ff420466b875688c96bfebaf6d32813d6335f'
+          t=m['track'];assert t['name']==name and t['slug']==slug and t['races']==8 and t['runners']==54
+          orig,om=read(base+'staged-release.json');assert sha(orig)==m['original_manifest_sha256']
+          cb,cm=read('projections/dashboard/'+d+'/'+slug+'.json');fb,fm=read('projections/f4-ordered/'+d+'/'+slug+'.json')
+          assert sha(cb)==t['dashboard_sha256'] and sha(fb)==t['ordered_sha256'] and cm['customer_publish_approved']==fm['customer_publish_approved']=='true' and cm['source_sha256']==fm['source_sha256']==m['source_sha256']
+          card=json.loads(cb);assert card['race_date']==d and card['track_name']==name and len(card['races'])==8 and sum(len(r['entries']) for r in card['races'])==54
+          print('MVR_PRIVATE_SUPPLEMENT_REVERIFIED',flush=True)
+          def public():
+              q=urllib.request.Request('https://railandryeracing.com/api/products?qa=mvr-direct-'+str(time.time_ns()),headers={'User-Agent':'RailRyeReleaseQA/1','Cache-Control':'no-cache'})
+              with urllib.request.urlopen(q,timeout=15) as r:return json.load(r)['products']
+          def tracks(p):return {v.get('track') for x in p for v in (x.get('included_products',[]) if x.get('kind')=='bundle' else [x]) if v.get('category')=='Race Cards' and v.get('race_date')==d and v.get('track')}
+          try:
+              if name in tracks(public()):print('MVR_ALREADY_LISTED_BY_WORKER',flush=True);sys.exit(0)
+          except Exception:pass
+          token=os.environ.get('CLOUDFLARE_API_TOKEN','').strip()
+          if not token:print('No D1 administration credential available; rely on deployed Worker registration.',flush=True);sys.exit(0)
+          url='https://api.cloudflare.com/client/v4/accounts/'+account+'/d1/database/9109de34-c3f1-4482-af87-02c3461b84f1/query'
+          def query(sql,params=()):
+              req=urllib.request.Request(url,data=json.dumps({'sql':sql,'params':list(params)}).encode(),headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'},method='POST')
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as r:j=json.load(r)
+              except urllib.error.HTTPError as e:
+                  print('D1_HTTP_STATUS',e.code,flush=True);raise SystemExit('D1 catalog administration unavailable')
+              assert j['success'] and len(j['result'])==1 and j['result'][0]['success'],'D1 query rejected'
+              return j['result'][0]['results']
+          select="SELECT p.id,p.status,p.price_cents,p.pdf_expires_at,s.release_at FROM products p LEFT JOIN product_release_schedule s ON s.product_id=p.id WHERE p.category='Race Cards' AND p.race_date=? AND lower(trim(p.track))='mahoning valley' AND p.status<>'archived' AND (p.pdf_key IS NULL OR p.pdf_key='') AND NOT EXISTS(SELECT 1 FROM bundle_only_assets a WHERE a.product_id=p.id)"
+          existing=query(select,[d])
+          if not existing:
+              price=query("SELECT price_cents FROM gpt_product_price_defaults WHERE category='Race Cards'")
+              assert len(price)==1 and isinstance(price[0]['price_cents'],int) and 50<=price[0]['price_cents']<=500000
+              raw=bytearray(hashlib.sha256(('rr-gpt-product-v1|Race Cards|'+d+'|mahoning valley').encode()).digest()[:16]);raw[6]=(raw[6]&15)|80;raw[8]=(raw[8]&63)|128
+              pid=str(uuid.UUID(bytes=bytes(raw)));title=name+' — '+d+' Race Card';description='Digital access to the published Race Cards for '+name+' edition dated '+d+'. Open it in the Rail & Rye Racing Intelligence Hub.'
+              product_slug='mahoning-valley-'+d+'-race-card-'+pid[:8]
+              query("INSERT INTO products (id,title,slug,category,race_date,track,description,price_cents,pdf_key,image_url,status,pdf_expires_at) SELECT ?,?,?,'Race Cards',?,?,?, ?,NULL,NULL,'published',? WHERE NOT EXISTS (SELECT 1 FROM products WHERE category='Race Cards' AND race_date=? AND lower(trim(track))='mahoning valley' AND status<>'archived') ON CONFLICT(id) DO NOTHING",[pid,title,product_slug,d,name,description,price[0]['price_cents'],expiry,d])
+          else:
+              assert len(existing)==1 and existing[0]['status']=='published' and existing[0]['pdf_expires_at']==expiry and not existing[0]['release_at'],'Existing product held rather than changed'
+          rows=query(select,[d]);assert len(rows)==1 and rows[0]['status']=='published' and rows[0]['pdf_expires_at']==expiry and not rows[0]['release_at']
+          print('MVR_D1_CATALOG_READBACK_PASS',rows[0]['id'],flush=True)
+          # Daily bundle reconstruction stays with the existing canonical cron.
+          for i in range(15):
+              try:
+                  products=public()
+                  if name in tracks(products):
+                      print('MVR_LIVE_CATALOG_PASS tracks='+str(len(tracks(products))),flush=True);break
+              except Exception:pass
+              time.sleep(4)
+          else:raise SystemExit('D1 registered, public catalog not yet verified')
+          PY
