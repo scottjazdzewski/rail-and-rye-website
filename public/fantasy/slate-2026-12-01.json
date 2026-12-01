@@ -3111,6 +3111,22 @@
           "name": "Fashion King"
         }
       ]
+    },
+    "Turf Paradise-3": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "trackCondition": null,
+      "connections": [],
+      "uncoupled": [],
+      "scratches": [],
+      "asOf": "5:00 AM ET",
+      "gelding": [
+        {
+          "program": "5",
+          "name": "Solo Gano"
+        }
+      ]
     }
   }
 }
