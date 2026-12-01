@@ -1,3 +1,4 @@
+import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {approvedPickStageForTrack} from "./pick-stage-sources.js";
 import {assertTicketFloor} from "./pick-ticket-hard-floor.js";
 import {requireFinalPickField,requiresFinalPickField,verifyEquivalentPublishedPickField} from "./pick-final-field-gate.js";
@@ -275,7 +276,7 @@ async function attachCustomerRaceTitles(env,cards){
    const sources=new Map(),ambiguous=new Set();
    for(const item of listing.objects||[]){
     if(!item.key.startsWith(prefix)||!item.key.endsWith(".json"))continue;
-    const file=await env.CARDS_BUCKET.get(item.key);if(!file)continue;
+    const file=await readListedJsonObject(env.CARDS_BUCKET,item);if(!file)continue;
     let source;try{source=JSON.parse(await file.text());}catch{continue;}
     if(source?.schema_version!==1||source.race_date!==date||typeof source.track_name!=="string"||!Array.isArray(source.races))continue;
     const track=source.track_name.trim().toLowerCase();
@@ -300,7 +301,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
  for(const object of listed.objects||[]){
   const match=/^racing-intelligence\/product-tabs\/pick-tickets\/(\d{4}-\d{2}-\d{2})\/([a-z0-9-]+)\.json$/.exec(object.key);
   if(!match||(raceDate&&match[1]!==raceDate))continue;
-  const file=await env.CARDS_BUCKET.get(object.key);
+  const file=await readListedJsonObject(env.CARDS_BUCKET,object);
   if(!file||file.customMetadata?.customer_publish_approved!=="true")continue;
   try{
    const rawText=await file.text(),raw=JSON.parse(rawText);

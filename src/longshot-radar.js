@@ -1,3 +1,4 @@
+import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
 import {enrichRaceInformation} from "./projection-race-information.js";
 /* Longshot Radar review records stay private and are never served directly.
@@ -357,7 +358,7 @@ async function readOriginalRaceFacts(env,raceDate){
   if(listing.truncated)return races;
   for(const object of listing.objects||[]){
    if(!object.key.startsWith(prefix)||!object.key.endsWith(".json"))continue;
-   const file=await env.CARDS_BUCKET.get(object.key);
+   const file=await readListedJsonObject(env.CARDS_BUCKET,object);
    if(!file)continue;
    let source;
    try{source=JSON.parse(await file.text());}catch{continue;}
