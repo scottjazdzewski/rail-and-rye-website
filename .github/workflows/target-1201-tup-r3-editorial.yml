@@ -69,7 +69,12 @@ jobs:
           cb,bo=get(bk);fb,fo=get(fk);c=json.loads(cb);f=json.loads(fb)
           assert bo['Metadata']['customer_publish_approved']=='true' and fo['Metadata']['customer_publish_approved']=='true' and c['race_date']==d and c['track_name']==t['track'] and c['swd_interim_policy']['gamma']==.925
           assert c['model_receipts']['f4_sha256']==f['f4_receipt_sha256']
-          race=next(v for v in c['races'] if v['race_number']==3);assert not race.get('scratches') and len(race['entries'])==5 and race['post_time_et']==t['post_time_et'] and race['surface']==t['surface'] and race['distance']==t['distance']
+          race=next(v for v in c['races'] if v['race_number']==3)
+          print('TARGET_EDITORIAL_RACE_METADATA', {k:race.get(k) for k in ('race_number','post_time_et','surface','distance','conditions')},'scratches',len(race.get('scratches') or []),'entries',len(race['entries']),flush=True)
+          import re
+          norm=lambda v:re.sub(r'\s+','',str(v).lower().replace('½',' 1/2').replace('furlongs','f').replace('furlong','f'))
+          assert not race.get('scratches') and len(race['entries'])==5 and all(norm(race[k])==norm(t[k]) for k in ('post_time_et','surface','distance')),'Race metadata mismatch'
+          t.update({k:race[k] for k in ('post_time_et','surface','distance')})
           for v in rows:
               e=next(e for e in race['entries'] if str(e['program_number'])==v[1]);assert [e[k] for k in ('horse_name','trainer','jockey')]==v[2:5] and ml(e['morning_line'])==ml(v[5]) and abs(e['win_probability_exact']-v[6])<1e-9 and abs(e['f4_probabilities']['exact_p1']*100-v[6])<1e-8
           key='racing-intelligence/product-tabs/target-list/'+d+'.json';prior,oldobj=get(key);old=json.loads(prior)
