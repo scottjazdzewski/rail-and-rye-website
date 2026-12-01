@@ -17,7 +17,7 @@ import {handleRacingWire,handleAdminRacingWire,refreshRacingWire} from './racing
 import {handleAdminBundles,BUNDLE_KEY} from './bundles.js';
 import {syncDailyBundles,ensureUpcomingProductReleaseSchedules} from './daily-bundles.js';
 import {repairNovember30Universal} from './nov30-universal-repair.js';
-import {syncStagedRaceCardCatalog,releaseNovember30CardsEarly} from './staged-race-card-catalog.js';
+import {syncStagedRaceCardCatalog,releaseNovember30CardsEarly,syncDecember1MvrSupplement} from './staged-race-card-catalog.js';
 import {prepareScheduledRadarStages} from './longshot-radar-staging.js';
 import {prepareScheduledTargetStages,registerVerifiedNovember30Target} from './target-list-staging.js';
 import {handleAdminGPTProductCatalog,applySingleTrackPriceChange} from './gpt-product-catalog.js';
@@ -455,7 +455,7 @@ export default {
       if(path.startsWith("/api/product-tabs/"))return handleProductTabs(request,env,url);
       if(path.startsWith("/api/race-card-alerts/"))return handleRaceCardAlerts(request,env,url);
       if(path.startsWith("/api/membership/"))return handleMembershipApi(request,env,url);
-      if(path==="/api/products"||path==="/api/checkout"){await ensureUpcomingProductReleaseSchedules(env);if(path==="/api/products")await prepareScheduledTargetStages(env,Date.now(),true).catch(e=>console.warn("Target List catalog reconciliation deferred",String(e.message||e).slice(0,140)));if(path==="/api/products")await repairNovember30Universal(env).catch(e=>console.warn("November 30 Universal repair deferred",String(e).slice(0,140)));await releaseNovember30CardsEarly(env).catch(e=>console.warn("Early Race Cards release deferred",String(e).slice(0,140)));}
+      if(path==="/api/products"||path==="/api/checkout"){await ensureUpcomingProductReleaseSchedules(env);if(path==="/api/products")await syncDecember1MvrSupplement(env).then(r=>r.registered?syncDailyBundles(env,"2026-12-01"):null).catch(e=>console.warn("MVR supplementary catalog reconciliation deferred",String(e.message||e).slice(0,140)));if(path==="/api/products")await prepareScheduledTargetStages(env,Date.now(),true).catch(e=>console.warn("Target List catalog reconciliation deferred",String(e.message||e).slice(0,140)));if(path==="/api/products")await repairNovember30Universal(env).catch(e=>console.warn("November 30 Universal repair deferred",String(e).slice(0,140)));await releaseNovember30CardsEarly(env).catch(e=>console.warn("Early Race Cards release deferred",String(e).slice(0,140)));}
       if(path.startsWith("/api/free-download/")||path==="/api/products"||path==="/api/checkout"||path==="/api/stripe/webhook"||path==="/api/stripe/live-webhook"||path.startsWith("/api/orders/")||path==="/api/delivery/download"||path==="/api/delivery/download-all"||path==="/api/delivery/items"||path==="/api/recovery/request")return handleCommerce(request,env,url,ctx);
       if(path.startsWith("/api/"))return fail("Not found",404);
       return env.ASSETS.fetch(request);
@@ -493,7 +493,7 @@ export default {
     ctx.waitUntil(syncExistingGPTProductCatalog(env,'sync_existing').then(result=>{
       if(result.synced_count)console.info('Published GPT product tabs reconciled with catalog',result.synced_count);
     }).catch(e=>console.warn('GPT product catalog reconciliation deferred',String(e.message||e).slice(0,140))));
-    ctx.waitUntil(syncStagedRaceCardCatalog(env).then(()=>releaseNovember30CardsEarly(env)).then(()=>repairNovember30Universal(env)).then(()=>syncDailyBundles(env)).then(result=>{
+    ctx.waitUntil(syncStagedRaceCardCatalog(env).then(()=>syncDecember1MvrSupplement(env)).then(()=>releaseNovember30CardsEarly(env)).then(()=>repairNovember30Universal(env)).then(()=>syncDailyBundles(env)).then(result=>{
       if(result.created||result.updated)console.info("Daily product bundles synchronized",result);
     }).catch(e=>console.warn("Daily bundles sync deferred",String(e).slice(0,160))));
     ctx.waitUntil(refreshRacingWire(env).then(result=>{

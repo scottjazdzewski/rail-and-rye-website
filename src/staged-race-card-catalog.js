@@ -83,3 +83,36 @@ export async function releaseNovember30CardsEarly(env,now=Date.now()){
  need(after.length===4&&after.every(r=>r.release_at<=stamp),"D1 readback");
  await env.CARDS_BUCKET.put(proofKey,JSON.stringify({status:"VERIFIED_EARLY_RELEASE",race_date:date,original_release_at:due,verified_at:new Date(now).toISOString(),tracks:after.map(r=>({track:r.track,id:r.id,release_at:r.release_at})),races:35,runners:282,source_sha256:m.source_sha256}),{httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"}});
 }
+
+/* Late-supplied December 1 track: register only the independently certified
+   supplement. Do not rewrite the original four-track stage or other products. */
+let mvrSupplementDone=false,mvrSupplementPending=null,mvrSupplementAttempt=0;
+export async function syncDecember1MvrSupplement(env,now=Date.now()){
+ const date="2026-12-01",due=date+"T08:00:00Z",slug="mahoning-valley",name="Mahoning Valley";
+ if(now<Date.parse(due)||now>=Date.parse("2026-12-02T08:00:00Z")||!env?.STORE_DB||!env?.CARDS_BUCKET||mvrSupplementDone)return {registered:0};
+ if(mvrSupplementPending)return mvrSupplementPending;
+ if(now-mvrSupplementAttempt<15000)return {registered:0};
+ mvrSupplementAttempt=now;
+ mvrSupplementPending=(async()=>{
+  const prefix="projections/qa/"+date+"/",key=prefix+"supplemental-release/"+slug+".json",proofKey=prefix+"supplemental-catalog/"+slug+".json";
+  const file=await env.CARDS_BUCKET.get(key);
+  if(!file)return {registered:0};
+  const bytes=await file.arrayBuffer(),r=JSON.parse(new TextDecoder().decode(bytes)),t=r.track;
+  if(file.customMetadata?.customer_publish_approved!=="true"||r.schema_version!==1||r.status!=="VERIFIED_SUPPLEMENT"||r.race_date!==date||r.release_at!==due||r.source_sha256!=="d77d7e3a46fb745e50493a15a16ff420466b875688c96bfebaf6d32813d6335f"||t?.slug!==slug||t.name!==name||t.races!==8||t.runners!==54||!hashPattern.test(t.dashboard_sha256)||!hashPattern.test(t.ordered_sha256))throw Error("MVR supplemental manifest rejected");
+  const receiptHash=await digest(bytes),old=await env.CARDS_BUCKET.get(proofKey);
+  if(old){const p=await old.json();if(p.supplement_sha256===receiptHash&&p.product_id){mvrSupplementDone=true;return {registered:0}}}
+  const original=await env.CARDS_BUCKET.get(prefix+"staged-release.json");
+  if(!original||await digest(await original.arrayBuffer())!==r.original_manifest_sha256)throw Error("MVR original stage binding");
+  const [card,model]=await Promise.all([env.CARDS_BUCKET.get("projections/dashboard/"+date+"/"+slug+".json"),env.CARDS_BUCKET.get("projections/f4-ordered/"+date+"/"+slug+".json")]);
+  if(!card||!model||card.customMetadata?.customer_publish_approved!=="true"||model.customMetadata?.customer_publish_approved!=="true"||card.customMetadata?.source_sha256!==r.source_sha256||model.customMetadata?.source_sha256!==r.source_sha256||card.customMetadata?.release_at!==due||model.customMetadata?.release_at!==due)throw Error("MVR supplemental source approval missing");
+  const [cb,fb]=await Promise.all([card.arrayBuffer(),model.arrayBuffer()]);
+  if(await digest(cb)!==t.dashboard_sha256||await digest(fb)!==t.ordered_sha256)throw Error("MVR supplemental object hash mismatch");
+  const c=JSON.parse(new TextDecoder().decode(cb)),f=JSON.parse(new TextDecoder().decode(fb));
+  if(c.race_date!==date||c.track_name!==name||c.projection_status!=="prescratch"||c.races?.length!==8||c.races.reduce((n,x)=>n+x.entries.length,0)!==54||f.date!==date||f.track_name!==name||f.scratch_state!=="PRESCRATCH"||f.f4_receipt_sha256!==c.model_receipts?.f4_sha256||c.swd_interim_policy?.gamma!==0.925)throw Error("MVR supplemental card identity");
+  const p=await publishGPTProductCatalogEntry(env,{category:"Race Cards",race_date:date,track:name});
+  if(!p.published||!p.id||p.release_at)throw Error("MVR supplemental catalog registration");
+  await env.CARDS_BUCKET.put(proofKey,JSON.stringify({race_date:date,track:name,product_id:p.id,supplement_sha256:receiptHash,registered_at:new Date().toISOString()}),{httpMetadata:{contentType:"application/json",cacheControl:"private,no-store"}});
+  mvrSupplementDone=true;return {registered:1};
+ })().finally(()=>{mvrSupplementPending=null});
+ return mvrSupplementPending;
+}
