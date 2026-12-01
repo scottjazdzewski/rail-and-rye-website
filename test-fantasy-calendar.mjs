@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {contestDate,activeContestDate,EARLY_BETA_OPEN,contestClose,requestContestDate,validStage} from "./src/fantasy-calendar.js";
-import {frozenBetaSlate,fantasyPreviewResponse} from "./src/fantasy-beta-slate.js";
+import {frozenBetaSlate,fantasyPreviewResponse,dec1PricingCorrection,matchesCorrectionRoster} from "./src/fantasy-beta-slate.js";
 const at=s=>Date.parse(s);
 assert.equal(contestDate(at("2026-11-30T07:59:59Z")),"2026-11-29");
 assert.equal(contestDate(at("2026-11-30T08:00:00Z")),"2026-11-30");
@@ -50,3 +50,14 @@ const noCards=await fantasyPreviewResponse({ASSETS:{fetch:async()=>Response.json
 const preview=await noCards.json();assert.equal(preview.complete,true);assert.equal(preview.races.length,35);assert.equal(Object.keys(preview.pricing.salaries).length,282);
 assert.equal(Object.keys(preview.raceMetadata).length,0);
 console.log("NOV30_FANTASY_STAGE_PASS_WITHOUT_OTHER_PRODUCTS");
+
+const dec1=JSON.parse(fs.readFileSync("public/fantasy/slate-2026-12-01.json","utf8"));
+assert.ok(validStage(dec1,dec1.date));
+const {before,after}=dec1PricingCorrection(dec1);
+assert.equal(before.horses.size,249);assert.equal(after.horses.size,303);
+assert.equal(dec1.races.length,41);assert.equal(dec1.races.reduce((s,r)=>s+r.purse,0),968100);
+assert.equal([...before.horses].filter(([id,h])=>h.salary!==after.horses.get(id).salary).length,4);
+for(const id of ["Parx Racing-4-1","Parx Racing-4-6","Parx Racing-6-5","Zia Park-8-7"])assert.equal(after.horses.get(id).salary,before.horses.get(id).salary+100);
+assert.ok(matchesCorrectionRoster([before.horses.get("Parx Racing-4-1")],before));assert.ok(!matchesCorrectionRoster([before.horses.get("Parx Racing-4-1")],after));
+assert.equal(dec1PricingCorrection(nov30),null);
+console.log("DEC1_SOURCE_CORRECTION_FULL_REPRICE_AND_LEGACY_LEDGER_PASS");

@@ -2,8 +2,8 @@
   "date": "2026-12-01",
   "complete": true,
   "sourceManifest": {
-    "expectedRaces": 33,
-    "expectedHorses": 249,
+    "expectedRaces": 41,
+    "expectedHorses": 303,
     "tracks": [
       {
         "track": "Mountaineer",
@@ -20,10 +20,24 @@
       {
         "track": "Zia Park",
         "races": 10
+      },
+      {
+        "track": "Mahoning Valley",
+        "races": 8
       }
     ],
-    "sourceSha256": "e17fd42726e7b159a18edcc49376e316e0d3a7ba5d2dfdae6acdecef1a70dbf4",
-    "pricingVersion": "V0.4"
+    "sourceSha256": "86fd0614012e85e3d9684338dddc7c1f83131f35b7c3dae024911c6b863a0b29",
+    "pricingVersion": "V0.4",
+    "sourceComponents": [
+      {
+        "name": "121 TIMEFORM.zip",
+        "sha256": "e17fd42726e7b159a18edcc49376e316e0d3a7ba5d2dfdae6acdecef1a70dbf4"
+      },
+      {
+        "name": "Mahoning Valley supplemental Timeform PDF",
+        "sha256": "d77d7e3a46fb745e50493a15a16ff420466b875688c96bfebaf6d32813d6335f"
+      }
+    ]
   },
   "races": [
     {
@@ -2226,6 +2240,496 @@
           "program": "11",
           "name": "Twist 'n Sport",
           "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 1,
+      "time": "12:15 PM",
+      "post": 1796145300000,
+      "purse": 15800,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Venture On",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Marquitos M",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Gottomakeithappen",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Cleveland Power",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Social History",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Biscuits and Grits",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 2,
+      "time": "12:43 PM",
+      "post": 1796146980000,
+      "purse": 11100,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Angel of Harlem",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "First Hill",
+          "ml": "8-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Awesome Sunday",
+          "ml": "5-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Starcourt",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Lady Giuliana",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Stay Faithful",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 3,
+      "time": "1:11 PM",
+      "post": 1796148660000,
+      "purse": 14800,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "5 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Hot Ice",
+          "ml": "9-5",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Eileen's Desperado",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Good Directions",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Game Maker (IRE)",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Nantucket",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Gunn's Roar",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 4,
+      "time": "1:39 PM",
+      "post": 1796150340000,
+      "purse": 19500,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Workstation",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Ol' Nelson",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Tap the Wind",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Affair to Remember",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Spectacular d'Oro",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Lordbetwentothorns",
+          "ml": "8-5",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 5,
+      "time": "2:07 PM",
+      "post": 1796152020000,
+      "purse": 19500,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Vecchi",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Truth N Soul",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Valiant Strike",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Seeking Freedom",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Guess Again",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Basovak Star",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Drill Em",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Rascal Flash",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 6,
+      "time": "2:35 PM",
+      "post": 1796153700000,
+      "purse": 25900,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "1 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Chanel Spirit",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Mobil Chic",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Lady Jasper",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Better Half",
+          "ml": "10-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Watch Me Daddy",
+          "ml": "12-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Oh Glorious Day",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "She's Crafty",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 7,
+      "time": "3:03 PM",
+      "post": 1796155380000,
+      "purse": 33700,
+      "condition": "Allowance",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Hardway Mike",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Slingshot",
+          "ml": "4-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Little Truck",
+          "ml": "3-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "El Notional",
+          "ml": "9-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Rule the Roost",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Skedazzle",
+          "ml": "8-1",
+          "jockey": "",
+          "trainer": ""
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 8,
+      "time": "3:31 PM",
+      "post": 1796157060000,
+      "purse": 31800,
+      "condition": "Maiden Special Weight",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Ginger Cowgirl",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "2",
+          "name": "Beyond Say",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "3",
+          "name": "Shesahotsummer",
+          "ml": "6-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "4",
+          "name": "Mo Thunder",
+          "ml": "15-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "5",
+          "name": "Honor Quest",
+          "ml": "2-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "6",
+          "name": "Twotwentyfivesouth",
+          "ml": "20-1",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "7",
+          "name": "Stoptalkingsarah",
+          "ml": "7-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "8",
+          "name": "Rabbi Rosette",
+          "ml": "5-2",
+          "jockey": "",
+          "trainer": ""
+        },
+        {
+          "program": "9",
+          "name": "Cupids Cavalier",
+          "ml": "10-1",
           "jockey": "",
           "trainer": ""
         }

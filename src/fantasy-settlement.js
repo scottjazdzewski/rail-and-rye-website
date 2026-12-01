@@ -2,7 +2,7 @@ import {bestLegalEarnings,performanceRating,PERFORMANCE_VERSION} from "./fantasy
 import {contestClose,contestDate,shiftDate,validDate,FIRST_BETA_DATE,validStage} from "./fantasy-calendar.js";
 // Immutable dated settlement snapshots. Beta is isolated from future ranked seasons.
 import {loadFantasyResults,rankEntries} from "./fantasy-results.js";
-import {frozenBetaSlate} from "./fantasy-beta-slate.js";
+import {frozenBetaSlate,reconcileDec1MasterPricing} from "./fantasy-beta-slate.js";
 export const BETA_DATE="2026-11-29",BETA_CLOSE=Date.parse("2026-11-30T03:00:00-05:00");
 const TABLE="CREATE TABLE IF NOT EXISTS fantasy_settlements (race_date TEXT NOT NULL,revision INTEGER NOT NULL,source_hash TEXT NOT NULL,settled_at INTEGER NOT NULL,snapshot_json TEXT NOT NULL,PRIMARY KEY(race_date,revision))";
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,"0")).join("");
@@ -28,6 +28,7 @@ export async function settleContest(env,url,date,at=Date.now(),allowCorrection=f
  const slateResponse=await env.ASSETS.fetch(new Request(new URL("/fantasy/slate-"+date+".json",url)));
  if(!slateResponse.ok)throw Error("Frozen slate unavailable");
  const slate=await slateResponse.json();if(!validStage(slate,date))return {status:"stage_held"};const {ratio,horses}=frozenBetaSlate(slate);
+ await reconcileDec1MasterPricing(env,url,date);
  const rows=(await db.prepare("SELECT e.account_id,a.username,e.roster_json,e.revision,e.history_json FROM fantasy_beta_entries e JOIN fantasy_accounts a ON a.id=e.account_id WHERE e.race_date=? ORDER BY e.account_id").bind(date).all()).results||[];
  const revisionMap=Object.fromEntries([...result.results].sort((a,b)=>a[0].localeCompare(b[0])).map(([id,h])=>[id,h.revision]));
  const fingerprint=await digest(JSON.stringify({results:[...result.results].sort((a,b)=>a[0].localeCompare(b[0])),rows,ratio}));
