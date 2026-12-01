@@ -375,7 +375,7 @@ async function confirmCheckout(request,env){
     return json({confirmed:false,pending:true});
   }
 }
-async function requestMagicLink(request,env){
+async function requestMagicLink(request,env,adminRecovery=false){
   if(request.method!=="POST")return error("Method not allowed",405);
   if(!sameOrigin(request))return error("Same-origin request required",403);
   let data;try{data=await readJson(request,1500);}catch(e){return error(e.message,400);}
@@ -383,14 +383,14 @@ async function requestMagicLink(request,env){
   if(!validEmail(email))return error("Enter a valid email address.",400);
   await ensureMembershipSchema(env);
   const member=await activeMembership(env,email);
-  if(!member)return json({sent:true});
-  if(member.stripe_mode==="test"&&email!==emailOf(env.ADMIN_EMAIL))return json({sent:true});
+  if(!member)return adminRecovery?error("No active website membership found.",409):json({sent:true});
+  if(member.stripe_mode==="test"&&email!==emailOf(env.ADMIN_EMAIL))return adminRecovery?error("Live membership required.",409):json({sent:true});
   if(!env.RESEND_API_KEY?.startsWith("re_"))return error("Email sign-in is temporarily unavailable.",503);
   const now=nowSeconds();
   const limit=await env.STORE_DB.prepare(
     "INSERT INTO membership_signin_limits (email,window_start,request_count) VALUES (?,?,1) ON CONFLICT(email) DO UPDATE SET request_count=CASE WHEN membership_signin_limits.window_start<=? THEN 1 ELSE membership_signin_limits.request_count+1 END,window_start=CASE WHEN membership_signin_limits.window_start<=? THEN excluded.window_start ELSE membership_signin_limits.window_start END RETURNING request_count"
   ).bind(email,now,now-15*60,now-15*60).first();
-  if(Number(limit?.request_count||0)>3)return json({sent:true});
+  if(Number(limit?.request_count||0)>3)return adminRecovery?error("Sign-in request limit reached. Retry after 15 minutes.",429):json({sent:true});
   await env.STORE_DB.prepare("DELETE FROM membership_magic_links WHERE expires_at<=?").bind(now).run();
   await env.STORE_DB.prepare("DELETE FROM membership_signin_limits WHERE window_start<?").bind(now-24*60*60).run();
   const raw=randomHex(),tokenHash=await digest(raw),expires=now+MAGIC_SECONDS;
@@ -406,7 +406,7 @@ async function requestMagicLink(request,env){
     console.error("Membership sign-in email failed",result.status,response?.name||"unknown");
     return error("We could not send the sign-in email right now. Please try again.",503);
   }
-  return json({sent:true});
+  return json(adminRecovery?{sent:true,provider_id:response.id}:{sent:true});
 }
 // Caller must have passed the Worker's signed Cloudflare Access JWT verifier.
 // Never expose this session issuer through the public membership API.
@@ -570,6 +570,43 @@ export async function handleMembershipApi(request,env,url){
   }catch(e){
     console.error("Membership request failed",String(e).slice(0,180));
     return error("Membership service temporarily unavailable.",503);
+  }
+}
+// Only call after the Worker's existing verified administrator authorization.
+// Never grant access from an email or payment screenshot alone.
+export async function handleAdminMembershipRecovery(request,env){
+  if(request.method!=="POST")return error("Method not allowed",405);
+  if(!sameOrigin(request))return error("Same-origin request required",403);
+  if(!env.STORE_DB||!keyReady(env,"live"))return error("Live Stripe or membership database unavailable.",503);
+  let data;try{data=await readJson(request,1500);}catch(e){return error(e.message,400);}
+  const email=emailOf(data.email),id=String(data.subscription_id||"").trim(),send=data.send===true;
+  if(!validEmail(email)||!/^sub_[A-Za-z0-9]{8,100}$/.test(id))return error("Enter the checkout email and Stripe subscription ID.",400);
+  try{
+    await ensureMembershipSchema(env);
+    const sub=await stripeRequest(env,"live","GET","subscriptions/"+encodeURIComponent(id));
+    if(sub.id!==id||sub.livemode!==true)return error("Live subscription could not be verified.",409);
+    const customerId=stripeId(sub.customer,"cus_");
+    if(!customerId)return error("Stripe customer could not be verified.",409);
+    const customer=await stripeRequest(env,"live","GET","customers/"+encodeURIComponent(customerId));
+    if(customer.id!==customerId||customer.deleted||emailOf(customer.email)!==email)return error("Email does not match the Stripe customer. No changes made.",409);
+    const prior=(await membershipRows(env,email)).find(row=>row.stripe_subscription_id===id&&row.stripe_mode==="live");
+    const statement=await subscriptionData(env,"live",sub,email);
+    if(!statement)return error("Stripe subscription price is not recognized as a Rail & Rye membership.",409);
+    await env.STORE_DB.batch([statement]);
+    const current=(await membershipRows(env,email)).find(row=>row.stripe_subscription_id===id&&row.stripe_mode==="live");
+    if(!current||!getActiveRows([current],email,env).length)return json({active:false,synced:true,status:current?.status||"unknown",previous_status:prior?.status||"missing",sent:false,message:"Subscription is not eligible for access."});
+    const result={active:true,synced:true,status:current.status,plan:current.plan_slug,period_end:current.period_end,previous_status:prior?.status||"missing",sent:false};
+    if(send){
+      const mailRequest=new Request(request.url,{method:"POST",headers:{"Content-Type":"application/json",Origin:new URL(request.url).origin},body:JSON.stringify({email})});
+      const response=await requestMagicLink(mailRequest,env,true);
+      const info=await response.json();
+      if(!response.ok)return json({...result,message:"Membership synchronized, but email not sent: "+(info.error||"Email service unavailable.")},response.status);
+      return json({...result,sent:info.sent===true,provider_id:info.provider_id,message:"Membership synchronized; Resend accepted the access email."});
+    }
+    return json({...result,message:"Membership synchronized and active. Select Resend access email to send a fresh link."});
+  }catch(e){
+    console.error("Admin membership recovery failed",String(e.message||e).slice(0,120));
+    return error("Membership recovery could not complete. Check live Stripe read permissions and retry.",503);
   }
 }
 export async function handleAdminMembershipPlans(request,env){
