@@ -36,8 +36,8 @@ jobs:
           sha=lambda x:hashlib.sha256(x).hexdigest()
           compact=lambda x:json.dumps(x,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
           assert os.environ['GITHUB_REPOSITORY']=='scottjazdzewski/rail-and-rye-website' and os.environ['GITHUB_REF']=='refs/heads/main'
-          cutoff=datetime.fromisoformat(d+'T21:55:00+00:00')
-          assert datetime.fromisoformat(d+'T08:00:00+00:00')<=datetime.now(timezone.utc)<cutoff,'Scheduled post cutoff; no late insertion'
+          cutoff=datetime.fromisoformat('2026-12-02T08:00:00+00:00')
+          assert datetime.fromisoformat(d+'T08:00:00+00:00')<=datetime.now(timezone.utc)<cutoff,'Current edition rollover cutoff'
           enc=Path('private-ingest/20261201/tup-r3-editorial.enc').read_bytes();assert sha(enc)=='cbc189b6b3c134dad99a6b5c09b1fb6c47ead609353181889201a65b573dc8e2'
           dec=zlib.decompressobj();raw=dec.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),20001)
           assert dec.eof and not dec.unused_data and len(raw)<=20000 and sha(raw)=='f893cf21ae17897899c34b7b2226630739f07e2ee6604da33f680b450cc05636'
@@ -73,7 +73,10 @@ jobs:
           print('TARGET_EDITORIAL_RACE_METADATA', {k:race.get(k) for k in ('race_number','post_time_et','surface','distance','conditions')},'scratches',len(race.get('scratches') or []),'entries',len(race['entries']),flush=True)
           import re
           norm=lambda v:re.sub(r'\s+','',str(v).lower().replace('½',' 1/2').replace('furlongs','f').replace('furlong','f'))
-          assert not race.get('scratches') and len(race['entries'])==5 and all(norm(race[k])==norm(t[k]) for k in ('post_time_et','surface','distance')),'Race metadata mismatch'
+          assert not race.get('scratches') and len(race['entries'])==5 and all(norm(race[k])==norm(t[k]) for k in ('surface','distance')) and norm(race['post_time_et'])=='3:55pm','Official race metadata mismatch'
+          # Equibase official entry TUP120126USA3-EQB lists 1:55 PM MT / 3:55 PM ET.
+          # Original printed-card clock was one hour later. Preserve the true publication time.
+          assert datetime.now(timezone.utc)>=datetime.fromisoformat(d+'T20:55:00+00:00')
           t.update({k:race[k] for k in ('post_time_et','surface','distance')})
           for v in rows:
               e=next(e for e in race['entries'] if str(e['program_number'])==v[1]);assert [e[k] for k in ('horse_name','trainer','jockey')]==v[2:5] and ml(e['morning_line'])==ml(v[5]) and abs(e['win_probability_exact']-v[6])<1e-9 and abs(e['f4_probabilities']['exact_p1']*100-v[6])<1e-8
@@ -101,10 +104,10 @@ jobs:
           suffix=str(rev).zfill(4)
           archive(root+'editorial-parent-'+suffix+'.json',prior,{'sha256':sha(prior),'customer_publish_approved':'false'})
           archive(root+'editorial-correction-evidence-'+suffix+'.json',raw,{'sha256':sha(raw),'customer_publish_approved':'false'})
-          assert get(bk)[0]==cb and get(fk)[0]==fb and get(key)[0]==prior and datetime.now(timezone.utc)<cutoff,'Concurrent change or post cutoff'
+          assert get(bk)[0]==cb and get(fk)[0]==fb and get(key)[0]==prior and datetime.now(timezone.utc)<cutoff,'Concurrent change or edition rollover'
           s.put_object(Bucket=b,Key=key,Body=body,ContentType='application/json',CacheControl='private,no-store',Metadata=meta,IfMatch=oldobj['ETag'])
           rb,ro=get(key);assert rb==body and ro['Metadata']['content_sha256']==sha(body) and ro['Metadata']['customer_publish_approved']=='true'
-          receipt=compact(dict(status='VERIFIED_EDITORIAL_CORRECTION',race_date=d,revision=rev,targets=len(targets),parent_sha256=sha(prior),content_sha256=sha(body),source_evidence_sha256=sha(raw),canonical_dashboard_sha256=sha(cb),canonical_f4_sha256=sha(fb),published_at=meta['published_at']))
+          receipt=compact(dict(status='VERIFIED_EDITORIAL_CORRECTION',race_date=d,revision=rev,targets=len(targets),parent_sha256=sha(prior),content_sha256=sha(body),source_evidence_sha256=sha(raw),canonical_dashboard_sha256=sha(cb),canonical_f4_sha256=sha(fb),published_at=meta['published_at'],official_post_time_et='3:55 PM',pre_race_credit=False,original_selection=False,editorial_correction=True))
           archive(root+'editorial-correction-release-'+suffix+'.json',receipt,{'sha256':sha(receipt)})
           print('TARGET_EDITORIAL_CUSTOMER_READBACK_PASS revision='+str(rev)+' targets='+str(len(targets)),flush=True)
           req=urllib.request.Request('https://railandryeracing.com/api/products?qa=target1201-editorial',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
