@@ -25,7 +25,7 @@ client = boto3.client("s3", region_name="auto",
 JS = """
 import fs from 'node:fs';
 import path from 'node:path';
-import {readRaceDayPulse,paceInsightsForRace,certifiedSameState,certifiedRaceReplay,certifiedPulseField} from './src/race-day-pulse.js';
+import {readRaceDayPulse,paceInsightsForRace,certifiedSameState,certifiedRaceReplay,certifiedPulseField,certifiedRevisionPairs} from './src/race-day-pulse.js';
 import {SSRE_VERSION,requireSSRERelease} from './src/ssre-release-gate.js';
 import {SSRE_VERSION as PRIOR_VERSION,requireSSRERelease as verifyPriorEdition} from './src/pulse-prior-edition-gate.js';
 import {digest,verifyFinalFieldReceipt} from './src/pick-final-field-gate.js';
@@ -91,6 +91,8 @@ for(const [key,v] of map){
  }
  const independent=await certifiedPulseField({CARDS_BUCKET:bucket},date,'race-day-pulse/certified-field/'+date+'/'+t,now);
  if(independent&&status!=='CURRENT_ENGINE_RECEIPT_VERIFIED')status='CURRENT_ENGINE_RECEIPT_VERIFIED';
+ const rev=await certifiedRevisionPairs({CARDS_BUCKET:bucket},c,await bucket.get(key),date,now);
+ if(rev)status='CURRENT_ENGINE_RECEIPT_VERIFIED';
  const eligible=result.items.filter(i=>i.track===c?.track_name).length;
  if(eligible&&date>='2026-11-28'&&!['CURRENT_ENGINE_RECEIPT_VERIFIED','OWNER_RESTORED_PRIOR_EDITION_VERIFIED'].includes(status))throw Error('Uncertified Pulse output');
  if(priorEdition&&result.items.some(i=>i.track===c.track_name&&(/^belmont/i.test(i.track))&&[2,4].includes(i.race_number)))throw Error('Superseded Belmont insight survived');
@@ -126,7 +128,7 @@ console.log(JSON.stringify({date,...counts,byKind}));
 """
 for day in DAYS:
     objects = []
-    for root in ("projections/dashboard/"+day+"/", "race-day-pulse/prescratch/"+day+"/", "race-day-pulse/same-state/"+day+"/", "race-day-pulse/same-state-proof/"+day+"/", "race-day-pulse/race-replay/"+day+"/", "race-day-pulse/certified-field/"+day+"/", "race-day-pulse/staging/"+day+"/", "projections/f4-ordered/"+day+"/", "projections/qa/"+day+"/final-fields/", "projections/qa/"+day+"/scratch", "projections/qa/"+day+"/ssre-1.3.2/", "projections/qa/"+day+"/ssre-1.4.0/", "projections/qa/"+day+"/ssre-1.4.1/", "projections/qa/"+day+"/staged-release.json"):
+    for root in ("projections/dashboard/"+day+"/", "race-day-pulse/prescratch/"+day+"/", "race-day-pulse/same-state/"+day+"/", "race-day-pulse/same-state-proof/"+day+"/", "race-day-pulse/race-replay/"+day+"/", "race-day-pulse/certified-field/"+day+"/", "race-day-pulse/revision-pairs/"+day+"/", "race-day-pulse/staging/"+day+"/", "projections/f4-ordered/"+day+"/", "projections/qa/"+day+"/final-fields/", "projections/qa/"+day+"/scratch", "projections/qa/"+day+"/ssre-1.3.2/", "projections/qa/"+day+"/ssre-1.4.0/", "projections/qa/"+day+"/ssre-1.4.1/", "projections/qa/"+day+"/staged-release.json"):
         for page in client.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=root):
             for obj in page.get("Contents", []):
                 key = obj["Key"]
