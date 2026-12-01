@@ -1,3 +1,4 @@
+import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {hasTimeformDailyDouble,restoreVerifiedDailyDoubleMetadata} from "./daily-double-eligibility.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
 import {enrichRaceInformation,requireProductionPurses,requireProductionStakesNames,sourceMaidenClass} from "./projection-race-information.js";
@@ -32,10 +33,13 @@ function currentProjection(card){
  return today<expires.toISOString().slice(0,10);
 }
 async function readDashboardCards(env,products=[],onlyCurrent=false){
- const listed=await env.CARDS_BUCKET.list({prefix:DASHBOARD_PREFIX,limit:1000});
- const cards=await Promise.all((listed.objects||[]).map(async object=>{
+ const dates=[...new Set(products.map(p=>p.race_date).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||""))))];
+ const prefixes=onlyCurrent&&dates.length?dates.map(d=>DASHBOARD_PREFIX+d+"/"):[DASHBOARD_PREFIX];
+ const objects=[];
+ for(const prefix of prefixes){let cursor;do{const page=await env.CARDS_BUCKET.list({prefix,limit:1000,...(cursor?{cursor}:{})});objects.push(...(page.objects||[]).filter(o=>o.key.startsWith(prefix)));if(page.truncated&&!page.cursor)throw Error("Incomplete dashboard listing");cursor=page.truncated?page.cursor:null;}while(cursor);}
+ const cards=await Promise.all(objects.filter(o=>!onlyCurrent||(/^\d{4}-\d{2}-\d{2}$/.test(o.key.slice(DASHBOARD_PREFIX.length,DASHBOARD_PREFIX.length+10))&&isoDate(o.key.slice(DASHBOARD_PREFIX.length,DASHBOARD_PREFIX.length+10))&&currentProjection({race_date:o.key.slice(DASHBOARD_PREFIX.length,DASHBOARD_PREFIX.length+10)}))).map(async object=>{
   try{
-   const file=await env.CARDS_BUCKET.get(object.key);
+   const file=onlyCurrent?await readListedJsonObject(env.CARDS_BUCKET,object):await env.CARDS_BUCKET.get(object.key);
    if(!file)return null;
    const raw=JSON.parse(await file.text());
    const prior=await readHistoricalRaceSnapshot(env,raw);

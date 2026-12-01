@@ -1,3 +1,4 @@
+import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
 import {enrichRaceInformation} from "./projection-race-information.js";
 /* Receipt-validated Target List editions are stored privately in R2.
@@ -336,7 +337,7 @@ async function targetOriginalRaceFacts(env,date){
   if(page.truncated)return records;
   for(const item of page.objects||[]){
    if(!item.key.startsWith(prefix)||!item.key.endsWith(".json"))continue;
-   const obj=await env.CARDS_BUCKET.get(item.key);if(!obj)continue;
+   const obj=await readListedJsonObject(env.CARDS_BUCKET,item);if(!obj)continue;
    let card;try{card=JSON.parse(await obj.text());}catch{continue;}
    if(card?.schema_version!==1||card.race_date!==date||
       typeof card.track_name!=="string"||!Array.isArray(card.races))continue;
