@@ -2943,6 +2943,174 @@
       "scratches": [],
       "trackCondition": "Good",
       "asOf": "9:58 AM ET"
+    },
+    "Mountaineer-1": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "trackCondition": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "11:53 AM ET",
+      "scratches": [
+        {
+          "program": "1",
+          "name": "Fregon"
+        },
+        {
+          "program": "5",
+          "name": "Misterchilliwilli"
+        },
+        {
+          "program": "8",
+          "name": "Some R Blessed"
+        }
+      ]
+    },
+    "Mountaineer-2": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "trackCondition": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "11:53 AM ET",
+      "scratches": [
+        {
+          "program": "6",
+          "name": "Goldcrest"
+        }
+      ]
+    },
+    "Mountaineer-4": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "trackCondition": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "11:53 AM ET",
+      "scratches": [
+        {
+          "program": "1",
+          "name": "The Jeweler"
+        },
+        {
+          "program": "7",
+          "name": "Bien Charlie"
+        }
+      ]
+    },
+    "Mountaineer-5": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "trackCondition": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "11:53 AM ET",
+      "scratches": [
+        {
+          "program": "5",
+          "name": "Scat"
+        },
+        {
+          "program": "10",
+          "name": "Morgan's Bluff"
+        }
+      ]
+    },
+    "Mountaineer-6": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "trackCondition": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "11:53 AM ET",
+      "scratches": [
+        {
+          "program": "6",
+          "name": "Sound Doctrine"
+        }
+      ]
+    },
+    "Mountaineer-8": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "trackCondition": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "11:53 AM ET",
+      "scratches": [
+        {
+          "program": "1",
+          "name": "Passionate Anger"
+        },
+        {
+          "program": "10",
+          "name": "House Music"
+        }
+      ]
+    },
+    "Zia Park-2": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "trackCondition": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "12:16 PM ET",
+      "scratches": [
+        {
+          "program": "3",
+          "name": "Many Pesos"
+        },
+        {
+          "program": "4",
+          "name": "King Cyrus"
+        }
+      ]
+    },
+    "Zia Park-6": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "trackCondition": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "asOf": "12:16 PM ET",
+      "scratches": [
+        {
+          "program": "6",
+          "name": "Canneihaveadrink"
+        }
+      ]
+    },
+    "Mountaineer-7": {
+      "source": "owner-supplied official changes screenshot",
+      "surface": null,
+      "distance": null,
+      "trackCondition": null,
+      "connections": [],
+      "uncoupled": [],
+      "scratches": [],
+      "asOf": "5:00 AM ET",
+      "gelding": [
+        {
+          "program": "2",
+          "name": "Fashion King"
+        }
+      ]
     }
   }
 }
