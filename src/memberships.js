@@ -581,14 +581,18 @@ export async function handleAdminMembershipRecovery(request,env){
   let data;try{data=await readJson(request,1500);}catch(e){return error(e.message,400);}
   const email=emailOf(data.email),id=String(data.subscription_id||"").trim(),send=data.send===true;
   if(!validEmail(email)||!/^sub_[A-Za-z0-9]{8,100}$/.test(id))return error("Enter the checkout email and Stripe subscription ID.",400);
+  let stage="database initialization";
   try{
     await ensureMembershipSchema(env);
+    stage="Stripe subscription lookup";
     const sub=await stripeRequest(env,"live","GET","subscriptions/"+encodeURIComponent(id));
     if(sub.id!==id||sub.livemode!==true)return error("Live subscription could not be verified.",409);
     const customerId=stripeId(sub.customer,"cus_");
     if(!customerId)return error("Stripe customer could not be verified.",409);
+    stage="Stripe customer lookup";
     const customer=await stripeRequest(env,"live","GET","customers/"+encodeURIComponent(customerId));
     if(customer.id!==customerId||customer.deleted||emailOf(customer.email)!==email)return error("Email does not match the Stripe customer. No changes made.",409);
+    stage="membership database synchronization";
     const prior=(await membershipRows(env,email)).find(row=>row.stripe_subscription_id===id&&row.stripe_mode==="live");
     const statement=await subscriptionData(env,"live",sub,email);
     if(!statement)return error("Stripe subscription price is not recognized as a Rail & Rye membership.",409);
@@ -597,6 +601,7 @@ export async function handleAdminMembershipRecovery(request,env){
     if(!current||!getActiveRows([current],email,env).length)return json({active:false,synced:true,status:current?.status||"unknown",previous_status:prior?.status||"missing",sent:false,message:"Subscription is not eligible for access."});
     const result={active:true,synced:true,status:current.status,plan:current.plan_slug,period_end:current.period_end,previous_status:prior?.status||"missing",sent:false};
     if(send){
+      stage="access email request";
       const mailRequest=new Request(request.url,{method:"POST",headers:{"Content-Type":"application/json",Origin:new URL(request.url).origin},body:JSON.stringify({email})});
       const response=await requestMagicLink(mailRequest,env,true);
       const info=await response.json();
@@ -606,7 +611,8 @@ export async function handleAdminMembershipRecovery(request,env){
     return json({...result,message:"Membership synchronized and active. Select Resend access email to send a fresh link."});
   }catch(e){
     console.error("Admin membership recovery failed",String(e.message||e).slice(0,120));
-    return error("Membership recovery could not complete. Check live Stripe read permissions and retry.",503);
+    const code=String(e.message||"").match(/Stripe rejected the request \(([a-zA-Z0-9_]+)\)/)?.[1];
+    return error("Recovery failed at "+stage+(code?" (Stripe: "+code+")":"")+". "+(code==="resource_missing"?"Copy the exact subscription ID directly from Stripe; uppercase I and lowercase l can look identical.":"Contact administrator support with this stage."),503);
   }
 }
 export async function handleAdminMembershipPlans(request,env){
