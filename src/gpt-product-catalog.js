@@ -88,12 +88,12 @@ export async function publishGPTProductCatalogEntry(env,entry){
  if(releaseAt&&Date.parse(releaseAt.replace(" ","T")+"Z")>Date.now()+366*86400*1000)
   throw Error("The racing date is beyond the one-year publication window.");
  const scheduleOperation=id=>releaseAt
-  ?env.STORE_DB.prepare("INSERT INTO product_release_schedule(product_id,release_at) VALUES (?,?) ON CONFLICT(product_id) DO UPDATE SET release_at=excluded.release_at").bind(id,releaseAt)
+  ?env.STORE_DB.prepare("INSERT INTO product_release_schedule(product_id,release_at) VALUES (?,?) ON CONFLICT(product_id) DO UPDATE SET release_at=excluded.release_at WHERE product_release_schedule.release_at IS NOT excluded.release_at").bind(id,releaseAt)
   :env.STORE_DB.prepare("DELETE FROM product_release_schedule WHERE product_id=?").bind(id);
  if(existing?.status==="published"){
   const update=suppliedPrice===undefined
-   ?env.STORE_DB.prepare("UPDATE products SET pdf_expires_at=? WHERE id=? AND status='published'").bind(expiry,existing.id)
-   :env.STORE_DB.prepare("UPDATE products SET price_cents=?,pdf_expires_at=? WHERE id=? AND status='published'").bind(price,expiry,existing.id);
+   ?env.STORE_DB.prepare("UPDATE products SET pdf_expires_at=? WHERE id=? AND status='published' AND pdf_expires_at IS NOT ?").bind(expiry,existing.id,expiry)
+   :env.STORE_DB.prepare("UPDATE products SET price_cents=?,pdf_expires_at=? WHERE id=? AND status='published' AND (price_cents IS NOT ? OR pdf_expires_at IS NOT ?)").bind(price,expiry,existing.id,price,expiry);
   await env.STORE_DB.batch([update,scheduleOperation(existing.id)]);
   return {id:existing.id,title,created:false,published:true,release_at:releaseAt};
  }

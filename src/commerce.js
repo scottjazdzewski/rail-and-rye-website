@@ -488,8 +488,11 @@ export async function listProducts(env,readerScope=null){
     AND NOT EXISTS(SELECT 1 FROM bundle_only_assets a WHERE a.product_id=products.id)
     ORDER BY race_date DESC,created_at DESC LIMIT 150`).all();
   const matchesReader=p=>!readerScope||(p.category===readerScope.category&&p.race_date===readerScope.raceDate);
-  const recordsList=(records.results||[]).filter(p=>p.pdf_key===BUNDLE_KEY||matchesReader(p));
-  const readyProductIds=readerScope?new Set():await readyProductTabProductIds(env,recordsList.filter(p=>p.pdf_key!==BUNDLE_KEY));
+  // Expired editions cannot be sold; do not read R2 just to reject them later.
+  const recordsList=(records.results||[]).filter(p=>!racePdfExpired(p.pdf_expires_at)&&(p.pdf_key===BUNDLE_KEY||matchesReader(p)));
+  const initialChecks=readerScope?[]:recordsList.filter(p=>p.pdf_key!==BUNDLE_KEY);
+  const readyProductIds=readerScope?new Set():await readyProductTabProductIds(env,initialChecks);
+  const checkedProductIds=new Set(initialChecks.map(p=>p.id));
   const products=[];
   for(const p of recordsList){
     const {pdf_key,...publicFields}=p;
@@ -510,9 +513,10 @@ export async function listProducts(env,readerScope=null){
     // Published children were already checked together above. Only read tab
     // sources again for draft children, and memoize those results across bundles.
     if(readerScope&&!items.some(matchesReader))continue;
-    const unverified=readerScope?[]:items.filter(item=>!readyProductIds.has(item.id));
+    const unverified=readerScope?[]:items.filter(item=>!checkedProductIds.has(item.id));
     if(unverified.length){
       const tabReady=await readyProductTabProductIds(env,unverified);
+      for(const item of unverified)checkedProductIds.add(item.id);
       for(const id of tabReady)readyProductIds.add(id);
     }
     if(!readerScope&&items.some(item=>!readyProductIds.has(item.id)))continue;
