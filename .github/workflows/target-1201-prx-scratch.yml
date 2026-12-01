@@ -1,0 +1,138 @@
+name: December 1 Target List Parx scratch revision
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/target-1201-prx-scratch.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: target-1201-prx-scratch
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Reconcile all Parx races and update protected Target List
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,math,boto3,subprocess,base64,zlib,re,urllib.request
+          from pathlib import Path
+          from datetime import datetime,timezone
+          from nacl.public import SealedBox
+          from scripts.pick_private_score_bridge import private_key,BUCKET,REPO
+          from botocore.exceptions import ClientError
+          d='2026-12-01';slug='parx-racing';root='intelligence/target-list/staging/'+d+'/'
+          assert os.environ['GITHUB_REPOSITORY']==REPO and os.environ['GITHUB_REF']=='refs/heads/main'
+          assert datetime.fromisoformat(d+'T15:37:48+00:00')<=datetime.now(timezone.utc)<datetime.fromisoformat(d+'T17:05:00+00:00')
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          compact=lambda x:json.dumps(x,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
+          raw=Path('private-ingest/20261201/prx-scratch-rev2.json').read_bytes()
+          assert sha(raw)=='a870ecfea5462974be794c1eae5935d192559e2e0f9f24d6de436be81c5e4687'
+          bundle=json.loads(raw);t=bundle['manifest']['tracks'][0];enc=bundle['encrypted'][slug];assert sha(enc.encode())==t['cipher_sha256']
+          dec=zlib.decompressobj();r=dec.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),300001)
+          assert dec.eof and not dec.unused_data and len(r)<=300000 and sha(r)==t['raw_sha256']
+          x=json.loads(r);c,f,n,tr,fr=[x[k] for k in ('card','model','notice','tri_receipt','f4_receipt')]
+          assert c['race_date']==d and c['track_name']=='Parx Racing' and c['projection_status']=='scratch_final' and c['track_condition']==n['condition']=='Good'
+          assert tr['status']=='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME' and tr['source_to_consumed_model_score_parity']=='PASS' and tr['scratch_recalculation_engine']['version']=='1.4.1' and tr['races']==fr['race_count']==9 and tr['starters']==fr['starter_rows']==56
+          assert tr['frozen_runtime_archive_sha256']=='bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b' and tr['gamma']==.925 and tr['swd_interim_policy']['paired_prescratch_verified'] and tr['swd001_active_races']==0
+          assert tr['permanent_tj_v4_role_proof']['all_roles_complete'] and tr['permanent_tj_v4_role_proof']['exact_consumed_model_matrix_verified'] and tr['permanent_tj_v4_role_proof']['trainer_jockey_roles_proven']==112
+          assert tr['scratch_feature_guard_receipt']['status']=='PASS' and tr['scratch_feature_guard_receipt']['scratched']=={'20261201|PRX|5':['2'],'20261201|PRX|8':['2']} and tr['scratch_final_utility_receipt']['status']=='PASS_SCRATCH_FINAL_UTILITY_REBUILD' and tr['scratch_final_utility_receipt']['survivor_probability_drops_without_pace_change']==0
+          assert fr['status']=='PASS' and fr['scratch_state']=='SCRATCH_FINAL' and fr['official_scratches_verified'] and fr['pwin_receipt_sha256']==c['model_receipts']['tri_sha256'] and fr['pwin_output_sha256']==tr['scored_pwin_output_sha256'] and fr['consumed_feature_matrix_sha256']==tr['scored_79_feature_matrix_sha256']
+          assert c['model_receipts']==f['dashboard_receipts'] and f['f4_receipt_sha256']==c['model_receipts']['f4_sha256'] and n['gelding_notices'][0]['horse']=='Psalmist'
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k,optional=False):
+              try:
+                  o=s.get_object(Bucket=BUCKET,Key=k);return o['Body'].read(),o
+              except ClientError as e:
+                  if optional and e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None,None
+                  raise
+          def archive(k,b,meta):
+              old,_=get(k,True)
+              if old is None:s.put_object(Bucket=BUCKET,Key=k,Body=b,ContentType='application/json',CacheControl='private,no-store',Metadata=meta,IfNoneMatch='*')
+              else:assert old==b,'Immutable conflict'
+              assert get(k)[0]==b
+          bk='projections/dashboard/'+d+'/'+slug+'.json';fk='projections/f4-ordered/'+d+'/'+slug+'.json'
+          cb,bo=get(bk);fb,fo=get(fk)
+          assert cb==compact(c) and fb==compact(f) and bo['Metadata']['customer_publish_approved']=='true' and bo['Metadata']['engine_version']=='1.4.1' and fo['Metadata']['customer_publish_approved']=='true'
+          proofkey='projections/qa/'+d+'/race-card-revisions/'+slug+'/verified-'+c['model_receipts']['official_changes_sha256'][:16]+'.json'
+          rb,ro=get(proofkey);q=json.loads(rb);assert q['status']=='VERIFIED_RACE_CARD_REVISION' and q['dashboard_sha256']==sha(cb) and q['ordered_sha256']==sha(fb) and q['runners']==56 and q['notice']==n and ro['Metadata']['customer_publish_approved']=='true'
+          key='racing-intelligence/product-tabs/target-list/'+d+'.json';prior,po=get(key);old=json.loads(prior)
+          assert po['Metadata']['customer_publish_approved']=='true' and sha(prior)==po['Metadata']['content_sha256'] and old['race_date']==d
+          assert old['revision']==2 and len(old['targets'])==15,'Parent changed; require new reconciliation'
+          original,om=get(root+'independent-revision-0001.json');assert sha(original)==om['Metadata']['sha256']=='d98eb444bc758c69d943dc06e7060540d676eae5e9ea0d12de5503e0c9c597a7'
+          pr,pmo=get(root+'source-v41-receipts-0001.json');assert sha(pr)==json.loads(original)['raw_v41_proof_sha256']
+          baseline=next(z['rows'] for z in json.loads(pr)['score_rows'] if z['slug']==slug)
+          def ml(v):
+              a,b=map(int,str(v).replace('-','/').split('/'));assert b>0;return a/b
+          tote=[(1,5),(2,5),(1,2),(3,5),(4,5),(1,1),(6,5),(7,5),(3,2),(8,5),(9,5),(2,1),(5,2),(3,1),(7,2),(4,1),(9,2),(5,1),(6,1),(7,1),(8,1),(9,1),(10,1),(12,1),(15,1),(20,1),(25,1),(30,1),(40,1),(50,1),(60,1),(80,1),(100,1)]
+          def fair(p):
+              a,b=min(tote,key=lambda v:abs(v[0]/v[1]-(100/p-1)));return f'{a}/{b}'
+          def display(p):return math.floor(p*10+.5)/10
+          def runner(v):return {k:v[k] for k in ('program_number','horse_name','trainer','jockey','morning_line')}|{'win_probability':display(v['win_probability_exact']),'fair_odds':fair(v['win_probability_exact'])}
+          by={z['race_number']:z for z in old['targets'] if z['track']=='Parx Racing'};assert set(by)=={2,4,5,7}
+          revised=[];ledger=[];holds=[];new=[]
+          for r in c['races']:
+              rn=r['race_number'];g=sorted(r['entries'],key=lambda z:ml(z['morning_line']));prev={z[1]:z for z in baseline if z[0]==rn};scr={str(z['program_number']):z['horse_name'] for z in r['scratches']};expected={5:{'2':'Countthebrave'},8:{'2':'Cody Pass'}}.get(rn,{})
+              assert scr==expected and set(prev)=={str(z['program_number']) for z in g}|set(scr) and abs(sum(z['win_probability_exact'] for z in g)-100)<1e-6
+              for z in g:
+                  a=prev[str(z['program_number'])];assert [z[k] for k in ('horse_name','trainer','jockey')]==a[2:5] and ml(z['morning_line'])==ml(a[5]) and abs(z['win_probability_exact']-100*z['f4_probabilities']['exact_p1'])<1e-6
+                  if rn not in (5,8):assert abs(z['win_probability_exact']-a[6])<1e-8
+              fav=g[0];pas=[z for z in g[1:] if ml(fav['morning_line'])<ml(g[1]['morning_line']) and z['win_probability_exact']-fav['win_probability_exact']>=10 and ml(z['morning_line'])>max(ml(fav['morning_line']),100/z['win_probability_exact']-1)]
+              record={'race':rn,'active':len(g),'scratches':scr,'favorite':fav['program_number'],'qualifiers':[{'program':z['program_number'],'pwin':z['win_probability_exact']} for z in pas]}
+              if rn in (5,8):
+                  target=by.get(rn);att=next((z for z in pas if target and str(z['program_number'])==target['attack']['program_number'] and str(fav['program_number'])==target['favorite']['program_number']),None)
+                  for z in pas:
+                      if att is None or z['program_number']!=att['program_number']:new.append({'race':rn,'program':z['program_number']})
+                  if att is not None:
+                      target=dict(target,favorite=runner(fav),attack=runner(att),scratches=[{'program_number':k,'horse_name':v} for k,v in scr.items()])
+                      assert 'Countthebrave contests the lead' in target['analysis']
+                      target['analysis']=target['analysis'].replace('his forward style could leave him exposed if Countthebrave contests the lead','the scratch of Countthebrave reduces potential early pressure and could make the favorite harder to catch')
+                      revised.append(target);record['decision']='RETAIN_REQUALIFIED'
+                  elif target:
+                      holds.append(rn);record['decision']='REMOVE_NO_LONGER_QUALIFIES'
+                  else:record['decision']='NO_PREVIOUS_TARGET'
+              else:
+                  if rn in by:
+                      target=by[rn];assert any(str(z['program_number'])==target['attack']['program_number'] for z in pas) and str(fav['program_number'])==target['favorite']['program_number']
+              ledger.append(record)
+          assert len(ledger)==9 and sum(z['active'] for z in ledger)==56
+          # Unreviewed newly eligible runners may not be automatically promoted.
+          # Archive the complete screen privately and fail closed for editorial review.
+          audit=compact(dict(status='CERTIFIED_PRX_SCRATCH_SCREEN',race_date=d,original_customer_sha256=sha(prior),canonical_dashboard_sha256=sha(cb),canonical_f4_sha256=sha(fb),canonical_receipt_sha256=sha(rb),races=9,runners=56,roles=112,ledger=ledger,new_qualifiers=new,removed_races=holds))
+          archive(root+'parx-scratch-screen-0003.json',audit,{'sha256':sha(audit),'customer_publish_approved':'false'})
+          print('TARGET_PRX_SCREEN_PASS races=9 active=56 changed=2 new_review_required='+str(len(new))+' retained_affected='+str(len(revised))+' removed='+str(len(holds)),flush=True)
+          assert not new,'New numerical qualifiers need editorial review; private screen retained'
+          replacement={z['race_number']:z for z in revised}
+          targets=[replacement[z['race_number']] if z['track']=='Parx Racing' and z['race_number'] in replacement else z for z in old['targets'] if not(z['track']=='Parx Racing' and z['race_number'] in holds)]
+          edition=dict(old,revision=3,status='scratch_update',targets=targets,source={'editorial_sha256':sha(compact(targets))})
+          js="""import {storeGPTReleasedTargetList,readTargetListEdition} from './src/target-list.js';import {webcrypto} from 'node:crypto';globalThis.crypto??=webcrypto;let r='';for await(const c of process.stdin)r+=c;const {prior,meta,edition}=JSON.parse(r),key='racing-intelligence/product-tabs/target-list/'+edition.race_date+'.json',m=new Map([[key,{text:async()=>prior,customMetadata:meta}]]);const env={CARDS_BUCKET:{get:async k=>m.get(k)||null,list:async()=>({objects:[],truncated:false}),put:async(k,v,o)=>m.set(k,{text:async()=>v,customMetadata:o.customMetadata,raw:v})}};await storeGPTReleasedTargetList(env,edition);const read=await readTargetListEdition(env,edition.race_date);if(read?.targets?.length!==edition.targets.length||read.revision!==3)throw Error('Reader failed');const v=m.get(key);process.stdout.write(JSON.stringify({raw:v.raw,meta:v.customMetadata}));"""
+          p=subprocess.run(['node','--input-type=module','-e',js],input=compact(dict(prior=prior.decode(),meta=po['Metadata'],edition=edition)),capture_output=True);assert p.returncode==0,'Protected reader validation failed'
+          v=json.loads(p.stdout);body=v['raw'].encode();meta=v['meta'];out=json.loads(body);assert sha(body)==meta['content_sha256'] and out['revision']==3 and len(out['targets'])==len(targets)
+          assert [z for z in out['targets'] if z['track']!='Parx Racing' or z['race_number'] not in (5,8)]==[z for z in old['targets'] if z['track']!='Parx Racing' or z['race_number'] not in (5,8)]
+          archive(root+'customer-edition-0002-archive.json',prior,{'sha256':sha(prior),'customer_publish_approved':'false'})
+          archive(root+'parx-scratch-revision-0003.json',body,{'sha256':sha(body),'customer_publish_approved':'false'})
+          assert get(bk)[0]==cb and get(fk)[0]==fb and get(key)[0]==prior,'Concurrent revision'
+          s.put_object(Bucket=BUCKET,Key=key,Body=body,ContentType='application/json',CacheControl='private,no-store',Metadata=meta,IfMatch=po['ETag'])
+          rr,rm=get(key);assert rr==body and rm['Metadata']['content_sha256']==sha(body) and rm['Metadata']['customer_publish_approved']=='true'
+          receipt=compact(dict(status='VERIFIED_CUSTOMER_SCRATCH_REVISION',race_date=d,revision=3,targets=len(targets),parent_sha256=sha(prior),content_sha256=sha(body),screen_sha256=sha(audit),canonical_dashboard_sha256=sha(cb),canonical_f4_sha256=sha(fb),removed=holds))
+          archive(root+'parx-scratch-release-0003.json',receipt,{'sha256':sha(receipt)})
+          print('TARGET_PRX_CUSTOMER_READBACK_PASS revision=3 targets='+str(len(targets)),flush=True)
+          req=urllib.request.Request('https://railandryeracing.com/api/products?qa=target1201-prx3',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+          with urllib.request.urlopen(req,timeout=30) as resp:products=json.load(resp)['products']
+          items=products+[a for p in products for a in p.get('included_products',[])]
+          assert any(a.get('category')=='Target List' and a.get('race_date')==d and a.get('id')=='0f08f09d-79f6-54a6-824d-daca369e9d4f' for a in items)
+          print('TARGET_PRX_LIVE_CATALOG_PASS',flush=True)
+          PY
