@@ -1,3 +1,4 @@
+import {approvedPickStageForTrack} from "./pick-stage-sources.js";
 // Preserve the complete approved daily wager menu without rewriting a closed ticket.
 // Historical references are never live picks and never fed to the scratch scorer.
 import {normalizePickTickets,requireCustomerPickPwin} from "./pick-tickets.js";
@@ -69,7 +70,8 @@ export async function restoreDailyPickMenus(env,date,cards,now=Date.now()){
  const out=[];
  for(const card of cards){
   try{
-   const r=x.tracks.find(r=>r.card?.track===card.track);if(!r){out.push(card);continue;}
+   const approved=x.tracks.some(r=>r.card?.track===card.track)?x:(await approvedPickStageForTrack(b,date,card.track))?.batch;
+   const r=approved?.tracks.find(r=>r.card?.track===card.track);if(!r||Date.parse(approved.release_at)>now){out.push(card);continue;}
    const menu=requireCustomerPickPwin(normalizePickTickets(r.card));
    const preview=completePickMenu(card,menu,[],now);
    if(!preview.menu_restored_count){out.push(preview);continue;}

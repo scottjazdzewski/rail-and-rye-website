@@ -1,3 +1,4 @@
+import {approvedPickStageForTrack} from "./pick-stage-sources.js";
 import {assertTicketFloor} from "./pick-ticket-hard-floor.js";
 import {requireFinalPickField,requiresFinalPickField,verifyEquivalentPublishedPickField} from "./pick-final-field-gate.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
@@ -317,7 +318,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
     }else if(card.status==="initial_current"){
      // Only the immutable, validated initial stage may use the initial-edition lane.
      // Scratch revisions still require the current official final-field proof.
-     const md=file.customMetadata||{},stage=await env.CARDS_BUCKET.get("pick-tickets/staging/"+card.date+"/revision-0001.json");
+     const md=file.customMetadata||{},stage=(await approvedPickStageForTrack(env.CARDS_BUCKET,card.date,card.track))?.file;
      if(card.revision!==1||scratches||!stage||stage.customMetadata?.stage_only!=="true"||!md.initial_stage_sha256||md.initial_stage_sha256!==stage.customMetadata.sha256)throw Error("Initial edition lacks approved stage binding");
      const stagedText=await stage.text();
      if(await sha256(stagedText)!==md.initial_stage_sha256)throw Error("Initial stage checksum mismatch");
@@ -332,7 +333,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
       // Only authenticated, checksum-bound, full-menu approved bytes qualify.
       // No stale selections are ever presented as freshly scored.
       if(!ownerRelease||md.content_sha256!==await sha256(rawText)||md.source_sha256!==card.source_input_sha256||String(card.revision)!==md.revision||!Number.isFinite(Date.parse(md.published_at))||Date.parse(md.published_at)>Date.now()+60000||card.status!=="scratch_updated")throw currentError;
-      const stage=await env.CARDS_BUCKET.get("pick-tickets/staging/"+card.date+"/revision-0001.json");
+      const stage=(await approvedPickStageForTrack(env.CARDS_BUCKET,card.date,card.track))?.file;
       if(!stage||stage.customMetadata?.stage_only!=="true")throw currentError;
       const st=await stage.text(),batch=JSON.parse(st);
       if(await sha256(st)!==stage.customMetadata.sha256||batch.date!==card.date||batch.revision!==1||batch.prescratch!==true||!Number.isFinite(Date.parse(batch.release_at))||Date.parse(batch.release_at)>Date.now())throw currentError;
