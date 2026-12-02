@@ -1,0 +1,39 @@
+name: Read-only Parx overlapping sequence fidelity audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-parx-fidelity-audit-1202.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Audit current approved Parx ticket without any production writes
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib,subprocess
+          d='2026-12-02';b='rail-and-rye-private-cards';slug='parx-racing'
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              o=s.get_object(Bucket=b,Key=k);raw=o['Body'].read();return json.loads(raw),o['Metadata'],hashlib.sha256(raw).hexdigest()
+          c,m,h=get('racing-intelligence/product-tabs/pick-tickets/'+d+'/'+slug+'.json')
+          assert c['date']==d and c['track']=='Parx Racing' and m.get('customer_publish_approved')=='true'
+          stage,sm,sh=get('pick-tickets/staging/'+d+'/revision-0001.json')
+          assert sh==sm['sha256']
+          src,_,source_hash=get('projections/dashboard/'+d+'/'+slug+'.json')
+          js="""import fs from 'node:fs';import {constructProductionCard} from './src/pick-tickets-v34.js';import {assertTicketFloor} from './src/pick-ticket-hard-floor.js';const {c,src,source_hash}=JSON.parse(fs.readFileSync(0,'utf8'));const seq=c.sequences,base=constructProductionCard(seq,{date:'2026-12-01'}),out=constructProductionCard(seq,{date:c.date});const ix=seq.findIndex(s=>s.start_race===2&&s.end_race===5);if(ix<0)throw Error('Missing sequence');const x=out[ix],b=base[ix].ticket,q=seq[ix],live=q.tickets[0],ps=q.review_probabilities,fields=q.race_fields;assertTicketFloor(q);const match=JSON.stringify(live.legs.map(l=>l.programs))===JSON.stringify(x.ticket.picks);const canonical=fields.every(f=>{const es=src.races.find(r=>r.race_number===f.race_number).entries;return es.length===f.programs.length&&es.every(e=>Math.abs(ps[String(f.race_number)][String(e.program_number)]-e.win_probability_exact)<1e-8)});console.log('PARX_AUDIT',JSON.stringify({revision:c.revision,sequence_count:seq.length,canonical_parity:canonical,constructor_matches_live:match,csf_changed:x.audit.changed,csf_exception:x.audit.exception,core_omission_present:x.audit.core_omission_before>1e-12,core_omission_remaining:x.audit.core_omission_after>1e-12}));const r2=fields[0].race_number;const sameRace=seq.filter(s=>s.start_race<=r2&&s.end_race>=r2);console.log('OVERLAP_AUDIT',JSON.stringify({sequences:sameRace.length,shortest:Math.min(...sameRace.map(s=>s.end_race-s.start_race+1)),shortest_core_size:Math.max(...base.filter((v,i)=>seq[i].end_race-seq[i].start_race+1===Math.min(...sameRace.map(s=>s.end_race-s.start_race+1))&&seq[i].start_race<=r2&&seq[i].end_race>=r2).map(v=>v.ticket.picks[r2-v.sequence.start_race].length))}));const opts=fields.map(f=>Object.values(ps[String(f.race_number)]).sort((a,b)=>b-a).map((_,i,a)=>a.slice(0,i+1).reduce((s,p)=>s+p,0)/100));let eligible=0,withinHit=0,withinObjective=0,all=0,fullCore=0;function visit(i,counts,n,h,cov){if(n>b.combinations)return;if(i===opts.length){if(counts[0]<2)return;all++;if(cov.some(p=>p<.4))return;eligible++;if(h<b.hit_probability*.85-1e-12)return;withinHit++;if(Math.log(h/b.hit_probability)-(n*live.unit_cents-b.total_cents)/100/b.soft_cost_scale_dollars<Math.log(.9)-1e-12)return;withinObjective++;if(counts[0]>=3)fullCore++;return;}for(let k=0;k<opts[i].length;k++)visit(i+1,[...counts,k+1],n*(k+1),h*opts[i][k],[...cov,opts[i][k]]);}visit(0,[],1,1,[]);console.log('ALTERNATIVE_AUDIT',JSON.stringify({tested:all,floor_pass:eligible,hit_guard_pass:withinHit,objective_guard_pass:withinObjective,three_horse_protection_pass:fullCore}));"""
+          p=subprocess.run(['node','--input-type=module','-e',js],input=json.dumps({'c':c,'src':src,'source_hash':source_hash}),text=True,capture_output=True)
+          if p.returncode: raise RuntimeError('Read-only constructor audit failed')
+          print(p.stdout)
+          PY
