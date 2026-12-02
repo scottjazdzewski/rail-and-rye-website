@@ -1,0 +1,49 @@
+name: Turfway unrestricted cost probability frontier
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-turfway-depth-audit-1202.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node test-pick-hard-floor.mjs && node test-pick-tickets-v34.mjs && node test-pick-final-field-gate.mjs
+      - run: pip install --quiet boto3==1.40.36
+      - name: Inspect full-field frontier without production writes
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib,subprocess
+          d='2026-12-02';b='rail-and-rye-private-cards';slug='turfway-park'
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              o=s.get_object(Bucket=b,Key=k);raw=o['Body'].read();return json.loads(raw),o['Metadata'],hashlib.sha256(raw).hexdigest()
+          c,m,h=get('racing-intelligence/product-tabs/pick-tickets/'+d+'/'+slug+'.json')
+          assert c['date']==d and c['track']=='Turfway Park' and m.get('customer_publish_approved')=='true'
+          stage,sm,sh=get('pick-tickets/staging/'+d+'/revision-0001.json')
+          assert sh==sm['sha256']
+          src,_,source_hash=get('projections/dashboard/'+d+'/'+slug+'.json')
+          js="""import fs from 'node:fs';import {constructProductionCard} from './src/pick-tickets-v34.js';import {sequenceQuality} from './src/pick-tickets-sqr.js';import {normalizeV32Legs} from './src/pick-tickets-v32.js';
+          const {c,stage}=JSON.parse(fs.readFileSync(0,'utf8'));const q=c.sequences.find(s=>s.start_race===1&&s.end_race===5);if(!q)throw Error('Missing Turfway sequence');
+          function frontier(s){const legs=normalizeV32Legs(s.race_fields.map(f=>({race_number:f.race_number,entries:f.programs.map(program=>({program,pwin:s.review_probabilities[String(f.race_number)][program]/100}))})));let dp=new Map([[1,{n:1,h:1,counts:[],cov:[]}]]);for(const l of legs){const a=l.entries.map(e=>e.pwin).sort((a,b)=>b-a);let sum=0;const opts=a.map((p,i)=>({k:i+1,m:sum+=p})).filter(o=>o.m>=.4);const next=new Map();for(const x of dp.values())for(const o of opts){const n=x.n*o.k,h=x.h*o.m;if(!next.has(n)||next.get(n).h<h)next.set(n,{n,h,counts:[...x.counts,o.k],cov:[...x.cov,o.m]})}dp=next;}let last=-1;const out=[];for(const x of [...dp.values()].sort((a,b)=>a.n-b.n))if(x.h>last+1e-12){last=x.h;out.push({...x,cost:x.n*s.tickets[0].unit_cents/100})}return {out,legs}}
+          function summary(x){return x?{cost:x.cost,hit:+(100*x.h).toFixed(3),counts:x.counts,breakEvenDividend:Math.round(x.cost/x.h)}:null}
+          const {out,legs}=frontier(q);const live=q.tickets[0],hit=live.legs.reduce((h,l)=>h*l.programs.reduce((a,p)=>a+q.review_probabilities[String(l.race_number)][p]/100,0),1);
+          console.log('TURFWAY_LIVE',JSON.stringify({revision:c.revision,fields:legs.map(l=>l.entries.length),status:q.play_status,cost:live.total_cents/100,hit:100*hit,counts:live.legs.map(l=>l.programs.length),frontierPoints:out.length}));
+          for(const target of [.05,.075,.10,.15,.20,.25,.30,.40,.50])console.log('TURFWAY_TARGET',JSON.stringify({target:target*100,minimum:summary(out.find(x=>x.h>=target-1e-12))}));
+          for(const budget of [36,45,60,75,100,150,200,300,500])console.log('TURFWAY_BUDGET',JSON.stringify({budget,best:summary(out.filter(x=>x.cost<=budget).at(-1))}));
+          const scale=60;for(const mult of [1,1.5,2,3,4]){const best=[...out].sort((a,b)=>(Math.log(b.h)-b.cost/(scale*mult))-(Math.log(a.h)-a.cost/(scale*mult))||a.cost-b.cost)[0];const quality=sequenceQuality(legs,{total_cents:Math.round(best.cost*100),hit_probability:best.h});console.log('TURFWAY_SCALE',JSON.stringify({scale:scale*mult,...summary(best),sqr:quality.score,classification:quality.classification}));}
+          """
+          p=subprocess.run(['node','--input-type=module','-e',js],input=json.dumps({'c':c,'src':src,'source_hash':source_hash,'stage':stage}),text=True,capture_output=True)
+          if p.returncode: raise RuntimeError('Read-only constructor audit failed')
+          print(p.stdout)
+          PY
