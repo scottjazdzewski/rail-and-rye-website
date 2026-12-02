@@ -1,4 +1,4 @@
-name: Owner-approved CSF 1.1 same-day Pick release
+name: Owner-approved CSF 1.2 same-day Pick release
 on:
   push:
     branches: [main]
@@ -35,11 +35,14 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
         run: |
           python - <<'PY'
-          import os,json,urllib.request
+          import os,json,urllib.request,time
           from urllib.error import HTTPError
           req=urllib.request.Request('https://railandryeracing.com/api/health',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeCSFRelease/1'})
-          with urllib.request.urlopen(req,timeout=15) as r: health=json.load(r)
-          if health.get('pick_construction_revision')=='CSF-1.1-owner-2026-12-02':
+          for attempt in range(12):
+              with urllib.request.urlopen(req,timeout=15) as r: health=json.load(r)
+              if health.get('pick_construction_revision')=='CSF-1.2-owner-2026-12-02':break
+              if attempt<11:time.sleep(5)
+          if health.get('pick_construction_revision')=='CSF-1.2-owner-2026-12-02':
               print('CSF_LIVE_READER_READY')
           else:
               token=os.environ.get('CLOUDFLARE_API_TOKEN','').strip()
