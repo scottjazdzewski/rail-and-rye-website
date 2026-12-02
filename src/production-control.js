@@ -64,6 +64,15 @@ export async function productionStatus(env,url,now=Date.now()){
    reproducibility=row("Calculation reproducibility","hold",different.length+" tracks used different prepared scoring PDFs; "+same.length+" identical-input tracks reproduced PWIN hashes. Source-preparation safeguards added; original consumed matrices not recovered.",different.map(t=>fault(t.track,"Prepared input differs; exact historical score replay not established")));
   }else reproducibility=row("Calculation reproducibility","hold","Historical source-preparation divergence requires retained evidence",[fault(date,"Calculation lineage receipt unavailable or not verified")]);
  }
+ // A completed pre-off correction supersedes the historical divergence, only
+ // when its immutable receipt binds the current approved canonical manifest.
+ if(date==="2026-12-02"){
+  const correction=await readJson(b,"production/corrections/"+date+"/source-preparation-0002/release-receipt.json").catch(()=>null);
+  const p=correction?.data,mt=manifest?.data?.tracks??[];
+  if(correction?.sha256==="cf61b9296e0dfd07f624bc0e0a5f1d86cc90b883e205e8bfec59be9581f66c62"&&correction.metadata.sha256===correction.sha256&&correction.metadata.customer_publish_approved==="true"&&p.status==="VERIFIED_CORRECTION_PUBLISHED"&&p.date===date&&p.customer_reader_validation==="PASS"&&p.catalog_verified===true&&p.new_manifest_sha256===manifest?.sha256&&p.tracks?.length===5&&new Set(p.tracks.map(t=>t.track)).size===5&&p.tracks.reduce((n,t)=>n+t.races.length,0)===11&&p.tracks.reduce((n,t)=>n+t.runners,0)===378&&p.tracks.every(t=>mt.some(m=>m.slug===t.track&&m.dashboard_sha256===t.dashboard_sha256&&m.ordered_sha256===t.ordered_sha256))&&!sourceIssues.length&&!idx.issues.length){
+   reproducibility=row("Calculation reproducibility","verified","Corrected prescratch edition published: 5 tracks, 378 runners replayed; 11 affected races replaced. Historical original matrix unavailable; new edition independently reproduced.");
+  }
+ }
  checks.splice(2,0,reproducibility);
  const pickStage=await approvedPickStage(b,mainPickStageKey(date),date).catch(()=>null);
  const checkProduct=async(cat,fn)=>{
