@@ -1,12 +1,13 @@
 """One delivery check for the retained release; no racing-data searches."""
-import os,json,hashlib,urllib.request
+import os,json,hashlib,urllib.request,argparse
 from pathlib import Path
 import boto3
 from pick_private_score_bridge import BUCKET
 def need(v,m):
  if not v:raise RuntimeError(m)
 def sha(b):return hashlib.sha256(b).hexdigest()
-a=json.loads(Path('private-ingest/scratch-release/current.json').read_text());d,t=a['date'],a['slug']
+ap=argparse.ArgumentParser();ap.add_argument('--manifest',type=Path,default=Path('private-ingest/scratch-release/current.json'));args=ap.parse_args()
+a=json.loads(args.manifest.read_text());d,t=a['date'],a['slug']
 s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
 def get(k):
  o=s.get_object(Bucket=BUCKET,Key=k);return o['Body'].read(),o
@@ -36,3 +37,16 @@ p=api('/api/race-day-pulse')
 need(p.get('date')==d and p.get('status')=='ok','Pulse feed unavailable')
 print('LIVE_PULSE_TRACK_INSIGHTS',sum(x.get('track')==r['track'] for x in p.get('items',[])),flush=True)
 print('CURRENT_TRACK_STORAGE_AND_PUBLIC_DELIVERY_VERIFIED',flush=True)
+
+# Durable delivery checkpoint: completed work must not be repeated by later queues.
+from botocore.exceptions import ClientError
+from datetime import datetime,timezone
+key='production/scratch-release/'+d+'/'+t+'/delivery-receipts/'+a['raw_sha256']+'.json'
+delivery={'schema_version':1,'status':'VERIFIED_CUSTOMER_DELIVERY','date':d,'slug':t,'packet_sha256':a['raw_sha256'],'release_receipt_sha256':sha(raw),'dfs_revision':f['scratchRevision'],'pulse_insights':sum(x.get('track')==r['track'] for x in p.get('items',[])),'verified_at':datetime.now(timezone.utc).isoformat()}
+body=json.dumps(delivery,separators=(',',':')).encode()
+try:s.put_object(Bucket=BUCKET,Key=key,Body=body,ContentType='application/json',CacheControl='private,no-store',Metadata={'sha256':sha(body),'customer_publish_approved':'true'},IfNoneMatch='*')
+except ClientError as e:
+ if e.response['Error']['Code'] not in ('PreconditionFailed','412'):raise
+ got,meta=get(key);prior=json.loads(got);need(meta['Metadata'].get('sha256')==sha(got) and prior['packet_sha256']==a['raw_sha256'] and prior['status']=='VERIFIED_CUSTOMER_DELIVERY','Existing delivery checkpoint differs')
+got,meta=get(key);need(meta['Metadata'].get('sha256')==sha(got),'Delivery checkpoint readback')
+print('DELIVERY_CHECKPOINT_SAVED',t,flush=True)
