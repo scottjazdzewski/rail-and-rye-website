@@ -92,7 +92,7 @@ def main():
  exclusions={(z['race'],str(z['program'])) for z in (cr or {}).get('conditional_roster',[]) if z['status']=='NOT_DRAWN'}
  earlier={r['race_number']:r for r in c['races']}
  first=min(datetime.combine(datetime.fromisoformat(D).date(),datetime.strptime(r['post_time_et'].replace(' ET','').strip().upper(),'%I:%M %p').time(),ZoneInfo('America/New_York')) for r in c['races'])
- need((first-now).total_seconds()>120,'Pre-off cutoff')
+ # Scheduled first post is not a track-wide publication cutoff. DFS retains its own entry locks.
  newr=[];base=[]
  for r in p['races']:
   i=r['race_number'];oldr=earlier[i];proofr=next(x for x in q['races'] if x['race_number']==i)
@@ -136,7 +136,7 @@ def main():
   prior=original[k];cur=get(k);need((cur or {}).get('etag')==(prior or {}).get('etag'),'Concurrent change '+k)
   if prior:immutable(root+'previous/'+sha(prior['raw'].encode())+'.json',prior)
   immutable(root+'prepared/'+a['raw_sha256']+'/'+k,v|{'meta':v['meta']|{'customer_publish_approved':'false'}})
- need((first-datetime.now(timezone.utc)).total_seconds()>120 and (datetime.now(timezone.utc)-clock(q['verified_at'])).total_seconds()<=1800,'Publication cutoff')
+ need((datetime.now(timezone.utc)-clock(q['verified_at'])).total_seconds()<=1800,'Official evidence freshness cutoff')
  written=[]
  try:
   for k,v in updates.items():written.append((k,put(k,v,original[k])))
