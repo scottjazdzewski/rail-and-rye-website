@@ -52,7 +52,7 @@ def main():
      break
   return
  # Never write a revision that the actual deployed Worker cannot read.
- need(api('/api/health').get('pick_construction_revision')=='CSF-1.1-owner-2026-12-02','Live CSF customer reader deployment not verified; no customer overwrite')
+ need(api('/api/health').get('pick_construction_revision')=='CSF-1.2-owner-2026-12-02','Live CSF customer reader deployment not verified; no customer overwrite')
  catalog=api('/api/products')['products'];live=catalog+[v for x in catalog for v in x.get('included_products',[])]
  done=[];held=list(result['holds'])
  for a in ready:
