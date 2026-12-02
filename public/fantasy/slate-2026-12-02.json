@@ -2,8 +2,8 @@
   "date": "2026-12-02",
   "complete": true,
   "sourceManifest": {
-    "expectedRaces": 65,
-    "expectedHorses": 570,
+    "expectedRaces": 73,
+    "expectedHorses": 633,
     "tracks": [
       {
         "track": "Charles Town",
@@ -36,11 +36,25 @@
       {
         "track": "Turf Paradise",
         "races": 7
+      },
+      {
+        "track": "Mahoning Valley",
+        "races": 8
       }
     ],
-    "sourceSha256": "6f93f8031c066ab612d2e08d902f4c202937b283b529fe319999d6fb33f51887",
+    "sourceSha256": "d494e529106eaa01f87b0adca0ffed542b30e15e4e6c04a407f8d4d3db056893",
     "pricingVersion": "V0.4",
-    "postTimeZone": "America/New_York"
+    "postTimeZone": "America/New_York",
+    "sourceComponents": [
+      {
+        "name": "122TIMEFORM.zip",
+        "sha256": "6f93f8031c066ab612d2e08d902f4c202937b283b529fe319999d6fb33f51887"
+      },
+      {
+        "name": "12_02_26_MAHONINGVALLEY.pdf",
+        "sha256": "32ab230bd2238b2a6927fc67b250edefae9ce271b886939d9866255295667621"
+      }
+    ]
   },
   "races": [
     {
@@ -4942,7 +4956,576 @@
           "trainer": ""
         }
       ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 1,
+      "time": "12:15 PM",
+      "post": 1796231700000,
+      "purse": 24300,
+      "condition": "Maiden Special Weight",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Rap Sheet",
+          "ml": "9-2",
+          "jockey": "E. Barbaran",
+          "trainer": "R. Gorham"
+        },
+        {
+          "program": "2",
+          "name": "Six Seven Cents",
+          "ml": "4-1",
+          "jockey": "L. Negron",
+          "trainer": "N. Rivera"
+        },
+        {
+          "program": "3",
+          "name": "Colossal Curlin",
+          "ml": "5-2",
+          "jockey": "C. Oliveros",
+          "trainer": "E. Reed"
+        },
+        {
+          "program": "4",
+          "name": "On a Coffee Run",
+          "ml": "7-2",
+          "jockey": "L. Rivera",
+          "trainer": "N. Higham"
+        },
+        {
+          "program": "5",
+          "name": "Rotten Core",
+          "ml": "8-1",
+          "jockey": "A. Diaz",
+          "trainer": "R. Faulkner"
+        },
+        {
+          "program": "6",
+          "name": "Girvins Zip",
+          "ml": "3-1",
+          "jockey": "J. Simpson",
+          "trainer": "N. Rivera"
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 2,
+      "time": "12:43 PM",
+      "post": 1796233380000,
+      "purse": 22000,
+      "condition": "Ratings Handicap",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Dos Amores",
+          "ml": "5-1",
+          "jockey": "L. Rivera",
+          "trainer": "M. Rone"
+        },
+        {
+          "program": "2",
+          "name": "Sweet Unique",
+          "ml": "5-2",
+          "jockey": "V. Fernandez",
+          "trainer": "R. Zielinski"
+        },
+        {
+          "program": "3",
+          "name": "Lucky Cougar",
+          "ml": "9-2",
+          "jockey": "L. Negron",
+          "trainer": "N. Rivera"
+        },
+        {
+          "program": "4",
+          "name": "Toastmaster",
+          "ml": "6-1",
+          "jockey": "L. Sosa",
+          "trainer": "T. Hamm"
+        },
+        {
+          "program": "5",
+          "name": "Deep Blue",
+          "ml": "3-1",
+          "jockey": "J. Bracho",
+          "trainer": "L. Robson"
+        },
+        {
+          "program": "6",
+          "name": "Larimar",
+          "ml": "7-2",
+          "jockey": "L. Batista",
+          "trainer": "E. Clouston"
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 3,
+      "time": "1:11 PM",
+      "post": 1796235060000,
+      "purse": 19800,
+      "condition": "Starter Allowance",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "1 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Dr Schuster",
+          "ml": "5-1",
+          "jockey": "B. Tapara",
+          "trainer": "R. Schuster"
+        },
+        {
+          "program": "2",
+          "name": "Runwithheart",
+          "ml": "8-5",
+          "jockey": "A. Diaz",
+          "trainer": "C. Vecchio"
+        },
+        {
+          "program": "3",
+          "name": "Ghost Bike",
+          "ml": "10-1",
+          "jockey": "L. Sosa",
+          "trainer": "G. Crawford"
+        },
+        {
+          "program": "4",
+          "name": "Cool Couple",
+          "ml": "5-2",
+          "jockey": "D. Parker",
+          "trainer": "I. Calderon"
+        },
+        {
+          "program": "5",
+          "name": "El Guty",
+          "ml": "12-1",
+          "jockey": "J. Simpson",
+          "trainer": "R. Bailey"
+        },
+        {
+          "program": "6",
+          "name": "Patriarchal",
+          "ml": "4-1",
+          "jockey": "J. Skerrett",
+          "trainer": "C. Vecchio"
+        },
+        {
+          "program": "7",
+          "name": "Booming",
+          "ml": "12-1",
+          "jockey": "J. Bracho",
+          "trainer": "H. Andrade"
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 4,
+      "time": "1:39 PM",
+      "post": 1796236740000,
+      "purse": 24300,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "5 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Pretty Patty",
+          "ml": "5-2",
+          "jockey": "F. Salazar Becerra",
+          "trainer": "S. Morales"
+        },
+        {
+          "program": "2",
+          "name": "My Kinda Party",
+          "ml": "5-1",
+          "jockey": "L. Negron",
+          "trainer": "N. Rivera"
+        },
+        {
+          "program": "3",
+          "name": "Feeling Easy",
+          "ml": "4-1",
+          "jockey": "L. Rivera",
+          "trainer": "N. Rivera"
+        },
+        {
+          "program": "4",
+          "name": "Midnight Goddess",
+          "ml": "8-1",
+          "jockey": "H. Haldar",
+          "trainer": "H. Andrade"
+        },
+        {
+          "program": "5",
+          "name": "Sushi Q",
+          "ml": "8-1",
+          "jockey": "V. Severino",
+          "trainer": "S. Morales"
+        },
+        {
+          "program": "6",
+          "name": "Saltmakeshersweet",
+          "ml": "3-1",
+          "jockey": "D. Parker",
+          "trainer": "G. Johnson"
+        },
+        {
+          "program": "7",
+          "name": "Rollin Freedom",
+          "ml": "6-1",
+          "jockey": "J. Skerrett",
+          "trainer": "E. Clouston"
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 5,
+      "time": "2:07 PM",
+      "post": 1796238420000,
+      "purse": 25900,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "1 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Run Vinicius",
+          "ml": "15-1",
+          "jockey": "A. Gomez, Jr.",
+          "trainer": "R. Juarez-Mendoza"
+        },
+        {
+          "program": "2",
+          "name": "Hite",
+          "ml": "10-1",
+          "jockey": "F. Salazar Becerra",
+          "trainer": "I. Vazquez"
+        },
+        {
+          "program": "3",
+          "name": "Paint the Town",
+          "ml": "15-1",
+          "jockey": "J. Simpson",
+          "trainer": "R. Bailey"
+        },
+        {
+          "program": "4",
+          "name": "Red Head Kid",
+          "ml": "20-1",
+          "jockey": "D. Parker",
+          "trainer": "R. Gonzalez"
+        },
+        {
+          "program": "5",
+          "name": "Indian Fever",
+          "ml": "6-1",
+          "jockey": "L. Sosa",
+          "trainer": "T. Hamm"
+        },
+        {
+          "program": "6",
+          "name": "Relish the Ride",
+          "ml": "4-1",
+          "jockey": "J. Skerrett",
+          "trainer": "G. Johnson"
+        },
+        {
+          "program": "7",
+          "name": "Teaching Moment",
+          "ml": "7-2",
+          "jockey": "C. Keiser",
+          "trainer": "D. Wolochuk"
+        },
+        {
+          "program": "8",
+          "name": "He's My Boy",
+          "ml": "20-1",
+          "jockey": "A. Diaz",
+          "trainer": "R. Faulkner"
+        },
+        {
+          "program": "9",
+          "name": "Wetzel",
+          "ml": "12-1",
+          "jockey": "D. Haldar",
+          "trainer": "P. Overholt"
+        },
+        {
+          "program": "10",
+          "name": "Hidden Access",
+          "ml": "2-1",
+          "jockey": "H. Haldar",
+          "trainer": "C. Vecchio"
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 6,
+      "time": "2:35 PM",
+      "post": 1796240100000,
+      "purse": 21500,
+      "condition": "Claiming",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "5 1/2 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Unbridled O'Brien",
+          "ml": "15-1",
+          "jockey": "C. Laboy",
+          "trainer": "I. Calderon"
+        },
+        {
+          "program": "2",
+          "name": "Worthy of It All",
+          "ml": "4-1",
+          "jockey": "E. Barbaran",
+          "trainer": "M. Rone"
+        },
+        {
+          "program": "3",
+          "name": "Merger",
+          "ml": "6-1",
+          "jockey": "D. Haldar",
+          "trainer": "M. Hurley"
+        },
+        {
+          "program": "4",
+          "name": "Little Shance",
+          "ml": "2-1",
+          "jockey": "C. Keiser",
+          "trainer": "J. Crumley"
+        },
+        {
+          "program": "5",
+          "name": "Two Twenty Two",
+          "ml": "12-1",
+          "jockey": "J. Stokes",
+          "trainer": "R. Cline"
+        },
+        {
+          "program": "6",
+          "name": "Docs Legend",
+          "ml": "7-2",
+          "jockey": "B. Tapara",
+          "trainer": "R. Schuster"
+        },
+        {
+          "program": "7",
+          "name": "Mr. Bali",
+          "ml": "10-1",
+          "jockey": "F. Salazar Becerra",
+          "trainer": "S. Morales"
+        },
+        {
+          "program": "8",
+          "name": "Fast and Friendly",
+          "ml": "8-1",
+          "jockey": "A. Gomez, Jr.",
+          "trainer": "J. Lopez"
+        },
+        {
+          "program": "9",
+          "name": "My Valentino",
+          "ml": "15-1",
+          "jockey": "J. Leon",
+          "trainer": "J. Silva"
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 7,
+      "time": "3:03 PM",
+      "post": 1796241780000,
+      "purse": 25900,
+      "condition": "Allowance",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "1 M",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Happy Match",
+          "ml": "12-1",
+          "jockey": "E. Barbaran",
+          "trainer": "R. Gorham"
+        },
+        {
+          "program": "2",
+          "name": "Illuminate",
+          "ml": "6-1",
+          "jockey": "L. Sosa",
+          "trainer": "T. Hamm"
+        },
+        {
+          "program": "3",
+          "name": "Whiskey Business",
+          "ml": "15-1",
+          "jockey": "A. Diaz",
+          "trainer": "L. Smith"
+        },
+        {
+          "program": "4",
+          "name": "As Lucky",
+          "ml": "3-1",
+          "jockey": "C. Oliveros",
+          "trainer": "E. Reed"
+        },
+        {
+          "program": "5",
+          "name": "Bourbon Serengeti",
+          "ml": "5-2",
+          "jockey": "J. Skerrett",
+          "trainer": "J. Skerrett"
+        },
+        {
+          "program": "6",
+          "name": "Hot Cocoa",
+          "ml": "8-1",
+          "jockey": "D. Parker",
+          "trainer": "J. Bernardini"
+        },
+        {
+          "program": "7",
+          "name": "Striking Lady",
+          "ml": "12-1",
+          "jockey": "J. Simpson",
+          "trainer": "R. Bailey"
+        },
+        {
+          "program": "8",
+          "name": "Positive Carry (IRE)",
+          "ml": "4-1",
+          "jockey": "J. Stokes",
+          "trainer": "E. Reed"
+        },
+        {
+          "program": "9",
+          "name": "She's Willie Fast",
+          "ml": "10-1",
+          "jockey": "J. Bracho",
+          "trainer": "J. Poole"
+        }
+      ]
+    },
+    {
+      "track": "Mahoning Valley",
+      "num": 8,
+      "time": "3:31 PM",
+      "post": 1796243460000,
+      "purse": 33700,
+      "condition": "Allowance",
+      "grade": "",
+      "surface": "Dirt",
+      "distance": "6 F",
+      "currency": "USD",
+      "horses": [
+        {
+          "program": "1",
+          "name": "Bold Sally",
+          "ml": "10-1",
+          "jockey": "M. Cedillo",
+          "trainer": "J. Lopez"
+        },
+        {
+          "program": "2",
+          "name": "Loco Coco",
+          "ml": "5-2",
+          "jockey": "J. Skerrett",
+          "trainer": "T. Casalinova"
+        },
+        {
+          "program": "3",
+          "name": "Rivers Angel",
+          "ml": "8-1",
+          "jockey": "C. Keiser",
+          "trainer": "J. Corriveau"
+        },
+        {
+          "program": "4",
+          "name": "Gypsy Kat",
+          "ml": "8-1",
+          "jockey": "D. Parker",
+          "trainer": "J. Urieta"
+        },
+        {
+          "program": "5",
+          "name": "Lizzy's Dream",
+          "ml": "3-1",
+          "jockey": "B. Tapara",
+          "trainer": "R. Zielinski"
+        },
+        {
+          "program": "6",
+          "name": "Playkoz",
+          "ml": "12-1",
+          "jockey": "A. Diaz",
+          "trainer": "F. Silva"
+        },
+        {
+          "program": "7",
+          "name": "Pop's Girl",
+          "ml": "20-1",
+          "jockey": "V. Fernandez",
+          "trainer": "L. Smith"
+        },
+        {
+          "program": "8",
+          "name": "Kingdom of Fear",
+          "ml": "6-1",
+          "jockey": "J. Simpson",
+          "trainer": "K. Tumblin"
+        },
+        {
+          "program": "9",
+          "name": "Bionic Saint",
+          "ml": "9-2",
+          "jockey": "E. Greenidge",
+          "trainer": "R. Faulkner"
+        }
+      ]
     }
   ],
-  "manualRaceChanges": {}
+  "manualRaceChanges": {
+    "Mahoning Valley-6": {
+      "source": "Official Equibase Dec 2 entry list; early scratch",
+      "trackCondition": null,
+      "surface": null,
+      "distance": null,
+      "connections": [],
+      "uncoupled": [],
+      "gelding": [],
+      "scratches": [
+        {
+          "program": "1",
+          "name": "Unbridled O'Brien"
+        }
+      ]
+    }
+  }
 }
