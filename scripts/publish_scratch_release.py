@@ -72,12 +72,12 @@ def main():
   return json.loads(original[k]['raw']) if original[k] else None
  # Bounded parallel reads, deduplicated across prefixes. Writes still serialized
  # and guarded by existing compare-and-swap + full readback.
- prefixes=['projections/dashboard/'+D+'/','projections/f4-ordered/'+D+'/','projections/qa/'+D+'/final-fields/','projections/qa/'+D+'/supplemental-release/','pick-tickets/staging/'+D+'/','pick-tickets/construction-revisions/'+D+'/','pick-tickets/customer-revisions/'+D+'/','racing-intelligence/product-tabs/pick-tickets/'+D+'/','racing-intelligence/target-list/'+D+'/']
+ prefixes=['projections/dashboard/'+D+'/','projections/f4-ordered/'+D+'/','projections/qa/'+D+'/final-fields/','projections/qa/'+D+'/supplemental-release/','pick-tickets/staging/'+D+'/','pick-tickets/construction-revisions/'+D+'/','pick-tickets/customer-revisions/'+D+'/','racing-intelligence/product-tabs/pick-tickets/'+D+'/']
  def list_keys(prefix):
   return [o['Key'] for page in client.get_paginator('list_objects_v2').paginate(Bucket=BUCKET,Prefix=prefix) for o in page.get('Contents',[]) if o['Key'].endswith('.json')]
  with ThreadPoolExecutor(max_workers=4) as pool:
   keys=set(k for batch in pool.map(list_keys,prefixes) for k in batch)
-  keys.update(['projections/qa/'+D+'/staged-release.json','racing-intelligence/product-tabs/longshot-radar/'+D+'.json','racing-intelligence/product-tabs/target-list/'+D+'.json','intelligence/longshot-radar/review/'+D+'.json'])
+  keys.add('projections/qa/'+D+'/staged-release.json')
   ordered=sorted(keys)
   for k,v in zip(ordered,pool.map(get,ordered)):
    original[k]=v
@@ -116,35 +116,15 @@ def main():
  propose(bk,baseline,{'customer_publish_approved':'true','engine_version':'1.4.1','prescratch_pwin_sha256':s['prescratch_reference_output_sha256']})
  q.update(dashboard_sha256=sha(compact(c)),ordered_sha256=sha(compact(f)),pulse_same_state={'status':'VERIFIED_SAME_STATE_PRESCRATCH','prescratch_pwin_sha256':s['prescratch_reference_output_sha256'],'tri_receipt_sha256':s['tri_receipt_sha256'],'dashboard_sha256':sha(compact(baseline))})
  propose(qk,q,meta|{'content_sha256':sha(compact(q))})
- # Every numeric qualifier must be accounted for; only source-reviewed PASS candidates enter.
- def ml(e):
-  x,y=re.split('[-/]',e['morning_line']);return int(x)/int(y)
- decisions={(d['race'],d['program']):d for d in p['editorial']};used=set();rad=[];target=[]
- for r in newr:
-  i=r['race_number'];es=r['entries'];g=sorted(es,key=ml);fav=g[0]
-  for e in es:
-   prob=e['win_probability_exact']/100;net=ml(e)
-   rd=net>=6 and prob>=1/7 and prob*(1+net)-1>=.5
-   td=ml(g[0])<ml(g[1]) and e['win_probability_exact']-fav['win_probability_exact']>=10 and net>max(ml(fav),1/prob-1)
-   if not(rd or td):continue
-   k=(i,e['program_number']);need(k in decisions,'Missing editorial decision');d=decisions[k];used.add(k)
-   if rd:
-    need(d.get('radar') in ('PASS','HOLD'),'Radar decision')
-    if d['radar']=='PASS':rad.append({'track':N,'race_number':i,'program_number':e['program_number'],'horse_name':e['horse_name'],'original_morning_line':e['morning_line'],'pwin_exact':prob,'pwin_display':e['win_probability'],'fair_odds_display':e['fair_odds'],'jockey':e['jockey'],'trainer':e['trainer'],'betting_case':d['case'],'source_causal_evidence':d['evidence'],'counterargument_checked':d['counter'],'post_time_et':r['post_time_et']})
-   if td:
-    need(d.get('target') in ('PASS','HOLD'),'Target decision')
-    if d['target']=='PASS':
-     rt=lambda v:{k:v[k] for k in ('program_number','horse_name','morning_line','win_probability','win_probability_exact','fair_odds','trainer','jockey')}
-     target.append({**{k:r[k] for k in ('race_number','post_time_et','surface','distance','conditions','race_name','is_stakes')},'rank':1,'track':N,'tier':'STRONG','analysis':d['analysis'],'favorite':rt(fav),'attack':rt(e),'also_live':None,'scratches':r['scratches']})
- need(used==set(decisions),'Editorial coverage differs')
- p.update(radar=rad,target=target,decisions=p['editorial'])
- result=node('scripts/publish_scratch_products.mjs',{'package':p,'objects':objects,'now':stamp,'mode':'all'})
+ # Owner policy: morning research editions are immutable during scratch processing.
+ result=node('scripts/publish_scratch_products.mjs',{'package':p,'objects':objects,'now':stamp,'mode':'core-pulse'})
  for k,v in result.pop('objects').items():load(k);updates[k]=v
  print('ALL_CUSTOMER_READER_GATES_PASS',result,flush=True)
  with urllib.request.urlopen(urllib.request.Request('https://railandryeracing.com/api/products',headers={'User-Agent':'RailRyeReleaseQA/1','Cache-Control':'no-cache'}),timeout=20) as resp:items=json.load(resp)['products']
  live=items+[v for x in items for v in x.get('included_products',[])]
  need(all(any(v.get('race_date')==D and v.get('category')==cat and v.get('track')==N for v in live) for cat in ('Race Cards','Pick Tickets')),'Live catalog missing track')
- need(all(any(v.get('race_date')==D and v.get('category')==cat for v in live) for cat in ('Longshot Radar','Target List')),'Live intelligence listing missing')
+ allowed={ck,fk,qk,bk,'racing-intelligence/product-tabs/pick-tickets/'+D+'/'+T+'.json','production/supplements/'+D+'/'+T+'/pick-menu.json'}
+ need(set(updates)==allowed,'Scratch write scope must be Race Cards, Pick Tickets and Pulse only')
  for k,v in updates.items():
   prior=original[k];cur=get(k);need((cur or {}).get('etag')==(prior or {}).get('etag'),'Concurrent change '+k)
   if prior:immutable(root+'previous/'+sha(prior['raw'].encode())+'.json',prior)

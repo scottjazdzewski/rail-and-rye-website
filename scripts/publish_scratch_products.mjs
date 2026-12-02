@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {certifiedSameState,insightForRace} from '../src/race-day-pulse.js';
 import {createHash,webcrypto} from 'node:crypto';
-import {indexCanonical,auditPick,auditRadar,auditTarget,requireParity,assertCurrentProductParity,trackKey} from '../src/production-parity.js';
+import {indexCanonical,auditPick,requireParity,assertCurrentProductParity} from '../src/production-parity.js';
 import {verifyFinalFieldReceipt,verifyPickAgainstFinalField,requireFinalPickField} from '../src/pick-final-field-gate.js';
 import {requireSSRERelease} from '../src/ssre-release-gate.js';
 import {verifyCertifiedScratchFinalTrack} from '../src/f4-exotics.js';
@@ -10,8 +10,6 @@ import {requireProductionPurses,requireProductionStakesNames} from '../src/proje
 import {constructProductionCard,PICK_V34_ENGINE} from '../src/pick-tickets-v34.js';
 import {normalizePickTickets,requireCustomerPickPwin,readPublishedPickTicketCards} from '../src/pick-tickets.js';
 import {assertTicketFloor} from '../src/pick-ticket-hard-floor.js';
-import {validateLongshotEdition,readLongshotRadarEdition} from '../src/longshot-radar.js';
-import {storeGPTReleasedTargetList,readTargetListEdition} from '../src/target-list.js';
 globalThis.crypto??=webcrypto;
 const x=JSON.parse(fs.readFileSync(0,'utf8')),p=x.package,D=p.date,slug=p.slug,name=p.track;
 const sha=s=>createHash('sha256').update(s).digest('hex'),need=(v,m)=>{if(!v)throw Error(m)};
@@ -45,23 +43,6 @@ const readPicks=await readPublishedPickTicketCards(env,D),mvr=readPicks.find(v=>
 const idx=indexCanonical([card],D);requireParity(idx,auditPick(idx,pick),'Scratch track Pick');
 const mk='production/supplements/'+D+'/'+slug+'/pick-menu.json',menuRaw=JSON.stringify({status:'VERIFIED_FINAL_SOURCE_MENU',date:D,track:name,source_sha256:p.source_pdf_sha256,dashboard_sha256:proof.dashboard_sha256,sequence_count:pick.sequences.length,menu:pick.sequences.map(q=>[q.end_race-q.start_race+1,q.start_race,q.tickets[0].unit_cents,q.name]),customer_sha256:sha(pickRaw)});
 save(mk,menuRaw,{customer_publish_approved:'true',sha256:sha(menuRaw)});
-if(x.mode==='base'){process.stdout.write(JSON.stringify({objects:out,tracks:1,races:proof.ssre.races,runners:proof.ssre.active_runners,sequences:pick.sequences.length}));}
-else{
- const radkey='racing-intelligence/product-tabs/longshot-radar/'+D+'.json',targetkey='racing-intelligence/product-tabs/target-list/'+D+'.json';
- const oldR=JSON.parse(m.get(radkey).raw),oldT=JSON.parse(m.get(targetkey).raw);
- const radar=validateLongshotEdition({...oldR,revision:oldR.revision+1,status:'scratch_updated',generated_at:x.now,receipts:{...oldR.receipts,editorial_qa_sha256:sha(JSON.stringify({prior:sha(m.get(radkey).raw),proof:proof.dashboard_sha256,decisions:p.decisions}))},candidates:[...oldR.candidates.filter(c=>trackKey(c.track)!==slug),...p.radar]});
- const target={...oldT,revision:oldT.revision+1,status:'scratch_update',source:{editorial_sha256:sha(JSON.stringify({prior:sha(m.get(targetkey).raw),proof:proof.dashboard_sha256,decisions:p.decisions}))},targets:[...oldT.targets.filter(c=>trackKey(c.track)!==slug),...p.target].map((v,i)=>({...v,rank:i+1}))};
- requireParity(idx,auditRadar(idx,{...radar,candidates:p.radar}),'Scratch track Radar');requireParity(idx,auditTarget(idx,{...target,targets:p.target}),'Scratch track Target');
- // Verify every retained daily selection against its actual current canonical field.
- await assertCurrentProductParity({...env,STORE_DB:{}},D,'Longshot Radar',radar);await assertCurrentProductParity({...env,STORE_DB:{}},D,'Target List',target);
- const radRaw=JSON.stringify(radar),review='intelligence/longshot-radar/review/'+D+'.json';
- save(radkey,radRaw,{...m.get(radkey).meta,customer_publish_approved:'true',publication_mode:'owner-approved-gpt',revision:String(radar.revision),content_sha256:sha(radRaw),source_sha256:radar.receipts.source_sha256,published_at:x.now});
- if(m.has(review))save(review,radRaw,{...m.get(review).meta,review_only:'true',revision:String(radar.revision)});
- await storeGPTReleasedTargetList(env,target);out[targetkey]=m.get(targetkey);
- const R=await readLongshotRadarEdition(env,D),T=await readTargetListEdition(env,D);
- need(R?.revision===radar.revision&&R.candidates.filter(c=>trackKey(c.track)===slug).length===p.radar.length,'Actual Radar reader');
- need(T?.revision===target.revision&&T.targets.filter(c=>trackKey(c.track)===slug).length===p.target.length,'Actual Target reader');
- requireParity(idx,auditRadar(idx,{...R,candidates:R.candidates.filter(c=>trackKey(c.track)===slug)}),'Customer Radar');
- requireParity(idx,auditTarget(idx,{...T,targets:T.targets.filter(c=>trackKey(c.track)===slug)}),'Customer Target');
- process.stdout.write(JSON.stringify({objects:out,radar:p.radar.length,target:p.target.length,radar_total:R.candidates.length,target_total:T.targets.length,pulse_qualified_races:pulseCount,pick_sequences:pick.sequences.length}));
-}
+if(x.mode==='core-pulse'){process.stdout.write(JSON.stringify({objects:out,pick_sequences:pick.sequences.length,pulse_qualified_races:pulseCount,research_edition_policy:'MORNING_ONLY_UNCHANGED'}));}
+else if(x.mode==='base'){process.stdout.write(JSON.stringify({objects:out,tracks:1,races:proof.ssre.races,runners:proof.ssre.active_runners,sequences:pick.sequences.length}));}
+else{throw Error('Unsupported scratch publication mode; morning research editions are not writable');}
