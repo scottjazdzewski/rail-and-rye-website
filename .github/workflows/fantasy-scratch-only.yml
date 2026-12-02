@@ -1,0 +1,28 @@
+name: DFS scratch-only customer publication
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: read
+concurrency:
+  group: dfs-scratch-only
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.event.issue.number == 268 && github.event.comment.user.login == 'scottjazdzewski' && startsWith(github.event.comment.body, 'RR_DFS_SCRATCH_V1')
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Apply official withdrawals only
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/publish_fantasy_scratches.py
