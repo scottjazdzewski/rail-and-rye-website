@@ -1,10 +1,13 @@
-// Construction-only revision: owner-authorized CSF 1.1, with issued history retained.
+import {constructProductionCard} from "./pick-tickets-v34.js";
+// Construction-only revisions: owner-authorized CSF 1.1 and 1.2, with issued history retained.
 const sha=async x=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(x))),v=>v.toString(16).padStart(2,"0")).join("");
 const need=(x,m)=>{if(!x)throw Error("CSF revision: "+m)};
 const slug=x=>x.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-export const CSF_REVISION_AUTHORITY="CSF-1.1-owner-2026-12-02";
-export const csfApprovalKey=c=>"pick-tickets/construction-revisions/"+c.date+"/"+slug(c.track)+"/csf11-r"+String(c.revision).padStart(5,"0")+".json";
+export const CSF_REVISION_AUTHORITY="CSF-1.2-owner-2026-12-02";
+export const CSF_LEGACY_AUTHORITY="CSF-1.1-owner-2026-12-02";
+export const isCsfRevisionAuthority=v=>v===CSF_REVISION_AUTHORITY||v===CSF_LEGACY_AUTHORITY;
+export const csfApprovalKey=(c,authority=CSF_REVISION_AUTHORITY)=>"pick-tickets/construction-revisions/"+c.date+"/"+slug(c.track)+"/"+(authority===CSF_LEGACY_AUTHORITY?"csf11":"csf12")+"-r"+String(c.revision).padStart(5,"0")+".json";
 export const csfParentKey=(c,h)=>"pick-tickets/customer-revisions/"+c.date+"/"+slug(c.track)+"/csf-parent-r"+String(c.revision-1).padStart(5,"0")+"-"+h+".json";
 export function sequencePost(date,value){
  const m=String(value??"").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?(?:\s*ET)?$/i);
@@ -32,12 +35,21 @@ export function verifyCsfRevisionShape(parent,card,approval){
  return true;
 }
 export async function verifyCsfPublishedRevision(env,card,raw,md,normalize,assertFloor){
- need(md.csf_revision_authority===CSF_REVISION_AUTHORITY&&md.customer_publish_approved==="true"&&md.publication_mode==="owner-approved-gpt"&&md.content_sha256===await sha(raw)&&md.source_sha256===card.source_input_sha256&&md.revision===String(card.revision),"customer metadata");
- const a=await env.CARDS_BUCKET.get(csfApprovalKey(card));need(a?.customMetadata?.customer_publish_approved==="true","approval missing");
- const ar=await a.text(),v=JSON.parse(ar);need(await sha(ar)===md.csf_approval_sha256&&a.customMetadata.sha256===md.csf_approval_sha256&&v.kind===CSF_REVISION_AUTHORITY&&v.date===card.date&&v.track===card.track&&v.revision===card.revision&&v.customer_sha256===md.content_sha256&&v.source_input_sha256===card.source_input_sha256&&v.published_at===md.published_at&&Date.parse(v.published_at)<=Date.now()+60000&&/^[a-f0-9]{64}$/.test(v.parent_sha256),"approval binding");
+ need(isCsfRevisionAuthority(md.csf_revision_authority)&&md.customer_publish_approved==="true"&&md.publication_mode==="owner-approved-gpt"&&md.content_sha256===await sha(raw)&&md.source_sha256===card.source_input_sha256&&md.revision===String(card.revision),"customer metadata");
+ const a=await env.CARDS_BUCKET.get(csfApprovalKey(card,md.csf_revision_authority));need(a?.customMetadata?.customer_publish_approved==="true","approval missing");
+ const ar=await a.text(),v=JSON.parse(ar);need(await sha(ar)===md.csf_approval_sha256&&a.customMetadata.sha256===md.csf_approval_sha256&&v.kind===md.csf_revision_authority&&v.date===card.date&&v.track===card.track&&v.revision===card.revision&&v.customer_sha256===md.content_sha256&&v.source_input_sha256===card.source_input_sha256&&v.published_at===md.published_at&&Date.parse(v.published_at)<=Date.now()+60000&&/^[a-f0-9]{64}$/.test(v.parent_sha256),"approval binding");
  const p=await env.CARDS_BUCKET.get(csfParentKey(card,v.parent_sha256));need(p?.customMetadata?.customer_publish_approved==="true","issued parent missing");
  const pr=await p.text();need(await sha(pr)===v.parent_sha256,"parent hash differs");
  const parent=normalize(JSON.parse(pr));verifyCsfRevisionShape(parent,card,v);
+ if(md.csf_revision_authority===CSF_REVISION_AUTHORITY){
+  need(md.csf_version==="CSF-1.2"&&v.policy==="CSF-1.2"&&v.engineering_commit==="9b3be9b01963818f19776ece15b6bc1280af2774"&&v.prior_revision===parent.revision,"version or authority binding");
+  need(Array.isArray(v.audit)&&v.audit.length===v.updated_indices.length,"audit coverage");
+  const rebuilt=constructProductionCard(parent.sequences,{date:card.date,csfVersion:"CSF-1.2"});
+  const sequences=parent.sequences.map((s,i)=>v.updated_indices.includes(i)?{...rebuilt[i].sequence,race_fields:s.race_fields,review_probabilities:s.review_probabilities}:s);
+  const expected=normalize({...parent,revision:card.revision,publication_mode:"owner-approved-gpt",sequences});
+  need(eq(expected,card),"independent CSF 1.2 reconstruction differs");
+  need(eq(v.audit,v.updated_indices.map(i=>({i,...rebuilt[i].audit}))),"constructor audit differs");
+ }
  for(const s of card.sequences)assertFloor(s);
  return v;
 }
