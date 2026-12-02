@@ -507,21 +507,20 @@ async function passwordAttempt(env,scope,max){
  const row=await env.STORE_DB.prepare("INSERT INTO membership_password_limits(scope,window_start,request_count) VALUES(?,?,1) ON CONFLICT(scope) DO UPDATE SET request_count=CASE WHEN window_start<=? THEN 1 ELSE request_count+1 END,window_start=CASE WHEN window_start<=? THEN excluded.window_start ELSE window_start END RETURNING request_count").bind(await digest(scope),now,window,window).first();
  return Number(row?.request_count||0)<=max;
 }
-function privateInvoicePath(value){
+function privatePaymentPath(value){
  try{
   if(typeof value!=="string"||value.length>1800)return null;
   const url=new URL(value.trim());
-  if(url.origin!=="https://invoice.stripe.com"||url.username||url.password||url.hash)return null;
-  // Only high-entropy private hosted invoice paths, never invoice numbers or IDs.
-  if(!/^\/i\/[A-Za-z0-9_]+\/(?:live_)?[A-Za-z0-9_-]{48,}$/.test(url.pathname))return null;
-  return url.pathname;
+  if(url.username||url.password||url.hash)return null;
+  if(url.origin==="https://invoice.stripe.com"&&/^\/i\/[A-Za-z0-9_]+\/live_[A-Za-z0-9_-]{48,}$/.test(url.pathname))return {type:"invoice",path:url.pathname};
+  if(url.origin==="https://pay.stripe.com"&&/^\/receipts\/payment\/[A-Za-z0-9_-]{48,}$/.test(url.pathname))return {type:"receipt",path:url.pathname};
+  return null;
  }catch{return null;}
 }
 async function paymentProof(env,email,proof,member){
  if(!keyReady(env,"live")||!member||member.stripe_mode!=="live")return false;
- const supplied=privateInvoicePath(proof);
+ const supplied=privatePaymentPath(proof);
  if(!supplied)return false;
- // Check the live subscription and billing email, not just cached access.
  const sub=await stripeRequest(env,"live","GET","subscriptions/"+encodeURIComponent(member.stripe_subscription_id));
  if(sub.livemode!==true||sub.id!==member.stripe_subscription_id||stripeId(sub.customer,"cus_")!==member.stripe_customer_id||sub.status!=="active")return false;
  const customer=await stripeRequest(env,"live","GET","customers/"+encodeURIComponent(member.stripe_customer_id));
@@ -529,12 +528,24 @@ async function paymentProof(env,email,proof,member){
  const args=new URLSearchParams({customer:member.stripe_customer_id,subscription:member.stripe_subscription_id,status:"paid",limit:"10"});
  const invoices=await stripeRequest(env,"live","GET","invoices?"+args.toString());
  const cutoff=nowSeconds()-30*86400;
- return (invoices.data||[]).some(inv=>{
+ const candidates=(invoices.data||[]).filter(inv=>{
   const subscription=inv.parent?.subscription_details?.subscription||inv.subscription;
   return inv.livemode===true&&inv.status==="paid"&&Number(inv.amount_paid)>0&&Number(inv.status_transitions?.paid_at)>=cutoff&&
-   stripeId(inv.customer,"cus_")===member.stripe_customer_id&&stripeId(subscription,"sub_")===member.stripe_subscription_id&&
-   emailOf(inv.customer_email)===email&&privateInvoicePath(inv.hosted_invoice_url)===supplied;
+   stripeId(inv.customer,"cus_")===member.stripe_customer_id&&stripeId(subscription,"sub_")===member.stripe_subscription_id&&emailOf(inv.customer_email)===email;
  });
+ if(supplied.type==="invoice")return candidates.some(inv=>privatePaymentPath(inv.hosted_invoice_url)?.path===supplied.path);
+ // Receipt URLs are opaque bearer proofs, not receipt numbers. Only accept
+ // successful, undisputed, unrefunded charges tied to a qualifying invoice.
+ for(const inv of candidates.slice(0,5)){
+  if(!/^in_[A-Za-z0-9]+$/.test(inv.id||""))continue;
+  const query=new URLSearchParams({invoice:inv.id,limit:"5","expand[]":"data.payment.payment_intent.latest_charge"});
+  const payments=await stripeRequest(env,"live","GET","invoice_payments?"+query.toString());
+  if((payments.data||[]).some(p=>{
+   const charge=p.payment?.payment_intent?.latest_charge;
+   return p.livemode===true&&p.status==="paid"&&p.invoice===inv.id&&charge?.livemode===true&&charge.paid===true&&charge.status==="succeeded"&&charge.refunded===false&&!charge.disputed&&Number(charge.amount_refunded)===0&&stripeId(charge.customer,"cus_")===member.stripe_customer_id&&privatePaymentPath(charge.receipt_url)?.path===supplied.path;
+  }))return true;
+ }
+ return false;
 }
 async function passwordAccess(request,env,setup){
  if(request.method!=="POST")return error("Method not allowed",405);
