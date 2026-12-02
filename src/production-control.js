@@ -48,7 +48,12 @@ export async function productionStatus(env,url,now=Date.now()){
  const entries=catalog.filter(p=>categories.includes(p.category)&&p.pdf_key!=="__rr_bundle__"&&Number.isFinite(time(p.pdf_expires_at))&&time(p.pdf_expires_at)>now);
  const live=entries.filter(p=>!p.release_at||time(p.release_at)<=now);
  const expected=idx.tracks.size;
- const checks=[row("Source manifest",sourceIssues.length?"hold":"verified",manifest?((manifest.data.tracks??[]).length+" initial tracks; "+manifest.sha256.slice(0,12)):"Not staged",sourceIssues),row("TRI / F4 integrity",idx.issues.length?"hold":"verified",idx.races.size+" races · "+idx.runners.size+" runners · current field mass and display checks",idx.issues)];
+ const checks=[row("Source manifest identity",sourceIssues.length?"hold":"verified",manifest?((manifest.data.tracks??[]).length+" initial tracks; "+manifest.sha256.slice(0,12)):"Not staged",sourceIssues),row("TRI / F4 internal consistency",idx.issues.length?"hold":"verified",idx.races.size+" races · "+idx.runners.size+" runners · current field mass and display checks",idx.issues)];
+ // Byte identity and internal PWIN/F4 mass are not independent source or
+ // calculation certification. Until complete evidence is integrated, expose
+ // these gates as unresolved rather than infer PASS from shared outputs.
+ checks.splice(0,0,row("Independent source fidelity","awaiting","Original PDF facts, official exclusions and model-relevant inputs require separate source audit; manifest identity alone is insufficient"));
+ checks.splice(2,0,row("Calculation reproducibility",date==="2026-12-02"?"hold":"awaiting",date==="2026-12-02"?"Five tracks had nonmatching fresh-run probabilities; first divergent input/feature not yet established":"Frozen runtime and consumed-feature calculation proof not yet integrated into this dashboard",date==="2026-12-02"?[fault(date,"Same-source score reproducibility remains unresolved")]:[]));
  const pickStage=await approvedPickStage(b,mainPickStageKey(date),date).catch(()=>null);
  const checkProduct=async(cat,fn)=>{
   const candidates=entries.filter(p=>p.category===cat),released=live.filter(p=>p.category===cat);
@@ -110,7 +115,7 @@ export async function productionStatus(env,url,now=Date.now()){
  const bundles=catalog.filter(p=>p.pdf_key==="__rr_bundle__"&&time(p.pdf_expires_at)>now&&(!isDue||!p.release_at||time(p.release_at)<=now));
  checks.push(row("Daily bundles",bundles.length?"registered":"awaiting",bundles.length+" catalog bundles; entitlement coverage not yet audited"));
  const issueCount=checks.reduce((n,c)=>n+c.issue_count,0);
- return {date,active_date:active,choices:[shift(active,-1),active,shift(active,1)],checked_at:new Date(now).toISOString(),release_at:new Date(due).toISOString(),release_due:isDue,policy:PARITY_POLICY,tracks:expected,races:idx.races.size,runners:idx.runners.size,issue_count:issueCount,checks,complete:false,scope:"Read-only verification snapshot; not a full execution or settlement receipt"};
+ return {date,active_date:active,choices:[shift(active,-1),active,shift(active,1)],checked_at:new Date(now).toISOString(),release_at:new Date(due).toISOString(),release_due:isDue,policy:PARITY_POLICY,tracks:expected,races:idx.races.size,runners:idx.runners.size,issue_count:issueCount,checks,complete:false,scope:"Read-only parity and delivery snapshot; independent source/calculation certification and settlement not established"};
 }
 export async function handleProductionStatus(request,env){
  const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow"};
