@@ -4,7 +4,7 @@ No scoring, source inference or private data in queue manifests.
 from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
-import json,re,sys,subprocess
+import json,re,sys,subprocess,os,hashlib
 ROOT=Path('private-ingest/scratch-release')
 def select(records,date):
     selected={}
@@ -29,12 +29,29 @@ def main():
     now=datetime.now(ZoneInfo('America/New_York'))
     date=now.date().isoformat()
     paths=sorted((ROOT/'queue').glob('**/*.json'))
-    if (ROOT/'current.json').is_file():paths.append(ROOT/'current.json')
+    # Legacy pointer is fallback only. Immutable queue supersedes it.
+    if not any(json.loads(p.read_text()).get('date')==date for p in paths) and (ROOT/'current.json').is_file():paths.append(ROOT/'current.json')
     records=[(p,json.loads(p.read_text())) for p in paths]
     jobs=select(records,date)
+    import boto3
+    from botocore.exceptions import ClientError
+    from pick_private_score_bridge import BUCKET
+    client=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+    def delivered(m):
+        key='production/scratch-release/'+m['date']+'/'+m['slug']+'/delivery-receipts/'+m['raw_sha256']+'.json'
+        try:o=client.get_object(Bucket=BUCKET,Key=key)
+        except ClientError as e:
+            if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return False
+            raise
+        raw=o['Body'].read();r=json.loads(raw)
+        if o['Metadata'].get('sha256')!=hashlib.sha256(raw).hexdigest() or o['Metadata'].get('customer_publish_approved')!='true' or r.get('status')!='VERIFIED_CUSTOMER_DELIVERY' or (r.get('date'),r.get('slug'),r.get('packet_sha256'))!=(m['date'],m['slug'],m['raw_sha256']):
+            raise ValueError('Invalid delivery checkpoint')
+        return True
     failed=[]
     for p in jobs:
         m=json.loads(p.read_text());print('SCRATCH_QUEUE_TRACK',m['slug'],flush=True)
+        if delivered(m):
+            print('DELIVERY_ALREADY_VERIFIED',m['slug'],flush=True);continue
         # Shared daily Radar/Target objects require serialized commits.
         r=subprocess.run([sys.executable,'scripts/publish_scratch_release.py','--manifest',str(p)])
         if r.returncode:failed.append(m['slug']);continue
