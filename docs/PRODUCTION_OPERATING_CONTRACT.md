@@ -2,6 +2,16 @@
 
 Owner directive — 2026-12-02. Accuracy, cross-product consistency and verified customer delivery outrank speed. A source submission is authorization to execute the entire applicable routine workflow; do not require repeated "continue" prompts. Do not treat this document as evidence of an implementation or successful publication.
 
+## Highest priority: information fidelity, not mere agreement
+
+Three independent gates, in this order. A PASS in a downstream gate NEVER substitutes for an upstream gate.
+
+1. **Source truth**: independently reconcile every supplied track, race, printed runner and exclusion to the immutable original PDF/official notice. Verify page/column geometry and identity, morning line, post time, surface, distance, class, purse, wager menu, ratings, and all model-relevant observations against the actual source. Missing means source-confirmed missing, not parser failure. Compare with an independent extraction path, and hold ambiguous or unsupported values instead of silently filling them.
+2. **Calculation truth**: prove the correct frozen executable/runtime/parameters, actual 79-feature input matrix, T/J disposition, track-condition and scratch ancestry; reconstruct and verify exact PWIN and F4 outputs, probability mass, ranking and fair-odds calculation. Run reproducibility regression on known reference cases; investigate differing same-input scores at their first divergent input/feature/calculation. Hashes prove byte identity, not truth. A parser/feature/score discrepancy holds the affected field and its derivatives. A validated prediction is not a guaranteed race outcome.
+3. **Publication truth**: compare derivative and displayed values against the source- and calculation-certified revision, verify catalog/reader, preserve receipt. A parity PASS alone is labeled PARITY ONLY. Never describe an entire slate as accuracy-certified solely because matching products share the same scores.
+
+Release unresolved fields only after upstream proof passes; independent valid fields may proceed. During a verified correction, preserve the prior issued revision and disclose the correction; do not silently overwrite history. Separate SOURCE, CALCULATION, PARITY, and CUSTOMER status in admin. Do not infer full accuracy from totals or from two consumers of one shared score snapshot.
+
 ## Immutable production boundary
 
 - One dated source archive, checksum, source inventory, exact active-roster/exclusion proof, and evidence-bound trainer/jockey inputs. Verify against the actual supplied PDFs; no invented ratings or source evidence.
