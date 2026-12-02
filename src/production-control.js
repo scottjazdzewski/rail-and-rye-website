@@ -53,7 +53,18 @@ export async function productionStatus(env,url,now=Date.now()){
  // calculation certification. Until complete evidence is integrated, expose
  // these gates as unresolved rather than infer PASS from shared outputs.
  checks.splice(0,0,row("Independent source fidelity","awaiting","Original PDF facts, official exclusions and model-relevant inputs require separate source audit; manifest identity alone is insufficient"));
- checks.splice(2,0,row("Calculation reproducibility",date==="2026-12-02"?"hold":"awaiting",date==="2026-12-02"?"Five tracks had nonmatching fresh-run probabilities; first divergent input/feature not yet established":"Frozen runtime and consumed-feature calculation proof not yet integrated into this dashboard",date==="2026-12-02"?[fault(date,"Same-source score reproducibility remains unresolved")]:[]));
+ // The historical issue is an input-lineage failure, not evidence of a
+ // same-input model defect. Preserve HOLD until source/calculation proof exists.
+ let reproducibility=row("Calculation reproducibility","awaiting","Frozen runtime, actual consumed feature matrices and identical-input replay proof not yet established");
+ if(date==="2026-12-02"){
+  const hash="0904a32910bfe7c26dde23676c7dee48f133fdbc9e3ae446264f29c01f5ae819";
+  const evidence=await readJson(b,"production/audit/"+date+"/calculation-input-lineage-"+hash+".json").catch(()=>null);
+  if(evidence?.sha256===hash&&evidence.metadata.sha256===hash&&evidence.data.status==="INPUT_LINEAGE_AUDITED_NOT_CALCULATION_CERTIFIED"&&evidence.data.race_date===date&&evidence.data.comparisons?.length===8){
+   const different=evidence.data.comparisons.filter(t=>t.same_input_bytes===false),same=evidence.data.comparisons.filter(t=>t.same_input_bytes===true&&t.fresh_pwin_sha256===t.radar_pwin_sha256);
+   reproducibility=row("Calculation reproducibility","hold",different.length+" tracks used different prepared scoring PDFs; "+same.length+" identical-input tracks reproduced PWIN hashes. Source-preparation safeguards added; original consumed matrices not recovered.",different.map(t=>fault(t.track,"Prepared input differs; exact historical score replay not established")));
+  }else reproducibility=row("Calculation reproducibility","hold","Historical source-preparation divergence requires retained evidence",[fault(date,"Calculation lineage receipt unavailable or not verified")]);
+ }
+ checks.splice(2,0,reproducibility);
  const pickStage=await approvedPickStage(b,mainPickStageKey(date),date).catch(()=>null);
  const checkProduct=async(cat,fn)=>{
   const candidates=entries.filter(p=>p.category===cat),released=live.filter(p=>p.category===cat);
