@@ -1,3 +1,4 @@
+import {assertCurrentProductParity} from "./production-parity.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
 import {enrichRaceInformation} from "./projection-race-information.js";
@@ -161,6 +162,7 @@ function validateGPTReleasedTargetList(input){
 }
 export async function storeGPTReleasedTargetList(env,input){
  const edition=validateGPTReleasedTargetList(input),raceDate=edition.race_date;
+ await assertCurrentProductParity(env,raceDate,"Target List",edition);
  const certified=await findRevisions(env,raceDate);
  if(certified[0]&&certified[0].revision>=edition.revision)
   throw Error("A receipt-validated Target List edition already covers this revision.");
@@ -259,6 +261,7 @@ export async function handleAdminTargetList(request,env,url){
   }
   return fail(String(error.message||"Invalid Target List."),400);
  }
+ try{await assertCurrentProductParity(env,edition.race_date,"Target List",edition);}catch(e){return fail(String(e.message||e),409);}
  const revisions=await findRevisions(env,edition.race_date),latest=revisions[0];
  const objectKey=keyFor(edition.race_date,edition.revision);
  const sourceJson=JSON.stringify(edition),checksum=await sha256(sourceJson);
