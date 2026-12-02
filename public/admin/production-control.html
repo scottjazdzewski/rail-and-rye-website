@@ -6,7 +6,7 @@
 <div id="status" role="status" aria-live="polite" class="notice">Select Verify production to read the current approved source and product status. No automatic polling.</div>
 <section class="stats" aria-label="Production inventory"><div class="stat"><span>Tracks</span><strong id="tracks">—</strong><small>Approved canonical</small></div><div class="stat"><span>Races</span><strong id="races">—</strong><small>Canonical fields</small></div><div class="stat"><span>Runners</span><strong id="runners">—</strong><small>Active canonical</small></div><div class="stat"><span>Audit issues</span><strong id="issues">—</strong><small>Resolve before release</small></div></section>
 <section class="panel"><div class="kicker">Source · Derivatives · Customer delivery</div><h2>Production integrity</h2><p class="detail summary">Verified means the displayed checks passed, not that every workflow is complete. Any conflicting score, roster or odds is a hold; historical editions must remain labeled as historical.</p><div id="checks"><p class="muted">No audit requested.</p></div></section>
-<section class="panel"><div class="kicker">Operations</div><h2>Publication controls</h2><p class="detail">Existing tools remain available. Automated run, resume and scratch intake controls will be enabled only when their execution workflows are connected and tested.</p><div class="links"><a href="/admin/gpt-product-catalog/">Catalog &amp; bundles</a><a href="/admin/projections-preview/">Race Cards</a><a href="/admin/pick-tickets-preview/">Pick Tickets</a><a href="/admin/longshot-radar/">Radar</a><a href="/admin/target-list-preview/">Target List</a><a href="/admin/fantasy-stables/">Fantasy</a></div></section><p class="foot" id="foot">Read-only owner audit. No paid data is exposed publicly.</p></main>
+<section class="panel"><div class="kicker">Operations</div><h2>Publication controls</h2><p class="detail">Resume runs the existing verified-stage publishers in order. A blocked product does not stop the remaining steps. Engine scoring and scratch intake are not connected to this control yet.</p><div class="tools" style="margin:12px 0"><button id="resume">Resume verified publication</button><span id="resume-status" class="detail" role="status" aria-live="polite"></span></div><div id="resume-results" aria-live="polite"></div><div class="links"><a href="/admin/gpt-product-catalog/">Catalog &amp; bundles</a><a href="/admin/projections-preview/">Race Cards</a><a href="/admin/pick-tickets-preview/">Pick Tickets</a><a href="/admin/longshot-radar/">Radar</a><a href="/admin/target-list-preview/">Target List</a><a href="/admin/fantasy-stables/">Fantasy</a></div></section><p class="foot" id="foot">Read-only owner audit. No paid data is exposed publicly.</p></main>
 <script>
 const $=id=>document.getElementById(id),el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n;};
 const labels={verified:"Verified",hold:"Hold",staged:"Staged",monitoring:"Monitoring",awaiting:"Awaiting",registered:"Registered",disabled:"Disabled"};
@@ -15,5 +15,20 @@ function render(d){const selected=d.date;$("date").replaceChildren(...d.choices.
  $("foot").textContent=d.policy+" · "+d.scope+" · Release "+new Date(d.release_at).toLocaleString("en-US",{timeZone:"America/New_York"})+" ET";
  $("status").className="notice";$("status").textContent="Checked "+new Date(d.checked_at).toLocaleString("en-US",{timeZone:"America/New_York"})+" ET · "+(d.release_due?"Current release window":"Outside live release window")+(d.issue_count?" · Attention required":" · No issues in checks performed");}
 async function verify(){const btn=$("verify");btn.disabled=true;$("status").className="notice";$("status").textContent="Reading approved production objects and customer delivery…";try{const date=$("date").value;const r=await fetch("/api/admin/production-status"+(date?"?date="+encodeURIComponent(date):""),{credentials:"same-origin",cache:"no-store"});const d=await r.json();if(!r.ok)throw Error(d.error||"Audit failed");render(d);}catch(e){$("status").className="notice error";$("status").textContent="Audit not verified: "+e.message;for(const k of ["tracks","races","runners","issues"])$(k).textContent="—";$("checks").replaceChildren(el("p","muted","No current verification. Previous results cleared."));}finally{btn.disabled=false;}}
+async function resume(){
+ const steps=[["race-cards","Race Cards"],["pick-tickets","Pick Tickets"],["radar","Longshot Radar"],["target-list","Target List"],["bundles","Daily bundles"]];
+ const results=$("resume-results"),btn=$("resume");btn.disabled=true;$("verify").disabled=true;results.replaceChildren();
+ let failures=0;
+ try{for(const [id,label] of steps){
+  $("resume-status").textContent="Reconciling "+label+"…";
+  const item=el("p","detail",label+" — running");results.append(item);
+  try{const r=await fetch("/api/admin/production-resume?stage="+encodeURIComponent(id),{method:"POST",credentials:"same-origin",cache:"no-store"});
+   const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Publication held");item.textContent=label+" — reconciliation finished; check actual customer availability below.";
+  }catch(e){failures++;item.textContent=label+" — held: "+e.message;item.style.color="var(--red)";}
+ }$("resume-status").textContent=failures?failures+" step(s) held. Other steps executed.":"All reconciliation steps finished. Checking customer availability.";
+ await verify();
+ }finally{btn.disabled=false;$("verify").disabled=false;}
+}
+$("resume").addEventListener("click",resume);
 $("verify").addEventListener("click",verify);$("date").addEventListener("change",verify);
 </script></body></html>
