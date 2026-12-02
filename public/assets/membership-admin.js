@@ -41,15 +41,26 @@ form?.addEventListener("submit",async event=>{
  finally{save.disabled=false;save.textContent="Save membership rates";}
 });
 const recovery=document.querySelector("#recovery-form");
+const manualPanel=document.querySelector("#manual-recovery-panel"),manualLink=document.querySelector("#manual-recovery-link"),copyLink=document.querySelector("#manual-recovery-copy");
+function clearManual(){if(manualLink)manualLink.value="";if(manualPanel)manualPanel.hidden=true;}
+recovery?.addEventListener("input",clearManual);
+window.addEventListener("pagehide",clearManual);
+copyLink?.addEventListener("click",async ()=>{
+ if(!manualLink?.value)return;
+ try{await navigator.clipboard.writeText(manualLink.value);set(document.querySelector("#recovery-result"),"Recovery link copied. Send privately to the verified member.");}
+ catch{manualLink.focus();manualLink.select();manualLink.setSelectionRange(0,manualLink.value.length);set(document.querySelector("#recovery-result"),"Select and copy the recovery link manually.");}
+});
 recovery?.addEventListener("submit",async event=>{
  event.preventDefault();
  const output=document.querySelector("#recovery-result"),buttons=[...recovery.querySelectorAll("button")];
- const send=event.submitter?.value==="send";
+ const send=event.submitter?.value==="send",manual=event.submitter?.value==="manual";
+ clearManual();
  for(const button of buttons)button.disabled=true;
- set(output,send?"Verifying membership and requesting email…":"Verifying live Stripe subscription…");
+ set(output,manual?"Verifying membership and generating a private link…":send?"Verifying membership and requesting email…":"Verifying live Stripe subscription…");
  try{
-  const response=await fetch("/api/admin/membership-recovery",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:document.querySelector("#recovery-email").value,subscription_id:document.querySelector("#recovery-subscription").value,send})});
+  const response=await fetch("/api/admin/membership-recovery",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:document.querySelector("#recovery-email").value,subscription_id:document.querySelector("#recovery-subscription").value,send,manual})});
   const data=await response.json();
+  if(response.ok&&manual&&data.active===true&&data.manual_link&&manualLink&&manualPanel){manualLink.value=data.manual_link;manualPanel.hidden=false;}
   set(output,[data.message||data.error||"Request failed.",data.previous_status?"Previous website status: "+data.previous_status+".":"",data.status?"Current status: "+data.status+".":"",data.period_end?"Paid through: "+new Date(data.period_end*1000).toLocaleDateString("en-US",{timeZone:"America/New_York"})+".":"",data.provider_id?"Resend ID: "+data.provider_id:""].filter(Boolean).join(" "));
  }catch(e){set(output,"Recovery request failed. Retry or check the admin session.");}
  finally{for(const button of buttons)button.disabled=false;}
