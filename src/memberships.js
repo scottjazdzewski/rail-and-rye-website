@@ -8,7 +8,8 @@ const API_HEADERS={"Content-Type":"application/json; charset=utf-8","Cache-Contr
 const SITE="https://railandryeracing.com";
 const SESSION_COOKIE="__Host-rr_member";
 const SESSION_SECONDS=30*24*60*60;
-const MAGIC_SECONDS=15*60;
+const MAGIC_SECONDS=60*60;
+const MANUAL_MAGIC_SECONDS=60*60;
 const GRACE_SECONDS=3*24*60*60;
 const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -375,6 +376,20 @@ async function confirmCheckout(request,env){
     return json({confirmed:false,pending:true});
   }
 }
+// Share token issuance with normal email sign-in; only hashes are persisted.
+async function issueMembershipLink(env,email,manual=false){
+  const now=nowSeconds();
+  const limit=await env.STORE_DB.prepare(
+    "INSERT INTO membership_signin_limits (email,window_start,request_count) VALUES (?,?,1) ON CONFLICT(email) DO UPDATE SET request_count=CASE WHEN membership_signin_limits.window_start<=? THEN 1 ELSE membership_signin_limits.request_count+1 END,window_start=CASE WHEN membership_signin_limits.window_start<=? THEN excluded.window_start ELSE membership_signin_limits.window_start END RETURNING request_count"
+  ).bind(manual?"manual:"+email:email,now,now-15*60,now-15*60).first();
+  if(Number(limit?.request_count||0)>3)return null;
+  await env.STORE_DB.prepare("DELETE FROM membership_magic_links WHERE expires_at<=?").bind(now).run();
+  await env.STORE_DB.prepare("DELETE FROM membership_signin_limits WHERE window_start<?").bind(now-24*60*60).run();
+  const raw=randomHex(),tokenHash=await digest(raw),expires=now+(manual?MANUAL_MAGIC_SECONDS:MAGIC_SECONDS);
+  await env.STORE_DB.prepare("INSERT INTO membership_magic_links (token_hash,email,expires_at,created_at) VALUES (?,?,?,?)").bind(tokenHash,email,expires,now).run();
+  await env.STORE_DB.prepare("DELETE FROM membership_sessions WHERE expires_at<?").bind(now).run();
+  return {link:SITE+"/membership/#token="+raw,tokenHash,expires};
+}
 async function requestMagicLink(request,env,adminRecovery=false){
   if(request.method!=="POST")return error("Method not allowed",405);
   if(!sameOrigin(request))return error("Same-origin request required",403);
@@ -386,19 +401,11 @@ async function requestMagicLink(request,env,adminRecovery=false){
   if(!member)return adminRecovery?error("No active website membership found.",409):json({sent:true});
   if(member.stripe_mode==="test"&&email!==emailOf(env.ADMIN_EMAIL))return adminRecovery?error("Live membership required.",409):json({sent:true});
   if(!env.RESEND_API_KEY?.startsWith("re_"))return error("Email sign-in is temporarily unavailable.",503);
-  const now=nowSeconds();
-  const limit=await env.STORE_DB.prepare(
-    "INSERT INTO membership_signin_limits (email,window_start,request_count) VALUES (?,?,1) ON CONFLICT(email) DO UPDATE SET request_count=CASE WHEN membership_signin_limits.window_start<=? THEN 1 ELSE membership_signin_limits.request_count+1 END,window_start=CASE WHEN membership_signin_limits.window_start<=? THEN excluded.window_start ELSE membership_signin_limits.window_start END RETURNING request_count"
-  ).bind(email,now,now-15*60,now-15*60).first();
-  if(Number(limit?.request_count||0)>3)return adminRecovery?error("Sign-in request limit reached. Retry after 15 minutes.",429):json({sent:true});
-  await env.STORE_DB.prepare("DELETE FROM membership_magic_links WHERE expires_at<=?").bind(now).run();
-  await env.STORE_DB.prepare("DELETE FROM membership_signin_limits WHERE window_start<?").bind(now-24*60*60).run();
-  const raw=randomHex(),tokenHash=await digest(raw),expires=now+MAGIC_SECONDS;
-  await env.STORE_DB.prepare("INSERT INTO membership_magic_links (token_hash,email,expires_at,created_at) VALUES (?,?,?,?)").bind(tokenHash,email,expires,now).run();
-  await env.STORE_DB.prepare("DELETE FROM membership_sessions WHERE expires_at<?").bind(nowSeconds()).run();
-  const link=SITE+"/membership/#token="+raw;
-  const text=["Rail & Rye","", "Use this private link to sign in to your all-access membership:",link,"","This link expires in 15 minutes and can only be used once.","If you did not request it, you can ignore this email."].join("\n");
-  const html="<!doctype html><html><body style=\"background:#f6f1e6;color:#0a2635;font-family:Arial,sans-serif;padding:24px\"><div style=\"max-width:540px;margin:auto;background:#fffaf0;border:1px solid #caa76d;padding:28px\"><p style=\"font:24px Georgia,serif;letter-spacing:3px\">RAIL &amp; RYE</p><h1 style=\"font:30px Georgia,serif\">Your member sign-in link</h1><p>Use this private link to access your all-access membership library.</p><p><a style=\"display:inline-block;padding:15px 22px;background:#0a2635;color:#fff;text-decoration:none\" href=\""+escapeHtml(link)+"\">SIGN IN TO RAIL &amp; RYE</a></p><p>This link expires in 15 minutes and can only be used once. If you did not request it, you can ignore this email.</p></div></body></html>";
+  const issued=await issueMembershipLink(env,email);
+  if(!issued)return adminRecovery?error("Sign-in request limit reached. Retry after 15 minutes.",429):json({sent:true});
+  const {link,tokenHash}=issued;
+  const text=["Rail & Rye","", "Use this private link to sign in to your all-access membership:",link,"","This link expires in 60 minutes and can only be used once.","If you did not request it, you can ignore this email."].join("\n");
+  const html="<!doctype html><html><body style=\"background:#f6f1e6;color:#0a2635;font-family:Arial,sans-serif;padding:24px\"><div style=\"max-width:540px;margin:auto;background:#fffaf0;border:1px solid #caa76d;padding:28px\"><p style=\"font:24px Georgia,serif;letter-spacing:3px\">RAIL &amp; RYE</p><h1 style=\"font:30px Georgia,serif\">Your member sign-in link</h1><p>Use this private link to access your all-access membership library.</p><p><a style=\"display:inline-block;padding:15px 22px;background:#0a2635;color:#fff;text-decoration:none\" href=\""+escapeHtml(link)+"\">SIGN IN TO RAIL &amp; RYE</a></p><p>This link expires in 60 minutes and can only be used once. If you did not request it, you can ignore this email.</p></div></body></html>";
   const result=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":"rr-member-login-"+tokenHash.slice(0,40)},body:JSON.stringify({from:"Rail & Rye Racing <orders@railandryeracing.com>",to:[email],subject:"Rail & Rye | Your member sign-in link",html,text})});
   const response=await result.json().catch(()=>({}));
   if(!result.ok||!response.id){
@@ -580,6 +587,8 @@ export async function handleAdminMembershipRecovery(request,env){
   if(!env.STORE_DB||!keyReady(env,"live"))return error("Live Stripe or membership database unavailable.",503);
   let data;try{data=await readJson(request,1500);}catch(e){return error(e.message,400);}
   const email=emailOf(data.email),id=String(data.subscription_id||"").trim(),send=data.send===true;
+  const manual=data.manual===true;
+  if(send&&manual)return error("Choose either email delivery or manual recovery, not both.",400);
   if(!validEmail(email)||!/^sub_[A-Za-z0-9]{8,100}$/.test(id))return error("Enter the checkout email and Stripe subscription ID.",400);
   let stage="database initialization";
   try{
@@ -600,6 +609,13 @@ export async function handleAdminMembershipRecovery(request,env){
     const current=(await membershipRows(env,email)).find(row=>row.stripe_subscription_id===id&&row.stripe_mode==="live");
     if(!current||!getActiveRows([current],email,env).length)return json({active:false,synced:true,status:current?.status||"unknown",previous_status:prior?.status||"missing",sent:false,message:"Subscription is not eligible for access."});
     const result={active:true,synced:true,status:current.status,plan:current.plan_slug,period_end:current.period_end,previous_status:prior?.status||"missing",sent:false};
+    if(manual){
+      stage="manual recovery link issuance";
+      const issued=await issueMembershipLink(env,email,true);
+      if(!issued)return json({...result,message:"Manual recovery limit reached. Retry after 15 minutes."},429);
+      // The existing verified admin API is no-store; never log or persist the raw link.
+      return json({...result,manual_link:issued.link,expires_at:issued.expires,message:"Single-use recovery link generated. Send it only to the verified member."},200,{"Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"});
+    }
     if(send){
       stage="access email request";
       const mailRequest=new Request(request.url,{method:"POST",headers:{"Content-Type":"application/json",Origin:new URL(request.url).origin},body:JSON.stringify({email})});
@@ -608,7 +624,7 @@ export async function handleAdminMembershipRecovery(request,env){
       if(!response.ok)return json({...result,message:"Membership synchronized, but email not sent: "+(info.error||"Email service unavailable.")},response.status);
       return json({...result,sent:info.sent===true,provider_id:info.provider_id,message:"Membership synchronized; Resend accepted the access email."});
     }
-    return json({...result,message:"Membership synchronized and active. Select Resend access email to send a fresh link."});
+    return json({...result,message:"Membership synchronized and active. Select Resend access email or Generate manual recovery link."});
   }catch(e){
     console.error("Admin membership recovery failed",String(e.message||e).slice(0,120));
     const code=String(e.message||"").match(/Stripe rejected the request \(([a-zA-Z0-9_]+)\)/)?.[1];
