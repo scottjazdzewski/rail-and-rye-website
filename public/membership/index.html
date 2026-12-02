@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="/assets/rail-rye-components.css?v=9">
 <link rel="stylesheet" href="/assets/rail-rye-pages.css?v=56">
 <link rel="stylesheet" href="/assets/membership.css?v=18">
-<script defer src="/assets/membership.js?v=6"></script>
+<script defer src="/assets/membership.js?v=7"></script>
 <link rel="preload" as="image" href="/assets/approved/membership/hero.webp" fetchpriority="high">
 </head>
 <body class="heritage-home heritage-inner-page heritage-store-page rr-single-screen-hero rr-member-page" data-member-view="plans">
@@ -36,7 +36,7 @@
 <section id="member-sign-in-panel" class="rr-member-signin-panel" aria-label="Member sign in" hidden>
 <p>Enter your membership email and we’ll send a secure sign-in link.</p>
 <form id="member-sign-in" class="rr-member-form"><label for="member-signin-email">Membership email</label><input id="member-signin-email" name="email" type="email" required autocomplete="email" placeholder="Email address"><button class="rr-member-button" type="submit">Email me a sign-in link</button></form>
-<p><a class="rr-member-button" href="/admin/owner-access/">Owner sign in ↗</a></p><p id="member-signin-status" class="rr-member-signin-status" role="status" aria-live="polite"></p>
+<details><summary>Sign in with password or recovery code</summary><form id="member-backup-sign-in" class="rr-member-form"><label for="member-backup-email">Membership email</label><input id="member-backup-email" type="email" required autocomplete="email" placeholder="Email address"><label for="member-backup-mode">Sign-in method</label><select id="member-backup-mode"><option value="password">Password</option><option value="recovery">Recovery code</option></select><label for="member-backup-credential">Password or recovery code</label><input id="member-backup-credential" type="password" required autocomplete="current-password" maxlength="128" placeholder="Password"><button class="rr-member-button" type="submit">Sign in</button></form><p id="member-backup-status" role="status" aria-live="polite"></p><p>First-time access still requires a verified sign-in link. If email delivery fails, contact <a href="mailto:support@railandryeracing.com">support</a>.</p></details><p><a class="rr-member-button" href="/admin/owner-access/">Owner sign in ↗</a></p><p id="member-signin-status" class="rr-member-signin-status" role="status" aria-live="polite"></p>
 </section>
 </div>
 
@@ -59,7 +59,7 @@
 <button id="member-cancel" type="button" class="rr-member-button">Cancel at period end</button>
 <button id="member-sign-out" type="button" class="rr-member-button">Sign out</button>
 </div>
-<div id="member-library" class="rr-member-library" aria-label="Available publications"></div>
+<details id="member-backup-settings" hidden><summary>Set up or change backup access</summary><p>Set a password and save recovery codes so you can sign in without email. For security, you must have signed in within the past 10 minutes. Changing credentials replaces previous recovery codes and signs out other browsers.</p><form id="member-backup-setup" class="rr-member-form"><label for="member-new-password">New password (at least 15 characters)</label><input id="member-new-password" type="password" required minlength="15" maxlength="128" autocomplete="new-password"><label for="member-confirm-password">Confirm password</label><input id="member-confirm-password" type="password" required minlength="15" maxlength="128" autocomplete="new-password"><button class="rr-member-button" type="submit">Save password and create recovery codes</button></form><p id="member-backup-setup-status" role="status" aria-live="polite"></p><pre id="member-recovery-codes" hidden style="white-space:pre-wrap;overflow-wrap:anywhere;user-select:all"></pre></details><div id="member-library" class="rr-member-library" aria-label="Available publications"></div>
 </section>
 </section>
 <dialog id="membership-checkout-dialog" class="rr-checkout-dialog" aria-labelledby="checkout-dialog-title">

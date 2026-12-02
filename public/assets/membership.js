@@ -101,6 +101,7 @@ function renderLibrary(data){
  const toggle=q("#member-signin-toggle");if(toggle)toggle.setAttribute("aria-expanded","false");
  show(status,"Signed in as "+data.email+".");
  const owner=data.owner_access===true,hasPaid=(data.subscriptions||[]).length>0;
+ const backup=q("#member-backup-settings");if(backup)backup.hidden=owner||!hasPaid;
  for(const selector of ["#member-billing","#member-cancel"]){const control=q(selector);if(control)control.hidden=owner&&!hasPaid;}
  const subs=q("#member-subscriptions");
  if(subs){
@@ -131,7 +132,31 @@ async function loadAccount(){
   return true;
  }catch{return false;}
 }
+function initBackup(){
+ const sign=q("#member-backup-sign-in"),setup=q("#member-backup-setup"),mode=q("#member-backup-mode"),credential=q("#member-backup-credential");
+ const feedback=q("#member-backup-status"),setupStatus=q("#member-backup-setup-status"),codes=q("#member-recovery-codes");
+ const clearCodes=()=>{if(codes){codes.textContent="";codes.hidden=true;}};
+ window.addEventListener("pagehide",clearCodes);
+ mode?.addEventListener("change",()=>{credential.value="";credential.autocomplete=mode.value==="password"?"current-password":"off";credential.placeholder=mode.value==="password"?"Password":"Unused recovery code";});
+ sign?.addEventListener("submit",async event=>{
+  event.preventDefault();const button=q("button",sign);button.disabled=true;
+  try{await post("/api/membership/backup-sign-in",{email:q("#member-backup-email").value,mode:mode.value,credential:credential.value});credential.value="";if(!await loadAccount())throw Error("Sign-in could not be confirmed. Try again.");}
+  catch(e){show(feedback,e.message);}finally{credential.value="";button.disabled=false;}
+ });
+ setup?.addEventListener("submit",async event=>{
+  event.preventDefault();const button=q("button",setup),password=q("#member-new-password"),confirmPassword=q("#member-confirm-password");
+  if(password.value!==confirmPassword.value){show(setupStatus,"Passwords do not match.");return;}
+  clearCodes();button.disabled=true;
+  try{
+   const data=await post("/api/membership/backup-setup",{password:password.value});
+   if(!data.ok||!Array.isArray(data.recovery_codes))throw Error("Backup setup was not confirmed.");
+   codes.textContent=data.recovery_codes.join("\n");codes.hidden=false;
+   show(setupStatus,"Password saved. Save these eight private, single-use recovery codes now. Previous codes and other browser sessions were revoked.");
+  }catch(e){show(setupStatus,e.message);}finally{password.value="";confirmPassword.value="";button.disabled=false;}
+ });
+}
 function initAccount(inline=false){
+ initBackup();
  const signForm=q("#member-sign-in");
  signInForm(signForm,inline?q("#member-signin-status"):status);
  const toggle=q("#member-signin-toggle"),signPanel=q("#member-sign-in-panel");
