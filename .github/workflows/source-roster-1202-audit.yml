@@ -1,0 +1,49 @@
+name: December 2 independent printed roster identity audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/source-roster-1202-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - run: pip install --quiet boto3==1.40.36
+      - name: Compare independent original-PDF fingerprints to exact stored active and excluded roster
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib,re
+          d='2026-12-02';b='rail-and-rye-private-cards'
+          expected=json.loads('{"CT":{"rows":71,"races":8,"sha":"6a6afb08b64052fc190ed99f5b92a1896168b6c6cd4a4a798236697756ba1d67","pdf_sha":"854c3b82f5e2511e8c28492e427d608bdcd831f90602806340a9329eb6add833"},"DED":{"rows":68,"races":8,"sha":"8d1f28689f9cd9a06c62528868ce5b7f2c9b27878d41c08965285ee34c18dc9c","pdf_sha":"ceb1eac23f0a75402a16174e19782a796d4dfad614cddfc4253e8982e5240d7a"},"MNR":{"rows":72,"races":8,"sha":"6529ec77c9e78b00b741189c9316eb56b8fc9bd6d963cfda44d4de6cae5d1cba","pdf_sha":"70c6b6725f5a981713238c0f2597458751744705ccaedf3df6e927284218e29d"},"PRX":{"rows":72,"races":9,"sha":"c58ce1d8b395b24ddcc2ccb13f1e457d7448b1417f8b80f367cde297653537d9","pdf_sha":"e8638a699bafd979f3ef5d63aad79ff34590a03910340ce262f6e07a787eeb7d"},"RP":{"rows":61,"races":8,"sha":"86f00b56860a3208b8f867dfca0d9dbafd7cc3f08d55abd8998d999f55dcf9a3","pdf_sha":"9ab5a36cb83556fda173eaf58f2b99165d94f8d6ba5ed6473f28d47b0ed432c8"},"TAM":{"rows":69,"races":8,"sha":"d376e52eb32f50e938338cf1ef6529bb6b6e2518d723baceb3e0b2c2392a3c3e","pdf_sha":"c8da2f36a55cc817872d9d012752a62c17a5aadb215169b01260d55537432953"},"TP":{"rows":117,"races":9,"sha":"b9f936ffea9f47e3d62612890be5ac5cd533849f57caea8b955c86e54a5ed117","pdf_sha":"f04feb4facc1353aca2348193dcac3faf1959b725f8599903e49b6cf94c53eb3"},"TUP":{"rows":40,"races":7,"sha":"f2327a5abb60851187879ae92dbaf68d640f30852365a72bc6daadd43fd42c99","pdf_sha":"f8f3a4920f60918ed4a2d38be0a8f0e30532265751b3e43012b7d951aec4b5e0"}}')
+          slugs={'CT':'charles-town','DED':'delta-downs','MNR':'mountaineer','PRX':'parx-racing','RP':'remington-park','TAM':'tampa-bay-downs','TP':'turfway-park','TUP':'turf-paradise'}
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              o=s.get_object(Bucket=b,Key=k);raw=o['Body'].read();assert o['Metadata'].get('customer_publish_approved')=='true';return json.loads(raw),hashlib.sha256(raw).hexdigest()
+          norm=lambda x:re.sub(r'\s+',' ',str(x).strip()).casefold()
+          digest=lambda x:hashlib.sha256(json.dumps(x,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+          m,mh=get('projections/qa/'+d+'/staged-release.json')
+          assert mh=='a432c33a5f562b9a3e1260a0a18d9a527f4fde5534c8de4f84bcf250a95ef26d'
+          results=[]
+          for code,slug in slugs.items():
+              e=expected[code];t=next(x for x in m['tracks'] if x['slug']==slug)
+              c,ch=get('projections/dashboard/'+d+'/'+slug+'.json');r,rh=get('projections/qa/'+d+'/conditional-roster/'+slug+'.json')
+              assert ch==t['dashboard_sha256'] and r['original_pdf_sha256']==e['pdf_sha']
+              active=[[a['race_number'],str(h['program_number']).upper(),norm(h['horse_name'])] for a in c['races'] for h in a['entries']]
+              excluded=[[x['race'],str(x['program']).upper(),norm(x['horse'])] for x in r['conditional_roster']]
+              combined=sorted(active+excluded)
+              ok=len(combined)==e['rows'] and len({tuple(x) for x in combined})==len(combined) and len({x[0] for x in combined})==e['races'] and digest(combined)==e['sha']
+              results.append(dict(track=code,printed=e['rows'],active=len(active),excluded=len(excluded),identity_match=ok,pdf_sha256=e['pdf_sha'],printed_identity_sha256=e['sha'],conditional_roster_sha256=rh,canonical_sha256=ch))
+              print('ORIGINAL_ROSTER_IDENTITY',code,'printed',e['rows'],'active',len(active),'excluded',len(excluded),'match',ok,flush=True)
+          q=dict(race_date=d,status='PASS_ORIGINAL_PRINTED_ROSTER_IDENTITY' if all(x['identity_match'] for x in results) else 'HOLD_ORIGINAL_PRINTED_ROSTER_IDENTITY',scope='Exact printed race/program/name union only. Does not establish correct exclusion status, original ML/ratings, feature fidelity or score accuracy.',tracks=results)
+          raw=json.dumps(q,separators=(',',':')).encode();h=hashlib.sha256(raw).hexdigest();key='production/audit/'+d+'/original-printed-roster-'+h+'.json'
+          s.put_object(Bucket=b,Key=key,Body=raw,ContentType='application/json',CacheControl='private,no-store',Metadata={'private_receipt':'true','sha256':h,'status':q['status']},IfNoneMatch='*')
+          rb=s.get_object(Bucket=b,Key=key);assert rb['Body'].read()==raw
+          print('ORIGINAL_ROSTER_AUDIT',q['status'],sum(x['printed'] for x in results),sum(x['active'] for x in results),sum(x['excluded'] for x in results),h,flush=True)
+          if not all(x['identity_match'] for x in results):raise SystemExit(1)
+          PY
