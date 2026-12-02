@@ -1,4 +1,4 @@
-import {verifyCsfPublishedRevision,CSF_REVISION_AUTHORITY} from "./pick-csf-revision.js";
+import {verifyCsfPublishedRevision,isCsfRevisionAuthority} from "./pick-csf-revision.js";
 import {assertCurrentProductParity} from "./production-parity.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {approvedPickStageForTrack} from "./pick-stage-sources.js";
@@ -311,7 +311,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
    if(ownerRelease!== (file.customMetadata?.publication_mode==="owner-approved-gpt"))continue;
    const card=normalizePickTickets(raw),scratches=publicScratches(raw?.scratches_by_race);
    if(requiresFinalPickField(card.date)){
-    if(file.customMetadata?.csf_revision_authority===CSF_REVISION_AUTHORITY){
+    if(isCsfRevisionAuthority(file.customMetadata?.csf_revision_authority)){
      await verifyCsfPublishedRevision(env,card,rawText,file.customMetadata,normalizePickTickets,assertTicketFloor);
      requireCustomerPickPwin(card);
      // Exact canonical source and field validation remain mandatory.
