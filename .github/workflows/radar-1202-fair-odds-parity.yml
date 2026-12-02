@@ -1,0 +1,91 @@
+name: December 2 Radar canonical fair odds correction
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/radar-1202-fair-odds-parity.yml']
+permissions:
+  contents: read
+concurrency:
+  group: radar-1202-fair-odds-parity
+  cancel-in-progress: false
+jobs:
+  correct:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Correct only fair odds display against immutable canonical field
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,boto3,subprocess,re,urllib.request
+          from datetime import datetime,timezone
+          from zoneinfo import ZoneInfo
+          from botocore.exceptions import ClientError
+          d='2026-12-02';b='rail-and-rye-private-cards';root='intelligence/longshot-radar/staging/'+d+'/'
+          now=datetime.now(ZoneInfo('America/New_York'))
+          assert now.date().isoformat()==d
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          sha=lambda raw:hashlib.sha256(raw).hexdigest()
+          compact=lambda o:json.dumps(o,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
+          def get(k):
+              try:
+                  o=s.get_object(Bucket=b,Key=k)
+                  return o['Body'].read(),o.get('Metadata',{}),o['ETag']
+              except ClientError as e:
+                  if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None,{},None
+                  raise
+          def immutable(k,raw,meta):
+              old,om,_=get(k)
+              if old is None:s.put_object(Bucket=b,Key=k,Body=raw,ContentType='application/json',CacheControl='private,no-store',Metadata=meta,IfNoneMatch='*')
+              else:assert old==raw and all(om.get(a)==v for a,v in meta.items()),'Immutable evidence differs'
+              rb,rm,_=get(k);assert rb==raw and all(rm.get(a)==v for a,v in meta.items())
+          ck='racing-intelligence/product-tabs/longshot-radar/'+d+'.json';rk='intelligence/longshot-radar/review/'+d+'.json'
+          old,cm,ce=get(ck);review,rm,reta=get(rk);stage,sm,_=get(root+'revision-0001.json')
+          assert old==review==stage and sha(old)==sm['sha256']=='30267dc53b08e3511fa8ff51113313986afdcd23ba93c05d3651c4db4a0889dd' and cm.get('customer_publish_approved')=='true' and rm.get('review_only')=='true'
+          edition=json.loads(old);assert edition['revision']==1 and edition['status']=='prescratch' and len(edition['candidates'])==13
+          mr,mm,_=get('projections/qa/'+d+'/staged-release.json');m=json.loads(mr)
+          assert sha(mr)=='a432c33a5f562b9a3e1260a0a18d9a527f4fde5534c8de4f84bcf250a95ef26d' and mm['customer_publish_approved']=='true'
+          cards=[];bound={};earliest=[]
+          for t in m['tracks']:
+              k='projections/dashboard/'+d+'/'+t['slug']+'.json';raw,meta,_=get(k)
+              assert sha(raw)==t['dashboard_sha256'] and meta['customer_publish_approved']=='true'
+              card=json.loads(raw);assert card['projection_status']=='prescratch' and card['race_date']==d
+              cards.append(card);bound[k]=raw
+              for r in card['races']:
+                  p=r['post_time_et'].strip().upper().removesuffix(' ET')
+                  earliest.append(datetime.combine(now.date(),datetime.strptime(p,'%I:%M %p').time(),ZoneInfo('America/New_York')))
+          assert (min(earliest)-now).total_seconds()>300,'Initial race cutoff passed'
+          js="""import fs from 'node:fs';import {indexCanonical,auditRadar,requireParity,trackKey} from './src/production-parity.js';import {validateLongshotEdition,verifyRadarAgainstStoredTri} from './src/longshot-radar.js';const x=JSON.parse(fs.readFileSync(0,'utf8')),i=indexCanonical(x.cards,x.edition.race_date),before=auditRadar(i,x.edition);if(i.issues.length||before.issues.length!==7||before.issues.some(v=>v.reason!=='Fair odds differs'))throw Error('Only the seven known fair odds differences may be corrected');const changes=[];const candidates=x.edition.candidates.map(c=>{const k=trackKey(c.track)+'|'+c.race_number+'|'+c.program_number,h=i.runners.get(k),fair=h.fair_odds.replace('-','/');if(fair===c.fair_odds_display)return c;for(const field of ['betting_case','source_causal_evidence','counterargument_checked'])if(String(c[field]).includes(c.fair_odds_display)||String(c[field]).includes(c.fair_odds_display.replace('/','-')))throw Error('Editorial odds reference requires separate review');changes.push({key:k,before:c.fair_odds_display,after:fair});return {...c,fair_odds_display:fair};});if(changes.length!==7)throw Error('Unexpected change count');const ed=validateLongshotEdition({...x.edition,revision:2,generated_at:x.generated_at,candidates});requireParity(i,auditRadar(i,ed),'Radar');const prefix='projections/dashboard/'+ed.race_date+'/',objects=new Map(x.cards.map((c,j)=>[prefix+j+'.json',JSON.stringify(c)]));await verifyRadarAgainstStoredTri(ed,{CARDS_BUCKET:{list:async()=>({objects:[...objects.keys()].map(key=>({key})),truncated:false}),get:async k=>objects.has(k)?{text:async()=>objects.get(k)}:null}});process.stdout.write(JSON.stringify({edition:ed,changes}));"""
+          generated=datetime.now(timezone.utc).isoformat().replace('+00:00','Z')
+          proc=subprocess.run(['node','--input-type=module','-e',js],input=compact(dict(cards=cards,edition=edition,generated_at=generated)),capture_output=True)
+          if proc.returncode:raise RuntimeError('Canonical Radar correction rejected: '+proc.stderr.decode()[-500:])
+          revised=json.loads(proc.stdout);new=compact(revised['edition']);newhash=sha(new)
+          assert revised['edition']['receipts']==edition['receipts'] and len(revised['changes'])==7
+          for a,z in zip(edition['candidates'],revised['edition']['candidates']):
+              assert {k:v for k,v in a.items() if k!='fair_odds_display'}=={k:v for k,v in z.items() if k!='fair_odds_display'},'Non-display candidate data changed'
+          for k,raw in bound.items():assert get(k)[0]==raw,'Canonical field changed during correction'
+          assert (min(earliest)-datetime.now(ZoneInfo('America/New_York'))).total_seconds()>300
+          immutable(root+'customer-revision-0001-preserved.json',old,dict(sha256=sha(old),revision='1',historical='true'))
+          audit=compact(dict(status='VERIFIED_CANONICAL_FAIR_ODDS_CORRECTION',race_date=d,revision=2,prior_sha256=sha(old),corrected_sha256=newhash,canonical_manifest_sha256=sha(mr),original_editorial_qa_sha256=edition['receipts']['editorial_qa_sha256'],corrections=revised['changes'],unchanged_candidates=13,probability_changes=0,verified_at=generated))
+          immutable(root+'fair-odds-parity-0002.json',audit,dict(sha256=sha(audit)))
+          for k,meta,etag in [(rk,rm,reta),(ck,cm,ce)]:
+              assert get(k)[0]==old,'Concurrent Radar revision'
+              md={**meta,'revision':'2','content_sha256':newhash,'parity_receipt_sha256':sha(audit),'published_at':generated}
+              s.put_object(Bucket=b,Key=k,Body=new,ContentType='application/json; charset=utf-8',CacheControl='private,no-store',Metadata=md,IfMatch=etag)
+              rb,rmeta,_=get(k);assert rb==new and rmeta['content_sha256']==newhash and rmeta['revision']=='2'
+          req=urllib.request.Request('https://railandryeracing.com/api/products?qa=radar-parity-1202',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+          with urllib.request.urlopen(req,timeout=15) as f:products=json.load(f)['products']
+          rows=products+[x for p in products for x in p.get('included_products',[])]
+          assert any(x.get('race_date')==d and x.get('category')=='Longshot Radar' for x in rows)
+          print('RADAR_CANONICAL_FAIR_ODDS_CORRECTION_PASS 13 candidates 7 corrected 0 probability changes catalog present',flush=True)
+          PY
