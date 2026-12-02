@@ -1,0 +1,21 @@
+import unittest
+from pathlib import Path
+from scratch_queue import select
+D='2026-12-02'
+def row(slug,stamp,h):
+ return Path(slug+'-'+h+'.json'),{'date':D,'slug':slug,'path':'private-ingest/20261202/'+slug+'.enc','notice_at':stamp,'raw_sha256':h*64,'cipher_sha256':'f'*64}
+class Queue(unittest.TestCase):
+ def test_latest_per_track_and_independent_tracks(self):
+  a=row('charles-town',D+'T14:00:00Z','a');b=row('tampa-bay-downs',D+'T14:10:00Z','b');c=row('charles-town',D+'T15:00:00Z','c')
+  self.assertEqual(select([a,b,c],D),[b[0],c[0]])
+  self.assertEqual(select([c,b,a],D),[b[0],c[0]])
+ def test_conflicting_same_revision(self):
+  with self.assertRaises(ValueError):select([row('ct',D+'T15:00:00Z','a'),row('ct',D+'T15:00:00Z','b')],D)
+ def test_ignore_other_dates(self):
+  self.assertEqual(select([row('ct',D+'T15:00:00Z','a')],'2026-12-03'),[])
+ def test_reject_untrusted_path(self):
+  p,m=row('ct',D+'T15:00:00Z','a');m['path']='../../bad.enc'
+  with self.assertRaises(ValueError):select([(p,m)],D)
+ def test_legacy(self):
+  _,m=row('ct',D+'T15:00:00Z','a');del m['notice_at'];p=Path('current.json');self.assertEqual(select([(p,m)],D),[p])
+if __name__=='__main__':unittest.main()
