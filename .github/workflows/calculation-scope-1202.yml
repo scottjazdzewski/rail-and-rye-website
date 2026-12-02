@@ -1,0 +1,51 @@
+name: December 2 calculation divergence scope
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/calculation-scope-1202.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - run: pip install --quiet boto3==1.40.36
+      - name: Compare local diagnostic hashes to immutable production evidence
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,boto3,hashlib
+          d='2026-12-02';b='rail-and-rye-private-cards'
+          expected=json.loads('{"CT":["a1f4985928a8b70b83ed17698734af8f02b81d9852e761f77865b7c94ee73ee0","8d808ee56827fe710326225e7e1b6abeb84a9ec36e5b9e38318a72c9f0d218df","3d9038e1cc289991639a929ba9be8c3e599e2a2cc3b6490b9645ddddba512b2c","26c6e2646b66bb544cdde8de6f1caefe6586aac29f6e8e6bb9a218b38a3d14fe","22cb31faee54d4249b62c3704bbf616770d30bbd41418eb2477445f86eca3caf","f171cce9ea8bc2ee64aed4daa5b2455120fe6988d95a5a63a0b2039446ae3f0f","e1448fb46547f785d5922ee171b8de9beda5230b456cde4081f3643e8ff91ce7","6f21653e4c07f486e20a9bd3bd4022f383402ac22ff9567dd47010c3750b152c","8b80f1ca5ba33f37ae1f30555e65e0b77cd1f0538fae5111af2a4e4f0e8b4a1f"],"DED":["473492fa18be32e6a84e8f66499c3c19c8cd30219e06b316244ec60d1ad2678b","7e4e9d43949497ca273922f6036bb1619605d07350bf4b313fdc644fce3a4bf0","14dca4cd8c691a9afcd236a410abcc0b9a73ff5128f35f382ec8c8813461c7b0","e4d6a45287788af31a82cd0eb22d6cf64334c23344db429e42956f6a4548d057","956c628bbef62e53b4b5645d1584c1251f48cd41bf2531e806667d71e79c6321","20dd73aecda507f7865eaccaa8acc33ab5a74da32ec986d825ebac94200c5929","fe166cab1d024793ba94ce71f9cb4cbc5879a2ad8073cff5c3cb4e8a419bd8d1","86910b282d3d5437610de7bf2a4aa26b3072c8e2238e05421ed85d3dd3809d19","785b8402d7b54dad69f66fe2f2abe60aa5689936026cab0d1a14626488c5b316"],"MNR":["1f0b8faa09b78c5b412ae604b6b8b5257f3651b07befe7432917514f5604fc95","7734e8e31a4a95fe10bceadb6eca673d3f7900aeab9b97e90910204ff37f38e4","1f5c2084fe1331d87c9711e1ca49b47a541e54a95a6e8d97ff3e83ee423c5368","539d49225f6e51521892c082d6f82c77cd75363a078d3e9c739554edb23640d7","c016aa94b2a631f97f1c904c4783ae05a94f772dfc5a6aa8bf4c8176859c9271","0eb64798c6c1383864c32ad2882d165d690b405079766890416de61a425de2b6","215dc93a63d1cdf2750367488a19e3bda3f5ace240480ee3a0688618d5abe5ad","d7725306b98d9abfd5c77cb7bc6c64b7b5cc8d2d0fd99c7a360af30d2561dc75","782316438563c10bdacdb6ef4b611a981c22bc99998d98867dc2b25c3ca919cc"],"TAM":["59b10b34259bdcf222dfaa9c22138fe8808824a7b5cd04758357bf327d11c09c","a109db912a4d95aff9f6a9ee7a7591cfcea3a9d51f58f7e0221f5bf49574c892","917f62ecb0903c356b671873fc5aabbf6edf71a3fc018fc23aa352b94655be33","55f55bbf2919b359e40f7b3395b7d2f104910bf566ed93478bc7c0dbe917e5a3","3d4ef80d6af4c1e7f60b7c65d59c81b35d2be8fd1b3f0ec986bdebeaf1b5bd3b","3e63aa8441a8854e12c9dba63e2bc50c9f9d548eb132eeff4245932520113353","3792029dcdc70028c7bca49f31dc721f91d05aaecec98bb5547960d8f9d9cb95","14b3fb594d5a68b286e5ccdade54f1d3257683cbe53ef992d1d594dc1a0e0671","a64d9c8a346ad7ece6d408d79ee7a63fd505a2723811c37ea132ee46a0a26318"],"TP":["eebc0191595ad9bbf56c7b6e9398018246f4a1281c75683c69e381a5b2f3d2bb","67fc83afc1dba4718965c4c1d399f1928b2b235b88d35c4ad2f41e50701c49ab","88742ba02494b404af678bea00a55ae40ac2271e5f85b66911a36c915ae8ef4b","122f2ed9bb44d12b8bd25b57eba6998b0fe808b0f67f2a0748fd657f0f557fd2","01f9a7ebb4516dcd6b027cdf10b711843894bf4a91e116a4f50baf9400a66649","59684d46325c687012f81f9e3134f7cda0d2fb00d9c59d6aa0887f663f5d1823","836e7ae349568b7f0de9a4db23afd235df6f48f118b8bc3f947b2d190d038885","3d106e0a0cce6a0844ae45fd9134a2fe52f4012e1174f0ee1bed068a16959002","2c5b116783bf3821a2a1a11e828314cc68815640b2e9f0bc0695208c9a824dd9","5174e4d29c6f2ee230d804b3876854661d3804b438cbf8ecaeda00e83e2532d5"]}')
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              o=s.get_object(Bucket=b,Key=k);raw=o['Body'].read();return json.loads(raw),hashlib.sha256(raw).hexdigest()
+          m,mh=get('projections/qa/'+d+'/staged-release.json')
+          assert mh=='a432c33a5f562b9a3e1260a0a18d9a527f4fde5534c8de4f84bcf250a95ef26d'
+          a,ah=get('intelligence/longshot-radar/staging/'+d+'/independent-source-0001.json')
+          slugs={'CT':'charles-town','DED':'delta-downs','MNR':'mountaineer','TAM':'tampa-bay-downs','TP':'turfway-park'}
+          digest=lambda x:hashlib.sha256(json.dumps(x,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+          report=[]
+          for code,slug in slugs.items():
+              c,ch=get('projections/dashboard/'+d+'/'+slug+'.json')
+              assert ch==next(t['dashboard_sha256'] for t in m['tracks'] if t['slug']==slug)
+              e=expected[code]
+              assert len(e)==len(c['races'])+1
+              matches=[];diff=[]
+              for r in c['races']:
+                  n=r['race_number']
+                  identity=sorted([[n,str(v['program_number']),v['horse_name'].strip().casefold(),format(v['win_probability_exact'],'.7f')] for v in r['entries']])
+                  (matches if digest(identity)==e[n] else diff).append(n)
+              matrix=a['receipts'][code]['matrix_sha256']==e[0]
+              report.append(dict(track=code,matching_races=matches,different_races=diff,matrix_hash_matches=matrix))
+              print('DIAGNOSTIC_SCOPE',code,'matching',matches,'different',diff,'matrix_hash_matches',matrix,flush=True)
+          q=dict(race_date=d,status='DIAGNOSTIC_SCOPE_NOT_CERTIFICATION',scope='Rounded identity probability hashes at 7 decimal percentage points; full matrix hash identity only',tracks=report)
+          raw=json.dumps(q,separators=(',',':')).encode();h=hashlib.sha256(raw).hexdigest();k='production/audit/'+d+'/calculation-scope-'+h+'.json'
+          s.put_object(Bucket=b,Key=k,Body=raw,ContentType='application/json',CacheControl='private,no-store',Metadata={'private_receipt':'true','sha256':h},IfNoneMatch='*')
+          assert s.get_object(Bucket=b,Key=k)['Body'].read()==raw
+          print('SCOPE_RECEIPT',h,flush=True)
+          PY
