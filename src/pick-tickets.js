@@ -1,3 +1,4 @@
+import {assertCurrentProductParity} from "./production-parity.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {approvedPickStageForTrack} from "./pick-stage-sources.js";
 import {assertTicketFloor} from "./pick-ticket-hard-floor.js";
@@ -430,6 +431,7 @@ export async function publishGPTPickTicketReviews(env){
    const customerCard=prepareVerifiedCustomerPick(row,priorText?JSON.parse(priorText):null);
    if(customerCard.date>="2026-11-28")for(const seq of customerCard.sequences)assertTicketFloor(seq);
    await requireFinalPickField(env,customerCard);
+   await assertCurrentProductParity(env,customerCard.date,"Pick Tickets",customerCard);
    const customerJson=JSON.stringify(customerCard),customerHash=await sha256(customerJson);
    if(prior&&priorText!==customerJson){
     const previous=JSON.parse(priorText);
@@ -691,6 +693,7 @@ export async function handleAdminPickTickets(request,env){
   try{
    if(customerCard.date>="2026-11-28")for(const seq of customerCard.sequences)assertTicketFloor(seq);
    await requireFinalPickField(env,customerCard);
+   await assertCurrentProductParity(env,customerCard.date,"Pick Tickets",customerCard);
    await env.CARDS_BUCKET.put(customerKey,customerJson,{
     httpMetadata:{contentType:"application/json; charset=utf-8",cacheControl:"private, no-store"},
     customMetadata:{customer_publish_approved:"true",revision:String(customerCard.revision),
