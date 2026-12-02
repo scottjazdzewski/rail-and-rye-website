@@ -9,8 +9,15 @@ export const PICK_V34_TRIAL_SCALES=Object.freeze({3:15,4:30,5:60,6:120});
 export const PICK_V34_EFFECTIVE_DATE="2026-11-24";
 export const usesV34=date=>typeof date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&date>=PICK_V34_EFFECTIVE_DATE;
 export const hasV34ReceiptPair=card=>["tri_sha256","f4_sha256"].every(k=>/^[0-9a-f]{64}$/i.test(String(card?.model_receipts?.[k]||"")));
-export function chooseV34(legs,unit){
- const scale=PICK_V34_TRIAL_SCALES[legs.length];
+export function fieldSizeConstructionScale(legs){
+ const normalized=normalizeV32Legs(legs),base=PICK_V34_TRIAL_SCALES[normalized.length];
+ if(!base)throw Error("Unsupported wager length");
+ const geometricMean=Math.exp(normalized.reduce((s,l)=>s+Math.log(l.entries.length),0)/normalized.length);
+ return {base,geometricMean,multiplier:Math.max(1,geometricMean/8),referenceFieldSize:8};
+}
+export function chooseV34(legs,unit,{fieldSizeAware=false}={}){
+ const fieldScale=fieldSizeAware?fieldSizeConstructionScale(legs):null;
+ const scale=fieldScale?fieldScale.base*fieldScale.multiplier:PICK_V34_TRIAL_SCALES[legs.length];
  if(!scale)throw Error("Unsupported wager length");
  const frontier=exactV32Frontier(legs,unit);
  let best=null,objective=-Infinity;
@@ -41,14 +48,22 @@ export function chooseV34(legs,unit){
  }
  return {...best,engine:PICK_V34_ENGINE,soft_cost_scale_dollars:scale,
   minimum_leg_coverage:null,frontier_points:frontier.length,marginal_opportunity_cost,
+  ...(fieldScale?{field_size_construction:fieldScale}:{}),
   qualified_for_publication:false};
 }
 export const PICK_BALANCED_EFFECTIVE_DATE="2026-11-29";
-export function chooseProductionTicket(legs,unit){const base=chooseV34(legs,unit);return {...enforceTicketFloor(legs,unit,base,sequenceQuality(legs,base).classification),baseline:base};}
+export function chooseProductionTicket(legs,unit,{fieldSizeAware=false}={}){
+ const base=chooseV34(legs,unit,{fieldSizeAware});
+ let classification=sequenceQuality(legs,base).classification;
+ if(fieldSizeAware&&base.field_size_construction.multiplier>1){
+  const legacy=chooseProductionTicket(legs,unit);if(legacy.classification==="PASS")classification="PASS";
+ }
+ return {...enforceTicketFloor(legs,unit,base,classification),baseline:base};
+}
 const pct=x=>(x*100).toFixed(1)+"%";
 // One production constructor for initial editions, fresh scratch revisions and
 // construction-only corrections. The original V3.4 remains research-only.
-export function constructProductionSequence(sequence,legs,{mode="fresh"}={}){
+export function constructProductionSequence(sequence,legs,{mode="fresh",fieldSizeAware=false}={}){
  const old=sequence.tickets?.[0],unit=old?.unit_cents;
  if(!Number.isSafeInteger(unit)||unit<=0||![3,4,5,6].includes(legs.length)||legs.length!==sequence.end_race-sequence.start_race+1||legs.some((l,i)=>l.race_number!==sequence.start_race+i))throw Error("Incomplete sequence menu");
  normalizeV32Legs(legs);
@@ -59,7 +74,7 @@ export function constructProductionSequence(sequence,legs,{mode="fresh"}={}){
   base={picks,leg_coverage:coverage,combinations:old.combinations,total_cents:old.total_cents,hit_probability:coverage.reduce((a,b)=>a*b,1),soft_cost_scale_dollars:PICK_V34_TRIAL_SCALES[legs.length]};
   locked=enforceTicketFloor(legs,unit,base,sequence.play_status);
  }else if(mode==="fresh"){
-  locked=chooseProductionTicket(legs,unit);base=locked.baseline;
+  locked=chooseProductionTicket(legs,unit,{fieldSizeAware});base=locked.baseline;
  }else throw Error("Unsupported production construction mode");
  const a=locked.ticket;
  if(a.leg_coverage.some(v=>v<.4)||a.total_cents>base.total_cents&&locked.classification!=="PASS")throw Error("Production construction lock failed");
@@ -104,14 +119,14 @@ export function buildV34TrialCard(review){
 // exactly the same baseline + connector reconciliation. Historical corrections
 // and previously issued dates retain the prior construction rules.
 export function constructProductionCard(sequences,{date="",mode="fresh",fieldFor=null,csfVersion=null}={}){
+ if(csfVersion!==null&&!["CSF-1.0","CSF-1.1","CSF-1.2","CSF-1.3","CSF-1.4"].includes(csfVersion))throw Error("Unknown CSF version");
+ const version=csfVersion??(usesCSFBudget(date)?"CSF-1.2":"CSF-1.0");
  const rows=sequences.map(s=>{
   const legs=fieldFor?fieldFor(s):s.race_fields.map(f=>({race_number:f.race_number,entries:f.programs.map(program_number=>({program_number,pwin:s.review_probabilities[String(f.race_number)][program_number]/100}))}));
-  const built=constructProductionSequence(s,legs,{mode});
+  const built=constructProductionSequence(s,legs,{mode,fieldSizeAware:usesCSF(date)&&version==="CSF-1.4"&&mode==="fresh"});
   return {legs,built,unit:s.tickets[0].unit_cents,baseline:{ticket:built.ticket,classification:built.classification}};
  });
  if(!usesCSF(date)||mode!=="fresh")return rows.map(r=>r.built);
- if(csfVersion!==null&&!["CSF-1.0","CSF-1.1","CSF-1.2","CSF-1.3"].includes(csfVersion))throw Error("Unknown CSF version");
- const version=csfVersion??(usesCSFBudget(date)?"CSF-1.2":"CSF-1.0");
- const results=reconcileCrossSequenceFidelity(rows,{allowBudgetFlex:version!=="CSF-1.0",protectBaselineCore:["CSF-1.2","CSF-1.3"].includes(version),unrestrictedBudget:version==="CSF-1.3"});
+ const results=reconcileCrossSequenceFidelity(rows,{allowBudgetFlex:version!=="CSF-1.0",protectBaselineCore:["CSF-1.2","CSF-1.3","CSF-1.4"].includes(version),unrestrictedBudget:["CSF-1.3","CSF-1.4"].includes(version),fieldSizeAware:version==="CSF-1.4"});
  return rows.map((r,i)=>({...r.built,...results[i],sequence:applyFidelityTicket(r.built.sequence,r.legs,results[i])}));
 }

@@ -1,0 +1,42 @@
+name: Verify CSF 1.4 active-field-size construction
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-csf14-field-size-verify.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node test-pick-hard-floor.mjs && node test-pick-tickets-v34.mjs && node test-pick-final-field-gate.mjs
+      - run: pip install --quiet boto3==1.40.36
+      - name: Inspect full-field frontier without production writes
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib,subprocess
+          d='2026-12-02';b='rail-and-rye-private-cards';slug='turfway-park'
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              o=s.get_object(Bucket=b,Key=k);raw=o['Body'].read();return json.loads(raw),o['Metadata'],hashlib.sha256(raw).hexdigest()
+          c,m,h=get('racing-intelligence/product-tabs/pick-tickets/'+d+'/'+slug+'.json')
+          assert c['date']==d and c['track']=='Turfway Park' and m.get('customer_publish_approved')=='true'
+          stage,sm,sh=get('pick-tickets/staging/'+d+'/revision-0001.json')
+          assert sh==sm['sha256']
+          src,_,source_hash=get('projections/dashboard/'+d+'/'+slug+'.json')
+          js="""import fs from 'node:fs';import assert from 'node:assert/strict';import {constructProductionCard,fieldSizeConstructionScale,chooseProductionTicket} from './src/pick-tickets-v34.js';import {assertTicketFloor} from './src/pick-ticket-hard-floor.js';const {c,stage}=JSON.parse(fs.readFileSync(0,'utf8'));let total=0,large=0,changed=0,oldCost=0,newCost=0,oldHit=0,newHit=0,largeOldCost=0,largeNewCost=0,largeOldHit=0,largeNewHit=0,oldPass=0,newPass=0;
+          for(const [label,card] of [...stage.tracks.map(r=>['stage',r.card]),['current',c]]){const seq=card.sequences,old=constructProductionCard(seq,{date:card.date,csfVersion:'CSF-1.3'}),v=constructProductionCard(seq,{date:card.date,csfVersion:'CSF-1.4'});for(const [i,x] of v.entries()){const s=seq[i],t=x.ticket,p=old[i],legs=s.race_fields.map(f=>({race_number:f.race_number,entries:f.programs.map(program_number=>({program_number,pwin:s.review_probabilities[String(f.race_number)][program_number]/100}))})),scale=fieldSizeConstructionScale(legs),baseline=chooseProductionTicket(legs,s.tickets[0].unit_cents,{fieldSizeAware:true}),b=baseline.ticket;assert.equal(x.audit.version,'CSF-1.4');assertTicketFloor(x.sequence);assert.deepEqual(x.sequence.review_probabilities,p.sequence.review_probabilities);assert.deepEqual(x.sequence.race_fields,p.sequence.race_fields);assert.ok(Math.abs(t.soft_cost_scale_dollars-scale.base*scale.multiplier)<1e-9);assert.ok(t.hit_probability>=b.hit_probability*.85-1e-12);assert.ok(Math.log(t.hit_probability/b.hit_probability)-(t.total_cents-b.total_cents)/100/t.soft_cost_scale_dollars>=Math.log(.9)-1e-12);if(t.total_cents>=b.total_cents)assert.ok(t.hit_probability>=b.hit_probability-1e-12);if(baseline.classification==='PASS')assert.equal(x.classification,'PASS');if(scale.geometricMean<=8)assert.equal(scale.multiplier,1);total++;changed+=+(JSON.stringify(t.picks)!==JSON.stringify(p.ticket.picks));oldCost+=p.ticket.total_cents;newCost+=t.total_cents;oldHit+=p.ticket.hit_probability;newHit+=t.hit_probability;oldPass+=+(p.classification==='PASS');newPass+=+(x.classification==='PASS');if(scale.geometricMean>=10){large++;largeOldCost+=p.ticket.total_cents;largeNewCost+=t.total_cents;largeOldHit+=p.ticket.hit_probability;largeNewHit+=t.hit_probability;}if(label==='current'&&s.start_race===1&&s.end_race===5)console.log('FIELD14_TURFWAY',JSON.stringify({gm:scale.geometricMean,multiplier:scale.multiplier,adjustedScale:t.soft_cost_scale_dollars,oldCost:p.ticket.total_cents/100,newCost:t.total_cents/100,oldHit:p.ticket.hit_probability*100,newHit:t.hit_probability*100,classification:x.classification}));}}
+          assert.ok(total>0&&large>0);console.log('FIELD14_REPLAY_PASS',JSON.stringify({total,large,changed,oldCost,newCost,oldHit,newHit,largeOldCost,largeNewCost,largeOldHit,largeNewHit,oldPass,newPass}));"""
+          p=subprocess.run(['node','--input-type=module','-e',js],input=json.dumps({'c':c,'src':src,'source_hash':source_hash,'stage':stage}),text=True,capture_output=True)
+          if p.returncode: raise RuntimeError('Read-only constructor audit failed')
+          print(p.stdout)
+          PY

@@ -14,7 +14,7 @@ const max=x=>Math.max(0,...x);
 const spread=t=>Math.max(...t.leg_coverage)-Math.min(...t.leg_coverage);
 const objective=(t,scale)=>Math.log(t.hit_probability)-t.total_cents/100/scale;
 const signature=x=>JSON.stringify(x.picks);
-export function reconcileCrossSequenceFidelity(rows,{allowBudgetFlex=false,protectBaselineCore=false,unrestrictedBudget=false}={}){
+export function reconcileCrossSequenceFidelity(rows,{allowBudgetFlex=false,protectBaselineCore=false,unrestrictedBudget=false,fieldSizeAware=false}={}){
  const fields=new Map(),core=new Map();
  for(const r of rows){
   const ls=normalizeV32Legs(r.legs),t=r.baseline.ticket;
@@ -80,7 +80,7 @@ export function reconcileCrossSequenceFidelity(rows,{allowBudgetFlex=false,prote
   }
   const changed=signature(best)!==signature(base);
   return {ticket:best,classification:r.baseline.classification==="PASS"?"PASS":sequenceQuality(r.legs,best).classification,
-   audit:{version:unrestrictedBudget?"CSF-1.3":protectBaselineCore?"CSF-1.2":allowBudgetFlex?PICK_CSF_VERSION:"CSF-1.0",baseline_core_nonregression:protectBaselineCore,changed,budget_flex_used:best.total_cents>base.total_cents,budget_cap_cents:(allowBudgetFlex?expansionLimit:base.combinations)*r.unit,search_bound_basis:unrestrictedBudget?"MATHEMATICAL_OBJECTIVE_FEASIBILITY":"LEGACY_COMBINATION_LIMIT",same_budget_cost_cents:sameBudget.ticket.total_cents,same_budget_hit:sameBudget.ticket.hit_probability,same_budget_largest_connector_omission:sameBudget.largest,core_omission_before:omission(base),core_omission_after:bestMissing,largest_connector_omission_before:largestOmission(base),largest_connector_omission_after:bestLargest,exception:bestMissing>eps?"BUDGET_OR_MODELED_OBJECTIVE_BOUND":null,baseline_cost_cents:base.total_cents,baseline_hit:base.hit_probability}};
+   audit:{version:fieldSizeAware?"CSF-1.4":unrestrictedBudget?"CSF-1.3":protectBaselineCore?"CSF-1.2":allowBudgetFlex?PICK_CSF_VERSION:"CSF-1.0",baseline_core_nonregression:protectBaselineCore,...(fieldSizeAware?{field_size_construction:base.field_size_construction,adjusted_cost_scale_dollars:scale}:{}),changed,budget_flex_used:best.total_cents>base.total_cents,budget_cap_cents:(allowBudgetFlex?expansionLimit:base.combinations)*r.unit,search_bound_basis:unrestrictedBudget?"MATHEMATICAL_OBJECTIVE_FEASIBILITY":"LEGACY_COMBINATION_LIMIT",same_budget_cost_cents:sameBudget.ticket.total_cents,same_budget_hit:sameBudget.ticket.hit_probability,same_budget_largest_connector_omission:sameBudget.largest,core_omission_before:omission(base),core_omission_after:bestMissing,largest_connector_omission_before:largestOmission(base),largest_connector_omission_after:bestLargest,exception:bestMissing>eps?"BUDGET_OR_MODELED_OBJECTIVE_BOUND":null,baseline_cost_cents:base.total_cents,baseline_hit:base.hit_probability}};
  });
 }
 export function applyFidelityTicket(sequence,legs,result){
