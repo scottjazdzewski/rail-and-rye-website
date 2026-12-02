@@ -1,5 +1,5 @@
 """Single receipt-bound scratch publication for an existing daily track."""
-import os,json,hashlib,base64,zlib,subprocess,urllib.request,sys,re
+import os,json,hashlib,base64,zlib,subprocess,urllib.request,sys,re,argparse
 from pathlib import Path
 from datetime import datetime,timezone
 from zoneinfo import ZoneInfo
@@ -14,7 +14,8 @@ def need(v,m):
 def clock(s):return datetime.fromisoformat(s.replace('Z','+00:00'))
 def main():
  now=datetime.now(timezone.utc);stamp=now.isoformat().replace('+00:00','Z')
- a=json.loads(Path('private-ingest/scratch-release/current.json').read_text())
+ ap=argparse.ArgumentParser();ap.add_argument('--manifest',type=Path,default=Path('private-ingest/scratch-release/current.json'));args=ap.parse_args()
+ a=json.loads(args.manifest.read_text())
  D,T=a['date'],a['slug'];need(re.fullmatch(r'[a-z0-9-]+',T) and re.fullmatch(r'\d{4}-\d{2}-\d{2}',D),'Intake identity')
  need(os.environ['GITHUB_REPOSITORY']==REPO and os.environ['GITHUB_REF']=='refs/heads/main','Authority')
  enc=Path(a['path']).read_bytes().strip();need(sha(enc)==a['cipher_sha256'],'Cipher identity')
@@ -22,6 +23,7 @@ def main():
  need(dz.eof and not dz.unused_data and len(raw)<2000001 and sha(raw)==a['raw_sha256'],'Packet identity')
  p=json.loads(raw);N=p['track'];q=p['proof'];s=q['ssre'];n=p['notice'];tr=json.loads(p['tri_receipt_raw']);fr=json.loads(p['f4_receipt_raw'])
  need(p['date']==D and p['slug']==T and q['race_date']==D and q['track']==N and n['race_date']==D and n['track']==N,'Date/track')
+ need(not a.get('notice_at') or a['notice_at']==n['latest_notice_received_at'],'Queue notice identity')
  need(sha(compact(n))==q['official_changes_sha256'] and sha(p['tri_receipt_raw'].encode())==s['tri_receipt_sha256'] and sha(p['f4_receipt_raw'].encode())==s['f4_receipt_sha256'],'Receipt hashes')
  need(tr['status']=='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME' and tr['source_to_consumed_model_score_parity']=='PASS' and tr['scratch_full_active_field_rerun'] and tr['scratch_feature_guard_receipt']['status']=='PASS' and tr['scratch_final_utility_receipt']['survivor_probability_drops_without_pace_change']==0 and tr['permanent_tj_v4_role_proof']['all_roles_complete'] and tr['permanent_tj_v4_role_proof']['exact_consumed_model_matrix_verified'] and tr['permanent_tj_v4_role_proof']['trainer_jockey_roles_proven']==2*s['active_runners'],'TRI gate')
  need(fr['status']=='PASS' and fr['official_scratches_verified'] and not fr['pwin_mutated'] and fr['pwin_output_sha256']==s['pwin_sha256']==tr['scored_pwin_output_sha256'] and fr['consumed_feature_matrix_sha256']==s['feature_sha256']==tr['scored_79_feature_matrix_sha256'] and fr['pwin_receipt_sha256']==s['tri_receipt_sha256'] and fr['starter_rows']==s['active_runners'] and tr['prescratch_reference_output_sha256']==s['prescratch_reference_output_sha256'],'F4 gate')
