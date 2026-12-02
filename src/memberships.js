@@ -533,16 +533,16 @@ async function paymentProof(env,email,proof,member){
   return inv.livemode===true&&inv.status==="paid"&&Number(inv.amount_paid)>0&&Number(inv.status_transitions?.paid_at)>=cutoff&&
    stripeId(inv.customer,"cus_")===member.stripe_customer_id&&stripeId(subscription,"sub_")===member.stripe_subscription_id&&emailOf(inv.customer_email)===email;
  });
- if(supplied.type==="invoice")return candidates.some(inv=>privatePaymentPath(inv.hosted_invoice_url)?.path===supplied.path);
  // Receipt URLs are opaque bearer proofs, not receipt numbers. Only accept
  // successful, undisputed, unrefunded charges tied to a qualifying invoice.
  for(const inv of candidates.slice(0,5)){
+  if(supplied.type==="invoice"&&privatePaymentPath(inv.hosted_invoice_url)?.path!==supplied.path)continue;
   if(!/^in_[A-Za-z0-9]+$/.test(inv.id||""))continue;
   const query=new URLSearchParams({invoice:inv.id,limit:"5","expand[]":"data.payment.payment_intent.latest_charge"});
   const payments=await stripeRequest(env,"live","GET","invoice_payments?"+query.toString());
   if((payments.data||[]).some(p=>{
    const charge=p.payment?.payment_intent?.latest_charge;
-   return p.livemode===true&&p.status==="paid"&&p.invoice===inv.id&&charge?.livemode===true&&charge.paid===true&&charge.status==="succeeded"&&charge.refunded===false&&!charge.disputed&&Number(charge.amount_refunded)===0&&stripeId(charge.customer,"cus_")===member.stripe_customer_id&&privatePaymentPath(charge.receipt_url)?.path===supplied.path;
+   return p.livemode===true&&p.status==="paid"&&p.invoice===inv.id&&charge?.livemode===true&&charge.paid===true&&charge.status==="succeeded"&&charge.refunded===false&&!charge.disputed&&Number(charge.amount_refunded)===0&&stripeId(charge.customer,"cus_")===member.stripe_customer_id&&(supplied.type==="invoice"||privatePaymentPath(charge.receipt_url)?.path===supplied.path);
   }))return true;
  }
  return false;
