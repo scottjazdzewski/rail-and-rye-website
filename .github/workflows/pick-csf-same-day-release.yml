@@ -29,6 +29,30 @@ jobs:
           node --check src/pick-csf-revision.js
           node --check scripts/build_pick_csf_same_day.mjs
           pip install --quiet boto3==1.40.36
+      - name: Check production deployment availability
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import os,json,urllib.request
+          from urllib.error import HTTPError
+          req=urllib.request.Request('https://railandryeracing.com/api/health',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeCSFRelease/1'})
+          with urllib.request.urlopen(req,timeout=15) as r: health=json.load(r)
+          if health.get('pick_construction_revision')=='CSF-1.1-owner-2026-12-02':
+              print('CSF_LIVE_READER_READY')
+          else:
+              token=os.environ.get('CLOUDFLARE_API_TOKEN','').strip()
+              account=os.environ.get('CLOUDFLARE_ACCOUNT_ID','').strip()
+              if not token or not account:
+                  raise SystemExit('CSF_DEPLOYMENT_BLOCKED_NO_WORKER_API_TOKEN')
+              req=urllib.request.Request('https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/scripts/rail-and-rye-website/deployments',headers={'Authorization':'Bearer '+token})
+              try:
+                  with urllib.request.urlopen(req,timeout=15) as r: data=json.load(r)
+                  print('CSF_WORKER_DEPLOYMENT_READ_ACCESS',bool(data.get('success')))
+              except HTTPError as e: print('CSF_WORKER_DEPLOYMENT_READ_HTTP',e.code)
+              raise SystemExit('CSF_DEPLOYMENT_PENDING_LIVE_READER_NOT_CURRENT')
+          PY
       - name: Rebuild and publish eligible sequences from certified current fields
         env:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
