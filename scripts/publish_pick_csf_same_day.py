@@ -41,7 +41,16 @@ def main():
  for a in result['holds']:print('CSF_HOLD',a['track'],a['reason'],flush=True)
  ready=[a for a in result['results'] if a['state']=='READY']
  print('CSF_PREFLIGHT_TOTAL',len(ready),'tracks',sum(a['eligible'] for a in ready),'eligible sequences',flush=True)
- if '--preview' in sys.argv:return
+ if '--preview' in sys.argv:
+  for a in ready:
+   if a['track']!='Turfway Park':continue
+   old=json.loads(objects[a['key']]['raw']);new=json.loads(a['proposed']['raw']);approval=json.loads(a['approval']['raw'])
+   for i in approval['updated_indices']:
+    b,c=old['sequences'][i],new['sequences'][i]
+    if b['tickets'][0]['legs']!=c['tickets'][0]['legs']:
+     print('CSF_CHECK_EXAMPLE',json.dumps({'name':c['name'],'start':c['start_race'],'end':c['end_race'],'old_cents':b['tickets'][0]['total_cents'],'new_cents':c['tickets'][0]['total_cents'],'old_hit':b['hit_rate_display'],'new_hit':c['hit_rate_display']}),flush=True)
+     break
+  return
  # Never write a revision that the actual deployed Worker cannot read.
  need(api('/api/health').get('pick_construction_revision')=='CSF-1.1-owner-2026-12-02','Live CSF customer reader deployment not verified; no customer overwrite')
  catalog=api('/api/products')['products'];live=catalog+[v for x in catalog for v in x.get('included_products',[])]
