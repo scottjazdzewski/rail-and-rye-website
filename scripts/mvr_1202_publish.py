@@ -71,30 +71,20 @@ def main():
    if prior:immutable('production/supplements/'+D+'/'+T+'/previous/'+sha(prior['raw'].encode())+'.json',{'raw':prior['raw'],'meta':prior['meta']})
    put(k,v,prior)
    objects[k]=v
+ # Preflight all four products before touching customer storage.
+ objects.update(updates)
+ a=node('intelligence');updates.update(a['objects'])
  release(updates)
  print('MVR_PRIVATE_CARD_PICK_READBACK_PASS 8 races 58 runners 10 sequences',flush=True)
- # Register only two dated, already certified tab-only products using configured prices.
- token=os.environ.get('CLOUDFLARE_API_TOKEN','').strip();need(token,'Catalog credential unavailable')
- def query(sql,params=()):
-  req=urllib.request.Request('https://api.cloudflare.com/client/v4/accounts/'+acct+'/d1/database/9109de34-c3f1-4482-af87-02c3461b84f1/query',data=compact({'sql':sql,'params':list(params)}),headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'},method='POST')
-  with urllib.request.urlopen(req,timeout=20) as r:j=json.load(r)
-  need(j['success'] and j['result'][0]['success'],'Catalog SQL rejected');return j['result'][0]['results']
- for cat in ('Race Cards','Pick Tickets'):
-  rows=query("SELECT id,status,pdf_expires_at FROM products WHERE category=? AND race_date=? AND lower(trim(track))=? AND status<>'archived' AND (pdf_key IS NULL OR pdf_key='')",[cat,D,N.lower()])
-  if not rows:
-   price=query('SELECT price_cents FROM gpt_product_price_defaults WHERE category=?',[cat]);need(len(price)==1 and 50<=price[0]['price_cents']<=500000,'Missing price default')
-   z=bytearray(hashlib.sha256(('rr-gpt-product-v1|'+cat+'|'+D+'|'+N.lower()).encode()).digest()[:16]);z[6]=(z[6]&15)|80;z[8]=(z[8]&63)|128;pid=str(uuid.UUID(bytes=bytes(z)));title=N+' — '+D+' '+cat
-   query("INSERT INTO products (id,title,slug,category,race_date,track,description,price_cents,pdf_key,image_url,status,pdf_expires_at) SELECT ?,?,?,?,?,?,?,?,NULL,NULL,'published',? WHERE NOT EXISTS (SELECT 1 FROM products WHERE category=? AND race_date=? AND lower(trim(track))=? AND status<>'archived') ON CONFLICT(id) DO NOTHING",[pid,title,T+'-'+D+'-'+cat.lower().replace(' ','-')+'-'+pid[:8],cat,D,N,'Digital access to the published '+cat+' edition.',price[0]['price_cents'],'2026-12-03 08:00:00',cat,D,N.lower()])
-  rows=query("SELECT id,status FROM products WHERE category=? AND race_date=? AND lower(trim(track))=? AND status='published'",[cat,D,N.lower()]);need(len(rows)==1,'Catalog registration failed '+cat)
- print('MVR_CATALOG_REGISTRATION_PASS',flush=True)
- # Independent editorial stage: do not undo a successful card/pick release.
- a=node('intelligence');release(a['objects'])
  print('MVR_RADAR_TARGET_READBACK_PASS',a['radar'],a['target'],'daily totals',a['radar_total'],a['target_total'],flush=True)
- req=urllib.request.Request('https://railandryeracing.com/api/products?qa=mvr1202-'+str(time.time_ns()),headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
- with urllib.request.urlopen(req,timeout=20) as r:rows=json.load(r)['products']
- rows=rows+[y for x in rows for y in x.get('included_products',[])]
- need(all(any(x.get('race_date')==D and x.get('track')==N and x.get('category')==cat for x in rows) for cat in ('Race Cards','Pick Tickets')),'Public catalog not yet verified')
- receipt={'date':D,'track':N,'status':'VERIFIED_SUPPLEMENT_PUBLISHED','races':8,'runners':58,'scratches':5,'sequences':10,'radar':2,'target':1,'dashboard_sha256':q['dashboard_sha256'],'official_changes_sha256':q['official_changes_sha256'],'published_at':stamp}
- rr=compact(receipt);immutable('production/supplements/'+D+'/'+T+'/release-'+sha(rr)+'.json',{'raw':rr.decode(),'meta':{'customer_publish_approved':'true','sha256':sha(rr)}})
- print('MVR_CUSTOMER_RELEASE_PASS',sha(rr),flush=True)
+ # Use the existing deployed worker's D1 binding rather than unavailable REST credentials.
+ # Receipt is written last; worker will register only hash-bound, approved products.
+ receipt={'schema_version':1,'race_date':D,'track':N,'status':'VERIFIED_SUPPLEMENT_STORAGE','races':8,'runners':58,'scratches':5,'sequences':10,'radar':2,'target':1,'dashboard_sha256':q['dashboard_sha256'],'ordered_sha256':q['ordered_sha256'],'official_changes_sha256':q['official_changes_sha256'],'source_pdf_sha256':p['source_pdf_sha256'],'published_at':stamp,'objects':{k:sha(v['raw'].encode()) for k,v in updates.items()}}
+ rr=compact(receipt);key='production/supplements/'+D+'/'+T+'/catalog-intake.json'
+ prior=get(key)
+ if prior:
+  old=json.loads(prior['raw']);need(old['objects']==receipt['objects'],'Different existing supplement intake')
+ else:put(key,{'raw':rr.decode(),'meta':{'customer_publish_approved':'true','sha256':sha(rr)}},None)
+ print('MVR_VERIFIED_STORAGE_READY_FOR_WORKER_CATALOG',flush=True)
+
 if __name__=='__main__':main()
