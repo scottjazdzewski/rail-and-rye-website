@@ -26,7 +26,6 @@ def main():
  need(tr['status']=='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME' and tr['source_to_consumed_model_score_parity']=='PASS' and tr['scratch_full_active_field_rerun'] and tr['scratch_feature_guard_receipt']['status']=='PASS' and tr['scratch_final_utility_receipt']['survivor_probability_drops_without_pace_change']==0 and tr['permanent_tj_v4_role_proof']['all_roles_complete'] and tr['permanent_tj_v4_role_proof']['exact_consumed_model_matrix_verified'] and tr['permanent_tj_v4_role_proof']['trainer_jockey_roles_proven']==2*s['active_runners'],'TRI gate')
  need(fr['status']=='PASS' and fr['official_scratches_verified'] and not fr['pwin_mutated'] and fr['pwin_output_sha256']==s['pwin_sha256']==tr['scored_pwin_output_sha256'] and fr['consumed_feature_matrix_sha256']==s['feature_sha256']==tr['scored_79_feature_matrix_sha256'] and fr['pwin_receipt_sha256']==s['tri_receipt_sha256'] and fr['starter_rows']==s['active_runners'] and tr['prescratch_reference_output_sha256']==s['prescratch_reference_output_sha256'],'F4 gate')
  need(p['factor_evaluator_sha256']=='26d720690875a06cef9cf0bb3db4a699e7ca56aa5ed1ca4997717f3c2bfeadac','Factor authority')
- need(0<=(now-clock(q['verified_at'])).total_seconds()<=1800,'Official recheck expired')
  client=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
  def get(k):
   try:
@@ -47,7 +46,12 @@ def main():
  def obj(x,meta):return {'raw':compact(x).decode(),'meta':meta}
  root='production/scratch-release/'+D+'/'+T+'/'
  receiptkey=root+'receipts/'+a['raw_sha256']+'.json'
- if get(receiptkey):print('ALREADY_RELEASED',D,T);return
+ prior_release=get(receiptkey)
+ if prior_release:
+  r=json.loads(prior_release['raw'])
+  need(prior_release['meta'].get('customer_publish_approved')=='true' and prior_release['meta'].get('content_sha256')==sha(prior_release['raw'].encode()) and r['status']=='VERIFIED_SCRATCH_RELEASE' and r['packet_sha256']==a['raw_sha256'] and r['date']==D and r['slug']==T,'Stored release receipt integrity')
+  print('ALREADY_RELEASED_REUSE_VERIFIED_RECEIPT',D,T,flush=True);return
+ need(0<=(now-clock(q['verified_at'])).total_seconds()<=1800,'Official recheck expired')
  # DFS consumes only official withdrawals, never model prices.
  dk='fantasy/scratches/'+D+'.json';prior=get(dk);old=json.loads(prior['raw']) if prior else None
  notices=[{'track':N,'race':x['race'],'program':x['program'],'horse':x['horse'],'observed_at':n['latest_notice_received_at'],'source':n['official_url']} for x in n['scratches']]
