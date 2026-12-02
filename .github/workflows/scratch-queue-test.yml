@@ -1,0 +1,30 @@
+name: Unified scratch queue regression
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/scratch_queue.py'
+      - 'scripts/test_scratch_queue.py'
+      - 'scripts/publish_scratch_release.py'
+      - 'scripts/verify_scratch_release.py'
+      - 'src/production-control.js'
+      - '.github/workflows/scratch-queue-test.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          python scripts/test_scratch_queue.py
+          python -m py_compile scripts/scratch_queue.py scripts/publish_scratch_release.py scripts/verify_scratch_release.py
+          node --check src/production-control.js
+          node test-production-parity.mjs
