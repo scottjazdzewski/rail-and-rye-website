@@ -15,7 +15,7 @@ export async function fantasyPreviewResponse(env,url,selectedDate=null){
         let pricing;try{pricing=frozenBetaSlate(data);}catch{return response({date,races:[],complete:false,status:"pricing_held",activeDate:activeContestDate(),serverTime:Date.now()},200);}
         // Read only the same published Race Cards metadata; never return runner metrics or probabilities.
         const canonicalTrack=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-        const aliases={"belmontpark":["belmontpark","belmontataqueduct","belmont","aqueduct"],"churchilldowns":["churchilldowns"],"delmar":["delmar"],"gulfstreampark":["gulfstreampark","gulfstream"],"laurelpark":["laurelpark","laurel"],"mountaineer":["mountaineer","mountaineercasinoresort","mountaineerpark"],"mahoningvalley":["mahoningvalley","mahoningvalleyracecourse","hollywoodgamingatmahoningvalley"],"woodbine":["woodbine"]};
+        const aliases={"belmontpark":["belmontpark","belmontataqueduct","belmont","aqueduct"],"churchilldowns":["churchilldowns"],"delmar":["delmar"],"gulfstreampark":["gulfstreampark","gulfstream"],"laurelpark":["laurelpark","laurel"],"mountaineer":["mountaineer","mountaineercasinoresort","mountaineerpark"],"mahoningvalley":["mahoningvalley","mahoningvalleyracecourse","hollywoodgamingatmahoningvalley"],"woodbine":["woodbine"],"tampabay":["tampabay","tampabaydowns"],"tampabaydowns":["tampabay","tampabaydowns"]};
         const foldName=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
         const program=s=>String(s||"").trim().toUpperCase();
         const key=(p,n)=>program(p)+"|"+foldName(n);

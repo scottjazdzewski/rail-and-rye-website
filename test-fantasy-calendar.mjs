@@ -71,3 +71,7 @@ assert.ok(validStage(etStage,etStage.date));
 assert.ok(etStage.races.every(r=>r.time===easternPostTime(r.post)));
 assert.equal(validStage({...etStage,races:etStage.races.map((r,i)=>i===0?{...r,time:"1:00 AM"}:r)},etStage.date),false);
 console.log("FANTASY_EASTERN_POST_TIME_LOCK_ALIGNMENT_PASS");
+
+const tampaConnections=JSON.parse(fs.readFileSync("public/fantasy/slate-2026-12-02.json","utf8")).races.filter(r=>r.track==="Tampa Bay").flatMap(r=>r.horses);
+assert.equal(tampaConnections.length,69);assert.ok(tampaConnections.every(h=>h.jockey&&h.trainer));
+console.log("TAMPA_BAY_SOURCE_CONNECTIONS_COMPLETE_PASS");
