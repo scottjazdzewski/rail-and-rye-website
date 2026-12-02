@@ -1,3 +1,4 @@
+import {validPassword,hashPassword,equalHash,normalizeRecoveryCode,generateRecoveryCodes,recoveryCodeHash} from "./member-backup-crypto.js";
 import {BUNDLE_KEY} from './bundles.js';
 import {readMemberProjectionCards} from './projections.js';
 import {readCertifiedF4Exotics} from './f4-exotics.js';
@@ -8,7 +9,7 @@ const API_HEADERS={"Content-Type":"application/json; charset=utf-8","Cache-Contr
 const SITE="https://railandryeracing.com";
 const SESSION_COOKIE="__Host-rr_member";
 const SESSION_SECONDS=30*24*60*60;
-const MAGIC_SECONDS=15*60;
+const MAGIC_SECONDS=60*60;
 const MANUAL_MAGIC_SECONDS=60*60;
 const GRACE_SECONDS=3*24*60*60;
 const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -404,8 +405,8 @@ async function requestMagicLink(request,env,adminRecovery=false){
   const issued=await issueMembershipLink(env,email);
   if(!issued)return adminRecovery?error("Sign-in request limit reached. Retry after 15 minutes.",429):json({sent:true});
   const {link,tokenHash}=issued;
-  const text=["Rail & Rye","", "Use this private link to sign in to your all-access membership:",link,"","This link expires in 15 minutes and can only be used once.","If you did not request it, you can ignore this email."].join("\n");
-  const html="<!doctype html><html><body style=\"background:#f6f1e6;color:#0a2635;font-family:Arial,sans-serif;padding:24px\"><div style=\"max-width:540px;margin:auto;background:#fffaf0;border:1px solid #caa76d;padding:28px\"><p style=\"font:24px Georgia,serif;letter-spacing:3px\">RAIL &amp; RYE</p><h1 style=\"font:30px Georgia,serif\">Your member sign-in link</h1><p>Use this private link to access your all-access membership library.</p><p><a style=\"display:inline-block;padding:15px 22px;background:#0a2635;color:#fff;text-decoration:none\" href=\""+escapeHtml(link)+"\">SIGN IN TO RAIL &amp; RYE</a></p><p>This link expires in 15 minutes and can only be used once. If you did not request it, you can ignore this email.</p></div></body></html>";
+  const text=["Rail & Rye","", "Use this private link to sign in to your all-access membership:",link,"","This link expires in 60 minutes and can only be used once.","If you did not request it, you can ignore this email."].join("\n");
+  const html="<!doctype html><html><body style=\"background:#f6f1e6;color:#0a2635;font-family:Arial,sans-serif;padding:24px\"><div style=\"max-width:540px;margin:auto;background:#fffaf0;border:1px solid #caa76d;padding:28px\"><p style=\"font:24px Georgia,serif;letter-spacing:3px\">RAIL &amp; RYE</p><h1 style=\"font:30px Georgia,serif\">Your member sign-in link</h1><p>Use this private link to access your all-access membership library.</p><p><a style=\"display:inline-block;padding:15px 22px;background:#0a2635;color:#fff;text-decoration:none\" href=\""+escapeHtml(link)+"\">SIGN IN TO RAIL &amp; RYE</a></p><p>This link expires in 60 minutes and can only be used once. If you did not request it, you can ignore this email.</p></div></body></html>";
   const result=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":"rr-member-login-"+tokenHash.slice(0,40)},body:JSON.stringify({from:"Rail & Rye Racing <orders@railandryeracing.com>",to:[email],subject:"Rail & Rye | Your member sign-in link",html,text})});
   const response=await result.json().catch(()=>({}));
   if(!result.ok||!response.id){
@@ -448,6 +449,72 @@ async function verifyMagicLink(request,env){
   const sessionRaw=randomHex(),sessionHash=await digest(sessionRaw),expires=now+SESSION_SECONDS;
   await env.STORE_DB.prepare("INSERT INTO membership_sessions (token_hash,email,expires_at,created_at) VALUES (?,?,?,?)").bind(sessionHash,email,expires,now).run();
   return json({ok:true},200,{"Set-Cookie":cookieHeader(sessionRaw,SESSION_SECONDS)});
+}
+// Backup login is available only after an authenticated member enrolls.
+async function ensureBackupSchema(env){
+ await env.STORE_DB.batch([
+  env.STORE_DB.prepare("CREATE TABLE IF NOT EXISTS membership_backup_credentials (email TEXT PRIMARY KEY,salt TEXT NOT NULL,password_hash TEXT NOT NULL,updated_at INTEGER NOT NULL)"),
+  env.STORE_DB.prepare("CREATE TABLE IF NOT EXISTS membership_recovery_codes (email TEXT NOT NULL,code_hash TEXT NOT NULL,PRIMARY KEY(email,code_hash))"),
+  env.STORE_DB.prepare("CREATE TABLE IF NOT EXISTS membership_backup_limits (scope TEXT PRIMARY KEY,window_start INTEGER NOT NULL,request_count INTEGER NOT NULL)")
+ ]);
+}
+async function backupAttempt(env,scope,max){
+ const now=nowSeconds(),key=await digest(scope);
+ const row=await env.STORE_DB.prepare("INSERT INTO membership_backup_limits (scope,window_start,request_count) VALUES (?,?,1) ON CONFLICT(scope) DO UPDATE SET request_count=CASE WHEN window_start<=? THEN 1 ELSE request_count+1 END,window_start=CASE WHEN window_start<=? THEN excluded.window_start ELSE window_start END RETURNING request_count").bind(key,now,now-900,now-900).first();
+ return Number(row?.request_count||0)<=max;
+}
+async function backupSetup(request,env){
+ if(request.method!=="POST")return error("Method not allowed",405);
+ if(!sameOrigin(request))return error("Same-origin request required",403);
+ let data;try{data=await readJson(request,3000);}catch(e){return error(e.message,400);}
+ const raw=cookieValue(request);if(!raw)return error("Sign in first to set up backup access.",401);
+ const tokenHash=await digest(raw),now=nowSeconds();
+ const session=await env.STORE_DB.prepare("SELECT email,created_at FROM membership_sessions WHERE token_hash=? AND expires_at>?").bind(tokenHash,now).first();
+ const email=emailOf(session?.email);
+ if(!validEmail(email)||hasLifetimeOwnerAccess(env,email)||!(await activeMembership(env,email)))return error("An active paid membership is required.",403);
+ if(Number(session.created_at)<now-600)return error("For security, sign out and sign in again before setting or changing backup credentials.",403);
+ if(!validPassword(data.password))return error("Choose a password of 15–128 characters (up to 512 bytes).",400);
+ await ensureBackupSchema(env);
+ if(!(await backupAttempt(env,"setup:"+email,3)))return error("Please wait 15 minutes before trying again.",429);
+ const salt=randomHex(16),passwordHash=await hashPassword(data.password,salt);
+ const codes=generateRecoveryCodes(),hashes=await Promise.all(codes.map(code=>recoveryCodeHash(email,code)));
+ await env.STORE_DB.batch([
+  env.STORE_DB.prepare("INSERT INTO membership_backup_credentials (email,salt,password_hash,updated_at) VALUES (?,?,?,?) ON CONFLICT(email) DO UPDATE SET salt=excluded.salt,password_hash=excluded.password_hash,updated_at=excluded.updated_at").bind(email,salt,passwordHash,now),
+  env.STORE_DB.prepare("DELETE FROM membership_recovery_codes WHERE email=?").bind(email),
+  ...hashes.map(hash=>env.STORE_DB.prepare("INSERT INTO membership_recovery_codes (email,code_hash) VALUES (?,?)").bind(email,hash)),
+  env.STORE_DB.prepare("DELETE FROM membership_sessions WHERE email=? AND token_hash<>?").bind(email,tokenHash)
+ ]);
+ return json({ok:true,recovery_codes:codes},200,{"Referrer-Policy":"no-referrer"});
+}
+async function backupSignIn(request,env){
+ if(request.method!=="POST")return error("Method not allowed",405);
+ if(!sameOrigin(request))return error("Same-origin request required",403);
+ let data;try{data=await readJson(request,3000);}catch(e){return error(e.message,400);}
+ const email=emailOf(data.email),mode=data.mode,invalid=()=>error("The email or backup credential is incorrect, or membership is inactive.",403);
+ if(!validEmail(email)||!["password","recovery"].includes(mode))return invalid();
+ if(mode==="password"&&!validPassword(data.credential))return invalid();
+ if(mode==="recovery"&&!normalizeRecoveryCode(data.credential))return invalid();
+ await ensureBackupSchema(env);
+ const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+ if(!(await backupAttempt(env,"ip:"+ip,30))||!(await backupAttempt(env,"login:"+email,5)))return error("Too many sign-in attempts. Try again in 15 minutes.",429);
+ if(mode==="password"){
+  const row=await env.STORE_DB.prepare("SELECT salt,password_hash FROM membership_backup_credentials WHERE email=?").bind(email).first();
+  // Perform equivalent work even if the account has not enrolled.
+  const hash=await hashPassword(data.credential,row?.salt||"00000000000000000000000000000000");
+  if(!equalHash(hash,row?.password_hash||"0".repeat(64))||!row)return invalid();
+ }else{
+  const hash=await recoveryCodeHash(email,data.credential);
+  if(!await env.STORE_DB.prepare("SELECT code_hash FROM membership_recovery_codes WHERE email=? AND code_hash=?").bind(email,hash).first())return invalid();
+ }
+ if(hasLifetimeOwnerAccess(env,email)||!(await activeMembership(env,email)))return invalid();
+ if(mode==="recovery"){
+  const hash=await recoveryCodeHash(email,data.credential);
+  // Atomic redemption: only one concurrent request can consume this code.
+  if(!await env.STORE_DB.prepare("DELETE FROM membership_recovery_codes WHERE email=? AND code_hash=? RETURNING code_hash").bind(email,hash).first())return invalid();
+ }
+ const raw=randomHex(),hash=await digest(raw),now=nowSeconds();
+ await env.STORE_DB.prepare("INSERT INTO membership_sessions (token_hash,email,expires_at,created_at) VALUES (?,?,?,?)").bind(hash,email,now+SESSION_SECONDS,now).run();
+ return json({ok:true},200,{"Set-Cookie":cookieHeader(raw,SESSION_SECONDS)});
 }
 async function memberProjectionData(request,env){
   if(env.PROJECTIONS_MEMBER_LAUNCH!=="on")return error("Not found.",404);
@@ -565,6 +632,8 @@ export async function handleMembershipApi(request,env,url){
     if(p==="/api/membership/confirm")return await confirmCheckout(request,env);
     if(p==="/api/membership/sign-in")return await requestMagicLink(request,env);
     if(p==="/api/membership/verify")return await verifyMagicLink(request,env);
+    if(p==="/api/membership/backup-setup")return await backupSetup(request,env);
+    if(p==="/api/membership/backup-sign-in")return await backupSignIn(request,env);
     if(p==="/api/membership/logout")return await logout(request,env);
     if(p==="/api/membership/me"&&request.method==="GET")return await memberDetails(request,env);
     if(p==="/api/membership/projections"&&request.method==="GET")return await memberProjectionData(request,env);
