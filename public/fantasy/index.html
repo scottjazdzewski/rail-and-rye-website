@@ -382,7 +382,7 @@ function applyRaceMetadata(metadata,manual={}){
   r.activeCount=current?m.activeCount:null;
   for(const h of r.horses){
    const id=scratchIdentity(h.program,h.name),e=(m?.connections||[]).find(x=>scratchIdentity(x.program,x.name)===id),j=(u?.connections||[]).find(x=>scratchIdentity(x.program,x.name)===id);
-   if(e){h.jockey=e.jockey;h.trainer=e.trainer;}if(j&&!current)h.jockey=j.jockey;
+   if(e){if(e.jockey?.trim())h.jockey=e.jockey;if(e.trainer?.trim())h.trainer=e.trainer;}if(j&&!current){if(j.jockey?.trim())h.jockey=j.jockey;if(j.trainer?.trim())h.trainer=j.trainer;}
    const w=(u?.weights||[]).find(x=>scratchIdentity(x.program,x.name)===id);if(w)h.changedWeight=w.weight;
    h.scratched=sk.has(id);h.notDrawn=notDrawn.has(id);h.fieldHeld=official&&((m.unrecognized||[]).includes(h.program)||h.notDrawn)&&!h.scratched;
   }
