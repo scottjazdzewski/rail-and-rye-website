@@ -1,7 +1,9 @@
+import {verifyFinalFieldReceipt} from "./pick-final-field-gate.js";
+import {requireSSRERelease} from "./ssre-release-gate.js";
 // Shared release parity rules. Compare real fields, never infer missing scores.
 // All model probabilities in this module are percentage points (0..100).
 export const PARITY_POLICY="RR_CANONICAL_FIELD_PARITY_V1";
-export const PARITY_EFFECTIVE_DATE="2026-12-03";
+export const PARITY_EFFECTIVE_DATE="2026-12-02";
 export const HASH=/^[a-f0-9]{64}$/i;
 export const trackKey=s=>String(s??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 const name=s=>String(s??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase().replace(/\s+/g," ");
@@ -121,41 +123,59 @@ export async function assertCurrentProductParity(env,date,kind,edition,coupled={
  const tracks=kind==="Pick Tickets"?[edition.track]:kind==="Target List"?edition.targets.map(r=>r.track):edition.candidates.map(r=>r.track);
  const wanted=[...new Set(tracks.map(trackKey))];
  if(!wanted.length||wanted.some(t=>!t))throw Error("No verifiable product field");
- const cards=[];
- let manifest=null;
+ const cards=[],bound=[];
+ let manifest=null,canonicalCoupled={...coupled};
  for(const t of wanted){
   const o=await b.get("projections/dashboard/"+date+"/"+t+".json");
   if(!o||o.customMetadata?.customer_publish_approved!=="true")throw Error(PARITY_POLICY+" unapproved or missing canonical track "+t);
   const raw=await o.text(),digest=await sha256(raw),c=JSON.parse(raw);
+  bound.push(["projections/dashboard/"+date+"/"+t+".json",digest]);
   if(c.race_date!==date||trackKey(c.track_name)!==t)throw Error(PARITY_POLICY+" wrong canonical field "+t);
   if(c.projection_status==="prescratch"){
    if(!manifest){
     const m=await b.get("projections/qa/"+date+"/staged-release.json");
     if(!m||m.customMetadata?.customer_publish_approved!=="true")throw Error("Approved initial release manifest missing");
-    const mr=await m.text();manifest={data:JSON.parse(mr),digest:await sha256(mr)};
+    const mr=await m.text();manifest={data:JSON.parse(mr),digest:await sha256(mr)};bound.push(["projections/qa/"+date+"/staged-release.json",manifest.digest]);
     if(manifest.data.race_date!==date||manifest.data.status!=="VERIFIED_STAGED"||!HASH.test(manifest.data.source_sha256??""))throw Error("Initial release manifest invalid");
    }
    let track=manifest.data.tracks?.find(v=>v.slug===t),source=manifest.data.source_sha256;
    if(!track){
     const supplement=await b.get("projections/qa/"+date+"/supplemental-release/"+t+".json");
     if(!supplement||supplement.customMetadata?.customer_publish_approved!=="true")throw Error("Approved supplemental field missing "+t);
-    const sm=JSON.parse(await supplement.text());
+    const sr=await supplement.text(),sm=JSON.parse(sr);bound.push(["projections/qa/"+date+"/supplemental-release/"+t+".json",await sha256(sr)]);
     if(sm.race_date!==date||sm.status!=="VERIFIED_SUPPLEMENT"||sm.original_manifest_sha256!==manifest.digest||sm.track?.slug!==t)throw Error("Supplemental manifest differs "+t);
     track=sm.track;source=sm.source_sha256;
    }
    if(track.dashboard_sha256!==digest||track.races!==c.races?.length||track.runners!==c.races?.reduce((n,r)=>n+r.entries.length,0)||o.customMetadata?.source_sha256!==source)throw Error("Initial canonical field checksum/source mismatch "+t);
    const f=await b.get("projections/f4-ordered/"+date+"/"+t+".json");
    if(!f||f.customMetadata?.customer_publish_approved!=="true"||await sha256(await f.text())!==track.ordered_sha256)throw Error("Approved canonical F4 missing or differs "+t);
+   bound.push(["projections/f4-ordered/"+date+"/"+t+".json",track.ordered_sha256]);
   }else if(c.projection_status==="scratch_final"){
    const q=await b.get("projections/qa/"+date+"/final-fields/"+t+".json");
    if(!q||q.customMetadata?.customer_publish_approved!=="true")throw Error("Approved scratch field receipt missing "+t);
-   const proof=JSON.parse(await q.text());
+   const qr=await q.text(),proof=JSON.parse(qr);
+   bound.push(["projections/qa/"+date+"/final-fields/"+t+".json",await sha256(qr)]);
    if(proof.status!=="VERIFIED_FINAL_FIELD"||proof.race_date!==date||proof.unresolved_fields!==0||proof.dashboard_sha256!==digest||proof.official_changes_sha256!==c.model_receipts?.official_changes_sha256)throw Error("Current scratch field receipt mismatch "+t);
+   const fk="projections/f4-ordered/"+date+"/"+t+".json",f=await b.get(fk);
+   if(!f)throw Error("Current scratch F4 missing "+t);
+   const fr=await f.text();
+   if(await sha256(fr)!==proof.ordered_sha256)throw Error("Current scratch F4 checksum mismatch "+t);
+   const ordered=JSON.parse(fr),field=verifyFinalFieldReceipt(proof,c,ordered);
+   requireSSRERelease(proof,c,ordered);
+   bound.push([fk,proof.ordered_sha256]);
+   if(kind==="Pick Tickets"){
+    canonicalCoupled={};
+    for(const r of proof.races??[]){
+     const entries=c.races.find(x=>x.race_number===r.race_number)?.entries??[];
+     canonicalCoupled[String(r.race_number)]=(r.coupled_interests??[]).map(g=>({program:g.program,source_evidence:g.official_url+" "+g.official_evidence_sha256,members:g.members.map(p=>({program:p,pwin:entries.find(e=>e.program_number===p).win_probability_exact/100}))}));
+    }
+   }
   }else throw Error("Unrecognized canonical revision "+t);
   cards.push(c);
  }
  const idx=indexCanonical(cards,date);
- const result=kind==="Pick Tickets"?auditPick(idx,edition,coupled):kind==="Target List"?auditTarget(idx,edition):auditRadar(idx,edition);
+ const result=kind==="Pick Tickets"?auditPick(idx,edition,canonicalCoupled):kind==="Target List"?auditTarget(idx,edition):auditRadar(idx,edition);
  requireParity(idx,result,kind);
+ for(const [key,digest] of bound){const obj=await b.get(key);if(!obj||await sha256(await obj.text())!==digest)throw Error(PARITY_POLICY+" canonical revision changed during release: "+key);}
  return idx;
 }
