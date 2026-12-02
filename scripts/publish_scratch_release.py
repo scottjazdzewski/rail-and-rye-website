@@ -1,6 +1,7 @@
 """Single receipt-bound scratch publication for an existing daily track."""
 import os,json,hashlib,base64,zlib,subprocess,urllib.request,sys,re,argparse
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime,timezone
 from zoneinfo import ZoneInfo
 import boto3
@@ -69,11 +70,19 @@ def main():
    original[k]=get(k)
    if original[k]:objects[k]={x:original[k][x] for x in ('raw','meta')}
   return json.loads(original[k]['raw']) if original[k] else None
- for prefix in ['projections/dashboard/'+D+'/','projections/f4-ordered/'+D+'/','projections/qa/'+D+'/final-fields/','projections/qa/'+D+'/supplemental-release/','pick-tickets/staging/'+D+'/','pick-tickets/construction-revisions/'+D+'/','racing-intelligence/product-tabs/pick-tickets/'+D+'/','racing-intelligence/target-list/'+D+'/']:
-  for page in client.get_paginator('list_objects_v2').paginate(Bucket=BUCKET,Prefix=prefix):
-   for o in page.get('Contents',[]):
-    if o['Key'].endswith('.json'):load(o['Key'])
- for k in ['projections/qa/'+D+'/staged-release.json','racing-intelligence/product-tabs/longshot-radar/'+D+'.json','racing-intelligence/product-tabs/target-list/'+D+'.json','intelligence/longshot-radar/review/'+D+'.json']:load(k)
+ # Bounded parallel reads, deduplicated across prefixes. Writes still serialized
+ # and guarded by existing compare-and-swap + full readback.
+ prefixes=['projections/dashboard/'+D+'/','projections/f4-ordered/'+D+'/','projections/qa/'+D+'/final-fields/','projections/qa/'+D+'/supplemental-release/','pick-tickets/staging/'+D+'/','pick-tickets/construction-revisions/'+D+'/','racing-intelligence/product-tabs/pick-tickets/'+D+'/','racing-intelligence/target-list/'+D+'/']
+ def list_keys(prefix):
+  return [o['Key'] for page in client.get_paginator('list_objects_v2').paginate(Bucket=BUCKET,Prefix=prefix) for o in page.get('Contents',[]) if o['Key'].endswith('.json')]
+ with ThreadPoolExecutor(max_workers=4) as pool:
+  keys=set(k for batch in pool.map(list_keys,prefixes) for k in batch)
+  keys.update(['projections/qa/'+D+'/staged-release.json','racing-intelligence/product-tabs/longshot-radar/'+D+'.json','racing-intelligence/product-tabs/target-list/'+D+'.json','intelligence/longshot-radar/review/'+D+'.json'])
+  ordered=sorted(keys)
+  for k,v in zip(ordered,pool.map(get,ordered)):
+   original[k]=v
+   if v:objects[k]={x:v[x] for x in ('raw','meta')}
+ print('RELEASE_INVENTORY_LOADED',len(original),flush=True)
  ck='projections/dashboard/'+D+'/'+T+'.json';fk='projections/f4-ordered/'+D+'/'+T+'.json';qk='projections/qa/'+D+'/final-fields/'+T+'.json';bk='race-day-pulse/same-state/'+D+'/'+T+'.json'
  c=load(ck);f=load(fk);priorproof=load(qk);load(bk)
  need(c['track_name']==N and c['race_date']==D and original[ck]['meta']['customer_publish_approved']=='true','Current card identity')
