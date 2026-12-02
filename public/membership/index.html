@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="/assets/rail-rye-components.css?v=9">
 <link rel="stylesheet" href="/assets/rail-rye-pages.css?v=56">
 <link rel="stylesheet" href="/assets/membership.css?v=18">
-<script defer src="/assets/membership.js?v=8"></script>
+<script defer src="/assets/membership.js?v=9"></script>
 <link rel="preload" as="image" href="/assets/approved/membership/hero.webp" fetchpriority="high">
 </head>
 <body class="heritage-home heritage-inner-page heritage-store-page rr-single-screen-hero rr-member-page" data-member-view="plans">
@@ -36,7 +36,7 @@
 <section id="member-sign-in-panel" class="rr-member-signin-panel" aria-label="Member sign in" hidden>
 <p>Enter your membership email and we’ll send a secure sign-in link.</p>
 <form id="member-sign-in" class="rr-member-form"><label for="member-signin-email">Membership email</label><input id="member-signin-email" name="email" type="email" required autocomplete="email" placeholder="Email address"><button class="rr-member-button" type="submit">Email me a sign-in link</button></form>
-<section id="member-google-recovery" hidden aria-label="Recover membership access"><p>Not receiving your sign-in email? Recover access with the Google account matching your membership Gmail address.</p><button id="member-google-start" type="button" class="rr-member-button">Recover Membership Access</button><div id="member-google-button"></div><p id="member-google-status" role="status" aria-live="polite"></p></section><p><a class="rr-member-button" href="/admin/owner-access/">Owner sign in ↗</a></p><p id="member-signin-status" class="rr-member-signin-status" role="status" aria-live="polite"></p>
+<details id="member-password-fallback"><summary>Not receiving your email? Use a password instead</summary><form id="member-password-form" class="rr-member-form"><label for="member-password-email">Membership email</label><input id="member-password-email" type="email" autocomplete="username" required><label for="member-password-value">Password</label><input id="member-password-value" type="password" autocomplete="current-password" maxlength="128" required><div id="member-password-proof" hidden><label for="member-payment-link">Private Stripe receipt or invoice link</label><input id="member-payment-link" type="url" autocomplete="off" maxlength="1800" placeholder="https://pay.stripe.com/…"><p>Open your original Stripe payment receipt from the last 30 days and copy the receipt or invoice link. Paste it here, then choose a password with at least 15 characters. Do not enter card information.</p></div><button id="member-password-submit" class="rr-member-button" type="submit">Sign in with password</button><button id="member-password-setup" class="rr-member-button" type="button">Create a password using my payment receipt</button></form><p id="member-password-status" role="status" aria-live="polite"></p></details><section id="member-google-recovery" hidden aria-label="Recover membership access"><p>Not receiving your sign-in email? Recover access with the Google account matching your membership Gmail address.</p><button id="member-google-start" type="button" class="rr-member-button">Recover Membership Access</button><div id="member-google-button"></div><p id="member-google-status" role="status" aria-live="polite"></p></section><p><a class="rr-member-button" href="/admin/owner-access/">Owner sign in ↗</a></p><p id="member-signin-status" class="rr-member-signin-status" role="status" aria-live="polite"></p>
 </section>
 </div>
 

@@ -493,6 +493,95 @@ async function googleRecoveryVerify(request,env){
  await env.STORE_DB.prepare("INSERT INTO membership_sessions (token_hash,email,expires_at,created_at) VALUES (?,?,?,?)").bind(hash,email,nowSeconds()+SESSION_SECONDS,nowSeconds()).run();
  return json({ok:true},200,{"Set-Cookie":cookieHeader(raw,SESSION_SECONDS)});
 }
+// Optional password fallback. Browser performs PBKDF2; the derived value is
+// password-equivalent and is accepted only over HTTPS, never persisted or logged.
+// A separate server-side SHA-256 verifier prevents stored-hash replay.
+async function ensurePasswordSchema(env){
+ await env.STORE_DB.batch([
+  env.STORE_DB.prepare("CREATE TABLE IF NOT EXISTS membership_passwords (email TEXT PRIMARY KEY,verifier TEXT NOT NULL,created_at INTEGER NOT NULL)"),
+  env.STORE_DB.prepare("CREATE TABLE IF NOT EXISTS membership_password_limits (scope TEXT PRIMARY KEY,window_start INTEGER NOT NULL,request_count INTEGER NOT NULL)")
+ ]);
+}
+async function passwordAttempt(env,scope,max){
+ const now=nowSeconds(),window=now-900;
+ const row=await env.STORE_DB.prepare("INSERT INTO membership_password_limits(scope,window_start,request_count) VALUES(?,?,1) ON CONFLICT(scope) DO UPDATE SET request_count=CASE WHEN window_start<=? THEN 1 ELSE request_count+1 END,window_start=CASE WHEN window_start<=? THEN excluded.window_start ELSE window_start END RETURNING request_count").bind(await digest(scope),now,window,window).first();
+ return Number(row?.request_count||0)<=max;
+}
+function privatePaymentPath(value){
+ try{
+  if(typeof value!=="string"||value.length>1800)return null;
+  const url=new URL(value.trim());
+  if(url.username||url.password||url.hash)return null;
+  if(url.origin==="https://invoice.stripe.com"&&/^\/i\/[A-Za-z0-9_]+\/live_[A-Za-z0-9_-]{48,}$/.test(url.pathname))return {type:"invoice",path:url.pathname};
+  if(url.origin==="https://pay.stripe.com"&&/^\/receipts\/payment\/[A-Za-z0-9_-]{48,}$/.test(url.pathname))return {type:"receipt",path:url.pathname};
+  return null;
+ }catch{return null;}
+}
+async function paymentProof(env,email,proof,member){
+ if(!keyReady(env,"live")||!member||member.stripe_mode!=="live")return false;
+ const supplied=privatePaymentPath(proof);
+ if(!supplied)return false;
+ const sub=await stripeRequest(env,"live","GET","subscriptions/"+encodeURIComponent(member.stripe_subscription_id));
+ if(sub.livemode!==true||sub.id!==member.stripe_subscription_id||stripeId(sub.customer,"cus_")!==member.stripe_customer_id||sub.status!=="active")return false;
+ const customer=await stripeRequest(env,"live","GET","customers/"+encodeURIComponent(member.stripe_customer_id));
+ if(customer.livemode!==true||customer.deleted||emailOf(customer.email)!==email)return false;
+ const args=new URLSearchParams({customer:member.stripe_customer_id,subscription:member.stripe_subscription_id,status:"paid",limit:"10"});
+ const invoices=await stripeRequest(env,"live","GET","invoices?"+args.toString());
+ const cutoff=nowSeconds()-30*86400;
+ const candidates=(invoices.data||[]).filter(inv=>{
+  const subscription=inv.parent?.subscription_details?.subscription||inv.subscription;
+  return inv.livemode===true&&inv.status==="paid"&&Number(inv.amount_paid)>0&&Number(inv.status_transitions?.paid_at)>=cutoff&&
+   stripeId(inv.customer,"cus_")===member.stripe_customer_id&&stripeId(subscription,"sub_")===member.stripe_subscription_id&&emailOf(inv.customer_email)===email;
+ });
+ // Receipt URLs are opaque bearer proofs, not receipt numbers. Only accept
+ // successful, undisputed, unrefunded charges tied to a qualifying invoice.
+ for(const inv of candidates.slice(0,5)){
+  if(supplied.type==="invoice"&&privatePaymentPath(inv.hosted_invoice_url)?.path!==supplied.path)continue;
+  if(!/^in_[A-Za-z0-9]+$/.test(inv.id||""))continue;
+  const query=new URLSearchParams({invoice:inv.id,limit:"5","expand[]":"data.payment.payment_intent.latest_charge"});
+  const payments=await stripeRequest(env,"live","GET","invoice_payments?"+query.toString());
+  if((payments.data||[]).some(p=>{
+   const charge=p.payment?.payment_intent?.latest_charge;
+   return p.livemode===true&&p.status==="paid"&&p.invoice===inv.id&&charge?.livemode===true&&charge.paid===true&&charge.status==="succeeded"&&charge.refunded===false&&!charge.disputed&&Number(charge.amount_refunded)===0&&stripeId(charge.customer,"cus_")===member.stripe_customer_id&&(supplied.type==="invoice"||privatePaymentPath(charge.receipt_url)?.path===supplied.path);
+  }))return true;
+ }
+ return false;
+}
+async function passwordAccess(request,env,setup){
+ if(request.method!=="POST")return error("Method not allowed",405);
+ if(!sameOrigin(request))return error("Same-origin request required",403);
+ let data;try{data=await readJson(request,4000);}catch{return error("Invalid password request.",400);}
+ const email=emailOf(data.email),credential=data.credential;
+ const invalid=()=>error(setup?"Could not verify the payment or a password is already set.":"Incorrect email or password, or membership is inactive.",403);
+ if(!validEmail(email)||hasLifetimeOwnerAccess(env,email)||typeof credential!=="string"||!/^[a-f0-9]{64}$/.test(credential))return invalid();
+ const ip=request.headers.get("CF-Connecting-IP");if(!ip)return error("Password access is temporarily unavailable.",503);
+ await ensureMembershipSchema(env);
+ await ensurePasswordSchema(env);
+ if(!await passwordAttempt(env,"ip:"+ip,20)||!await passwordAttempt(env,(setup?"setup:":"login:")+email,5))return error("Too many attempts. Try again in 15 minutes.",429);
+ const verifier=await digest("rr-member-password-verifier-v1:"+email+":"+credential);
+ const member=await activeMembership(env,email);
+ if(!member||member.stripe_mode!=="live")return invalid();
+ if(setup){
+  if(await env.STORE_DB.prepare("SELECT email FROM membership_passwords WHERE email=?").bind(email).first())return invalid();
+  const session=await sessionEmail(request,env);
+  // Existing signed-in members can opt in without needing an invoice.
+  // Otherwise the customer must possess a recent private paid-invoice link.
+  if(session!==email&&!await paymentProof(env,email,data.invoice_url,member))return invalid();
+  const created=await env.STORE_DB.prepare("INSERT INTO membership_passwords(email,verifier,created_at) VALUES(?,?,?) ON CONFLICT(email) DO NOTHING RETURNING email").bind(email,verifier,nowSeconds()).first();
+  if(!created)return invalid();
+ }else{
+  const row=await env.STORE_DB.prepare("SELECT verifier FROM membership_passwords WHERE email=?").bind(email).first();
+  const expected=row?.verifier||"0".repeat(64);let difference=0;
+  for(let i=0;i<64;i++)difference|=expected.charCodeAt(i)^verifier.charCodeAt(i);
+  if(!row||difference!==0)return invalid();
+ }
+ const raw=randomHex(),hash=await digest(raw),now=nowSeconds();
+ await env.STORE_DB.batch([
+  env.STORE_DB.prepare("INSERT INTO membership_sessions(token_hash,email,expires_at,created_at) VALUES(?,?,?,?)").bind(hash,email,now+SESSION_SECONDS,now),
+  env.STORE_DB.prepare("DELETE FROM membership_password_limits WHERE window_start<?").bind(now-86400)
+ ]);
+ return json({ok:true},200,{"Set-Cookie":cookieHeader(raw,SESSION_SECONDS)});
+}
 async function memberProjectionData(request,env){
   if(env.PROJECTIONS_MEMBER_LAUNCH!=="on")return error("Not found.",404);
   const email=await sessionEmail(request,env);
@@ -609,6 +698,8 @@ export async function handleMembershipApi(request,env,url){
     if(p==="/api/membership/confirm")return await confirmCheckout(request,env);
     if(p==="/api/membership/sign-in")return await requestMagicLink(request,env);
     if(p==="/api/membership/verify")return await verifyMagicLink(request,env);
+    if(p==="/api/membership/password/setup")return await passwordAccess(request,env,true);
+    if(p==="/api/membership/password/sign-in")return await passwordAccess(request,env,false);
     if(p==="/api/membership/google-config"&&request.method==="GET")return json({enabled:!!googleClientId(env)});
     if(p==="/api/membership/google-challenge")return await googleRecoveryChallenge(request,env);
     if(p==="/api/membership/google-verify")return await googleRecoveryVerify(request,env);

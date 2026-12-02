@@ -168,7 +168,46 @@ function initGoogleRecovery(){
   }catch(e){show(feedback,e.message);}finally{start.disabled=false;}
  });
 }
+// Password stretching happens in the browser to stay inside Workers Free CPU
+// limits. The derived credential is sensitive; never put it in storage or URLs.
+async function memberPasswordCredential(email,password){
+ const enc=new TextEncoder(),normalized=email.trim().toLowerCase();
+ const salt=await crypto.subtle.digest("SHA-256",enc.encode("rail-and-rye-member-password-v1:"+normalized));
+ const key=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
+ const bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations:600000},key,256);
+ return Array.from(new Uint8Array(bits),v=>v.toString(16).padStart(2,"0")).join("");
+}
+function initPasswordFallback(){
+ const root=q("#member-password-fallback"),form=q("#member-password-form"),setup=q("#member-password-setup"),proof=q("#member-password-proof"),email=q("#member-password-email"),password=q("#member-password-value"),feedback=q("#member-password-status"),submit=q("#member-password-submit");
+ if(!root||!form||!setup||!proof||!email||!password||!feedback||!submit)return;
+ let creating=false;
+ root.addEventListener("toggle",()=>{if(root.open&&!email.value)email.value=q('#member-sign-in input[name="email"]')?.value||"";});
+ setup.addEventListener("click",()=>{
+  creating=!creating;proof.hidden=!creating;proof.querySelector("input").required=creating;
+  password.autocomplete=creating?"new-password":"current-password";
+  password.minLength=creating?15:1;
+  submit.textContent=creating?"Create password and sign in":"Sign in with password";
+  setup.textContent=creating?"I already have a password":"Create a password using my payment receipt";
+  show(feedback,"");
+ });
+ form.addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(!form.reportValidity())return;
+  const normalized=email.value.trim().toLowerCase(),value=password.value,isSetup=creating;
+  if(isSetup&&(Array.from(value).length<15||Array.from(value).length>128||new TextEncoder().encode(value).length>512)){show(feedback,"Choose a password or passphrase of 15–128 characters.");return;}
+  submit.disabled=true;setup.disabled=true;show(feedback,isSetup?"Verifying your payment and creating a password…":"Signing in…");
+  try{
+   const credential=await memberPasswordCredential(normalized,value);
+   const data={email:normalized,credential};
+   if(isSetup)data.invoice_url=proof.querySelector("input").value.trim();
+   await post("/api/membership/password/"+(isSetup?"setup":"sign-in"),data);
+   password.value="";proof.querySelector("input").value="";
+   if(!await loadAccount())throw Error("Sign-in could not be confirmed.");
+  }catch(e){show(feedback,e.message);}finally{submit.disabled=false;setup.disabled=false;}
+ });
+}
 function initAccount(inline=false){
+ initPasswordFallback();
  initGoogleRecovery();
  const signForm=q("#member-sign-in");
  signInForm(signForm,inline?q("#member-signin-status"):status);
