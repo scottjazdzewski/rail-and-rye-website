@@ -1,3 +1,4 @@
+import {googleClientId,verifiedGoogleGmail} from "./member-google-auth.js";
 import {BUNDLE_KEY} from './bundles.js';
 import {readMemberProjectionCards} from './projections.js';
 import {readCertifiedF4Exotics} from './f4-exotics.js';
@@ -449,6 +450,49 @@ async function verifyMagicLink(request,env){
   await env.STORE_DB.prepare("INSERT INTO membership_sessions (token_hash,email,expires_at,created_at) VALUES (?,?,?,?)").bind(sessionHash,email,expires,now).run();
   return json({ok:true},200,{"Set-Cookie":cookieHeader(sessionRaw,SESSION_SECONDS)});
 }
+const GOOGLE_BROWSER_COOKIE="__Host-rr_google_recovery";
+async function googleRecoveryChallenge(request,env){
+ if(request.method!=="POST")return error("Method not allowed",405);
+ if(!sameOrigin(request))return error("Same-origin request required",403);
+ const clientId=googleClientId(env);if(!clientId)return error("Google recovery is not configured.",503);
+ const ip=request.headers.get("CF-Connecting-IP");if(!ip)return error("Recovery is temporarily unavailable.",503);
+ const now=nowSeconds();
+ await env.STORE_DB.batch([
+  env.STORE_DB.prepare("CREATE TABLE IF NOT EXISTS membership_google_challenges (browser_hash TEXT PRIMARY KEY,nonce TEXT NOT NULL,expires_at INTEGER NOT NULL)"),
+  env.STORE_DB.prepare("CREATE INDEX IF NOT EXISTS idx_membership_google_expires ON membership_google_challenges(expires_at)"),
+  env.STORE_DB.prepare("CREATE TABLE IF NOT EXISTS membership_signin_limits (email TEXT PRIMARY KEY,window_start INTEGER NOT NULL,request_count INTEGER NOT NULL)")
+ ]);
+ const limitKey="google-ip:"+await digest(ip);
+ const limit=await env.STORE_DB.prepare("INSERT INTO membership_signin_limits (email,window_start,request_count) VALUES (?,?,1) ON CONFLICT(email) DO UPDATE SET request_count=CASE WHEN window_start<=? THEN 1 ELSE request_count+1 END,window_start=CASE WHEN window_start<=? THEN excluded.window_start ELSE window_start END RETURNING request_count").bind(limitKey,now,now-900,now-900).first();
+ if(Number(limit?.request_count||0)>10)return error("Too many recovery attempts. Try again in 15 minutes.",429);
+ const browser=randomHex(),nonce=randomHex(),browserHash=await digest(browser);
+ await env.STORE_DB.batch([
+  env.STORE_DB.prepare("DELETE FROM membership_google_challenges WHERE expires_at<=?").bind(now),
+  env.STORE_DB.prepare("DELETE FROM membership_signin_limits WHERE window_start<?").bind(now-86400),
+  env.STORE_DB.prepare("INSERT INTO membership_google_challenges (browser_hash,nonce,expires_at) VALUES (?,?,?)").bind(browserHash,nonce,now+600)
+ ]);
+ return json({client_id:clientId,nonce},200,{"Set-Cookie":GOOGLE_BROWSER_COOKIE+"="+browser+"; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Strict"});
+}
+async function googleRecoveryVerify(request,env){
+ if(request.method!=="POST")return error("Method not allowed",405);
+ if(!sameOrigin(request))return error("Same-origin request required",403);
+ const clientId=googleClientId(env);if(!clientId)return error("Google recovery is not configured.",503);
+ let data;try{data=await readJson(request,9000);}catch{return error("Invalid recovery request.",400);}
+ const invalid=()=>error("Google sign-in could not be verified for an active Gmail membership. Start a new recovery attempt.",403);
+ const browser=(request.headers.get("cookie")||"").match(/(?:^|;\s*)__Host-rr_google_recovery=([a-f0-9]{64})(?:;|$)/)?.[1];
+ if(!browser||typeof data?.credential!=="string")return invalid();
+ const now=nowSeconds();
+ // Atomically consume the browser challenge even when validation fails.
+ const challenge=await env.STORE_DB.prepare("DELETE FROM membership_google_challenges WHERE browser_hash=? AND expires_at>? RETURNING nonce").bind(await digest(browser),now).first();
+ if(!challenge)return invalid();
+ const email=await verifiedGoogleGmail(data.credential,clientId,challenge.nonce);
+ if(!email||hasLifetimeOwnerAccess(env,email))return invalid();
+ await ensureMembershipSchema(env);
+ if(!(await activeMembership(env,email)))return invalid();
+ const raw=randomHex(),hash=await digest(raw);
+ await env.STORE_DB.prepare("INSERT INTO membership_sessions (token_hash,email,expires_at,created_at) VALUES (?,?,?,?)").bind(hash,email,nowSeconds()+SESSION_SECONDS,nowSeconds()).run();
+ return json({ok:true},200,{"Set-Cookie":cookieHeader(raw,SESSION_SECONDS)});
+}
 async function memberProjectionData(request,env){
   if(env.PROJECTIONS_MEMBER_LAUNCH!=="on")return error("Not found.",404);
   const email=await sessionEmail(request,env);
@@ -565,6 +609,9 @@ export async function handleMembershipApi(request,env,url){
     if(p==="/api/membership/confirm")return await confirmCheckout(request,env);
     if(p==="/api/membership/sign-in")return await requestMagicLink(request,env);
     if(p==="/api/membership/verify")return await verifyMagicLink(request,env);
+    if(p==="/api/membership/google-config"&&request.method==="GET")return json({enabled:!!googleClientId(env)});
+    if(p==="/api/membership/google-challenge")return await googleRecoveryChallenge(request,env);
+    if(p==="/api/membership/google-verify")return await googleRecoveryVerify(request,env);
     if(p==="/api/membership/logout")return await logout(request,env);
     if(p==="/api/membership/me"&&request.method==="GET")return await memberDetails(request,env);
     if(p==="/api/membership/projections"&&request.method==="GET")return await memberProjectionData(request,env);

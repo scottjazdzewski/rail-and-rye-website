@@ -131,7 +131,45 @@ async function loadAccount(){
   return true;
  }catch{return false;}
 }
+let googleScript;
+function loadGoogleIdentity(){
+ if(window.google?.accounts?.id)return Promise.resolve();
+ if(!googleScript)googleScript=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");
+  script.src="https://accounts.google.com/gsi/client";script.async=true;
+  script.onload=resolve;script.onerror=()=>{script.remove();googleScript=null;reject(Error("Google sign-in could not load. Try again."));};
+  document.head.append(script);
+ });
+ return googleScript;
+}
+function initGoogleRecovery(){
+ const section=q("#member-google-recovery"),start=q("#member-google-start"),button=q("#member-google-button"),feedback=q("#member-google-status");
+ if(!section||!start||!button||!feedback)return;
+ fetchJson("/api/membership/google-config").then(data=>{section.hidden=data.enabled!==true;}).catch(()=>{section.hidden=true;});
+ let attempt=0;
+ start.addEventListener("click",async()=>{
+  const current=++attempt;start.disabled=true;button.replaceChildren();show(feedback,"Preparing secure Google sign-in…");
+  try{
+   const [challenge]=await Promise.all([post("/api/membership/google-challenge",{}),loadGoogleIdentity()]);
+   if(current!==attempt)return;
+   if(!window.google?.accounts?.id)throw Error("Google sign-in could not load.");
+   window.google.accounts.id.initialize({client_id:challenge.client_id,nonce:challenge.nonce,auto_select:false,callback:async response=>{
+    if(current!==attempt)return;
+    ++attempt;button.replaceChildren();start.disabled=true;
+    show(feedback,"Verifying your membership…");
+    try{
+     await post("/api/membership/google-verify",{credential:response.credential});
+     if(!await loadAccount())throw Error("Sign-in could not be confirmed.");
+     show(feedback,"Signed in successfully.");
+    }catch(e){show(feedback,e.message);}finally{start.disabled=false;}
+   }});
+   window.google.accounts.id.renderButton(button,{type:"standard",theme:"outline",size:"large",text:"signin_with",width:230});
+   show(feedback,"Choose the Gmail account used when you purchased your membership.");
+  }catch(e){show(feedback,e.message);}finally{start.disabled=false;}
+ });
+}
 function initAccount(inline=false){
+ initGoogleRecovery();
  const signForm=q("#member-sign-in");
  signInForm(signForm,inline?q("#member-signin-status"):status);
  const toggle=q("#member-signin-toggle"),signPanel=q("#member-sign-in-panel");
