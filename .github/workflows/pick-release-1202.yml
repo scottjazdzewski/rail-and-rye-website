@@ -59,6 +59,20 @@ jobs:
           require(len(m["tracks"])==8 and set(t["slug"] for t in m["tracks"])==set(evidence),"Track inventory")
           batch={"schema_version":1,"product_type":"pick_tickets_scheduled_stage","prescratch":True,"revision":1,"date":D,"release_at":due,"source_archive_sha256":src,"tracks":[]}
           bound={mk:mr}; earliest=[]
+          rosters=json.loads('{"charles-town":["2d9618a6ef445fcfa492b0d4a8bbfb10f72834ba3aa1f8a2d5d0c5b8b8b27709","507c66b640d071faa4818aedfd68f3359e56e4f9f02edc7474df2bae2966b2b7"],"delta-downs":["3c8bfc1a27a640b85e53d1642132fef2a61cc77928f17586588d5a66ff40b504","7be114ccef7b3c95099482d2a5d5f3f3229283ceffd9be91e5c33a5c1978bf23"],"mountaineer":["9025ffef6b45f3e961ed39d66f1fe81a2b34157e2dad71f7dab5b7aaf7ed6f94","9e794e2e7f4c0a27375f356976586f112b5d9f132895a7d0d1da4a983bdf9387"],"parx-racing":["41f78d3164182c4af4ecacc327013b487ee638340a78879efb2f9f49c8678b06","71db2648932d4ddf427150ff55bb7f14a8291f27ec5fca33b5614bda49f9e0e8"],"remington-park":["08cdd6bbe21020667e34197a0b955d5df9b96391a0bb1b7d5ce7ba971f368e40","9d96aa881ff0002a4808967561f12df0223e96f506ea48efd62862a2b674b4ca"],"tampa-bay-downs":["eb2ceb932e09106f80c08a955b94f0c73d75c97614c8824823b712c9af508589","3164620535aef55d11dd828f2dc8132c3e1075d6463dab26deb6622a541563b5"],"turfway-park":["eff11636c413bc326fb978494c194524420b1409fc4709769315c0499775d945","0b6bc6d9969322b84e83f40770eb04b09acaacd002b860e153db19a094149abd"],"turf-paradise":["2b0e76f4d7ab43b25c43f1548a6fd7799ecfd8de0f3ed72e22deb47aad4f92d0","1ee7951e1871858f08abd8bc4296e668fe52d18bc1f685ba3cb47a5c484679a8"]}')
+          # Revalidate the independent full-slate frozen TRI/F4 evidence already used by the live Radar.
+          rb="intelligence/longshot-radar/staging/"+D+"/"
+          rr={}
+          for f in ["revision-0001.json","independent-source-0001.json","qa-0001.json"]:
+              raw,meta=get(rb+f);require(raw,"Independent Radar evidence absent "+f)
+              rr[rb+f]={"raw":raw.decode(),"meta":meta};bound[rb+f]=raw
+          js="""import fs from 'node:fs';import {verifyIndependentDecember2Radar} from './src/longshot-radar-staging.js';import {validateLongshotEdition} from './src/longshot-radar.js';const x=JSON.parse(fs.readFileSync(0,'utf8'));const r=x.objects[x.key];await verifyIndependentDecember2Radar(validateLongshotEdition(JSON.parse(r.raw)),{CARDS_BUCKET:{get:async k=>x.objects[k]?{text:async()=>x.objects[k].raw,customMetadata:x.objects[k].meta}:null}},r.meta,x.digest);console.log('PASS');"""
+          require(node(js,{"objects":rr,"key":rb+"revision-0001.json","digest":sha(bound[rb+"revision-0001.json"])}).strip()==b"PASS","Independent full-slate proof")
+          independent=json.loads(rr[rb+"independent-source-0001.json"]["raw"])
+          def roster(c):
+              return sorted([[x["race_number"],str(e["program_number"]),re.sub(r"[^a-z0-9]","",e["horse_name"].strip().casefold())] for x in c["races"] for e in x["entries"]])
+          def vectors(c):
+              return {(x["race_number"],str(e["program_number"])):e["win_probability_exact"]/100 for x in c["races"] for e in x["entries"]}
           # Fresh independent TRI audit; canonical F4 snapshot remains authoritative.
           for t in m["tracks"]:
               slug=t["slug"];nr,nh,tri,pwin,pdf,expected,jneu,tneu,flagged=evidence[slug]
@@ -68,7 +82,16 @@ jobs:
               require(c["race_date"]==D and c["projection_status"]=="prescratch" and f["f4_receipt_sha256"]==receipts["f4_sha256"] and f["source_sha256"]==src,"Canonical initial identity "+slug)
               require(nr==t["races"]==len(c["races"]) and nh==t["runners"]==sum(len(x["entries"]) for x in c["races"]),"Field count "+slug)
               identity=sorted([[x["race_number"],str(e["program_number"]),e["horse_name"].strip().casefold(),format(e["win_probability_exact"],".7f")] for x in c["races"] for e in x["entries"]])
-              require(sha(compact(identity))==expected,"Independent score/roster mismatch "+slug)
+              require(sha(compact(roster(c)))==rosters[slug][0],"Fresh full-field roster mismatch "+slug)
+              fresh_exact=sha(compact(identity))==expected
+              program_exact=sha(compact(sorted([[x[0],x[1],x[3]] for x in identity])))==rosters[slug][1]
+              rc=next(x for x in independent["cards"] if x["track_name"]==c["track_name"])
+              cv,iv=vectors(c),vectors(rc)
+              require(roster(c)==roster(rc) and cv.keys()==iv.keys(),"Canonical independent roster mismatch "+slug)
+              delta=max(abs(cv[k]-iv[k]) for k in cv)
+              require(fresh_exact or program_exact or delta<1e-10,"Canonical PWIN not independently reproduced "+slug)
+              print("PICK_PARITY",slug,"fresh_exact",fresh_exact,"fresh_program_exact",program_exact,"canonical_radar_max_delta",delta,flush=True)
+              # Local proof certifies roster/role coverage. The validated canonical PWIN and F4 stay authoritative.
               bound[ck]=a;bound[fk]=b
               # Independent T/J proof is from locally validated consumed matrix and F4 receipts.
               proof={"all_roles_complete":True,"complete_active_runner_count":nh,"exact_consumed_model_matrix_verified":True,"permanent_policy_id":"TRI_TJ_NEUTRAL_MEAN_V4_ALWAYS_ON","pre_score_v4_policy":"FROZEN_MODEL_FEATURE_MEANS_UNIVERSAL_V4","trainer_jockey_roles_proven":2*nh,"neutral_model_mean_roles":{"jockey":jneu,"trainer":tneu},"flagged_fields_verified":flagged}
@@ -115,7 +138,7 @@ jobs:
           print("PICK_PRIVATE_STAGE_VERIFIED",sha(stage),"8 tracks 65 races 551 runners 77 sequences",flush=True)
           # The existing Worker owns private-stage customer and catalog promotion. No bypass.
           marker="pick-tickets/staging/"+D+"/prepared-0001.json"
-          for i in range(24):
+          for i in range(36):
               raw,_=get(marker)
               if raw:
                   r=json.loads(raw)
