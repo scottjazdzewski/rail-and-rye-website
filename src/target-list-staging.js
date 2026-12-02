@@ -25,6 +25,9 @@ export async function prepareScheduledTargetStages(env,now=Date.now(),currentOnl
  if(!env?.CARDS_BUCKET||!env?.STORE_DB)return {prepared:0,deferred:0};
  let prepared=0,deferred=0;
  const failures=[];
+ if(todayAndTomorrow(now)[0]==='2026-12-02'){
+  try{if(await registerVerifiedDecember2Target(env,now))prepared++;}catch(e){failures.push('2026-12-02 recovery: '+String(e?.message||e));}
+ }
  for(const date of (currentOnly?todayAndTomorrow(now).slice(0,1):todayAndTomorrow(now))){
   try{
   const expiration=pdfExpiryFromRaceDate(date);
@@ -190,4 +193,30 @@ export async function registerVerifiedNovember30Target(env,now=Date.now()){
  assert(row?.category==='Target List'&&row.race_date===date&&row.status==='published'&&(row.release_at==null||row.release_at<=sqlDue),'Target catalog D1 readback failed');
  const rec=JSON.stringify({status:'VERIFIED_CUSTOMER_CATALOG',race_date:date,product_id:row.id,targets:6,release_at:due,content_sha256:digest,verified_at:new Date(now).toISOString()});
  await env.CARDS_BUCKET.put(marker,rec,{httpMetadata:{contentType:'application/json',cacheControl:'private,no-store'},customMetadata:{sha256:await hash(rec)}});
+}
+
+// Dated recovery of the independently verified protected customer edition.
+// Use the normal Worker/D1 catalog publisher; no direct database credentials,
+// new public endpoint, source mutation or price override. Marker avoids repeats.
+export async function registerVerifiedDecember2Target(env,now=Date.now()){
+ const date='2026-12-02',due=date+'T08:00:00Z',root=stageRoot+date+'/';
+ if(now<Date.parse(due)||now>=Date.parse('2026-12-03T08:00:00Z')||!env?.STORE_DB||!env?.CARDS_BUCKET)return false;
+ const b=env.CARDS_BUCKET,marker=root+'customer-catalog-receipt-0001.json';
+ if(await b.get(marker))return false;
+ const [customer,audit,stage]=await Promise.all([b.get('racing-intelligence/product-tabs/target-list/'+date+'.json'),b.get(root+'review-and-stage-qa-0001.json'),b.get(root+'review-and-stage-0001.json')]);
+ if(!customer||!audit||!stage)return false;
+ const [raw,ar,sr]=await Promise.all([customer.text(),audit.text(),stage.text()]);
+ const digest=await hash(raw),q=JSON.parse(ar),p=JSON.parse(sr),ed=JSON.parse(raw);
+ assert(digest==='240fdce4f0016dd819fd6e6a13e1c0109cc8220a573b65804241c7184e7ce14a'&&customer.customMetadata?.content_sha256===digest&&customer.customMetadata?.customer_publish_approved==='true'&&customer.customMetadata?.publication_mode==='owner-approved-gpt','December 2 protected customer bytes differ');
+ assert(await hash(ar)===audit.customMetadata?.sha256&&await hash(sr)===stage.customMetadata?.sha256&&q.stage_sha256===stage.customMetadata?.sha256&&q.stage_sha256==='ad8bb0b0dceeeb26e579c76c5ead68b1a70d4fbd8047aa81e7d992039c373036'&&q.customer_sha256===digest&&q.status==='VERIFIED_FUTURE_CUSTOMER_STAGE'&&q.race_date===date&&q.release_at===due&&q.targets===7&&q.review===14&&q.tracks===8&&q.races===65&&q.active_runners===551&&q.source_manifest_sha256===p.source_manifest_sha256&&q.source_manifest_sha256==='a432c33a5f562b9a3e1260a0a18d9a527f4fde5534c8de4f84bcf250a95ef26d','December 2 recovery proof differs');
+ assert(ed.race_date===date&&ed.revision===1&&ed.publication_mode==='owner-approved-gpt'&&ed.targets?.length===7,'December 2 customer edition differs');
+ const reader=await readTargetListEdition(env,date);
+ assert(reader?.revision===1&&reader.targets?.length===7,'Protected customer reader failed');
+ const listing=await publishGPTProductCatalogEntry(env,{category:'Target List',race_date:date,track:''});
+ assert(listing?.published&&listing.id,'Target catalog publisher failed');
+ const row=await env.STORE_DB.prepare('SELECT p.id,p.category,p.race_date,p.status,s.release_at FROM products p LEFT JOIN product_release_schedule s ON s.product_id=p.id WHERE p.id=?').bind(listing.id).first();
+ assert(row?.category==='Target List'&&row.race_date===date&&row.status==='published'&&(row.release_at==null||row.release_at<='2026-12-02 08:00:00'),'Target catalog D1 readback failed');
+ const rec=JSON.stringify({status:'VERIFIED_CUSTOMER_CATALOG',race_date:date,product_id:row.id,targets:7,release_at:due,content_sha256:digest,verified_at:new Date(now).toISOString()});
+ await b.put(marker,rec,{httpMetadata:{contentType:'application/json',cacheControl:'private,no-store'},customMetadata:{sha256:await hash(rec)}});
+ return true;
 }
