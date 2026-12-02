@@ -88,14 +88,14 @@ def main():
   orig={str(z['program']):norm(z['horse']) for z in proofr['original']}
   oldnames={str(z['program_number']):norm(z['horse_name']) for z in oldr['entries']+oldr.get('scratches',[])}
   need(all(orig.get(k)==v for k,v in oldnames.items()) and set(orig)-set(oldnames)<={k for j,k in exclusions if j==i},'Prior original roster mismatch R'+str(i))
-  nr={**oldr,'entries':r['entries'],'scratches':r['scratches'],'scratch_count':len(r['scratches']),'pace':r['pace'],'track_condition':n['condition'],'surface':n['surface']}
+  nr={**oldr,'entries':r['entries'],'scratches':r['scratches'],'scratch_count':len(r['scratches']),'pace':r['pace'],'track_condition':n.get('condition') or oldr.get('track_condition'),'surface':n.get('surface') or oldr.get('surface')}
   if str(i) in n['distance_changes']:nr['distance']=n['distance_changes'][str(i)]
   if i in n['surface_changes']:nr['temporary_rail_feet']=None
   newr.append(nr)
   b=next(v for v in p['same_state'] if v['race_number']==i)
   base.append({k:nr.get(k) for k in ('race_number','surface','distance','track_condition','temporary_rail_feet','pace','post_time_et')}|{'entries':b['entries']})
  lineage={'tri_sha256':s['tri_receipt_sha256'],'f4_sha256':s['f4_receipt_sha256'],'prescratch_parent_sha256':fr['parent_prescratch_receipt_sha256'],'official_changes_sha256':q['official_changes_sha256']}
- c.update(races=newr,projection_status='scratch_final',factor_basis='verified_scratch_final',ssre_version='1.4.1',track_condition=n['condition'],model_receipts=lineage,swd_interim_policy=s['swd_interim_policy'])
+ c.update(races=newr,projection_status='scratch_final',factor_basis='verified_scratch_final',ssre_version='1.4.1',track_condition=n.get('condition') or c.get('track_condition'),model_receipts=lineage,swd_interim_policy=s['swd_interim_policy'])
  f.update(races=[r['model'] for r in p['races']],scratch_state='SCRATCH_FINAL',f4_receipt_sha256=s['f4_receipt_sha256'],prefix_file_sha256=p['prefix_file_sha256'],badge_sha256=p['badge_sha256'],source_sha256=p['source_pdf_sha256'],dashboard_receipts=lineage,swd_interim_policy=s['swd_interim_policy'])
  meta={'customer_publish_approved':'true','source_sha256':p['source_pdf_sha256'],'badge_sha256':p['badge_sha256'],'f4_receipt_sha256':s['f4_receipt_sha256'],'uploaded_at':stamp,'stage':'SCRATCH_FINAL','engine_version':'1.4.1','official_changes_sha256':q['official_changes_sha256']}
  def propose(k,v,m):
