@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 from tri_timeform_tj_reconcile import repair
 from tri_timeform_tj_reconcile_gate import reconcile
+from tri_independent_source_roster import verify_scoring_roster
 
 REQUIRED_STATUS = "PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME"
 REQUIRED_POLICY = "TRI_TJ_NEUTRAL_MEAN_V4_ALWAYS_ON"
@@ -24,6 +25,8 @@ REQUIRED_POLICY = "TRI_TJ_NEUTRAL_MEAN_V4_ALWAYS_ON"
 def run(args):
     result_root=args.out_dir.resolve();result_root.mkdir(parents=True, exist_ok=True)
     verified=result_root/"verified_source"
+    independent=verify_scoring_roster(args.roster,args.source_dir,args.race_date)
+    (result_root/"independent_printed_roster_receipt.json").write_text(json.dumps(independent,indent=2)+"\n",encoding="utf-8")
     repair(args.roster,args.source_dir,args.sidecars_dir,verified,args.race_date)
     audit=reconcile(verified/"source_roster_reconciled.json",args.source_dir,verified/"sidecars",args.race_date)
     (result_root/"tri_tj_lock_receipt.json").write_text(json.dumps(audit,indent=2)+"\n",encoding="utf-8")
@@ -34,6 +37,10 @@ def run(args):
         raise RuntimeError('Canonical promoted TRI source/runtime missing')
     accepted=[];held=[];scorer_results={}
     for code,track in sorted(audit['tracks'].items()):
+        original=independent["tracks"].get(code,{})
+        if original.get("status")!="PASS_PRINTED_ROSTER_IDENTITY" or original.get("runners")!=track["runners"] or original.get("source_pdf_sha256")!=track["source_pdf_sha256"]:
+            held.append({"track":code,"reason":"Independent printed scoring-PDF roster gate failed; no new score authorized."})
+            continue
         if track['status']!='PASS':
             held.append({'track':code,'held_races':track['held_races'],'reason':'T/J roles not fully source-verified in complete track. Do not use earlier scores.'})
             continue
@@ -88,6 +95,7 @@ def run(args):
         print(f'VERIFIED_TRI_PASS {code} {track["runners"]} runners',flush=True)
     report={'race_date':args.race_date,'source_gate_id':audit['lock_id'],
             'tracks_scored':accepted,'held':held,'results':scorer_results,
+            'independent_printed_roster_receipt_sha256':hashlib.sha256((result_root/'independent_printed_roster_receipt.json').read_bytes()).hexdigest(),
             'model_coefficients_unchanged':True,'publishing_enabled':False}
     (result_root/'source_to_tri_scoring_run_receipt.json').write_text(json.dumps(report,indent=2)+"\n",encoding='utf-8')
     print(f'VERIFIED_TRI_FINAL: {len(accepted)} scored tracks, {len(held)} held, not published.',flush=True)
