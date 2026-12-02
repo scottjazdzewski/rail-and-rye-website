@@ -52,8 +52,8 @@ def main():
  dk='fantasy/scratches/'+D+'.json';prior=get(dk);old=json.loads(prior['raw']) if prior else None
  notices=[{'track':N,'race':x['race'],'program':x['program'],'horse':x['horse'],'observed_at':n['latest_notice_received_at'],'source':n['official_url']} for x in n['scratches']]
  dfs=node('scripts/publish_fantasy_scratches.mjs',{'notice':{'schema_version':1,'date':D,'notices':notices},'prior':old})
- dv={'raw':dfs['raw'],'meta':{'content_sha256':dfs['sha256'],'revision':str(dfs['revision']),'customer_publish_approved':'true'}}
- if not prior or prior['raw']!=dv['raw']:
+ dv={'raw':dfs['raw'],'meta':{'sha256':dfs['sha256'],'official_scratch_only':'true','revision':str(dfs['revision']),'customer_publish_approved':'true'}}
+ if not prior or prior['raw']!=dv['raw'] or any(prior['meta'].get(k)!=v for k,v in dv['meta'].items()):
   if prior:immutable(root+'previous/dfs-'+sha(prior['raw'].encode())+'.json',prior)
   put(dk,dv,prior)
  print('DFS_SCRATCH_READBACK_SALARIES_UNCHANGED',dfs['count'],flush=True)
