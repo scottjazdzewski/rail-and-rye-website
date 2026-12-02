@@ -6,6 +6,7 @@ on:
       - 'scripts/scratch_queue.py'
       - 'scripts/test_scratch_queue.py'
       - 'scripts/publish_scratch_release.py'
+      - 'scripts/publish_scratch_products.mjs'
       - 'scripts/verify_scratch_release.py'
       - 'src/production-control.js'
       - '.github/workflows/scratch-queue-test.yml'
@@ -26,5 +27,6 @@ jobs:
       - run: |
           python scripts/test_scratch_queue.py
           python -m py_compile scripts/scratch_queue.py scripts/publish_scratch_release.py scripts/verify_scratch_release.py
+          node --check scripts/publish_scratch_products.mjs
           node --check src/production-control.js
           node test-production-parity.mjs
