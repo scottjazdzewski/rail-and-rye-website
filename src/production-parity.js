@@ -110,3 +110,52 @@ export function requireParity(idx,result,label){
  if(issues.length)throw Error(PARITY_POLICY+" "+label+" HELD: "+issues.slice(0,4).map(x=>x.scope+" "+x.reason).join("; "));
  return result;
 }
+
+// This is an additional release gate, never a replacement for the frozen scorer,
+// wagering-menu, SSRE, editorial, or official-source gates already in place.
+// Only load affected tracks. Other tracks and products can continue independently.
+export async function assertCurrentProductParity(env,date,kind,edition,coupled={}){
+ if(date<PARITY_EFFECTIVE_DATE||!env?.STORE_DB)return null;
+ if(!env.CARDS_BUCKET)throw Error("Canonical field storage unavailable");
+ const b=env.CARDS_BUCKET;
+ const tracks=kind==="Pick Tickets"?[edition.track]:kind==="Target List"?edition.targets.map(r=>r.track):edition.candidates.map(r=>r.track);
+ const wanted=[...new Set(tracks.map(trackKey))];
+ if(!wanted.length||wanted.some(t=>!t))throw Error("No verifiable product field");
+ const cards=[];
+ let manifest=null;
+ for(const t of wanted){
+  const o=await b.get("projections/dashboard/"+date+"/"+t+".json");
+  if(!o||o.customMetadata?.customer_publish_approved!=="true")throw Error(PARITY_POLICY+" unapproved or missing canonical track "+t);
+  const raw=await o.text(),digest=await sha256(raw),c=JSON.parse(raw);
+  if(c.race_date!==date||trackKey(c.track_name)!==t)throw Error(PARITY_POLICY+" wrong canonical field "+t);
+  if(c.projection_status==="prescratch"){
+   if(!manifest){
+    const m=await b.get("projections/qa/"+date+"/staged-release.json");
+    if(!m||m.customMetadata?.customer_publish_approved!=="true")throw Error("Approved initial release manifest missing");
+    const mr=await m.text();manifest={data:JSON.parse(mr),digest:await sha256(mr)};
+    if(manifest.data.race_date!==date||manifest.data.status!=="VERIFIED_STAGED"||!HASH.test(manifest.data.source_sha256??""))throw Error("Initial release manifest invalid");
+   }
+   let track=manifest.data.tracks?.find(v=>v.slug===t),source=manifest.data.source_sha256;
+   if(!track){
+    const supplement=await b.get("projections/qa/"+date+"/supplemental-release/"+t+".json");
+    if(!supplement||supplement.customMetadata?.customer_publish_approved!=="true")throw Error("Approved supplemental field missing "+t);
+    const sm=JSON.parse(await supplement.text());
+    if(sm.race_date!==date||sm.status!=="VERIFIED_SUPPLEMENT"||sm.original_manifest_sha256!==manifest.digest||sm.track?.slug!==t)throw Error("Supplemental manifest differs "+t);
+    track=sm.track;source=sm.source_sha256;
+   }
+   if(track.dashboard_sha256!==digest||track.races!==c.races?.length||track.runners!==c.races?.reduce((n,r)=>n+r.entries.length,0)||o.customMetadata?.source_sha256!==source)throw Error("Initial canonical field checksum/source mismatch "+t);
+   const f=await b.get("projections/f4-ordered/"+date+"/"+t+".json");
+   if(!f||f.customMetadata?.customer_publish_approved!=="true"||await sha256(await f.text())!==track.ordered_sha256)throw Error("Approved canonical F4 missing or differs "+t);
+  }else if(c.projection_status==="scratch_final"){
+   const q=await b.get("projections/qa/"+date+"/final-fields/"+t+".json");
+   if(!q||q.customMetadata?.customer_publish_approved!=="true")throw Error("Approved scratch field receipt missing "+t);
+   const proof=JSON.parse(await q.text());
+   if(proof.status!=="VERIFIED_FINAL_FIELD"||proof.race_date!==date||proof.unresolved_fields!==0||proof.dashboard_sha256!==digest||proof.official_changes_sha256!==c.model_receipts?.official_changes_sha256)throw Error("Current scratch field receipt mismatch "+t);
+  }else throw Error("Unrecognized canonical revision "+t);
+  cards.push(c);
+ }
+ const idx=indexCanonical(cards,date);
+ const result=kind==="Pick Tickets"?auditPick(idx,edition,coupled):kind==="Target List"?auditTarget(idx,edition):auditRadar(idx,edition);
+ requireParity(idx,result,kind);
+ return idx;
+}
