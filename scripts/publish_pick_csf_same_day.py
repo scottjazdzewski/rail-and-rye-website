@@ -1,5 +1,5 @@
 """Owner-approved Dec 2 same-day CSF upgrade; no model, salary, or other product writes."""
-import os,json,hashlib,subprocess,urllib.request,sys
+import os,json,hashlib,subprocess,urllib.request,sys,time
 from datetime import datetime,timezone
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor
@@ -52,7 +52,16 @@ def main():
      break
   return
  # Never write a revision that the actual deployed Worker cannot read.
- need(api('/api/health').get('pick_construction_revision')=='CSF-1.2-owner-2026-12-02','Live CSF customer reader deployment not verified; no customer overwrite')
+ # During deployment, cached or mixed-edge health responses may briefly disagree.
+ # Do not publish until consecutive fresh health checks confirm the new reader.
+ matches=0
+ for attempt in range(12):
+  health=api('/api/health?csf_release_qa='+str(time.time_ns()))
+  matches=matches+1 if health.get('pick_construction_revision')=='CSF-1.2-owner-2026-12-02' else 0
+  if matches>=2:break
+  if attempt<11:time.sleep(3)
+ need(matches>=2,'Live CSF customer reader deployment not verified; no customer overwrite')
+ print('CSF12_LIVE_READER_CONFIRMED',flush=True)
  catalog=api('/api/products')['products'];live=catalog+[v for x in catalog for v in x.get('included_products',[])]
  done=[];held=list(result['holds'])
  for a in ready:
