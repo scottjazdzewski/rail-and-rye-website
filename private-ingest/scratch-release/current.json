@@ -1,7 +1,7 @@
 {
   "date": "2026-12-02",
-  "slug": "tampa-bay-downs",
-  "path": "private-ingest/20261202/tampa-final.enc",
-  "cipher_sha256": "b60950b3627a9b89adeec0942af4c6cecb895f9014e722e4ed81c3429831ea8a",
-  "raw_sha256": "a28faa9b9c6fe28e493a709f8b815a8264a312e6eac21fcefe62d5feda02b523"
+  "slug": "charles-town",
+  "path": "private-ingest/20261202/charles-town-final.enc",
+  "cipher_sha256": "34258a9f46ba540777c104664271765f89bc211d40dcfde2eb362450fcfe2e91",
+  "raw_sha256": "5c24e39c0f1c4ef0d2b03a8e8d5851d1235c99f2477379743b47ce81535c0fdf"
 }
