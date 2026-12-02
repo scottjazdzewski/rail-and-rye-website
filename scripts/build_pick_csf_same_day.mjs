@@ -23,18 +23,17 @@ for(const key of [...m.keys()].filter(k=>k.startsWith(prefix)&&/^[-a-z0-9]+\.jso
   need(active.every(v=>Number.isFinite(v.t)),'Missing sequence post time');
   const selected=active.filter(v=>v.t>Date.parse(x.now)+120000).map(v=>v.i),chosen=new Set(selected);
   if(!selected.length){result.push({track:raw.track,slug,state:'ALL_STARTED',sequences:prior.sequences.length});continue;}
-  // This policy date selects the engineering-approved 1.1 constructor only.
-  // The actual race date, source, post times and wagering menu never change.
-  const rebuilt=constructProductionCard(prior.sequences,{date:'2026-12-03',mode:'fresh'});
+  // Use the actual racing date with the explicitly approved construction version.
+  const rebuilt=constructProductionCard(prior.sequences,{date:D,csfVersion:'CSF-1.2',mode:'fresh'});
   const sequences=prior.sequences.map((s,i)=>{
    if(!chosen.has(i))return s;
-   const v=rebuilt[i];need(v.audit.version==='CSF-1.1','Wrong construction version');
+   const v=rebuilt[i];need(v.audit.version==='CSF-1.2','Wrong construction version');
    const next={...v.sequence,race_fields:s.race_fields,review_probabilities:s.review_probabilities};assertTicketFloor(next);return next;
   });
   const card=requireCustomerPickPwin(normalizePickTickets({...prior,revision:prior.revision+1,publication_mode:'owner-approved-gpt',sequences})),body=JSON.stringify(card);
-  const a={kind:CSF_REVISION_AUTHORITY,date:D,track:card.track,revision:card.revision,source_input_sha256:card.source_input_sha256,parent_sha256:sha(old.raw),customer_sha256:sha(body),published_at:x.now,updated_indices:selected,prior_revision:prior.revision,policy:'CSF-1.1',audit:selected.map(i=>({i,...rebuilt[i].audit}))};
+  const a={kind:CSF_REVISION_AUTHORITY,date:D,track:card.track,revision:card.revision,source_input_sha256:card.source_input_sha256,parent_sha256:sha(old.raw),customer_sha256:sha(body),published_at:x.now,updated_indices:selected,prior_revision:prior.revision,policy:'CSF-1.2',engineering_commit:'9b3be9b01963818f19776ece15b6bc1280af2774',audit:selected.map(i=>({i,...rebuilt[i].audit}))};
   verifyCsfRevisionShape(prior,card,a);const ar=JSON.stringify(a),ak=csfApprovalKey(card),pk=csfParentKey(card,a.parent_sha256);
-  const md={...old.meta,customer_publish_approved:'true',publication_mode:'owner-approved-gpt',revision:String(card.revision),content_sha256:sha(body),source_sha256:card.source_input_sha256,published_at:x.now,csf_revision_authority:CSF_REVISION_AUTHORITY,csf_approval_sha256:sha(ar)};
+  const md={...old.meta,customer_publish_approved:'true',publication_mode:'owner-approved-gpt',revision:String(card.revision),content_sha256:sha(body),source_sha256:card.source_input_sha256,published_at:x.now,csf_revision_authority:CSF_REVISION_AUTHORITY,csf_version:'CSF-1.2',csf_approval_sha256:sha(ar)};
   delete md.construction_approval_sha256;
   const proposed={raw:body,meta:md},approval={raw:ar,meta:{customer_publish_approved:'true',sha256:sha(ar)}};
   m.set(pk,old);m.set(ak,approval);m.set(key,proposed);
