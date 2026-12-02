@@ -1,0 +1,70 @@
+name: December 2 production proof recovery
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/production-1202-proof-recovery.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install --quiet boto3==1.40.36
+      - name: Locate reusable proof and verify customer readiness
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib,urllib.request
+          from botocore.exceptions import ClientError
+          d='2026-12-02';b='rail-and-rye-private-cards'
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              try:
+                  x=s.get_object(Bucket=b,Key=k);raw=x['Body'].read();return json.loads(raw),x['Metadata'],hashlib.sha256(raw).hexdigest()
+              except ClientError as e:
+                  if e.response['Error']['Code'] in ('NoSuchKey','404','NotFound'):return None,{},None
+                  raise
+          def proof_paths(o,path=''):
+              if isinstance(o,dict):
+                  for k,v in o.items():
+                      if k in ('exact_consumed_model_matrix_verified','permanent_policy_id','pre_score_v4_policy','all_roles_complete','trainer_jockey_roles_proven','complete_active_runner_count','tri_status','f4_status','unresolved_fields','scratch_state','f4_p1_equals_tri'):
+                          print('PROOF_FIELD',path+k,str(v)[:100])
+                      elif isinstance(v,dict):proof_paths(v,path+k+'.')
+          m,mm,mh=get('projections/qa/'+d+'/staged-release.json')
+          assert mh=='a432c33a5f562b9a3e1260a0a18d9a527f4fde5534c8de4f84bcf250a95ef26d' and mm.get('customer_publish_approved')=='true'
+          p,pm,ph=get('intelligence/target-list/staging/'+d+'/review-and-stage-0001.json')
+          assert ph=='ad8bb0b0dceeeb26e579c76c5ead68b1a70d4fbd8047aa81e7d992039c373036'
+          r,rm,rh=get('intelligence/longshot-radar/staging/'+d+'/independent-source-0001.json')
+          q,qm,qh=get('intelligence/longshot-radar/staging/'+d+'/qa-0001.json')
+          print('RADAR_RECEIPTS',list(r['receipts']) if r else 'absent')
+          if r:
+              for k,v in r['receipts'].items():print('RADAR_RECEIPT_KEYS',k,sorted(v));proof_paths(v,k+'.')
+          if q: print('RADAR_QA_KEYS',sorted(q));proof_paths(q)
+          for t in m['tracks']:
+              c,cm,ch=get('projections/dashboard/'+d+'/'+t['slug']+'.json')
+              f,fm,fh=get('projections/f4-ordered/'+d+'/'+t['slug']+'.json')
+              assert ch==t['dashboard_sha256'] and fh==t['ordered_sha256']
+              sr=next(v for v in p['source_receipts'] if v['slug']==t['slug'])
+              print('CANONICAL_RECEIPT_KEYS',t['slug'],sorted(c['model_receipts']),sorted(sr),sorted(f))
+              proof_paths(c['model_receipts'],t['slug']+'.');proof_paths(sr,t['slug']+'.');proof_paths(f,t['slug']+'.')
+          for prefix in ('projections/qa/'+d+'/', 'pick-tickets/staging/'+d+'/','intelligence/longshot-radar/staging/'+d+'/'):
+              x=s.list_objects_v2(Bucket=b,Prefix=prefix,MaxKeys=100)
+              print('KEYS',prefix, [a['Key'] for a in x.get('Contents',[])], 'truncated',x.get('IsTruncated'))
+          for key in ('racing-intelligence/product-tabs/target-list/'+d+'.json','pick-tickets/staging/'+d+'/revision-0001.json','pick-tickets/staging/'+d+'/prepared-0001.json'):
+              a,meta,h=get(key);print('PRODUCT_STORAGE',key,bool(a),meta.get('customer_publish_approved'),h)
+          for endpoint in ('/api/products','/api/catalog'):
+              try:
+                  req=urllib.request.Request('https://railandryeracing.com'+endpoint,headers={'User-Agent':'RailRyeProductionCheck/1.0'})
+                  with urllib.request.urlopen(req,timeout=12) as f: raw=f.read(2000000);v=json.loads(raw)
+                  rows=v if isinstance(v,list) else v.get('products',v.get('items',[]))
+                  found=[(a.get('category'),a.get('race_date'),a.get('status')) for a in rows if isinstance(a,dict) and a.get('race_date')==d and 'target' in str(a.get('category','')).lower()]
+                  print('PUBLIC_CATALOG',endpoint,'target_rows',found)
+              except Exception as e: print('PUBLIC_CATALOG_UNVERIFIED',endpoint,type(e).__name__)
+          PY
