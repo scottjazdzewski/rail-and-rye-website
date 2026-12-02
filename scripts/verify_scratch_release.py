@@ -1,0 +1,38 @@
+"""One delivery check for the retained release; no racing-data searches."""
+import os,json,hashlib,urllib.request
+from pathlib import Path
+import boto3
+from pick_private_score_bridge import BUCKET
+def need(v,m):
+ if not v:raise RuntimeError(m)
+def sha(b):return hashlib.sha256(b).hexdigest()
+a=json.loads(Path('private-ingest/scratch-release/current.json').read_text());d,t=a['date'],a['slug']
+s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+def get(k):
+ o=s.get_object(Bucket=BUCKET,Key=k);return o['Body'].read(),o
+raw,o=get('production/scratch-release/'+d+'/'+t+'/receipts/'+a['raw_sha256']+'.json');r=json.loads(raw)
+need(o['Metadata'].get('content_sha256')==sha(raw) and r['status']=='VERIFIED_SCRATCH_RELEASE' and r['packet_sha256']==a['raw_sha256'],'Release receipt integrity')
+for k in ('projections/dashboard/'+d+'/'+t+'.json','projections/f4-ordered/'+d+'/'+t+'.json','projections/qa/'+d+'/final-fields/'+t+'.json','racing-intelligence/product-tabs/pick-tickets/'+d+'/'+t+'.json'):
+ b,m=get(k);need(sha(b)==r['objects'][k] and m['Metadata'].get('customer_publish_approved')=='true','Current revision changed '+k)
+proof=json.loads(get('projections/qa/'+d+'/final-fields/'+t+'.json')[0])
+expected={(x['race_number'],v['program'],v['horse'].casefold()) for x in proof['races'] for v in x['official'] if v['status']=='SCRATCHED'}
+k='fantasy/scratches/'+d+'.json';b,m=get(k);v=json.loads(b);md=m['Metadata']
+def norm(x):return ''.join(c for c in x.casefold() if c.isalnum())
+found={(x['race'],x['program'],x['horse'].casefold()) for x in v['notices'] if norm(x['track']) in (norm(r['track']),norm(r['track']).removesuffix('downs'))}
+need(expected==found and v['revision']>=r['dfs_revision'],'DFS roster/revision differs')
+# The first unified writer used content_sha256; repair metadata only when
+# the bytes match its known checksum and the canonical official scratch roster.
+if md.get('official_scratch_only')!='true' or md.get('sha256')!=sha(b):
+ need(v['revision']==r['dfs_revision'] and md.get('content_sha256')==sha(b) and md.get('customer_publish_approved')=='true','Unverified DFS metadata; no repair')
+ s.put_object(Bucket=BUCKET,Key=k,Body=b,ContentType='application/json',CacheControl='private,no-store',Metadata=md|{'official_scratch_only':'true','sha256':sha(b)},IfMatch=m['ETag'])
+ bb,mm=get(k);need(bb==b and mm['Metadata']['sha256']==sha(b),'Metadata repair readback')
+ print('DFS_METADATA_REPAIRED_WITHOUT_CHANGING_BYTES',flush=True)
+def api(path):
+ with urllib.request.urlopen(urllib.request.Request('https://railandryeracing.com'+path,headers={'User-Agent':'RailRyeReleaseQA/1','Cache-Control':'no-cache'}),timeout=20) as x:return json.load(x)
+f=api('/api/fantasy-preview')
+need(f.get('date')==d and f.get('complete') and f.get('scratchRevision',0)>=r['dfs_revision'],'Live DFS preview not current')
+print('LIVE_DFS_PREVIEW_PASS',flush=True)
+p=api('/api/race-day-pulse')
+need(p.get('date')==d and p.get('status')=='ok','Pulse feed unavailable')
+print('LIVE_PULSE_TRACK_INSIGHTS',sum(x.get('track')==r['track'] for x in p.get('items',[])),flush=True)
+print('CURRENT_TRACK_STORAGE_AND_PUBLIC_DELIVERY_VERIFIED',flush=True)
