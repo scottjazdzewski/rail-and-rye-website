@@ -162,6 +162,19 @@ export async function productionStatus(env,url,now=Date.now()){
   checks.push(row("DFS pricing","verified",data.races.length+" races · "+frozenBetaSlate(data).horses.size+" listed runners · frozen salary fingerprints "+details.join(" / ")));
   checks.push(row("DFS scratches","verified",scratched+" scratched · "+held+" held · "+pending+" notice(s) awaiting TRI field confirmation · scratch-only revision "+live.scratchRevision+(live.scratchUpdatedAt?" · "+live.scratchUpdatedAt:" · no separate notice yet")+" · salaries unchanged"));
  }catch(e){checks.push(row("DFS pricing & scratches","hold",String(e.message??e).slice(0,140),[fault("DFS","Customer slate or scratch readback not verified")]));}
+ // Owner-only status, derived from durable current release receipts. No polling.
+ const scratchTracks=[...idx.tracks].filter(([,c])=>c.projection_status==="scratch_final");
+ const releaseStates=await Promise.all(scratchTracks.map(async([t,c])=>{
+  const root="production/scratch-release/"+date+"/"+t+"/",r=await readJson(b,root+"latest.json").catch(()=>null);
+  if(!r)return {track:t,state:"legacy",detail:"Separate certified field receipt; unified delivery marker not available"};
+  const v=r.data,ck="projections/dashboard/"+date+"/"+t+".json";
+  if(r.metadata.customer_publish_approved!=="true"||r.metadata.content_sha256!==r.sha256||v.status!=="VERIFIED_SCRATCH_RELEASE"||v.date!==date||v.slug!==t||v.objects?.[ck]!==idx.objects.get(t)?.sha256)return {track:t,state:"hold",detail:"Latest unified release differs from current canonical card"};
+  const delivery=await readJson(b,root+"delivery-receipts/"+v.packet_sha256+".json").catch(()=>null),d=delivery?.data;
+  const verified=delivery?.metadata.customer_publish_approved==="true"&&delivery.metadata.sha256===delivery.sha256&&d.status==="VERIFIED_CUSTOMER_DELIVERY"&&d.date===date&&d.slug===t&&d.packet_sha256===v.packet_sha256&&d.release_receipt_sha256===r.sha256;
+  return {track:t,state:verified?"verified":"storage",detail:v.scratches+" withdrawals · "+v.runners+" active · published "+v.published_at};
+ }));
+ const failed=releaseStates.filter(v=>v.state==="hold").map(v=>fault(v.track,v.detail));
+ checks.push(row("Unified scratch releases",failed.length?"hold":releaseStates.length?"monitoring":"awaiting",releaseStates.length?releaseStates.map(v=>v.track+": "+v.state+" ("+v.detail+")").join(" | "):"No scratch-final edition yet",failed));
  const bundles=catalog.filter(p=>p.pdf_key==="__rr_bundle__"&&time(p.pdf_expires_at)>now&&(!isDue||!p.release_at||time(p.release_at)<=now));
  checks.push(row("Daily bundles",bundles.length?"registered":"awaiting",bundles.length+" catalog bundles; entitlement coverage not yet audited"));
  const issueCount=checks.reduce((n,c)=>n+c.issue_count,0);
