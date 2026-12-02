@@ -1,0 +1,21 @@
+name: Manual membership recovery checks
+on:
+  pull_request:
+    paths:
+      - 'src/memberships.js'
+      - 'public/assets/membership-admin.js'
+      - 'public/admin/membership-plans.html'
+      - 'tests/member-manual-recovery.test.mjs'
+      - '.github/workflows/member-manual-recovery.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check src/memberships.js && node --check public/assets/membership-admin.js
+      - run: node --test tests/member-manual-recovery.test.mjs
