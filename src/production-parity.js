@@ -51,6 +51,14 @@ function compareRunner(idx,issues,track,race,row,{exact,displayed,ml,fair}){
  if(!validOdds(fair,c.fair_odds))issue(issues,k,"Fair odds differs");
  for(const role of ["trainer","jockey"])if(row[role]&&name(row[role])!==name(c[role]))issue(issues,k,role+" differs");
 }
+// Morning editions are as-issued snapshots after an intraday field revision.
+// Continue checking unmodified tracks and count deferred comparisons explicitly.
+export function auditMorningResearch(idx,edition,kind){
+ const list=kind==="Target List"?"targets":"candidates",audit=kind==="Target List"?auditTarget:auditRadar;
+ if(!Array.isArray(edition?.[list]))return {...audit(idx,edition),deferred:0};
+ const entries=edition[list],unchanged=entries.filter(r=>idx.tracks.get(trackKey(r.track))?.projection_status!=="scratch_final");
+ return {...audit(idx,{...edition,[list]:unchanged}),deferred:entries.length-unchanged.length};
+}
 export function auditTarget(idx,edition){
  const issues=[];let checked=0;
  if(edition?.race_date!==idx.date||!Array.isArray(edition.targets))return {checked,issues:[{scope:"Target List",reason:"Missing or wrong-date edition"}]};

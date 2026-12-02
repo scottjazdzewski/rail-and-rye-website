@@ -1,4 +1,4 @@
-import {loadCanonical,auditPick,auditRadar,auditTarget,trackKey,sha256,PARITY_POLICY} from "./production-parity.js";
+import {loadCanonical,auditPick,auditMorningResearch,trackKey,sha256,PARITY_POLICY} from "./production-parity.js";
 import {readProductTabEdition} from "./product-tab-content.js";
 import {readLongshotRadarEdition} from "./longshot-radar.js";
 import {readTargetListEdition} from "./target-list.js";
@@ -127,16 +127,16 @@ export async function productionStatus(env,url,now=Date.now()){
  await checkProduct("Longshot Radar",async products=>{
   const edition=await readLongshotRadarEdition(env,date);
   if(!edition)return {count:0,detail:"No approved edition; zero selections not certified",issues:[]};
-  const a=auditRadar(idx,edition);
+  const a=auditMorningResearch(idx,edition,'Longshot Radar');
   if(!products.length&&edition.candidates.length)a.issues.push(fault("Longshot Radar","Catalog listing missing"));
-  return {count:edition.candidates.length,detail:edition.candidates.length+" selections · exact and display parity",issues:a.issues};
+  return {count:edition.candidates.length,detail:edition.candidates.length+" morning selections · "+a.deferred+" on revised fields (as issued; current parity not applicable)",issues:a.issues};
  });
  await checkProduct("Target List",async products=>{
   const edition=await readTargetListEdition(env,date);
   if(!edition)return {count:0,detail:"No approved edition; zero selections not certified",issues:[]};
-  const a=auditTarget(idx,edition);
+  const a=auditMorningResearch(idx,edition,'Target List');
   if(!products.length&&edition.targets.length)a.issues.push(fault("Target List","Catalog listing missing"));
-  return {count:edition.targets.length,detail:edition.targets.length+" selections · displayed PWIN and odds parity",issues:a.issues};
+  return {count:edition.targets.length,detail:edition.targets.length+" morning selections · "+a.deferred+" on revised fields (as issued; current parity not applicable)",issues:a.issues};
  });
  // Historical Pulse items are deliberately historical, not current probabilities.
  // Read the archive only: the live Pulse endpoint can write it, which an audit must not do.
