@@ -52,16 +52,17 @@ copyLink?.addEventListener("click",async ()=>{
 });
 recovery?.addEventListener("submit",async event=>{
  event.preventDefault();
- const output=document.querySelector("#recovery-result"),buttons=[...recovery.querySelectorAll("button")];
+ const output=document.querySelector("#recovery-result"),buttons=[...recovery.querySelectorAll("button,input")];
  const send=event.submitter?.value==="send",manual=event.submitter?.value==="manual";
  clearManual();
  for(const button of buttons)button.disabled=true;
  set(output,manual?"Verifying membership and generating a private link…":send?"Verifying membership and requesting email…":"Verifying live Stripe subscription…");
  try{
-  const response=await fetch("/api/admin/membership-recovery",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:document.querySelector("#recovery-email").value,subscription_id:document.querySelector("#recovery-subscription").value,send,manual})});
+  const recipient=document.querySelector("#recovery-email").value.trim();
+  const response=await fetch("/api/admin/membership-recovery",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:recipient,subscription_id:document.querySelector("#recovery-subscription").value,send,manual})});
   const data=await response.json();
   if(response.ok&&manual&&data.active===true&&data.manual_link&&manualLink&&manualPanel){manualLink.value=data.manual_link;manualPanel.hidden=false;}
-  set(output,[data.message||data.error||"Request failed.",data.previous_status?"Previous website status: "+data.previous_status+".":"",data.status?"Current status: "+data.status+".":"",data.period_end?"Paid through: "+new Date(data.period_end*1000).toLocaleDateString("en-US",{timeZone:"America/New_York"})+".":"",data.provider_id?"Resend ID: "+data.provider_id:""].filter(Boolean).join(" "));
+  set(output,[data.message||data.error||"Request failed.",response.ok&&manual&&data.manual_link?"Verified recipient: "+recipient+".":"",data.previous_status?"Previous website status: "+data.previous_status+".":"",data.status?"Current status: "+data.status+".":"",data.period_end?"Paid through: "+new Date(data.period_end*1000).toLocaleDateString("en-US",{timeZone:"America/New_York"})+".":"",data.provider_id?"Resend ID: "+data.provider_id:""].filter(Boolean).join(" "));
  }catch(e){set(output,"Recovery request failed. Retry or check the admin session.");}
  finally{for(const button of buttons)button.disabled=false;}
 });
