@@ -1,0 +1,23 @@
+name: TRI original input and replay fidelity regression
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/tri_pdf_prep_fidelity.py','scripts/tri_replay_checkpoint.py','scripts/tri_timeform_tj_verified_score.py','tests/test_tri_replay_checkpoint.py','.github/workflows/tri-replay-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet pymupdf==1.26.7
+      - run: |
+          python -m py_compile scripts/tri_pdf_prep_fidelity.py scripts/tri_replay_checkpoint.py scripts/tri_timeform_tj_verified_score.py
+          python tests/test_tri_replay_checkpoint.py -v
