@@ -102,6 +102,13 @@ def main():
   nr={**oldr,'entries':r['entries'],'scratches':r['scratches'],'scratch_count':len(r['scratches']),'pace':r['pace'],'track_condition':n.get('condition') or oldr.get('track_condition'),'surface':n.get('surface') or oldr.get('surface')}
   if str(i) in n['distance_changes']:nr['distance']=n['distance_changes'][str(i)]
   if i in n['surface_changes']:nr['temporary_rail_feet']=None
+  changes=[v for v in n.get('wagering_changes',[]) if v['race']==i]
+  if changes:
+   need(len(changes)==1 and changes[0]['type']=='SUPERFECTA_CANCELED' and clock(changes[0]['posted_at'])<=clock(n['latest_notice_received_at']),'Unsupported official wagering change')
+   nr['official_wagering_changes']=changes
+   warning='Official change: No Superfecta Wagering.'
+   prior_summary=str(nr.get('summary') or '')
+   if warning not in prior_summary:nr['summary']=(warning+' '+prior_summary).strip()[:1000]
   newr.append(nr)
   b=next(v for v in p['same_state'] if v['race_number']==i)
   base.append({k:nr.get(k) for k in ('race_number','surface','distance','track_condition','temporary_rail_feet','pace','post_time_et')}|{'entries':b['entries']})
