@@ -337,6 +337,23 @@ export default {
       if(path.startsWith("/api/admin/")||path==="/admin"||path.startsWith("/admin/")) {
         const auth=await verifyAdmin(request,env); if(!auth.ok)return auth.response;
         if(path==="/api/admin/production-status")return handleProductionStatus(request,env);
+        // Owner-only recovery: run only the existing immutable-stage publishers.
+        // Each step is independent, so a held product does not block others.
+        if(path==="/api/admin/production-resume"){
+          if(request.method!=="POST")return fail("Method not allowed",405);
+          if(!trustedOrigin(request))return fail("Same-origin request required",403);
+          const stage=url.searchParams.get("stage");
+          const actions=new Map([
+            ["race-cards",()=>syncStagedRaceCardCatalog(env)],
+            ["pick-tickets",()=>prepareScheduledPickStages(env)],
+            ["radar",()=>prepareScheduledRadarStages(env)],
+            ["target-list",()=>prepareScheduledTargetStages(env)],
+            ["bundles",()=>syncDailyBundles(env)]
+          ]);
+          if(!actions.has(stage))return fail("Unsupported verified publication step",400);
+          try{return json({ok:true,stage,result:await actions.get(stage)(),note:"Stage reconciliation only; verify customer availability separately"});}
+          catch(e){return json({ok:false,stage,error:String(e?.message??e).slice(0,240)},409);}
+        }
         if(path==="/api/admin/fantasy-stable-identity"){if(request.method!=="GET"&&!trustedOrigin(request))return fail("Same-origin request required",403);if(!env.STORE_DB)return fail("Database unavailable",503);return moderateStableIdentity(request,env.STORE_DB);}
         if(path==="/admin/fantasy-stables"||path==="/admin/fantasy-stables/")return env.ASSETS.fetch(new Request(new URL("/admin/fantasy-stables.html",url),request));
         if(path==="/api/admin/fantasy-settlement"&&request.method==="POST"){if(!trustedOrigin(request))return fail("Same-origin request required",403);const id=url.searchParams.get("format")||"master",f=formatDefinition(id);if(!f)return fail("Invalid format",400);if(id!=="master"){if(!multiFormatEnabled(env))return fail("Format not open",409);return json(await settleFormat(env,url,url.searchParams.get("date")||BETA_DATE,f,Date.now(),true));}const day=url.searchParams.get("date")||BETA_DATE,at=Date.now(),master=await settleContest(env,url,day,at,true);if(!multiFormatEnabled(env))return json(master);const formats={};for(const key of ["sprint","classic"]){try{formats[key]=await settleFormat(env,url,day,formatDefinition(key),at,true);}catch(e){formats[key]={status:"held",reason:String(e.message||e).slice(0,100)};}}return json({...master,formats});}
