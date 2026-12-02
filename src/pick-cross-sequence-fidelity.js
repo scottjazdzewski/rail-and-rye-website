@@ -14,7 +14,7 @@ const max=x=>Math.max(0,...x);
 const spread=t=>Math.max(...t.leg_coverage)-Math.min(...t.leg_coverage);
 const objective=(t,scale)=>Math.log(t.hit_probability)-t.total_cents/100/scale;
 const signature=x=>JSON.stringify(x.picks);
-export function reconcileCrossSequenceFidelity(rows,{allowBudgetFlex=false,protectBaselineCore=false}={}){
+export function reconcileCrossSequenceFidelity(rows,{allowBudgetFlex=false,protectBaselineCore=false,unrestrictedBudget=false}={}){
  const fields=new Map(),core=new Map();
  for(const r of rows){
   const ls=normalizeV32Legs(r.legs),t=r.baseline.ticket;
@@ -42,10 +42,17 @@ export function reconcileCrossSequenceFidelity(rows,{allowBudgetFlex=false,prote
   const largestOmission=t=>max(ls.flatMap((l,i)=>l.entries.filter(e=>core.get(l.race_number).programs.includes(e.program)&&!t.picks[i].includes(e.program)).map(e=>e.pwin)));
   let best=base,bestMissing=omission(base),bestLargest=largestOmission(base);
   const score0=objective(base,scale);
+  // No fixed percentage or dollar limit in CSF 1.3: a candidate must satisfy
+  // log(H)-C/S >= score0+log(.90). Since H <= 1, this is a rigorous upper
+  // bound on cost, not a discretionary betting cap. Also bound by full field.
+  const fullFieldCombos=ls.reduce((n,l)=>n*l.entries.length,1);
+  const objectiveBound=Math.min(fullFieldCombos,Math.floor(Math.max(base.combinations,(-score0-Math.log(.90))*scale*100/r.unit)+1e-8));
+  const expansionLimit=unrestrictedBudget?objectiveBound:Math.floor(base.combinations*1.25);
   const minimum=opts.map(o=>o[0]?.picks.length??Infinity),suffix=[1];
   for(let i=minimum.length-1;i>=0;i--)suffix.unshift(suffix[0]*minimum[i]);
   let cap=base.combinations,expanded=false,sameBudget=null;
   function visit(i,n,h,missing,largest,picks,cov){
+   if(unrestrictedBudget&&expanded&&Math.log(h)-(n*suffix[i]*r.unit/100/scale)<score0+Math.log(.90)-eps)return;
    if(n*suffix[i]>cap||largest>bestLargest+eps||Math.abs(largest-bestLargest)<=eps&&missing>bestMissing+eps)return;
    if(i===ls.length){
     const t={...base,picks,leg_coverage:cov,combinations:n,total_cents:n*r.unit,hit_probability:h};
@@ -68,12 +75,12 @@ export function reconcileCrossSequenceFidelity(rows,{allowBudgetFlex=false,prote
   // Spend extra only to protect a strictly stronger shared connector than the best
   // same-budget result, without losing modeled hit probability versus that result.
   if(allowBudgetFlex&&bestLargest>eps){
-   cap=Math.floor(base.combinations*1.25);expanded=true;
+   cap=expansionLimit;expanded=true;
    if(cap>base.combinations)visit(0,1,1,0,0,[],[]);
   }
   const changed=signature(best)!==signature(base);
   return {ticket:best,classification:r.baseline.classification==="PASS"?"PASS":sequenceQuality(r.legs,best).classification,
-   audit:{version:protectBaselineCore?"CSF-1.2":allowBudgetFlex?PICK_CSF_VERSION:"CSF-1.0",baseline_core_nonregression:protectBaselineCore,changed,budget_flex_used:best.total_cents>base.total_cents,budget_cap_cents:(allowBudgetFlex?Math.floor(base.combinations*1.25):base.combinations)*r.unit,same_budget_cost_cents:sameBudget.ticket.total_cents,same_budget_hit:sameBudget.ticket.hit_probability,same_budget_largest_connector_omission:sameBudget.largest,core_omission_before:omission(base),core_omission_after:bestMissing,largest_connector_omission_before:largestOmission(base),largest_connector_omission_after:bestLargest,exception:bestMissing>eps?"BUDGET_OR_MODELED_OBJECTIVE_BOUND":null,baseline_cost_cents:base.total_cents,baseline_hit:base.hit_probability}};
+   audit:{version:unrestrictedBudget?"CSF-1.3":protectBaselineCore?"CSF-1.2":allowBudgetFlex?PICK_CSF_VERSION:"CSF-1.0",baseline_core_nonregression:protectBaselineCore,changed,budget_flex_used:best.total_cents>base.total_cents,budget_cap_cents:(allowBudgetFlex?expansionLimit:base.combinations)*r.unit,search_bound_basis:unrestrictedBudget?"MATHEMATICAL_OBJECTIVE_FEASIBILITY":"LEGACY_COMBINATION_LIMIT",same_budget_cost_cents:sameBudget.ticket.total_cents,same_budget_hit:sameBudget.ticket.hit_probability,same_budget_largest_connector_omission:sameBudget.largest,core_omission_before:omission(base),core_omission_after:bestMissing,largest_connector_omission_before:largestOmission(base),largest_connector_omission_after:bestLargest,exception:bestMissing>eps?"BUDGET_OR_MODELED_OBJECTIVE_BOUND":null,baseline_cost_cents:base.total_cents,baseline_hit:base.hit_probability}};
  });
 }
 export function applyFidelityTicket(sequence,legs,result){
