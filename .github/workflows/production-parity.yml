@@ -2,10 +2,17 @@ name: Production parity and control center verification
 on:
   push:
     branches: [main]
-    paths: ['src/production-parity.js','src/production-control.js','test-production-parity.mjs','.github/workflows/production-parity.yml']
+    paths: ['src/production-parity.js','src/production-control.js','src/pick-tickets-staging.js','src/pick-tickets.js','src/longshot-radar.js','src/target-list.js','test-production-parity.mjs','.github/workflows/production-parity.yml']
   workflow_dispatch:
+  repository_dispatch:
+    types: [rr-production-audit]
+  schedule:
+    - cron: '15 8 * * *'
 permissions:
   contents: read
+concurrency:
+  group: rail-rye-production-audit
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-24.04
@@ -28,7 +35,7 @@ jobs:
           TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
         run: |
           python - <<'PY'
-          import boto3,os,json,subprocess
+          import boto3,os,json,subprocess,hashlib,urllib.request
           from datetime import datetime,timedelta
           from zoneinfo import ZoneInfo
           from botocore.exceptions import ClientError
@@ -37,13 +44,14 @@ jobs:
           def get(k):
               try:
                   o=s.get_object(Bucket=b,Key=k)
-                  return json.loads(o['Body'].read()),o['Metadata']
+                  raw=o['Body'].read();hashes[k]=hashlib.sha256(raw).hexdigest();objects[k]={'raw':raw.decode(),'md':o['Metadata']};return json.loads(raw),o['Metadata']
               except ClientError as e:
                   if e.response['Error']['Code'] in ('NoSuchKey','404','NotFound'):return None,{}
                   raise
-          cards=[];picks=[];prefix='projections/dashboard/'+d+'/'
+          hashes={};objects={};cards=[];picks=[];prefix='projections/dashboard/'+d+'/'
           listing=s.list_objects_v2(Bucket=b,Prefix=prefix,MaxKeys=100)
           assert not listing.get('IsTruncated'),'Canonical inventory incomplete'
+          manifest,manifest_md=get('projections/qa/'+d+'/staged-release.json')
           stage,_=get('pick-tickets/staging/'+d+'/revision-0001.json')
           for a in listing.get('Contents',[]):
               k=a['Key']
@@ -58,10 +66,39 @@ jobs:
           radar,rm=get('racing-intelligence/product-tabs/longshot-radar/'+d+'.json')
           target,tm=get('racing-intelligence/product-tabs/target-list/'+d+'.json')
           data=dict(date=d,cards=cards,picks=picks,radar=radar if rm.get('customer_publish_approved')=='true' else None,target=target if tm.get('customer_publish_approved')=='true' else None)
-          js="""import fs from 'node:fs';import {indexCanonical,auditPick,auditRadar,auditTarget} from './src/production-parity.js';const x=JSON.parse(fs.readFileSync(0,'utf8')),i=indexCanonical(x.cards,x.date);const checks=[{name:'TRI/F4',checked:i.runners.size,issues:i.issues},...x.picks.map(p=>({name:'Pick '+p.card.track,...auditPick(i,p.card,p.coupled)})),{name:'Radar',...auditRadar(i,x.radar)},{name:'Target',...auditTarget(i,x.target)}];for(const c of checks)console.log('PARITY_AUDIT',JSON.stringify({name:c.name,checked:c.checked,issue_count:c.issues.length,issues:c.issues.slice(0,12)}));console.log('PARITY_COVERAGE',JSON.stringify({date:x.date,tracks:i.tracks.size,races:i.races.size,runners:i.runners.size,pick_tracks:x.picks.length,issues:checks.reduce((n,c)=>n+c.issues.length,0)}));if(x.picks.length!==i.tracks.size||checks.some(c=>c.issues.length))process.exitCode=1;"""
+          # Authenticate the public storefront separately from private bytes.
+          try:
+              req=urllib.request.Request('https://railandryeracing.com/api/products?qa=production-audit',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeProductionAudit/1'})
+              with urllib.request.urlopen(req,timeout=20) as resp: products=json.load(resp)['products']
+              rows=products+[x for p in products for x in p.get('included_products',[])]
+              catalog=[{k:x.get(k) for k in ('id','category','race_date','track')} for x in rows if x.get('race_date')==d]
+              catalog_error=None
+          except Exception as e:
+              catalog=[];catalog_error=type(e).__name__
+          data.update(manifest=manifest,manifest_approved=manifest_md.get('customer_publish_approved')=='true',hashes=hashes,catalog=catalog,catalog_error=catalog_error)
+
+          js="""import fs from 'node:fs';import {indexCanonical,auditPick,auditRadar,auditTarget,trackKey} from './src/production-parity.js';const x=JSON.parse(fs.readFileSync(0,'utf8')),i=indexCanonical(x.cards,x.date);const checks=[{name:'TRI/F4',checked:i.runners.size,issues:i.issues},...x.picks.map(p=>({name:'Pick '+p.card.track,...auditPick(i,p.card,p.coupled)})),{name:'Radar',...auditRadar(i,x.radar)},{name:'Target',...auditTarget(i,x.target)}];const faults=[];if(!x.manifest_approved||x.manifest?.race_date!==x.date||x.manifest?.status!=='VERIFIED_STAGED'||!Array.isArray(x.manifest.tracks))faults.push({scope:'source',reason:'Approved dated source manifest missing'});else for(const t of x.manifest.tracks){const c=i.tracks.get(t.slug),k='projections/dashboard/'+x.date+'/'+t.slug+'.json';if(!c)faults.push({scope:t.slug,reason:'Manifest track absent'});else if(c.projection_status==='prescratch'&&x.hashes[k]!==t.dashboard_sha256)faults.push({scope:t.slug,reason:'Initial canonical checksum differs'});}if(x.catalog_error)faults.push({scope:'catalog',reason:'Public catalog could not be verified'});const trackSet=cat=>new Set(x.catalog.filter(p=>p.category===cat&&p.track).map(p=>trackKey(p.track)));for(const t of i.tracks.keys()){if(!trackSet('Race Cards').has(t))faults.push({scope:t,reason:'Race Cards catalog absent'});if(!trackSet('Pick Tickets').has(t))faults.push({scope:t,reason:'Pick Tickets catalog absent'});if(!x.picks.some(p=>trackKey(p.card.track)===t))faults.push({scope:t,reason:'Pick customer object absent'});}for(const [cat,edition] of [['Longshot Radar',x.radar],['Target List',x.target]])if(edition&&!x.catalog.some(p=>p.category===cat))faults.push({scope:cat,reason:'Public listing absent'});checks.push({name:'Source and storefront',checked:i.tracks.size,issues:faults});console.log(JSON.stringify({date:x.date,tracks:i.tracks.size,races:i.races.size,runners:i.runners.size,pick_tracks:x.picks.length,sequences:x.picks.reduce((n,p)=>n+p.card.sequences.length,0),checks,issue_count:checks.reduce((n,c)=>n+c.issues.length,0),manifest_scope:x.manifest?.scope||null,missing_source_tracks:x.manifest?.missing_source_tracks||[],catalog_verified:!x.catalog_error}));"""
           result=subprocess.run(['node','--input-type=module','-e',js],input=json.dumps(data).encode(),capture_output=True)
-          print(result.stdout.decode(),flush=True)
-          if result.returncode:
-              print(result.stderr.decode()[-1500:],flush=True)
-              raise SystemExit(result.returncode)
+          if result.returncode:raise RuntimeError('Audit implementation failed: '+result.stderr.decode()[-1000:])
+          q=json.loads(result.stdout)
+          q.update(schema_version=1,policy='RR_CANONICAL_FIELD_PARITY_V1',status='PASS' if q['issue_count']==0 else 'HOLD',verified_at=datetime.now(ZoneInfo('UTC')).isoformat(),source_object_sha256=hashes,scope='Paid source and storefront parity; Pulse and Fantasy independent checks not included')
+          raw=json.dumps(q,separators=(',',':'),ensure_ascii=False).encode();digest=hashlib.sha256(raw).hexdigest()
+          root='production/audit/'+d+'/'
+          meta={'sha256':digest,'private_receipt':'true','status':q['status']}
+          def put_once(k):
+              s.put_object(Bucket=b,Key=k,Body=raw,Metadata=meta,ContentType='application/json',CacheControl='private,no-store',IfNoneMatch='*')
+              rb=s.get_object(Bucket=b,Key=k);assert rb['Body'].read()==raw and rb['Metadata']['sha256']==digest
+          put_once(root+'receipt-'+digest+'.json')
+          # Immutable receipts remain available; one latest pointer provides the dashboard summary.
+          key=root+'latest.json'
+          try:prior=s.head_object(Bucket=b,Key=key)
+          except ClientError as e:
+              if e.response['Error']['Code'] not in ('NoSuchKey','404','NotFound'):raise
+              prior=None
+          s.put_object(Bucket=b,Key=key,Body=raw,Metadata=meta,ContentType='application/json',CacheControl='private,no-store',**({'IfMatch':prior['ETag']} if prior else {'IfNoneMatch':'*'}))
+          rb=s.get_object(Bucket=b,Key=key);assert rb['Body'].read()==raw and rb['Metadata']['sha256']==digest
+          # Public Actions logs contain aggregate counts only, not proprietary selections or odds.
+          print('PRODUCTION_AUDIT_RECEIPT',json.dumps({k:q[k] for k in ('date','tracks','races','runners','pick_tracks','sequences','issue_count','status','catalog_verified')}),digest,flush=True)
+          for c in q['checks']:print('PRODUCTION_AUDIT_CHECK',c['name'],'checked',c['checked'],'issues',len(c['issues']),flush=True)
+          if q['issue_count']:raise SystemExit(1)
           PY
