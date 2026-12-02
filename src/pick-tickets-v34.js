@@ -103,13 +103,15 @@ export function buildV34TrialCard(review){
 // Card-wide constructor: future initial stages and fresh scratch revisions use
 // exactly the same baseline + connector reconciliation. Historical corrections
 // and previously issued dates retain the prior construction rules.
-export function constructProductionCard(sequences,{date="",mode="fresh",fieldFor=null}={}){
+export function constructProductionCard(sequences,{date="",mode="fresh",fieldFor=null,csfVersion=null}={}){
  const rows=sequences.map(s=>{
   const legs=fieldFor?fieldFor(s):s.race_fields.map(f=>({race_number:f.race_number,entries:f.programs.map(program_number=>({program_number,pwin:s.review_probabilities[String(f.race_number)][program_number]/100}))}));
   const built=constructProductionSequence(s,legs,{mode});
   return {legs,built,unit:s.tickets[0].unit_cents,baseline:{ticket:built.ticket,classification:built.classification}};
  });
  if(!usesCSF(date)||mode!=="fresh")return rows.map(r=>r.built);
- const results=reconcileCrossSequenceFidelity(rows,{allowBudgetFlex:usesCSFBudget(date)});
+ if(csfVersion!==null&&!["CSF-1.0","CSF-1.1","CSF-1.2"].includes(csfVersion))throw Error("Unknown CSF version");
+ const version=csfVersion??(usesCSFBudget(date)?"CSF-1.2":"CSF-1.0");
+ const results=reconcileCrossSequenceFidelity(rows,{allowBudgetFlex:version!=="CSF-1.0",protectBaselineCore:version==="CSF-1.2"});
  return rows.map((r,i)=>({...r.built,...results[i],sequence:applyFidelityTicket(r.built.sequence,r.legs,results[i])}));
 }

@@ -1,8 +1,8 @@
-name: Read-only Tampa Pick 5 shared connector audit
+name: Verify CSF 1.2 connector nonregression
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/pick-tampa-fidelity-audit-1202.yml']
+    paths: ['.github/workflows/pick-tampa-fidelity-audit-1202.yml','src/pick-cross-sequence-fidelity.js','src/pick-tickets-v34.js']
 permissions:
   contents: read
 jobs:
@@ -14,6 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node test-pick-hard-floor.mjs && node test-pick-tickets-v34.mjs && node test-pick-final-field-gate.mjs
       - run: pip install --quiet boto3==1.40.36
       - name: Audit current approved Tampa ticket without any production writes
         env:
@@ -32,16 +33,13 @@ jobs:
           stage,sm,sh=get('pick-tickets/staging/'+d+'/revision-0001.json')
           assert sh==sm['sha256']
           src,_,source_hash=get('projections/dashboard/'+d+'/'+slug+'.json')
-          js="""import fs from 'node:fs';import {constructProductionCard} from './src/pick-tickets-v34.js';
-          const {c,stage}=JSON.parse(fs.readFileSync(0,'utf8'));const original=stage.tracks.find(r=>r.card.track==='Tampa Bay Downs').card;
-          for(const [label,card] of [['original',original],['current',c]]){
-          const seq=card.sequences,ix=seq.findIndex(s=>s.start_race===1&&s.end_race===5),p3=seq.find(s=>s.start_race===1&&s.end_race===3);if(ix<0||!p3)throw Error('missing sequence');const q=seq[ix],live=q.tickets[0],p=q.review_probabilities['1']['5']/100;
-          const [base,old,flex]=['2026-12-01','2026-12-02','2026-12-03'].map(date=>constructProductionCard(seq,{date})[ix]);const b=base.ticket;
-          const summary=x=>({counts:x.ticket.picks.map(a=>a.length),includes5:x.ticket.picks[0].includes('5'),cost:x.ticket.total_cents/100,hit:+(x.ticket.hit_probability*100).toFixed(3),exception:x.audit?.exception,largestOmission:x.audit?.largest_connector_omission_after,budgetFlex:x.audit?.budget_flex_used});
-          const opts=q.race_fields.map(f=>{const a=Object.entries(q.review_probabilities[String(f.race_number)]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));let m=0;return a.map(([k,v],i)=>({k:i+1,m:m+=v/100,programs:a.slice(0,i+1).map(z=>z[0])})).filter(x=>x.m>=.4)});let rows=[];function rec(i,n,h,legs){if(n>Math.max(live.combinations,Math.floor(b.combinations*1.25)))return;if(i===opts.length){if(!legs[0].programs.includes('5'))return;const cost=n*live.unit_cents;rows.push({counts:legs.map(z=>z.k),n,cost:cost/100,hit:h*100,hitRatio:h/b.hit_probability,objectiveRatio:Math.exp(Math.log(h/b.hit_probability)-(cost-b.total_cents)/100/b.soft_cost_scale_dollars)});return}for(const o of opts[i])rec(i+1,n*o.k,h*o.m,[...legs,o])}rec(0,1,1,[]);
-          const best=cap=>rows.filter(r=>r.n<=cap).sort((a,b)=>b.hit-a.hit||a.cost-b.cost)[0]??null;
-          console.log('TAMPA_REVIEW',JSON.stringify({label,revision:card.revision,p5Cost:live.total_cents/100,p5Hit:live.hit_rate_display,p5Counts:live.legs.map(l=>l.programs.length),p5Includes5:live.legs[0].programs.includes('5'),p3Includes5:p3.tickets[0].legs[0].programs.includes('5'),p5R1Coverage:live.legs[0].programs.reduce((a,k)=>a+q.review_probabilities['1'][k],0),missing5Pwin:p*100,baseline:summary(base),csf10:summary(old),csf11:summary(flex),matches10:JSON.stringify(live.legs.map(l=>l.programs))===JSON.stringify(old.ticket.picks),matches11:JSON.stringify(live.legs.map(l=>l.programs))===JSON.stringify(flex.ticket.picks),bestSameBudget:best(live.combinations),bestFlexBudget:best(Math.floor(b.combinations*1.25)),qualifyingFlex:rows.filter(r=>r.n<=Math.floor(b.combinations*1.25)&&r.hitRatio>=.85&&r.objectiveRatio>=.9&&r.hit>=old.ticket.hit_probability*100-1e-9).length}));
-          }"""
+          js="""import fs from 'node:fs';import assert from 'node:assert/strict';import {constructProductionCard} from './src/pick-tickets-v34.js';import {assertTicketFloor} from './src/pick-ticket-hard-floor.js';
+          const {c,stage}=JSON.parse(fs.readFileSync(0,'utf8'));let total=0,changed=0,flex=0,exceptions=0,priorExceptions=0,regressionPrevented=0,parx=false;
+          for(const [label,card] of [...stage.tracks.map(r=>['stage',r.card]),['current',c]]){const seq=card.sequences,b=constructProductionCard(seq,{date:card.date,csfVersion:'CSF-1.0'}),base=constructProductionCard(seq,{date:'2026-12-01'}),v=constructProductionCard(seq,{date:card.date,csfVersion:'CSF-1.2'});const core=new Map();for(const [i,x] of base.entries())for(const [j,p] of x.ticket.picks.entries()){const n=seq[i].start_race+j,len=x.ticket.picks.length,old=core.get(n);if(!old||len<old.len||len===old.len&&p.length>old.p.length)core.set(n,{len,p})}
+          for(const [i,x] of v.entries()){const s=seq[i],t=x.ticket,y=base[i].ticket;assertTicketFloor(x.sequence);assert.deepEqual(x.sequence.review_probabilities,base[i].sequence.review_probabilities);assert.deepEqual(x.sequence.race_fields,base[i].sequence.race_fields);assert.ok(t.combinations<=Math.floor(y.combinations*1.25));assert.ok(t.hit_probability>=y.hit_probability*.85-1e-12);assert.ok(Math.log(t.hit_probability/y.hit_probability)-(t.total_cents-y.total_cents)/100/y.soft_cost_scale_dollars>=Math.log(.9)-1e-12);if(t.total_cents>=y.total_cents)assert.ok(t.hit_probability>=y.hit_probability-1e-12);if(base[i].classification==='PASS')assert.equal(x.classification,'PASS');for(const [j,ps] of y.picks.entries())for(const p of ps)if(core.get(s.start_race+j).p.includes(p)){assert.ok(t.picks[j].includes(p));if(!b[i].ticket.picks[j].includes(p))regressionPrevented++}total++;changed+=+(JSON.stringify(t.picks)!==JSON.stringify(b[i].ticket.picks));flex+=+x.audit.budget_flex_used;exceptions+=+!!x.audit.exception;priorExceptions+=+!!b[i].audit.exception;
+          if(label==='current'&&s.start_race===1&&s.end_race===5){assert.ok(t.picks[0].includes('5'));assert.ok(t.hit_probability>=y.hit_probability-1e-12);console.log('TAMPA_CSF12_PASS',JSON.stringify({cost:t.total_cents/100,hit:t.hit_probability*100,counts:t.picks.map(p=>p.length),includes5:true,baselineHit:y.hit_probability*100}));}
+          if(label==='stage'&&card.track==='Parx Racing'&&s.start_race===2&&s.end_race===5){parx=true;console.log('PARX_CSF12_RESULT',JSON.stringify({cost:t.total_cents/100,hit:t.hit_probability*100,counts:t.picks.map(p=>p.length),exception:x.audit.exception}));}}}
+          assert.ok(parx&&regressionPrevented>0);console.log('CSF12_REPLAY_PASS',JSON.stringify({total,changed,flex,exceptions,priorExceptions,regressionPrevented}));"""
           p=subprocess.run(['node','--input-type=module','-e',js],input=json.dumps({'c':c,'src':src,'source_hash':source_hash,'stage':stage}),text=True,capture_output=True)
           if p.returncode: raise RuntimeError('Read-only constructor audit failed')
           print(p.stdout)
