@@ -1,0 +1,44 @@
+name: Field size construction sensitivity
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-field-size-sensitivity.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node test-pick-hard-floor.mjs && node test-pick-tickets-v34.mjs && node test-pick-final-field-gate.mjs
+      - run: pip install --quiet boto3==1.40.36
+      - name: Inspect full-field frontier without production writes
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib,subprocess
+          d='2026-12-02';b='rail-and-rye-private-cards';slug='turfway-park'
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              o=s.get_object(Bucket=b,Key=k);raw=o['Body'].read();return json.loads(raw),o['Metadata'],hashlib.sha256(raw).hexdigest()
+          c,m,h=get('racing-intelligence/product-tabs/pick-tickets/'+d+'/'+slug+'.json')
+          assert c['date']==d and c['track']=='Turfway Park' and m.get('customer_publish_approved')=='true'
+          stage,sm,sh=get('pick-tickets/staging/'+d+'/revision-0001.json')
+          assert sh==sm['sha256']
+          src,_,source_hash=get('projections/dashboard/'+d+'/'+slug+'.json')
+          js="""import fs from 'node:fs';import {normalizeV32Legs} from './src/pick-tickets-v32.js';import {sequenceQuality} from './src/pick-tickets-sqr.js';
+          const {c,stage}=JSON.parse(fs.readFileSync(0,'utf8'));const all=[...stage.tracks.map(r=>r.card),c];const refs={3:15,4:30,5:60,6:120};let agg=[0,1,2].map(exp=>({exp,total:0,large:0,cost:0,hit:0,largeCost:0,largeHit:0,pass:0}));
+          for(const card of all)for(const s of card.sequences){const legs=normalizeV32Legs(s.race_fields.map(f=>({race_number:f.race_number,entries:f.programs.map(program=>({program,pwin:s.review_probabilities[String(f.race_number)][program]/100}))})));const n=legs.length,g=Math.exp(legs.reduce((a,l)=>a+Math.log(l.entries.length),0)/n);let dp=new Map([[1,{h:1,p:[]}]]);for(const l of legs){let m=0;const opts=l.entries.map(e=>e.pwin).sort((a,b)=>b-a).map((p,i)=>({k:i+1,m:m+=p})).filter(x=>x.m>=.4);const next=new Map();for(const [k,v] of dp)for(const o of opts){const k2=k*o.k,h=v.h*o.m;if(!next.has(k2)||next.get(k2).h<h)next.set(k2,{h,p:[...v.p,o.k]})}dp=next}const unit=s.tickets[0].unit_cents/100;
+          for(const a of agg){const scale=refs[n]*Math.max(1,g/8)**a.exp;let best=null;for(const [k,v] of dp){const score=Math.log(v.h)-k*unit/scale;if(!best||score>best.score)best={score,h:v.h,cost:k*unit,p:v.p}}a.total++;a.cost+=best.cost;a.hit+=best.h;if(g>=10){a.large++;a.largeCost+=best.cost;a.largeHit+=best.h;}a.pass+=+(sequenceQuality(legs,{total_cents:Math.round(best.cost*100),hit_probability:best.h}).classification==='PASS');if(card===c&&s.start_race===1&&s.end_race===5)console.log('FIELD_TURFWAY',JSON.stringify({exponent:a.exp,gm:g,scale,cost:best.cost,hit:100*best.h,counts:best.p}));}}
+          console.log('FIELD_SENSITIVITY',JSON.stringify(agg));"""
+          p=subprocess.run(['node','--input-type=module','-e',js],input=json.dumps({'c':c,'src':src,'source_hash':source_hash,'stage':stage}),text=True,capture_output=True)
+          if p.returncode: raise RuntimeError('Read-only constructor audit failed')
+          print(p.stdout)
+          PY
