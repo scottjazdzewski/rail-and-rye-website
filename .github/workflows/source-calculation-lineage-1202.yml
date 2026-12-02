@@ -1,0 +1,51 @@
+name: December 2 score reproducibility input lineage
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/source-calculation-lineage-1202.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install --quiet boto3==1.40.36
+      - name: Compare actual prior and rerun scoring PDF identities without publishing
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,re,hashlib,boto3
+          from pathlib import Path
+          d='2026-12-02';b='rail-and-rye-private-cards'
+          source=Path('.github/workflows/pick-release-1202.yml').read_text()
+          fresh=json.loads(re.search(r"evidence=json.loads\('([^']+)'\)",source)[1])
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              o=s.get_object(Bucket=b,Key=k);raw=o['Body'].read();return json.loads(raw),hashlib.sha256(raw).hexdigest(),o['Metadata']
+          m,mh,mm=get('projections/qa/'+d+'/staged-release.json')
+          assert mh=='a432c33a5f562b9a3e1260a0a18d9a527f4fde5534c8de4f84bcf250a95ef26d' and mm['customer_publish_approved']=='true'
+          radar,radarh,_=get('intelligence/longshot-radar/staging/'+d+'/independent-source-0001.json')
+          comparisons=[]
+          for t in m['tracks']:
+              k=t['slug'];c,ch,cm=get('projections/dashboard/'+d+'/'+k+'.json')
+              r,rh,rm=get('projections/qa/'+d+'/conditional-roster/'+k+'.json')
+              assert ch==t['dashboard_sha256'] and cm['customer_publish_approved']=='true'
+              prior=r['scoring_pdf_sha256'];later=fresh[k][4];original=r['original_pdf_sha256']
+              code=next(x for x in radar['receipts'] if next(a for a in radar['cards'] if a['track_name']==t['name'])['track_name']==t['name'] and x=={'charles-town':'CT','delta-downs':'DED','mountaineer':'MNR','parx-racing':'PRX','remington-park':'RP','tampa-bay-downs':'TAM','turfway-park':'TP','turf-paradise':'TUP'}[k])
+              rr=radar['receipts'][code]
+              comparisons.append(dict(track=k,excluded=len(r['conditional_roster']),original_pdf_sha256=original,canonical_scoring_pdf_sha256=prior,fresh_scoring_pdf_sha256=later,radar_scoring_pdf_sha256=rr['source_pdf_sha256'],same_input_bytes=prior==later,canonical_tri_receipt_sha256=c['model_receipts']['tri_sha256'],fresh_tri_receipt_sha256=fresh[k][2],radar_pwin_sha256=rr['pwin_sha256'],fresh_pwin_sha256=fresh[k][3],canonical_dashboard_sha256=ch,conditional_roster_sha256=rh))
+              print('INPUT_LINEAGE',k,'excluded',len(r['conditional_roster']),'fresh_pdf_matches_canonical',prior==later,'radar_pdf_matches_canonical',rr['source_pdf_sha256']==prior,'fresh_pwin_matches_radar',rr['pwin_sha256']==fresh[k][3],flush=True)
+              print('EVIDENCE_FIELDS',k,'canonical_receipt_keys',sorted(c['model_receipts']),'radar_receipt_keys',sorted(rr),flush=True)
+          q=dict(race_date=d,status='INPUT_LINEAGE_AUDITED_NOT_CALCULATION_CERTIFIED',source_manifest_sha256=mh,independent_radar_sha256=radarh,comparisons=comparisons)
+          raw=json.dumps(q,separators=(',',':')).encode();h=hashlib.sha256(raw).hexdigest();key='production/audit/'+d+'/calculation-input-lineage-'+h+'.json'
+          s.put_object(Bucket=b,Key=key,Body=raw,ContentType='application/json',CacheControl='private,no-store',Metadata={'private_receipt':'true','sha256':h,'status':q['status']},IfNoneMatch='*')
+          assert s.get_object(Bucket=b,Key=key)['Body'].read()==raw
+          print('CALCULATION_INPUT_LINEAGE_RECEIPT',h,flush=True)
+          PY
