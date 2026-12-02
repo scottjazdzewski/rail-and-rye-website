@@ -1,3 +1,4 @@
+import {readFantasyScratchOverlay,applyScratchOverlay} from "./fantasy-scratch-overlay.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {chartPurseProfile,PURSE_PROFILE_VERSION} from "./fantasy-purse-profiles.js";
 import {requestContestDate,activeContestDate,validStage,FIRST_BETA_DATE,easternPostTime} from "./fantasy-calendar.js";
@@ -13,6 +14,9 @@ export async function fantasyPreviewResponse(env,url,selectedDate=null){
         const data=await stored.json();
         if(!validStage(data,date))return response({date,races:[],complete:false,status:"stage_held",activeDate:activeContestDate(),serverTime:Date.now()},200);
         let pricing;try{pricing=frozenBetaSlate(data);}catch{return response({date,races:[],complete:false,status:"pricing_held",activeDate:activeContestDate(),serverTime:Date.now()},200);}
+        // Apply verified withdrawals independently of TRI; keep frozen salaries intact.
+        let overlay;
+        try{overlay=await readFantasyScratchOverlay(env,data);data.manualRaceChanges=applyScratchOverlay(data,overlay);}catch(e){return response({date,races:[],complete:false,status:"scratch_overlay_held",activeDate:activeContestDate(),serverTime:Date.now()},503);}
         // Read only the same published Race Cards metadata; never return runner metrics or probabilities.
         const canonicalTrack=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
         const aliases={"belmontpark":["belmontpark","belmontataqueduct","belmont","aqueduct"],"churchilldowns":["churchilldowns"],"delmar":["delmar"],"gulfstreampark":["gulfstreampark","gulfstream"],"laurelpark":["laurelpark","laurel"],"mountaineer":["mountaineer","mountaineercasinoresort","mountaineerpark"],"mahoningvalley":["mahoningvalley","mahoningvalleyracecourse","hollywoodgamingatmahoningvalley"],"woodbine":["woodbine"],"tampabay":["tampabay","tampabaydowns"],"tampabaydowns":["tampabay","tampabaydowns"]};
@@ -21,7 +25,7 @@ export async function fantasyPreviewResponse(env,url,selectedDate=null){
         const key=(p,n)=>program(p)+"|"+foldName(n);
         const meta={};const prefix="projections/dashboard/"+date+"/";
         const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,"0")).join("");
-        const noticeTime=u=>{const m=String(u?.asOf||"").match(/^(\d{1,2}):(\d{2})\s*(AM|PM) ET$/i);return m?Date.parse(date+"T"+String(Number(m[1])%12+(m[3].toUpperCase()==="PM"?12:0)).padStart(2,"0")+":"+m[2]+":00-05:00"):NaN;};
+        const noticeTime=u=>{if(u?.officialObservedAt)return Date.parse(u.officialObservedAt);const m=String(u?.asOf||"").match(/^(\d{1,2}):(\d{2})\s*(AM|PM) ET$/i);return m?Date.parse(date+"T"+String(Number(m[1])%12+(m[3].toUpperCase()==="PM"?12:0)).padStart(2,"0")+":"+m[2]+":00-05:00"):NaN;};
         try{
           const listed=await env.CARDS_BUCKET.list({prefix,limit:100});
           const published=(await Promise.all((listed.objects||[]).filter(o=>o.key.endsWith(".json")).map(async o=>{try{
@@ -63,7 +67,7 @@ export async function fantasyPreviewResponse(env,url,selectedDate=null){
         }catch(e){console.warn("Fantasy metadata unavailable",String(e).slice(0,100));}
         // Public response has an explicit runner allowlist; source-only metadata cannot leak TRI inputs.
         const publicRaces=data.races.map(r=>({track:r.track,num:r.num,time:easternPostTime(r.post),post:r.post,purse:r.purse,condition:r.condition,grade:r.grade,surface:r.surface,distance:r.distance,currency:r.currency,horses:r.horses.map(h=>({program:h.program,name:h.name,ml:h.ml,jockey:h.jockey||"",trainer:h.trainer||""}))}));
-        return response({date:data.date,complete:data.complete,races:publicRaces,manualRaceChanges:data.manualRaceChanges||{},sourceManifest:data.sourceManifest?{expectedRaces:data.sourceManifest.expectedRaces,expectedHorses:data.sourceManifest.expectedHorses,pricingVersion:data.sourceManifest.pricingVersion,sourceSha256:data.sourceManifest.sourceSha256,tracks:data.sourceManifest.tracks.map(t=>({track:t.track,races:t.races})),fxUsdPerCad:data.sourceManifest.fxUsdPerCad,fxSource:data.sourceManifest.fxSource,fxAsOf:data.sourceManifest.fxAsOf}:undefined,raceMetadata:meta,activeDate:activeContestDate(),pricing:{ratio:pricing.ratio,salaries:Object.fromEntries([...pricing.horses].map(([id,h])=>[id,h.salary]))},serverTime:Date.now()});
+        return response({date:data.date,complete:data.complete,races:publicRaces,manualRaceChanges:data.manualRaceChanges||{},sourceManifest:data.sourceManifest?{expectedRaces:data.sourceManifest.expectedRaces,expectedHorses:data.sourceManifest.expectedHorses,pricingVersion:data.sourceManifest.pricingVersion,sourceSha256:data.sourceManifest.sourceSha256,tracks:data.sourceManifest.tracks.map(t=>({track:t.track,races:t.races})),fxUsdPerCad:data.sourceManifest.fxUsdPerCad,fxSource:data.sourceManifest.fxSource,fxAsOf:data.sourceManifest.fxAsOf}:undefined,raceMetadata:meta,scratchRevision:overlay?.revision||0,scratchUpdatedAt:overlay?.updated_at||null,activeDate:activeContestDate(),pricing:{ratio:pricing.ratio,salaries:Object.fromEntries([...pricing.horses].map(([id,h])=>[id,h.salary]))},serverTime:Date.now()});
       
 }
 const mlWeight=ml=>{const s=String(ml).trim();if(/^even$/i.test(s))return .5;const m=s.match(/^(\d+(?:\.\d+)?)(?:[-/](\d+(?:\.\d+)?))?$/);if(!m)return null;const a=Number(m[1]),b=Number(m[2]||1);return a>=0&&b>0?b/(a+b):null;};
