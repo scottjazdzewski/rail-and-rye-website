@@ -4,7 +4,8 @@ import {readLongshotRadarEdition} from "./longshot-radar.js";
 import {readTargetListEdition} from "./target-list.js";
 import {approvedPickStage,mainPickStageKey,supplementalPickStageKey} from "./pick-stage-sources.js";
 import {releaseAt3amEastern,pdfExpiryFromRaceDate} from "./publication-schedule.js";
-import {frozenBetaSlate} from "./fantasy-beta-slate.js";
+import {frozenBetaSlate,fantasyPreviewResponse} from "./fantasy-beta-slate.js";
+import {formatPrice,formatCatalog} from "./fantasy-formats.js";
 import {pulseReleaseEnabled} from "./race-day-pulse.js";
 const categories=["Race Cards","Pick Tickets","Longshot Radar","Target List"];
 const okDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d??"")&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
@@ -129,9 +130,20 @@ export async function productionStatus(env,url,now=Date.now()){
   const response=await env.ASSETS.fetch(new Request(new URL("/fantasy/slate-"+date+".json",url)));
   if(!response.ok)throw Error("Dated slate missing");
   const data=await response.json();if(data.date!==date)throw Error("Wrong dated fantasy source");
-  const priced=frozenBetaSlate(data);
-  checks.push(row("Fantasy Racing","verified","Frozen salary validation: "+data.races.length+" races · "+priced.horses.size+" listed runners; independent of TRI"));
- }catch(e){checks.push(row("Fantasy Racing","awaiting",String(e.message??e).slice(0,140)));}
+  const preview=await fantasyPreviewResponse(env,url,date);if(!preview.ok)throw Error("Official scratch overlay unavailable");
+  const live=await preview.json();if(!live.complete)throw Error(live.status||"Customer DFS slate held");
+  const formats=formatCatalog(env),details=[];let scratched=0,held=0,pending=0;
+  for(const f of formats){
+   const base=formatPrice(data,f),current=formatPrice(live,f);
+   const ledger=p=>JSON.stringify([...p.horses.values()].map(h=>[h.id,h.name,h.post,h.salary]));
+   if(ledger(base)!==ledger(current))throw Error("Frozen "+f.name+" salary ledger changed");
+   details.push(f.name+" "+(await sha256(ledger(current))).slice(0,12));
+   if(f.id==="master"){scratched=[...current.horses.values()].filter(h=>h.scratched).length;held=[...current.horses.values()].filter(h=>h.held&&!h.scratched).length;}
+  }
+  for(const [key,u] of Object.entries(live.manualRaceChanges||{}))if(u.scratches?.length&&!live.raceMetadata?.[key]?.current)pending+=u.scratches.length;
+  checks.push(row("DFS pricing","verified",data.races.length+" races · "+frozenBetaSlate(data).horses.size+" listed runners · frozen salary fingerprints "+details.join(" / ")));
+  checks.push(row("DFS scratches","verified",scratched+" scratched · "+held+" held · "+pending+" notice(s) awaiting TRI field confirmation · scratch-only revision "+live.scratchRevision+(live.scratchUpdatedAt?" · "+live.scratchUpdatedAt:" · no separate notice yet")+" · salaries unchanged"));
+ }catch(e){checks.push(row("DFS pricing & scratches","hold",String(e.message??e).slice(0,140),[fault("DFS","Customer slate or scratch readback not verified")]));}
  const bundles=catalog.filter(p=>p.pdf_key==="__rr_bundle__"&&time(p.pdf_expires_at)>now&&(!isDue||!p.release_at||time(p.release_at)<=now));
  checks.push(row("Daily bundles",bundles.length?"registered":"awaiting",bundles.length+" catalog bundles; entitlement coverage not yet audited"));
  const issueCount=checks.reduce((n,c)=>n+c.issue_count,0);
