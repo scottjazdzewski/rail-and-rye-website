@@ -1,3 +1,8 @@
+import {verifyFinalFieldReceipt,requireFinalPickField} from "./pick-final-field-gate.js";
+import {requireSSRERelease} from "./ssre-release-gate.js";
+import {readMemberProjectionCards} from "./projections.js";
+import {readPublishedPickTicketCards} from "./pick-tickets.js";
+import {assertCurrentProductParity} from "./production-parity.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
 import {pdfExpiryFromRaceDate,racePdfExpired,releaseAt3amEastern} from "./publication-schedule.js";
 const slugPattern=/^[a-z0-9-]{1,80}$/;
@@ -115,4 +120,48 @@ export async function syncDecember1MvrSupplement(env,now=Date.now()){
   mvrSupplementDone=true;return {registered:1};
  })().finally(()=>{mvrSupplementPending=null});
  return mvrSupplementPending;
+}
+
+/* Late card registration: verified scratch-final storage, existing D1 bindings,
+   current configured prices. Never create products from unverified inputs. */
+let mvr1202Done=false,mvr1202Pending=null,mvr1202Attempt=0;
+export async function syncDecember2MvrSupplement(env,now=Date.now()){
+ const date="2026-12-02",name="Mahoning Valley",slug="mahoning-valley";
+ if(now<Date.parse(date+"T08:00:00Z")||now>=Date.parse(date+"T17:15:00Z")||!env?.STORE_DB||!env?.CARDS_BUCKET||mvr1202Done)return {registered:0};
+ if(mvr1202Pending)return mvr1202Pending;
+ if(now-mvr1202Attempt<15000)return {registered:0};
+ mvr1202Attempt=now;
+ const b=env.CARDS_BUCKET,root="production/supplements/"+date+"/"+slug+"/",need=(v,m)=>{if(!v)throw Error("Mahoning 1202: "+m);};
+ mvr1202Pending=(async()=>{
+  const receipt=await b.get(root+"catalog-intake.json");if(!receipt)return {registered:0};
+  const raw=await receipt.arrayBuffer(),hash=await digest(raw),r=JSON.parse(new TextDecoder().decode(raw));
+  need(receipt.customMetadata?.customer_publish_approved==="true"&&receipt.customMetadata?.sha256===hash&&r.schema_version===1&&r.status==="VERIFIED_SUPPLEMENT_STORAGE"&&r.race_date===date&&r.track===name&&r.races===8&&r.runners===58&&r.scratches===5&&r.sequences===10&&r.radar===2&&r.target===1,"intake identity");
+  const done=await b.get(root+"catalog-receipt.json");if(done){const d=await done.json();if(d.intake_sha256===hash&&d.products?.length===2){mvr1202Done=true;return {registered:0};}}
+  const ck="projections/dashboard/"+date+"/"+slug+".json",fk="projections/f4-ordered/"+date+"/"+slug+".json",qk="projections/qa/"+date+"/final-fields/"+slug+".json",pk="racing-intelligence/product-tabs/pick-tickets/"+date+"/"+slug+".json";
+  const keys=[ck,fk,qk,pk,root+"pick-menu.json","racing-intelligence/product-tabs/longshot-radar/"+date+".json","racing-intelligence/product-tabs/target-list/"+date+".json"];
+  const data={};
+  for(const k of keys){
+   const o=await b.get(k);need(o&&o.customMetadata?.customer_publish_approved==="true","missing approved object "+k);
+   const bytes=await o.arrayBuffer();need(hashPattern.test(r.objects?.[k])&&await digest(bytes)===r.objects[k],"object checksum mismatch "+k);data[k]=JSON.parse(new TextDecoder().decode(bytes));
+  }
+  const c=data[ck],f=data[fk],q=data[qk],p=data[pk],m=data[root+"pick-menu.json"];
+  need(r.dashboard_sha256===r.objects[ck]&&r.ordered_sha256===r.objects[fk]&&q.dashboard_sha256===r.dashboard_sha256&&q.ordered_sha256===r.ordered_sha256&&q.official_changes_sha256===r.official_changes_sha256&&c.track_name===name&&c.race_date===date&&c.races.length===8&&c.races.reduce((n,v)=>n+v.entries.length,0)===58&&c.races.reduce((n,v)=>n+v.scratches.length,0)===5,"field identity");
+  verifyFinalFieldReceipt(q,c,f,now);requireSSRERelease(q,c,f);
+  need(m.status==="VERIFIED_FINAL_SOURCE_MENU"&&m.sequence_count===10&&m.dashboard_sha256===r.dashboard_sha256&&m.customer_sha256===r.objects[pk]&&p.sequences.length===10,"wagering menu");
+  const member=(await readMemberProjectionCards(env,[{id:"mvr1202-qa",category:"Race Cards",race_date:date,track:name}])).filter(v=>v.product_id==="mvr1202-qa"&&v.card.track_name===name&&v.race_date===date);
+  need(member.length===1&&member[0].card.races.length===8&&member[0].card.races.reduce((n,v)=>n+v.entries.length,0)===58,"customer Race Card reader");
+  const picks=(await readPublishedPickTicketCards(env,date)).filter(v=>v.track===name);
+  need(picks.length===1&&picks[0].sequences.length===10&&!picks[0].last_published_reference,"customer Pick reader");
+  await requireFinalPickField(env,p,{publishedAt:r.published_at,now});
+  await assertCurrentProductParity(env,date,"Pick Tickets",p);
+  await assertCurrentProductParity(env,date,"Longshot Radar",data[keys[5]]);
+  await assertCurrentProductParity(env,date,"Target List",data[keys[6]]);
+  const products=[];
+  for(const category of ["Race Cards","Pick Tickets"]){
+   const p=await publishGPTProductCatalogEntry(env,{category,race_date:date,track:name});need(p.published&&p.id&&!p.release_at,"live catalog registration "+category);products.push({id:p.id,category});
+  }
+  await b.put(root+"catalog-receipt.json",JSON.stringify({status:"VERIFIED_CATALOG_REGISTERED",race_date:date,track:name,intake_sha256:hash,products,registered_at:new Date(now).toISOString()}),{httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"},customMetadata:{customer_publish_approved:"true"}});
+  mvr1202Done=true;return {registered:2};
+ })().finally(()=>{mvr1202Pending=null});
+ return mvr1202Pending;
 }
