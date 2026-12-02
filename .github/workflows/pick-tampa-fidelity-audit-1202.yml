@@ -1,0 +1,48 @@
+name: Read-only Tampa Pick 5 shared connector audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-tampa-fidelity-audit-1202.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Audit current approved Tampa ticket without any production writes
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib,subprocess
+          d='2026-12-02';b='rail-and-rye-private-cards';slug='tampa-bay-downs'
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              o=s.get_object(Bucket=b,Key=k);raw=o['Body'].read();return json.loads(raw),o['Metadata'],hashlib.sha256(raw).hexdigest()
+          c,m,h=get('racing-intelligence/product-tabs/pick-tickets/'+d+'/'+slug+'.json')
+          assert c['date']==d and c['track']=='Tampa Bay Downs' and m.get('customer_publish_approved')=='true'
+          stage,sm,sh=get('pick-tickets/staging/'+d+'/revision-0001.json')
+          assert sh==sm['sha256']
+          src,_,source_hash=get('projections/dashboard/'+d+'/'+slug+'.json')
+          js="""import fs from 'node:fs';import {constructProductionCard} from './src/pick-tickets-v34.js';
+          const {c,stage}=JSON.parse(fs.readFileSync(0,'utf8'));const original=stage.tracks.find(r=>r.card.track==='Tampa Bay Downs').card;
+          for(const [label,card] of [['original',original],['current',c]]){
+          const seq=card.sequences,ix=seq.findIndex(s=>s.start_race===1&&s.end_race===5),p3=seq.find(s=>s.start_race===1&&s.end_race===3);if(ix<0||!p3)throw Error('missing sequence');const q=seq[ix],live=q.tickets[0],p=q.review_probabilities['1']['5']/100;
+          const [base,old,flex]=['2026-12-01','2026-12-02','2026-12-03'].map(date=>constructProductionCard(seq,{date})[ix]);const b=base.ticket;
+          const summary=x=>({counts:x.ticket.picks.map(a=>a.length),includes5:x.ticket.picks[0].includes('5'),cost:x.ticket.total_cents/100,hit:+(x.ticket.hit_probability*100).toFixed(3),exception:x.audit?.exception,largestOmission:x.audit?.largest_connector_omission_after,budgetFlex:x.audit?.budget_flex_used});
+          const opts=q.race_fields.map(f=>{const a=Object.entries(q.review_probabilities[String(f.race_number)]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));let m=0;return a.map(([k,v],i)=>({k:i+1,m:m+=v/100,programs:a.slice(0,i+1).map(z=>z[0])})).filter(x=>x.m>=.4)});let rows=[];function rec(i,n,h,legs){if(n>Math.max(live.combinations,Math.floor(b.combinations*1.25)))return;if(i===opts.length){if(!legs[0].programs.includes('5'))return;const cost=n*live.unit_cents;rows.push({counts:legs.map(z=>z.k),n,cost:cost/100,hit:h*100,hitRatio:h/b.hit_probability,objectiveRatio:Math.exp(Math.log(h/b.hit_probability)-(cost-b.total_cents)/100/b.soft_cost_scale_dollars)});return}for(const o of opts[i])rec(i+1,n*o.k,h*o.m,[...legs,o])}rec(0,1,1,[]);
+          const best=cap=>rows.filter(r=>r.n<=cap).sort((a,b)=>b.hit-a.hit||a.cost-b.cost)[0]??null;
+          console.log('TAMPA_REVIEW',JSON.stringify({label,revision:card.revision,p5Cost:live.total_cents/100,p5Hit:live.hit_rate_display,p5Counts:live.legs.map(l=>l.programs.length),p5Includes5:live.legs[0].programs.includes('5'),p3Includes5:p3.tickets[0].legs[0].programs.includes('5'),p5R1Coverage:live.legs[0].programs.reduce((a,k)=>a+q.review_probabilities['1'][k],0),missing5Pwin:p*100,baseline:summary(base),csf10:summary(old),csf11:summary(flex),matches10:JSON.stringify(live.legs.map(l=>l.programs))===JSON.stringify(old.ticket.picks),matches11:JSON.stringify(live.legs.map(l=>l.programs))===JSON.stringify(flex.ticket.picks),bestSameBudget:best(live.combinations),bestFlexBudget:best(Math.floor(b.combinations*1.25)),qualifyingFlex:rows.filter(r=>r.n<=Math.floor(b.combinations*1.25)&&r.hitRatio>=.85&&r.objectiveRatio>=.9&&r.hit>=old.ticket.hit_probability*100-1e-9).length}));
+          }"""
+          p=subprocess.run(['node','--input-type=module','-e',js],input=json.dumps({'c':c,'src':src,'source_hash':source_hash,'stage':stage}),text=True,capture_output=True)
+          if p.returncode: raise RuntimeError('Read-only constructor audit failed')
+          print(p.stdout)
+          PY
