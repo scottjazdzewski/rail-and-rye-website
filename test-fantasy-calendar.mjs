@@ -75,3 +75,8 @@ console.log("FANTASY_EASTERN_POST_TIME_LOCK_ALIGNMENT_PASS");
 const tampaConnections=JSON.parse(fs.readFileSync("public/fantasy/slate-2026-12-02.json","utf8")).races.filter(r=>r.track==="Tampa Bay").flatMap(r=>r.horses);
 assert.equal(tampaConnections.length,69);assert.ok(tampaConnections.every(h=>h.jockey&&h.trainer));
 console.log("TAMPA_BAY_SOURCE_CONNECTIONS_COMPLETE_PASS");
+
+const supplement=JSON.parse(fs.readFileSync("public/fantasy/slate-2026-12-02.json","utf8"));
+const {dec2SlateAddition}=await import("./src/fantasy-beta-slate.js");
+const added=dec2SlateAddition(supplement);assert.ok(added);assert.equal(added.before.horses.size,570);assert.equal(added.after.horses.size,633);assert.equal(added.before.ratio,added.after.ratio);assert.ok([...added.before.horses].every(([id,h])=>h.salary===added.after.horses.get(id).salary&&h.post===added.after.horses.get(id).post));assert.ok(added.after.horses.get("Mahoning Valley-6-1").scratched);
+console.log("DEC2_MAHONING_SUPPLEMENT_FROZEN_EXISTING_SALARIES_PASS");

@@ -98,7 +98,11 @@ export function frozenBetaSlate(data,slots=15){
  if(!validStage(data,data.date))throw Error("Incomplete beta slate");
  const races=data.races.map(r=>({...r,pricingVersion:data.sourceManifest?.pricingVersion,fxUsdPerCad:data.date===FIRST_BETA_DATE?.72:data.sourceManifest?.fxUsdPerCad,horses:r.horses.map(h=>({...h}))}));
  if(!races.map(estimate).every(Boolean))throw Error("Unpriced slate");
- const ratio=races.reduce((s,r)=>s+r.purseUSD,0)/races.reduce((n,r)=>n+r.horses.length,0)*slots*1.8/100000;
+ // Date-scoped late source addition: keep the original Dec 2 price basis for every horse.
+ const dec2Addition=data.date==="2026-12-02"&&data.sourceManifest?.sourceSha256==="d494e529106eaa01f87b0adca0ffed542b30e15e4e6c04a407f8d4d3db056893";
+ const basis=dec2Addition?races.filter(r=>r.track!=="Mahoning Valley"):races;
+ if(dec2Addition&&(races.length!==73||basis.length!==65||basis.reduce((n,r)=>n+r.horses.length,0)!==570||basis.reduce((n,r)=>n+r.purseUSD,0)!==1766000||races.reduce((n,r)=>n+r.horses.length,0)!==633))throw Error("Unexpected Dec 2 addition scope");
+ const ratio=basis.reduce((s,r)=>s+r.purseUSD,0)/basis.reduce((n,r)=>n+r.horses.length,0)*slots*1.8/100000;
  const identity=(p,n)=>String(p).trim().toUpperCase()+"|"+String(n).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
  const horses=new Map();
  for(const r of races){const key=r.track+"-"+r.num,m=data.raceMetadata?.[key],u=data.manualRaceChanges?.[key];const scratched=new Set([...(m?.scratchCertified?m.scratches||[]:[]),...(u?.scratches||[])].map(h=>identity(h.program,h.name)));
@@ -129,28 +133,39 @@ export function dec1PricingCorrection(data){
  for(const [id,h] of before.horses){const n=after.horses.get(id);if(!n||n.name!==h.name||n.post!==h.post||Math.abs(n.salary-h.salary)>100)throw Error("Unexpected Dec 1 correction delta");}
  return {before,after};
 }
+export function dec2SlateAddition(data){
+ if(data?.date!=="2026-12-02"||data.sourceManifest?.sourceSha256!=="d494e529106eaa01f87b0adca0ffed542b30e15e4e6c04a407f8d4d3db056893")return null;
+ const races=data.races.filter(r=>r.track!=="Mahoning Valley");
+ const original={...data,races,sourceManifest:{...data.sourceManifest,sourceSha256:"6f93f8031c066ab612d2e08d902f4c202937b283b529fe319999d6fb33f51887",expectedRaces:65,expectedHorses:570,tracks:data.sourceManifest.tracks.filter(t=>t.track!=="Mahoning Valley")}};
+ const before=frozenBetaSlate(original),after=frozenBetaSlate(data);
+ if(before.horses.size!==570||after.horses.size!==633)throw Error("Unexpected Dec 2 supplement size");
+ for(const [id,h] of before.horses){const n=after.horses.get(id);if(!n||n.name!==h.name||n.post!==h.post||n.salary!==h.salary)throw Error("Dec 2 existing ledger changed");}
+ return {before,after};
+}
 const correctionLedger=priced=>JSON.stringify([...priced.horses.values()].map(h=>[h.id,h.name,h.post,h.salary]));
 const correctionDigest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,"0")).join("");
 export function matchesCorrectionRoster(roster,priced){
  return Array.isArray(roster)&&roster.every(h=>{const p=priced.horses.get(h.id);return p&&p.name===h.name&&p.post===h.post&&p.salary===h.salary;});
 }
 export async function reconcileDec1MasterPricing(env,url,date){
- if(date!==DEC1_CORRECTION_DATE||!env.STORE_DB)return null;
+ if(![DEC1_CORRECTION_DATE,"2026-12-02"].includes(date)||!env.STORE_DB)return null;
  const response=await env.ASSETS.fetch(new Request(new URL("/fantasy/slate-"+date+".json",url)));
  if(!response.ok)return null;
- const correction=dec1PricingCorrection(await response.json());if(!correction)return null;
+ const data=await response.json(),addition=date==="2026-12-02";
+ const correction=addition?dec2SlateAddition(data):dec1PricingCorrection(data);if(!correction)return null;
  const {before,after}=correction,oldSha=await correctionDigest(correctionLedger(before)),newSha=await correctionDigest(correctionLedger(after)),db=env.STORE_DB;
  const state={oldSha,newSha,before,after};
  const table=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='fantasy_price_locks'").first();
  if(!table)return state;
  const lock=await db.prepare("SELECT price_sha FROM fantasy_price_locks WHERE race_date=?").bind(date).first();
  if(!lock)return state;
- if(lock.price_sha!==oldSha&&lock.price_sha!==newSha)throw Error("Unrecognized Dec 1 price lock");
+ if(lock.price_sha!==oldSha&&lock.price_sha!==newSha)throw Error("Unrecognized dated price lock");
  const rows=(await db.prepare("SELECT account_id,roster_json,revision,history_json FROM fantasy_beta_entries WHERE race_date=? AND price_sha=?").bind(date,oldSha).all()).results||[];
  const ops=[];
  for(const row of rows){
   const prior=JSON.parse(row.roster_json);
-  if(!matchesCorrectionRoster(prior,before))throw Error("Saved Dec 1 entry does not match original pricing");
+  if(!matchesCorrectionRoster(prior,before))throw Error("Saved entry does not match original pricing");
+  if(addition){ops.push(db.prepare("UPDATE fantasy_beta_entries SET price_sha=? WHERE race_date=? AND account_id=? AND price_sha=? AND revision=?").bind(newSha,date,row.account_id,oldSha,row.revision));continue;}
   const roster=prior.map(h=>({...h,salary:after.horses.get(h.id).salary}));
   // Preserve any previously committed roster that would exceed the corrected cap; it can be edited under the new cap.
   if(roster.reduce((n,h)=>n+h.salary,0)>100000)continue;
