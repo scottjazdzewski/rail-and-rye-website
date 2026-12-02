@@ -1,0 +1,30 @@
+name: DFS frozen salary and scratch regression
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/fantasy-scratch-overlay.js'
+      - 'src/fantasy-beta-slate.js'
+      - 'src/production-control.js'
+      - 'public/admin/production-control.html'
+      - 'scripts/publish_fantasy_scratches.*'
+      - 'test-fantasy-scratch-overlay.mjs'
+      - '.github/workflows/fantasy-scratch-overlay-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node test-fantasy-scratch-overlay.mjs
+          node test-production-parity.mjs
+          node --check src/fantasy-beta-slate.js
+          node --check src/production-control.js
+          python -m py_compile scripts/publish_fantasy_scratches.py
