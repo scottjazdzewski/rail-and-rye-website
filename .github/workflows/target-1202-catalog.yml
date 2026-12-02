@@ -1,0 +1,67 @@
+name: December 2 Target List live catalog reconciliation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/target-1202-catalog.yml']
+permissions:
+  contents: read
+concurrency:
+  group: target-1202-stage
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - run: pip install --quiet boto3==1.40.36
+      - name: Verify customer edition and reconcile only its dated catalog entry
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.TRI_CLOUDFLARE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,uuid,urllib.request,urllib.error,boto3
+          from datetime import datetime,timezone
+          d='2026-12-02';due=d+'T08:00:00Z';expiry='2026-12-03 08:00:00'
+          assert datetime.fromisoformat(due.replace('Z','+00:00'))<=datetime.now(timezone.utc)<datetime.fromisoformat('2026-12-03T08:00:00+00:00')
+          assert os.environ['GITHUB_REPOSITORY']=='scottjazdzewski/rail-and-rye-website' and os.environ['GITHUB_REF']=='refs/heads/main'
+          account=os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip(); b='rail-and-rye-private-cards'
+          s=boto3.client('s3',endpoint_url='https://'+account+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              o=s.get_object(Bucket=b,Key=k);raw=o['Body'].read();return json.loads(raw),o['Metadata'],hashlib.sha256(raw).hexdigest()
+          ed,em,eh=get('racing-intelligence/product-tabs/target-list/'+d+'.json')
+          q,qm,qh=get('intelligence/target-list/staging/'+d+'/review-and-stage-qa-0001.json')
+          assert eh==em['content_sha256']==q['customer_sha256']=='240fdce4f0016dd819fd6e6a13e1c0109cc8220a573b65804241c7184e7ce14a' and qh==qm['sha256'] and em['customer_publish_approved']=='true' and ed['race_date']==q['race_date']==d and len(ed['targets'])==q['targets']==7 and q['release_at']==due
+          def public():
+              req=urllib.request.Request('https://railandryeracing.com/api/products?qa=target1202-catalog',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+              with urllib.request.urlopen(req,timeout=12) as r:products=json.load(r)['products']
+              return [x for x in products+[x for p in products for x in p.get('included_products',[])] if x.get('category')=='Target List' and x.get('race_date')==d]
+          live=public()
+          if live:
+              print('TARGET_1202_LIVE_CATALOG_PASS',live[0]['id'],flush=True);raise SystemExit(0)
+          token=os.environ.get('CLOUDFLARE_API_TOKEN','').strip()
+          if not token:raise SystemExit('Customer storage verified; D1 administration credential unavailable')
+          url='https://api.cloudflare.com/client/v4/accounts/'+account+'/d1/database/9109de34-c3f1-4482-af87-02c3461b84f1/query'
+          def query(sql,params=()):
+              req=urllib.request.Request(url,data=json.dumps({'sql':sql,'params':list(params)}).encode(),headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'},method='POST')
+              try:
+                  with urllib.request.urlopen(req,timeout=15) as r:j=json.load(r)
+              except urllib.error.HTTPError as e:
+                  print('D1_HTTP_STATUS',e.code,flush=True);raise SystemExit('D1 catalog administration unavailable')
+              assert j['success'] and len(j['result'])==1 and j['result'][0]['success'],'D1 query rejected'
+              return j['result'][0]['results']
+          select="SELECT p.id,p.status,p.price_cents,p.pdf_expires_at,s.release_at FROM products p LEFT JOIN product_release_schedule s ON s.product_id=p.id WHERE p.category='Target List' AND p.race_date=? AND COALESCE(TRIM(p.track),'')='' AND p.status<>'archived' AND (p.pdf_key IS NULL OR p.pdf_key='') AND NOT EXISTS(SELECT 1 FROM bundle_only_assets a WHERE a.product_id=p.id)"
+          existing=query(select,[d])
+          if not existing:
+              price=query("SELECT price_cents FROM gpt_product_price_defaults WHERE category='Target List'")
+              assert len(price)==1 and isinstance(price[0]['price_cents'],int) and 50<=price[0]['price_cents']<=500000
+              raw=bytearray(hashlib.sha256(('rr-gpt-product-v1|Target List|'+d+'|').encode()).digest()[:16]);raw[6]=(raw[6]&15)|80;raw[8]=(raw[8]&63)|128
+              pid=str(uuid.UUID(bytes=bytes(raw)))
+              query("INSERT INTO products (id,title,slug,category,race_date,track,description,price_cents,pdf_key,image_url,status,pdf_expires_at) SELECT ?,?,?,'Target List',?,'',?,?,NULL,NULL,'published',? WHERE NOT EXISTS (SELECT 1 FROM products WHERE category='Target List' AND race_date=? AND COALESCE(TRIM(track),'')='' AND status<>'archived') ON CONFLICT(id) DO NOTHING",[pid,'Target List — '+d,'target-list-'+d+'-'+pid[:8],d,'Digital access to the published Target List edition dated '+d+'. Open it in the Rail & Rye Racing Intelligence Hub.',price[0]['price_cents'],expiry,d])
+          rows=query(select,[d]);assert len(rows)==1 and rows[0]['status']=='published' and rows[0]['pdf_expires_at']==expiry and (not rows[0]['release_at'] or rows[0]['release_at']<=due.replace('T',' ').removesuffix('Z')),'Existing catalog differs; no overwrite'
+          print('TARGET_1202_D1_CATALOG_PASS',rows[0]['id'],flush=True)
+          live=public();assert any(x['id']==rows[0]['id'] for x in live),'D1 registered; live customer catalog not yet verified'
+          print('TARGET_1202_LIVE_CATALOG_PASS',rows[0]['id'],flush=True)
+          PY
