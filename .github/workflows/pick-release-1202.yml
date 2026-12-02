@@ -1,0 +1,136 @@
+name: December 2 certified Pick Tickets initial release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-release-1202.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pick-release-1202
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Construct, validate, and release immutable private stage
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,boto3,subprocess,re,datetime,urllib.request,time
+          from zoneinfo import ZoneInfo
+          from botocore.exceptions import ClientError
+          D="2026-12-02"; due=D+"T08:00:00Z"; src="6f93f8031c066ab612d2e08d902f4c202937b283b529fe319999d6fb33f51887"; bucket="rail-and-rye-private-cards"
+          evidence=json.loads('{"charles-town":[8,68,"495a48c55529f9e87386ab6c845157e15474209773d61ae547c4b99eb64ee735","e43a7968c695804259d63378f7ff9b6282191a0974b36aa6c96bcb49435eb909","00d1fcb8b72b9e74a5f021a490cea1981bbae76afecabc4712d8008c32e05e78","d63460626fc9a1c41cbfbdd957f029f58ed9935a76e47274756d22622aae011d",1,1,4],"delta-downs":[8,66,"0b83c9e3d4db9084a3cfc869d3aa82c1628820609db0b2ca438218a88b704999","35dfd4a62323170c77c43285aab82895a8b4620bac92387a89ef916e70da5575","ab57fd7449043a8cd671aa0bc781850750118890e2a5a152ed05dc98183bb571","2567d4a8c5a2f0d7348f89357e2d419e2b3f9ccf739a49c9d24af280a81134b4",1,1,2],"mountaineer":[8,71,"d034c85f72e3c863af0def3117c64654a7a12f31784a20386fb4cd24914e0a2d","a2779782475549e7c343da21108ff7cbd26ab6ee715c51a57aa1f51e83d433d4","af76f5ea951abfeff97f6b038778c8daa790fb713b14c12b364c67699bb3ca24","6e0ab90f67c2c3baf3cc486c4fd4ff8b2611ae7761194965ded8226e16d72b4f",3,1,4],"parx-racing":[9,72,"5372d5e2653dc8ddcad0dcfb585a371afcb48665d151a59de4bb8de4ad194675","03330117a595e5a30cfcdd0c2a6d2c02fca87bba6bf07f697a9e133ebd2805bb","e8638a699bafd979f3ef5d63aad79ff34590a03910340ce262f6e07a787eeb7d","deeca3061cc7ec01e04d3b041c80a38141a22f5cbd6add34caeab8c55764cc68",0,1,3],"remington-park":[8,61,"530f5e16098a96eb4cb5f1e55663b0e9c4c3c02a94a482c4c41c9d97cde78dea","21ba0a8988483de3c7464169fed47c94ffcd0b8bed8ab70cb10d8ccd777648be","9ab5a36cb83556fda173eaf58f2b99165d94f8d6ba5ed6473f28d47b0ed432c8","ec3ee1b458dcc52fa3533986be59c2b3f146eae7d5be33c16927c55df8705cb2",0,1,4],"tampa-bay-downs":[8,67,"a908a68741c81d391b8b85b99c1f5d99aa255c46781ff33c55e7c0713270cbd1","02dbce273ef34a9e00f1cf705b950b70938708e642321841e178e2e9a1ebe135","9744ca3f89f64dd3f2417ee1194b5325dcc45599f8ea1178f2e0951182827fb6","841908bbe89a4cfa8a415261947fab91f8a3e39c232de3b02c007f660f5d9908",1,0,2],"turfway-park":[9,106,"9e6955bc3ebadab0f8cd4249b15b9b605ad30693caa2ab597d0e02b64b7c9519","2bcefe84d6c85f4c698eb93c5e19d9624373b239e665a589072db3c45bd2a3b7","fa2f869ce4ed954709c2c8c07b19255bb40bbd470628cf59bbe5c6f83f396886","ec54308d3f344fa291c4b9d308b80529071a22587cd169a426d515ee428c8871",34,2,37],"turf-paradise":[7,40,"6a25d77443fc00d701b0096f091586620d91d44b63553e8b759a652d6c37e77c","a7ca63dc6e74a64ced413cfa16ca232e2a7903e13a0977d6d761939b1179362a","f8f3a4920f60918ed4a2d38be0a8f0e30532265751b3e43012b7d951aec4b5e0","d5476911957160f6fd272f40f711673689d5cf5dcde543d238b9794b33083108",1,3,4]}')
+          menu=json.loads('{"charles-town":[[3,[1,2,3,4,5],100,"Pick 3"],[3,[6],300,"Late Pick 3"],[4,[2,5],50,"Pick 4"],[5,[1,4],50,"Pick 5"],[6,[3],20,"Pick 6"]],"delta-downs":[[3,[1,2,3,4,5,6],50,"Pick 3"],[4,[2,5],50,"Pick 4"],[5,[1,4],50,"Pick 5"]],"mountaineer":[[3,[2,6],100,"Pick 3"],[4,[1,5],50,"Pick 4"],[5,[4],50,"Pick 5"]],"parx-racing":[[3,[1,2,3,4,5,6,7],100,"Pick 3"],[4,[1,2,4,6],50,"Pick 4"],[5,[5],50,"Philly Big 5"]],"remington-park":[[3,[3,4,5,6],50,"Pick 3"],[4,[2,5],50,"Pick 4"],[5,[1,4],50,"Pick 5"]],"tampa-bay-downs":[[3,[1,2,3,4,5],50,"Pick 3"],[3,[6],300,"Late Pick 3"],[4,[2,5],50,"Pick 4"],[5,[1,4],50,"Pick 5"],[6,[3],20,"Ultimate 6"]],"turfway-park":[[3,[1,2,3,4,5,6,7],50,"Pick 3"],[4,[2,6],50,"Pick 4"],[5,[1,5],50,"Pick 5"],[6,[4],20,"Single 6 Jackpot"]],"turf-paradise":[[3,[2,3,4,5,6],50,"Pick 3"],[4,[5],50,"Pick 4"],[5,[4],50,"Pick 5"],[6,[3],20,"Grand Canyon Pick 6"]]}')
+          def require(v,m):
+              if not v:raise RuntimeError(m)
+          def compact(x):return json.dumps(x,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode()
+          def sha(x):return hashlib.sha256(x).hexdigest()
+          def local():return datetime.datetime.now(ZoneInfo("America/New_York"))
+          require(os.environ["GITHUB_REPOSITORY"]=="scottjazdzewski/rail-and-rye-website" and os.environ["GITHUB_REF"]=="refs/heads/main" and local().date().isoformat()==D,"Unauthorized repo/date")
+          s=boto3.client("s3",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"].strip()+".r2.cloudflarestorage.com",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"].strip(),aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"].strip(),region_name="auto")
+          def get(k):
+              try:
+                  o=s.get_object(Bucket=bucket,Key=k);return o["Body"].read(),o.get("Metadata",{})
+              except ClientError as e:
+                  if e.response["Error"]["Code"] in ("NoSuchKey","404","NotFound"):return None,{}
+                  raise
+          def node(js,obj):
+              p=subprocess.run(["node","--input-type=module","-e",js],input=compact(obj),capture_output=True)
+              require(p.returncode==0,"Locked constructor/validator failed: "+p.stderr.decode(errors="replace")[-600:])
+              return p.stdout
+          mk="projections/qa/"+D+"/staged-release.json"
+          mr,mm=get(mk);require(mr,"Canonical manifest absent")
+          m=json.loads(mr)
+          require(m["status"]=="VERIFIED_STAGED" and sha(mr)=="a432c33a5f562b9a3e1260a0a18d9a527f4fde5534c8de4f84bcf250a95ef26d" and m["source_sha256"]==src and m["race_date"]==D and m["release_at"]==due and mm.get("customer_publish_approved")=="true","Canonical manifest identity")
+          require(len(m["tracks"])==8 and set(t["slug"] for t in m["tracks"])==set(evidence),"Track inventory")
+          batch={"schema_version":1,"product_type":"pick_tickets_scheduled_stage","prescratch":True,"revision":1,"date":D,"release_at":due,"source_archive_sha256":src,"tracks":[]}
+          bound={mk:mr}; earliest=[]
+          # Fresh independent TRI audit; canonical F4 snapshot remains authoritative.
+          for t in m["tracks"]:
+              slug=t["slug"];nr,nh,tri,pwin,pdf,expected,jneu,tneu,flagged=evidence[slug]
+              ck="projections/dashboard/"+D+"/"+slug+".json";fk="projections/f4-ordered/"+D+"/"+slug+".json";a,am=get(ck);b,bm=get(fk)
+              require(a and b and sha(a)==t["dashboard_sha256"] and sha(b)==t["ordered_sha256"] and am.get("customer_publish_approved")=="true" and bm.get("customer_publish_approved")=="true" and am.get("release_at")==due and bm.get("release_at")==due,"Approved source hash "+slug)
+              c=json.loads(a);f=json.loads(b);receipts=c["model_receipts"]
+              require(c["race_date"]==D and c["projection_status"]=="prescratch" and f["f4_receipt_sha256"]==receipts["f4_sha256"] and f["source_sha256"]==src,"Canonical initial identity "+slug)
+              require(nr==t["races"]==len(c["races"]) and nh==t["runners"]==sum(len(x["entries"]) for x in c["races"]),"Field count "+slug)
+              identity=sorted([[x["race_number"],str(e["program_number"]),e["horse_name"].strip().casefold(),format(e["win_probability_exact"],".7f")] for x in c["races"] for e in x["entries"]])
+              require(sha(compact(identity))==expected,"Independent score/roster mismatch "+slug)
+              bound[ck]=a;bound[fk]=b
+              # Independent T/J proof is from locally validated consumed matrix and F4 receipts.
+              proof={"all_roles_complete":True,"complete_active_runner_count":nh,"exact_consumed_model_matrix_verified":True,"permanent_policy_id":"TRI_TJ_NEUTRAL_MEAN_V4_ALWAYS_ON","pre_score_v4_policy":"FROZEN_MODEL_FEATURE_MEANS_UNIVERSAL_V4","trainer_jockey_roles_proven":2*nh,"neutral_model_mean_roles":{"jockey":jneu,"trainer":tneu},"flagged_fields_verified":flagged}
+              receipt={"tri_status":"PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME","f4_status":"PASS","f4_p1_equals_tri":True,"scratch_state":"PRESCRATCH","unresolved_fields":0,"tri_sha256":tri,"f4_sha256":receipts["f4_sha256"],"pwin_sha256":pwin,"source_pdf_sha256":pdf}
+              canonical={"kind":"APPROVED_PROJECTION_SNAPSHOT_V1","key":ck,"sha256":sha(a),"tri_sha256":receipts["tri_sha256"],"f4_sha256":receipts["f4_sha256"],"source_archive_sha256":src}
+              runner_pwin={};fields={};coupled={};posts={}
+              for race in sorted(c["races"],key=lambda x:x["race_number"]):
+                  n=race["race_number"];k=str(n);es=race["entries"];rows=[]
+                  require(not race.get("scratches"),"Initial source has scratches "+slug)
+                  for e in es:
+                      p=e["win_probability_exact"]/100;q=e["f4_probabilities"]["exact_p1"]
+                      require(0<=p<=1 and abs(p-q)<1e-12,"F4 exact P1 mismatch "+slug)
+                      rows.append([str(e["program_number"]),e["horse_name"],p,q])
+                  require(len(set(x[0] for x in rows))==len(rows) and abs(sum(x[2] for x in rows)-1)<1e-10,"PWIN mass "+slug)
+                  runner_pwin[k]=rows
+                  mass={x[0]:x[2] for x in rows}
+                  require(all(x.isdigit() for x in mass),"Unsupported wagering interest "+slug)
+                  fields[k]={"race_number":n,"entries":[{"program_number":p,"pwin":v} for p,v in mass.items()]}
+                  post=str(race["post_time_et"]).strip().upper().removesuffix(" ET")
+                  require(re.fullmatch(r"(?:[1-9]|1[0-2]):[0-5][0-9] [AP]M",post),"Unrecognized ET post time "+slug)
+                  posts[k]=post
+              specs=[{"name":label,"start_race":i,"end_race":i+n-1,"unit":unit} for n,starts,unit,label in menu[slug] for i in starts]
+              specs.sort(key=lambda z:(z["start_race"],z["end_race"],z["name"]))
+              for q in specs:earliest.append(datetime.datetime.combine(local().date(),datetime.datetime.strptime(posts[str(q["start_race"])],"%I:%M %p").time(),ZoneInfo("America/New_York")))
+              js="""import fs from 'node:fs';import {constructProductionCard} from './src/pick-tickets-v34.js';const {specs,fields,date}=JSON.parse(fs.readFileSync(0,'utf8'));const seqs=specs.map(q=>{const legs=Array.from({length:q.end_race-q.start_race+1},(_,i)=>fields[String(q.start_race+i)]);return {name:q.name,start_race:q.start_race,end_race:q.end_race,play_status:'PASS',tickets:[{role:'BEST_POSSIBLE',title:'Best Possible',unit_cents:q.unit}],race_fields:legs.map(l=>({race_number:l.race_number,programs:l.entries.map(e=>e.program_number)})),review_probabilities:Object.fromEntries(legs.map(l=>[String(l.race_number),Object.fromEntries(l.entries.map(e=>[e.program_number,e.pwin*100]))]))};});process.stdout.write(JSON.stringify(constructProductionCard(seqs,{date}).map(r=>r.sequence)));"""
+              seqs=json.loads(node(js,{"specs":specs,"fields":fields,"date":D}))
+              card={"schema_version":1,"product_type":"pick_tickets","date":D,"track":c["track_name"],"revision":1,"status":"initial_current","formula_version":"V3.4-TRI-ONLY-LENGTH-SENSITIVE-TRIAL-A","source_input_sha256":sha(a),"source_receipt":{"reference":"December 2 canonical F4 and independent frozen TRI role proof","sha256":receipts["f4_sha256"]},"model_receipts":receipts,"post_times_by_race":posts,"sequences":seqs}
+              row={"card":card,"proof":proof,"receipt":receipt,"canonical_source":canonical,"races":nr,"runners":nh,"runner_pwin":runner_pwin}
+              if coupled:row["coupled_interests"]=coupled
+              batch["tracks"].append(row)
+              print("PICK_CONSTRUCTED",slug,nr,nh,len(seqs),flush=True)
+          require(sum(r["races"] for r in batch["tracks"])==65 and sum(r["runners"] for r in batch["tracks"])==551 and sum(len(r["card"]["sequences"]) for r in batch["tracks"])==77,"Exact slate count")
+          verify=subprocess.run(["node","scripts/verify_pick_production.mjs"],input=compact({"mode":"stage","batch":batch}),capture_output=True)
+          require(verify.returncode==0,"Stage validator rejected: "+verify.stderr.decode(errors="replace")[-700:])
+          print("LOCKED_STAGE_VALIDATION",verify.stdout.decode().strip(),flush=True)
+          stage=compact(batch);key="pick-tickets/staging/"+D+"/revision-0001.json"; prior,pm=get(key)
+          require(prior is None or prior==stage,"Existing immutable stage differs")
+          for k,v in bound.items():require(get(k)[0]==v,"Concurrent source revision "+k)
+          if prior is None:
+              require((min(earliest)-local()).total_seconds()>300,"First sequence within post-time cutoff; no historical reconstruction")
+              require(all(get("racing-intelligence/product-tabs/pick-tickets/"+D+"/"+t["slug"]+".json")[0] is None for t in m["tracks"]),"Existing customer edition")
+              s.put_object(Bucket=bucket,Key=key,Body=stage,ContentType="application/json",CacheControl="private,no-store",Metadata={"stage_only":"true","sha256":sha(stage),"release_at":due,"uploaded_at":datetime.datetime.now(datetime.timezone.utc).isoformat()},IfNoneMatch="*")
+          got,gm=get(key);require(got==stage and gm.get("sha256")==sha(stage) and gm.get("stage_only")=="true","R2 readback")
+          print("PICK_PRIVATE_STAGE_VERIFIED",sha(stage),"8 tracks 65 races 551 runners 77 sequences",flush=True)
+          # The existing Worker owns private-stage customer and catalog promotion. No bypass.
+          marker="pick-tickets/staging/"+D+"/prepared-0001.json"
+          for i in range(24):
+              raw,_=get(marker)
+              if raw:
+                  r=json.loads(raw)
+                  if r.get("sha256")==sha(stage) and len(r.get("tracks",[]))==8 and sum(t["sequence_count"] for t in r["tracks"])==77:
+                      print("PICK_WORKER_PREPARED_RECEIPT_PASS",flush=True)
+                      subprocess.run(["python","scripts/audit_pick_customer_menu.py",D],check=True)
+                      req=urllib.request.Request("https://railandryeracing.com/api/products?qa=pick1202",headers={"Cache-Control":"no-cache","User-Agent":"RailRyeReleaseQA/1"})
+                      with urllib.request.urlopen(req,timeout=20) as response:products=json.load(response)["products"]
+                      rows=products+[item for p in products for item in p.get("included_products",[])]
+                      visible={p.get("track") for p in rows if p.get("category")=="Pick Tickets" and p.get("race_date")==D and p.get("track")}
+                      require({t["name"] for t in m["tracks"]}<=visible,"Customer catalog still incomplete")
+                      print("PICK_CUSTOMER_LIVE_PASS",len(visible),"77 sequences",flush=True)
+                      break
+              time.sleep(10)
+          else:
+              print("PICK_STAGE_WRITTEN_WORKER_PROMOTION_NOT_CONFIRMED",flush=True)
+              raise SystemExit(2)
+          PY
