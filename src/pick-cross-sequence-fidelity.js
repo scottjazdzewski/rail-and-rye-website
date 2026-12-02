@@ -2,7 +2,9 @@
 import {normalizeV32Legs} from "./pick-tickets-v32.js";
 import {sequenceQuality} from "./pick-tickets-sqr.js";
 import {assertTicketFloor} from "./pick-ticket-hard-floor.js";
-export const PICK_CSF_VERSION="CSF-1.0";
+export const PICK_CSF_VERSION="CSF-1.1";
+export const PICK_CSF_BUDGET_EFFECTIVE_DATE="2026-12-03";
+export const usesCSFBudget=date=>typeof date==="string"&&date>=PICK_CSF_BUDGET_EFFECTIVE_DATE;
 export const PICK_CSF_EFFECTIVE_DATE="2026-12-02";
 export const usesCSF=date=>typeof date==="string"&&date>=PICK_CSF_EFFECTIVE_DATE;
 const eps=1e-12;
@@ -12,7 +14,7 @@ const max=x=>Math.max(0,...x);
 const spread=t=>Math.max(...t.leg_coverage)-Math.min(...t.leg_coverage);
 const objective=(t,scale)=>Math.log(t.hit_probability)-t.total_cents/100/scale;
 const signature=x=>JSON.stringify(x.picks);
-export function reconcileCrossSequenceFidelity(rows){
+export function reconcileCrossSequenceFidelity(rows,{allowBudgetFlex=false}={}){
  const fields=new Map(),core=new Map();
  for(const r of rows){
   const ls=normalizeV32Legs(r.legs),t=r.baseline.ticket;
@@ -42,11 +44,13 @@ export function reconcileCrossSequenceFidelity(rows){
   const score0=objective(base,scale);
   const minimum=opts.map(o=>o[0]?.picks.length??Infinity),suffix=[1];
   for(let i=minimum.length-1;i>=0;i--)suffix.unshift(suffix[0]*minimum[i]);
+  let cap=base.combinations,expanded=false,sameBudget=null;
   function visit(i,n,h,missing,largest,picks,cov){
-   if(n*suffix[i]>base.combinations||largest>bestLargest+eps||Math.abs(largest-bestLargest)<=eps&&missing>bestMissing+eps)return;
+   if(n*suffix[i]>cap||largest>bestLargest+eps||Math.abs(largest-bestLargest)<=eps&&missing>bestMissing+eps)return;
    if(i===ls.length){
     const t={...base,picks,leg_coverage:cov,combinations:n,total_cents:n*r.unit,hit_probability:h};
     if(h<base.hit_probability*.85-eps||objective(t,scale)<score0+Math.log(.90)-eps)return;
+    if(expanded&&(largest>=sameBudget.largest-eps||h<sameBudget.ticket.hit_probability-eps))return;
     const better=largest<bestLargest-eps||Math.abs(largest-bestLargest)<=eps&&missing<bestMissing-eps;
     const equal=Math.abs(largest-bestLargest)<=eps&&Math.abs(missing-bestMissing)<=eps;
     // Do not change an already faithful ticket just for cosmetic uniformity.
@@ -58,9 +62,16 @@ export function reconcileCrossSequenceFidelity(rows){
    for(const o of opts[i])visit(i+1,n*o.picks.length,h*o.mass,missing+o.missing,Math.max(largest,o.largest),[...picks,o.picks],[...cov,o.mass]);
   }
   if(bestMissing>eps)visit(0,1,1,0,0,[],[]);
+  sameBudget={ticket:best,largest:bestLargest,missing:bestMissing};
+  // Spend extra only to protect a strictly stronger shared connector than the best
+  // same-budget result, without losing modeled hit probability versus that result.
+  if(allowBudgetFlex&&bestLargest>eps){
+   cap=Math.floor(base.combinations*1.25);expanded=true;
+   if(cap>base.combinations)visit(0,1,1,0,0,[],[]);
+  }
   const changed=signature(best)!==signature(base);
   return {ticket:best,classification:r.baseline.classification==="PASS"?"PASS":sequenceQuality(r.legs,best).classification,
-   audit:{version:PICK_CSF_VERSION,changed,core_omission_before:omission(base),core_omission_after:bestMissing,largest_connector_omission_before:largestOmission(base),largest_connector_omission_after:bestLargest,exception:bestMissing>eps?"BUDGET_OR_MODELED_OBJECTIVE_BOUND":null,baseline_cost_cents:base.total_cents,baseline_hit:base.hit_probability}};
+   audit:{version:allowBudgetFlex?PICK_CSF_VERSION:"CSF-1.0",changed,budget_flex_used:best.total_cents>base.total_cents,budget_cap_cents:(allowBudgetFlex?Math.floor(base.combinations*1.25):base.combinations)*r.unit,same_budget_cost_cents:sameBudget.ticket.total_cents,same_budget_hit:sameBudget.ticket.hit_probability,same_budget_largest_connector_omission:sameBudget.largest,core_omission_before:omission(base),core_omission_after:bestMissing,largest_connector_omission_before:largestOmission(base),largest_connector_omission_after:bestLargest,exception:bestMissing>eps?"BUDGET_OR_MODELED_OBJECTIVE_BOUND":null,baseline_cost_cents:base.total_cents,baseline_hit:base.hit_probability}};
  });
 }
 export function applyFidelityTicket(sequence,legs,result){

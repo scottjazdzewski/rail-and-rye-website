@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {reconcileCrossSequenceFidelity,usesCSF} from './src/pick-cross-sequence-fidelity.js';
+import {reconcileCrossSequenceFidelity,usesCSF,usesCSFBudget} from './src/pick-cross-sequence-fidelity.js';
 import {constructProductionCard} from './src/pick-tickets-v34.js';
 import {assertTicketFloor} from './src/pick-ticket-hard-floor.js';
 const data={3:[['2',.34],['3',.297],['1',.20],['4',.163]],4:[['3',.32],['4',.286],['5',.169],['1',.12],['2',.105]],5:[['5',.32],['1',.288],['2',.234],['3',.10],['4',.058]],6:[['4',.28],['3',.247],['7',.172],['1',.16],['2',.141]],7:[['3',.24],['6',.215],['2',.186],['4',.145],['5',.126],['1',.088]],8:[['4',.27],['1',.243],['2',.20],['3',.17],['5',.117]]};
@@ -18,3 +18,6 @@ const seq=rows.map(r=>({name:'Pick '+r.legs.length,start_race:r.legs[0].race_num
 const a=constructProductionCard(seq,{date:'2026-12-02'}),b=constructProductionCard(seq,{date:'2026-12-02'});assert.deepEqual(a,b);for(const x of a)assertTicketFloor(x.sequence);
 const bad=structuredClone(rows);bad[1].legs[0].entries[0].pwin+=.01;bad[1].legs[0].entries[1].pwin-=.01;assert.throws(()=>reconcileCrossSequenceFidelity(bad),/conflicting overlapping field/);
 console.log('CSF_REGRESSION_PASS',JSON.stringify(output.map((x,i)=>({before:rows[i].baseline.ticket.total_cents,after:x.ticket.total_cents,omission:x.audit.core_omission_after,changed:x.audit.changed}))));
+
+assert.equal(usesCSFBudget('2026-12-02'),false);assert.equal(usesCSFBudget('2026-12-03'),true);
+const flex=constructProductionCard(seq,{date:'2026-12-03'});for(const [i,x] of flex.entries()){const old=a[i],base=constructProductionCard(seq,{date:'2026-12-01'})[i].ticket;assertTicketFloor(x.sequence);assert.ok(x.ticket.combinations<=Math.floor(base.combinations*1.25));assert.ok(x.ticket.hit_probability>=base.hit_probability*.85-1e-12);assert.ok(Math.log(x.ticket.hit_probability/base.hit_probability)-(x.ticket.total_cents-base.total_cents)/100/base.soft_cost_scale_dollars>=Math.log(.9)-1e-12);if(x.audit.budget_flex_used){assert.ok(x.audit.largest_connector_omission_after<old.audit.largest_connector_omission_after-1e-12);assert.ok(x.ticket.hit_probability>=old.ticket.hit_probability-1e-12);}}

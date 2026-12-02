@@ -1,4 +1,4 @@
-import {usesCSF,reconcileCrossSequenceFidelity,applyFidelityTicket} from "./pick-cross-sequence-fidelity.js";
+import {usesCSF,usesCSFBudget,reconcileCrossSequenceFidelity,applyFidelityTicket} from "./pick-cross-sequence-fidelity.js";
 // Owner-approved engineering lock effective 2026-11-24. Private production review only.
 // V3.3 remains a reproducible baseline; scoring and customer release gates stay unchanged.
 import {exactV32Frontier,normalizeV32Legs} from "./pick-tickets-v32.js";
@@ -110,6 +110,6 @@ export function constructProductionCard(sequences,{date="",mode="fresh",fieldFor
   return {legs,built,unit:s.tickets[0].unit_cents,baseline:{ticket:built.ticket,classification:built.classification}};
  });
  if(!usesCSF(date)||mode!=="fresh")return rows.map(r=>r.built);
- const results=reconcileCrossSequenceFidelity(rows);
+ const results=reconcileCrossSequenceFidelity(rows,{allowBudgetFlex:usesCSFBudget(date)});
  return rows.map((r,i)=>({...r.built,...results[i],sequence:applyFidelityTicket(r.built.sequence,r.legs,results[i])}));
 }
