@@ -44,12 +44,23 @@ export async function productionStatus(env,url,now=Date.now()){
    }
   }
  }
+ // Additional current scratch-final tracks are separately certified, not part of the original manifest.
+ for(const [t,c] of idx.tracks){
+  if(manifest?.data.tracks?.some(v=>v.slug===t))continue;
+  const object=idx.objects.get(t);
+  const proof=await readJson(b,"projections/qa/"+date+"/final-fields/"+t+".json").catch(()=>null);
+  const intake=await readJson(b,"production/supplements/"+date+"/"+t+"/catalog-intake.json").catch(()=>null);
+  if(c.projection_status==="scratch_final"&&intake?.metadata.customer_publish_approved==="true"&&intake.metadata.sha256===intake.sha256&&intake.data.status==="VERIFIED_SUPPLEMENT_STORAGE"&&intake.data.dashboard_sha256===object?.sha256&&proof?.metadata.customer_publish_approved==="true"&&proof.data.dashboard_sha256===object.sha256&&proof.data.unresolved_fields===0)continue;
+  const supplement=await readJson(b,"projections/qa/"+date+"/supplemental-release/"+t+".json").catch(()=>null);
+  if(c.projection_status==="prescratch"&&supplement?.metadata.customer_publish_approved==="true"&&supplement.data.original_manifest_sha256===manifest?.sha256&&supplement.data.track?.dashboard_sha256===object?.sha256)continue;
+  sourceIssues.push(fault(t,"Supplemental source authority missing or differs"));
+ }
  const sql="SELECT p.id,p.title,p.category,p.track,p.race_date,p.pdf_key,p.pdf_expires_at,p.status,s.release_at FROM products p LEFT JOIN product_release_schedule s ON s.product_id=p.id WHERE p.race_date=? AND p.status='published' AND NOT EXISTS (SELECT 1 FROM bundle_only_assets a WHERE a.product_id=p.id) LIMIT 150";
  const catalog=(await env.STORE_DB.prepare(sql).bind(date).all()).results??[];
  const entries=catalog.filter(p=>categories.includes(p.category)&&p.pdf_key!=="__rr_bundle__"&&Number.isFinite(time(p.pdf_expires_at))&&time(p.pdf_expires_at)>now);
  const live=entries.filter(p=>!p.release_at||time(p.release_at)<=now);
  const expected=idx.tracks.size;
- const checks=[row("Source manifest identity",sourceIssues.length?"hold":"verified",manifest?((manifest.data.tracks??[]).length+" initial tracks; "+manifest.sha256.slice(0,12)):"Not staged",sourceIssues),row("TRI / F4 internal consistency",idx.issues.length?"hold":"verified",idx.races.size+" races · "+idx.runners.size+" runners · current field mass and display checks",idx.issues)];
+ const checks=[row("Source manifest identity",sourceIssues.length?"hold":"verified",manifest?((manifest.data.tracks??[]).length+" initial tracks; "+Math.max(0,idx.tracks.size-(manifest.data.tracks??[]).length)+" supplemental tracks; "+manifest.sha256.slice(0,12)):"Not staged",sourceIssues),row("TRI / F4 internal consistency",idx.issues.length?"hold":"verified",idx.races.size+" races · "+idx.runners.size+" runners · current field mass and display checks",idx.issues)];
  // Byte identity and internal PWIN/F4 mass are not independent source or
  // calculation certification. Until complete evidence is integrated, expose
  // these gates as unresolved rather than infer PASS from shared outputs.
@@ -100,7 +111,14 @@ export async function productionStatus(env,url,now=Date.now()){
    let proof=pickStage?.batch.tracks.find(r=>trackKey(r.card?.track)===t);
    if(!proof)proof=(await approvedPickStage(b,supplementalPickStageKey(date,c.track),date,{supplement:true}).catch(()=>null))?.batch.tracks[0];
    const a=auditPick(idx,c,proof?.coupled_interests??{});issues.push(...a.issues);
-   if(!proof)issues.push(fault(t,"Initial wagering-menu receipt unavailable"));
+   if(!proof){
+    const supplemental=await readJson(b,"production/supplements/"+date+"/"+t+"/pick-menu.json").catch(()=>null);
+    const m=supplemental?.data;
+    const pick=await readJson(b,"racing-intelligence/product-tabs/pick-tickets/"+date+"/"+t+".json").catch(()=>null);
+    const menu=c.sequences.map(q=>[q.tickets[0].unit_cents,q.start_race,q.end_race-q.start_race+1,q.name]).map(([unit,start,length,name])=>JSON.stringify([length,start,unit,name])).sort();
+    const verified=supplemental?.metadata.customer_publish_approved==="true"&&supplemental.metadata.sha256===supplemental.sha256&&m.status==="VERIFIED_FINAL_SOURCE_MENU"&&m.date===date&&m.track===c.track&&m.dashboard_sha256===idx.objects.get(t)?.sha256&&m.customer_sha256===pick?.sha256&&m.sequence_count===c.sequences.length&&JSON.stringify(menu)===JSON.stringify(m.menu.map(v=>JSON.stringify(v)).sort());
+    if(!verified)issues.push(fault(t,"Initial or supplemental wagering-menu receipt unavailable"));
+   }
    if(proof&&c.menu_missing_upcoming?.length)issues.push(fault(t,"Upcoming supported sequences missing"));
   }
   for(const t of idx.tracks.keys())if(!seen.has(t))issues.push(fault(t,"Customer Pick reader missing"));
