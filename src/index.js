@@ -1,3 +1,4 @@
+import {handleProductionStatus} from "./production-control.js";
 import {formatCatalog,formatDefinition,multiFormatEnabled,formatPrice,settleFormat,settleRecentFormats} from "./fantasy-formats.js";
 import {moderateStableIdentity} from "./fantasy-stable-identity.js";
 import {refreshHorseInbox} from "./fantasy-following.js";
@@ -335,6 +336,7 @@ export default {
       if(path==="/sitemap.xml")return handleSitemap(env,request.method);
       if(path.startsWith("/api/admin/")||path==="/admin"||path.startsWith("/admin/")) {
         const auth=await verifyAdmin(request,env); if(!auth.ok)return auth.response;
+        if(path==="/api/admin/production-status")return handleProductionStatus(request,env);
         if(path==="/api/admin/fantasy-stable-identity"){if(request.method!=="GET"&&!trustedOrigin(request))return fail("Same-origin request required",403);if(!env.STORE_DB)return fail("Database unavailable",503);return moderateStableIdentity(request,env.STORE_DB);}
         if(path==="/admin/fantasy-stables"||path==="/admin/fantasy-stables/")return env.ASSETS.fetch(new Request(new URL("/admin/fantasy-stables.html",url),request));
         if(path==="/api/admin/fantasy-settlement"&&request.method==="POST"){if(!trustedOrigin(request))return fail("Same-origin request required",403);const id=url.searchParams.get("format")||"master",f=formatDefinition(id);if(!f)return fail("Invalid format",400);if(id!=="master"){if(!multiFormatEnabled(env))return fail("Format not open",409);return json(await settleFormat(env,url,url.searchParams.get("date")||BETA_DATE,f,Date.now(),true));}const day=url.searchParams.get("date")||BETA_DATE,at=Date.now(),master=await settleContest(env,url,day,at,true);if(!multiFormatEnabled(env))return json(master);const formats={};for(const key of ["sprint","classic"]){try{formats[key]=await settleFormat(env,url,day,formatDefinition(key),at,true);}catch(e){formats[key]={status:"held",reason:String(e.message||e).slice(0,100)};}}return json({...master,formats});}
@@ -373,6 +375,7 @@ export default {
         }
         if(request.method!=="GET"&&request.method!=="HEAD")return fail("Method not allowed",405);
         const adminPages=new Map([
+          ["/admin/production-control","/admin/production-control.html"],
           ["/admin/projections","/admin/projections-preview.html"],
           ["/admin/projections-preview","/admin/projections-preview.html"],
           ["/admin/membership-plans","/admin/membership-plans.html"],
