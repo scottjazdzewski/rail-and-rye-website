@@ -1,0 +1,36 @@
+name: December 2 production live verification
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/production-1202-live-verification.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: pip install --quiet boto3==1.40.36
+      - name: Verify actual protected and public publication
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib,urllib.request
+          from botocore.exceptions import ClientError
+          d='2026-12-02';b='rail-and-rye-private-cards'
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          req=urllib.request.Request('https://railandryeracing.com/api/products?qa=production1202-final',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+          with urllib.request.urlopen(req,timeout=25) as f:products=json.load(f)['products']
+          rows=products+[x for p in products for x in p.get('included_products',[])]
+          for cat in ('Race Cards','Pick Tickets','Target List','Longshot Radar'):
+              matches={(x.get('id'),x.get('track')) for x in rows if x.get('category')==cat and x.get('race_date')==d}
+              print('LIVE_CATALOG',cat,len(matches),sorted(str(x[1]) for x in matches),flush=True)
+          key='intelligence/target-list/staging/'+d+'/customer-catalog-receipt-0001.json'
+          x=s.get_object(Bucket=b,Key=key);raw=x['Body'].read();q=json.loads(raw)
+          assert hashlib.sha256(raw).hexdigest()==x['Metadata']['sha256'] and q['status']=='VERIFIED_CUSTOMER_CATALOG' and q['race_date']==d and q['targets']==7
+          assert any(v.get('id')==q['product_id'] and v.get('category')=='Target List' and v.get('race_date')==d for v in rows)
+          print('TARGET_1202_LIVE_CATALOG_VERIFIED targets=7',flush=True)
+          PY
