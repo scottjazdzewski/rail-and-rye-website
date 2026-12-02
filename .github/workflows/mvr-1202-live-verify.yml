@@ -1,0 +1,44 @@
+name: Verify Mahoning December 2 customer catalog
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mvr-1202-live-verify.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Check actual customer catalog and registration receipt
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import json,urllib.request,time,os,boto3
+          from botocore.exceptions import ClientError
+          b='rail-and-rye-private-cards';d='2026-12-02'
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          for i in range(5):
+           req=urllib.request.Request('https://railandryeracing.com/api/products?qa=mvr-'+str(time.time_ns()),headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+           with urllib.request.urlopen(req,timeout=15) as r:rows=json.load(r)['products']
+           rows=rows+[y for x in rows for y in x.get('included_products',[])]
+           found={x.get('category') for x in rows if x.get('race_date')==d and x.get('track')=='Mahoning Valley'}
+           print('LIVE_MVR_CATEGORIES',sorted(found),flush=True)
+           if {'Race Cards','Pick Tickets'}<=found:
+            try:
+             o=s.get_object(Bucket=b,Key='production/supplements/'+d+'/mahoning-valley/catalog-receipt.json');v=json.loads(o['Body'].read())
+             assert v['status']=='VERIFIED_CATALOG_REGISTERED' and len(v['products'])==2
+             print('MVR_LIVE_CATALOG_VERIFIED',flush=True);break
+            except ClientError as e:
+             if e.response['Error']['Code'] not in ('404','NoSuchKey','NotFound'):raise
+           if i<4:time.sleep(8)
+          else:raise RuntimeError('Customer catalog registration not yet confirmed')
+          PY
