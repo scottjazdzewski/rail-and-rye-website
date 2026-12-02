@@ -1,3 +1,4 @@
+import {verifyCsfPublishedRevision,CSF_REVISION_AUTHORITY} from "./pick-csf-revision.js";
 import {assertCurrentProductParity} from "./production-parity.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {approvedPickStageForTrack} from "./pick-stage-sources.js";
@@ -310,7 +311,14 @@ export async function readPublishedPickTicketCards(env,raceDate){
    if(ownerRelease!== (file.customMetadata?.publication_mode==="owner-approved-gpt"))continue;
    const card=normalizePickTickets(raw),scratches=publicScratches(raw?.scratches_by_race);
    if(requiresFinalPickField(card.date)){
-    if(card.status==="initial_current"&&card.date==="2026-11-28"&&card.revision===2){
+    if(file.customMetadata?.csf_revision_authority===CSF_REVISION_AUTHORITY){
+     await verifyCsfPublishedRevision(env,card,rawText,file.customMetadata,normalizePickTickets,assertTicketFloor);
+     requireCustomerPickPwin(card);
+     // Exact canonical source and field validation remain mandatory.
+     const canonical=await env.CARDS_BUCKET.get("projections/dashboard/"+card.date+"/"+slug(card.track)+".json");
+     if(!canonical||await sha256(await canonical.text())!==card.source_input_sha256)throw Error("CSF construction source changed");
+     await assertCurrentProductParity({...env,STORE_DB:env.STORE_DB||{}},card.date,"Pick Tickets",card);
+    }else if(card.status==="initial_current"&&card.date==="2026-11-28"&&card.revision===2){
      // One-day owner-approved construction correction, not a scratch revision.
      const md=file.customMetadata||{},key="pick-tickets/construction-revisions/"+card.date+"/"+slug(card.track)+"/approved-0002.json";
      const approved=await env.CARDS_BUCKET.get(key);
