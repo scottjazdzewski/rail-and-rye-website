@@ -23,7 +23,7 @@ need(card.track_name===name&&card.races.length===8&&card.races.reduce((n,r)=>n+r
 need(sha(m.get(ck).raw)===proof.dashboard_sha256&&sha(m.get(fk).raw)===proof.ordered_sha256,'Exact final field checksum');
 const field=verifyFinalFieldReceipt(proof,card,model);requireSSRERelease(proof,card,model);need(verifyCertifiedScratchFinalTrack(card,model),'Certified F4');
 requireProductionPurses(card);requireProductionStakesNames(card);
-const member=await readMemberProjectionCards(env,[{id:'mvr-qa',category:'Race Cards',race_date:D,track:name}]);
+const member=(await readMemberProjectionCards(env,[{id:'mvr-qa',category:'Race Cards',race_date:D,track:name}])).filter(v=>v.product_id==='mvr-qa'&&v.card.track_name===name&&v.race_date===D);
 need(member.length===1&&member[0].card.races.length===8&&member[0].card.races.reduce((n,r)=>n+r.entries.length,0)===58,'Actual Race Card customer reader');
 const expected=[[3,1,50,'Pick 3'],[3,2,50,'Pick 3'],[3,3,50,'Pick 3'],[3,4,50,'Pick 3'],[3,5,50,'Pick 3'],[3,6,50,'Pick 3'],[5,1,50,'Pick 5'],[5,4,50,'Pick 5'],[4,5,50,'Pick 4'],[6,3,20,'Buckeye Pick 6']];
 need(JSON.stringify(p.menu)===JSON.stringify(expected),'Source menu inventory');
