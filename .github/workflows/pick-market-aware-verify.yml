@@ -1,0 +1,52 @@
+name: Verify market-aware construction across wager lengths
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-market-aware-verify.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node test-pick-hard-floor.mjs && node test-pick-tickets-v34.mjs && node test-pick-final-field-gate.mjs
+      - run: pip install --quiet boto3==1.40.36
+      - name: Inspect full-field frontier without production writes
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib,subprocess
+          d='2026-12-02';b='rail-and-rye-private-cards';slug='turfway-park'
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              o=s.get_object(Bucket=b,Key=k);raw=o['Body'].read();return json.loads(raw),o['Metadata'],hashlib.sha256(raw).hexdigest()
+          cards=[]
+          prefix='racing-intelligence/product-tabs/pick-tickets/'+d+'/'
+          for page in s.get_paginator('list_objects_v2').paginate(Bucket=b,Prefix=prefix):
+              for item in page.get('Contents',[]):
+                  key=item['Key']
+                  if not key.endswith('.json'):continue
+                  c,m,h=get(key)
+                  if c.get('date')!=d or m.get('customer_publish_approved')!='true':continue
+                  slug=key.rsplit('/',1)[-1]
+                  try:src,_,_=get('projections/dashboard/'+d+'/'+slug)
+                  except s.exceptions.NoSuchKey:continue
+                  cards.append({'card':c,'src':src})
+          js="""import fs from 'node:fs';import assert from 'node:assert/strict';import {constructMarketAwareCard} from './src/pick-market-aware-v1.js';import {constructProductionCard} from './src/pick-tickets-v34.js';import {assertTicketFloor} from './src/pick-ticket-hard-floor.js';
+          const {cards}=JSON.parse(fs.readFileSync(0,'utf8'));const groups={};let held=0;
+          for(const {card,src} of cards){let out;try{out=constructMarketAwareCard(card.sequences,{date:card.date,marketRaces:src.races});}catch(e){if(String(e).includes('MAC:')){held++;continue;}throw e;}
+          const old=constructProductionCard(card.sequences,{date:card.date,csfVersion:'CSF-1.4'});
+          for(const [i,x] of out.entries()){const s=card.sequences[i],a=x.marketAudit,b=old[i],n=s.end_race-s.start_race+1;assertTicketFloor(x.sequence);assert.deepEqual(x.sequence.review_probabilities,b.sequence.review_probabilities);assert.deepEqual(x.sequence.race_fields,b.sequence.race_fields);assert.ok(a.selected.score>=a.incumbent.score-1e-12);assert.ok(x.ticket.hit_probability>=b.ticket.hit_probability*.85-1e-12);if(x.ticket.total_cents>=b.ticket.total_cents)assert.ok(x.ticket.hit_probability>=b.ticket.hit_probability-1e-12);if(b.classification==='PASS')assert.equal(x.classification,'PASS');const g=groups[n]??={total:0,changed:0,oldCost:0,newCost:0,oldHit:0,newHit:0,oldPass:0,newPass:0};g.total++;g.changed+=+a.changed;g.oldCost+=a.incumbent.cost;g.newCost+=a.selected.cost;g.oldHit+=a.incumbent.h;g.newHit+=a.selected.h;g.oldPass+=+(b.classification==='PASS');g.newPass+=+(x.classification==='PASS');if(card.track==='Turfway Park'&&s.start_race===1&&s.end_race===5)console.log('MAC_TURFWAY',JSON.stringify({oldCost:a.incumbent.cost,newCost:a.selected.cost,oldHit:100*a.incumbent.h,newHit:100*a.selected.h,oldGeo:a.incumbent.conservativeGeometricDividend,newGeo:a.selected.conservativeGeometricDividend,classification:x.classification}));}}
+          assert.ok(Object.values(groups).reduce((a,b)=>a+b.total,0)>0);console.log('MAC_REPLAY_PASS',JSON.stringify({groups,held,tracks:cards.length}));"""
+          p=subprocess.run(['node','--input-type=module','-e',js],input=json.dumps({'cards':cards}),text=True,capture_output=True)
+          if p.returncode: raise RuntimeError('Read-only constructor audit failed')
+          print(p.stdout)
+          PY
