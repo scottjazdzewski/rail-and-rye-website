@@ -1,0 +1,33 @@
+name: December 2 Pick source roster and pool audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-1202-source-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - run: pip install --quiet boto3==1.40.36
+      - name: Verify exact source scope and print only non-proprietary race menu and exclusions
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib
+          d='2026-12-02';b='rail-and-rye-private-cards'
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              o=s.get_object(Bucket=b,Key=k);raw=o['Body'].read();assert o['Metadata'].get('customer_publish_approved')=='true';return json.loads(raw),hashlib.sha256(raw).hexdigest()
+          m,h=get('projections/qa/'+d+'/staged-release.json')
+          assert h=='a432c33a5f562b9a3e1260a0a18d9a527f4fde5534c8de4f84bcf250a95ef26d'
+          for t in m['tracks']:
+              slug=t['slug'];c,h=get('projections/dashboard/'+d+'/'+slug+'.json');assert h==t['dashboard_sha256']
+              r,h=get('projections/qa/'+d+'/conditional-roster/'+slug+'.json')
+              print('SOURCE_ROSTER',slug,json.dumps([{k:v for k,v in x.items() if k in ('race','race_number','program','program_number','status','reason')} for x in r['conditional_roster']],ensure_ascii=False),flush=True)
+              print('SOURCE_MENU',slug,json.dumps([{'race':x['race_number'],'wagers':x.get('timeform_wagers'),'page':x.get('source_page')} for x in c['races']],ensure_ascii=False),flush=True)
+          PY
