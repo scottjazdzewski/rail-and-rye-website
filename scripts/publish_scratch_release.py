@@ -72,7 +72,7 @@ def main():
   return json.loads(original[k]['raw']) if original[k] else None
  # Bounded parallel reads, deduplicated across prefixes. Writes still serialized
  # and guarded by existing compare-and-swap + full readback.
- prefixes=['projections/dashboard/'+D+'/','projections/f4-ordered/'+D+'/','projections/qa/'+D+'/final-fields/','projections/qa/'+D+'/supplemental-release/','pick-tickets/staging/'+D+'/','pick-tickets/construction-revisions/'+D+'/','racing-intelligence/product-tabs/pick-tickets/'+D+'/','racing-intelligence/target-list/'+D+'/']
+ prefixes=['projections/dashboard/'+D+'/','projections/f4-ordered/'+D+'/','projections/qa/'+D+'/final-fields/','projections/qa/'+D+'/supplemental-release/','pick-tickets/staging/'+D+'/','pick-tickets/construction-revisions/'+D+'/','pick-tickets/customer-revisions/'+D+'/','racing-intelligence/product-tabs/pick-tickets/'+D+'/','racing-intelligence/target-list/'+D+'/']
  def list_keys(prefix):
   return [o['Key'] for page in client.get_paginator('list_objects_v2').paginate(Bucket=BUCKET,Prefix=prefix) for o in page.get('Contents',[]) if o['Key'].endswith('.json')]
  with ThreadPoolExecutor(max_workers=4) as pool:
