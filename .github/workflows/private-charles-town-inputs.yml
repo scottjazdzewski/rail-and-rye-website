@@ -40,7 +40,7 @@ jobs:
           original,_=get('race-day-pulse/prescratch/'+D+'/'+slug+'.json');assert sha(original)==next(r for r in st['tracks'] if r['slug']==slug)['dashboard_sha256'] and json.loads(original)==packet['card']
           k='racing-intelligence/product-tabs/pick-tickets/'+D+'/'+slug+'.json';p,m=get(k);assert m.get('content_sha256',m.get('sha256'))==sha(p)
           data=json.dumps({'packet':packet,'original':base64.b64encode(original).decode(),'pick':{k:{'raw':p.decode(),'meta':m}}},separators=(',',':')).encode()
-          Path('ct-return.enc').write_bytes(SealedBox(PublicKey(base64.b64decode('QbRQ3lus+Ou+UT5zZeCAblOXb5YOWIHwA4tExwUBM3I='))).encrypt(zlib.compress(data,9)))
+          Path('ct-return.enc').write_bytes(SealedBox(PublicKey(base64.b64decode('fBFpqXYaTO1WFmKdCUMc3bclP3WMlbichGLZj8Eep1M='))).encrypt(zlib.compress(data,9)))
           print('CT_MORNING_PARENT_EXPORT_PASS')
           PY
       - uses: actions/upload-artifact@v4
