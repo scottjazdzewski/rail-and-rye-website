@@ -106,6 +106,10 @@ def main():
   need(all(orig.get(k)==v for k,v in oldnames.items()) and set(orig)-set(oldnames)<={k for j,k in exclusions if j==i},'Prior original roster mismatch R'+str(i))
   nr={**oldr,'entries':r['entries'],'scratches':r['scratches'],'scratch_count':len(r['scratches']),'pace':r['pace'],'track_condition':n.get('condition') or oldr.get('track_condition'),'surface':n.get('surface') or oldr.get('surface')}
   if str(i) in n['distance_changes']:nr['distance']=n['distance_changes'][str(i)]
+  if str(i) in n.get('condition_by_race',{}):
+   condition=n['condition_by_race'][str(i)]
+   need(condition in ({'Firm','Good','Yielding','Soft','Heavy'} if str(nr.get('surface','')).lower()=='turf' else {'Fast','Good','Wet Fast','Muddy','Sloppy','Sloppy (Sealed)','Muddy (Sealed)'}),'Official condition/surface mismatch')
+   nr['track_condition']=condition
   if i in n['surface_changes']:nr['temporary_rail_feet']=None
   if str(i) in n.get('temporary_rail_feet_by_race',{}):nr['temporary_rail_feet']=n['temporary_rail_feet_by_race'][str(i)]
   changes=[v for v in n.get('wagering_changes',[]) if v['race']==i]
