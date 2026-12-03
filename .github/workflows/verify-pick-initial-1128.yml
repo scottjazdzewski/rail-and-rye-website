@@ -1,8 +1,5 @@
 name: November 28 initial Pick Tickets live release verification
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/verify-pick-initial-1128.yml','test-pick-initial-rollover.mjs','scripts/verify_pick_initial_1128.py']
   workflow_dispatch:
 permissions:
   contents: read

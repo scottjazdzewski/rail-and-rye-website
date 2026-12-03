@@ -120,9 +120,10 @@ assert.equal(data.cards[0].card.formula_version,PICK_V33_ENGINE);
 assert.equal(data.engine,"V3.4-TRI-ONLY-LENGTH-SENSITIVE-TRIAL-A");
 assert.deepEqual(data.cost_scale_by_length,{3:15,4:30,5:60,6:120});
 assert.equal(listing.headers.get("Cache-Control"),"private, no-store");
+const beforeInvalidBatch=structuredClone([...env.CARDS_BUCKET.objects]);
 const wrongBatch=[card(),({...card(),date:"2026-11-24",revision:3,sequences:[{...card().sequences[0],tickets:[]} ]})];
 result=await post({cards:wrongBatch});assert.equal(result.response.status,400);
-assert.equal(env.CARDS_BUCKET.objects.size,3,"a bad batch writes nothing");
+assert.deepEqual([...env.CARDS_BUCKET.objects],beforeInvalidBatch,"a bad batch writes nothing, including customer and archived records");
 // Test-only synthetic records must never be served through a production endpoint or written to R2.
 const demoResponse=await handleAdminPickTickets(new Request("https://railandryeracing.com/api/admin/pick-tickets?demo=1"),env);
 const protectedListing=await demoResponse.json();
