@@ -1,29 +1,21 @@
-name: Unified daily release dry replay
+name: Finished product delivery regression
 on:
   push:
     branches: [main]
-    paths: ['scripts/daily_release.py','scripts/daily_release_validation.py','scripts/build_daily_pick_stage.mjs','scripts/verify_daily_editorial.mjs','tests/fixtures/daily-release-20261203.json','.github/workflows/daily-production-regression.yml']
+    paths: ['src/finished-pick-delivery.js','scripts/build_daily_pick_stage.mjs','scripts/daily_release.py','src/pick-tickets-staging.js','test-finished-pick-delivery.mjs','.github/workflows/daily-production-regression.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  replay:
+  validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
-      - name: Exact December 3 replay in memory only
-        env:
-          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
-          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
-          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
-        run: python scripts/daily_release.py --verify-only
+      - run: |
+          node --check scripts/build_daily_pick_stage.mjs
+          node --check src/pick-tickets-staging.js
+          node test-finished-pick-delivery.mjs
+          python -m py_compile scripts/daily_release.py

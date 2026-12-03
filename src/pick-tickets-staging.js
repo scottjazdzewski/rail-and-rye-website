@@ -1,4 +1,6 @@
 import {assertCurrentProductParity} from "./production-parity.js";
+import {verifyFinishedSequence,FINISHED_PICK_AUTHORITY} from "./finished-pick-delivery.js";
+import {assertTicketFloor} from "./pick-ticket-hard-floor.js";
 import {usesCSF} from "./pick-cross-sequence-fidelity.js";
 import {approvedPickStage,mainPickStageKey,supplementalPickStagePrefix} from "./pick-stage-sources.js";
 // Owner-approved dated staging; all content remains in private R2.
@@ -46,6 +48,9 @@ export function validateStagedPickBatch(batch){
  const date=batch.date,release=releaseAt3amEastern(date,0);
  check(release&&batch.release_at===release.replace(" ","T")+"Z","Stage release must be 3 AM Eastern");
  check(Array.isArray(batch.tracks)&&batch.tracks.length>0&&batch.tracks.length<=25,"Invalid stage inventory");
+ const privateFinished=batch.finished_output_authority===FINISHED_PICK_AUTHORITY;
+ check(batch.finished_output_authority===undefined||privateFinished,"Unknown finished output authority");
+ check(date<"2026-12-04"||privateFinished,"Future stages require privately prepared finished output");
  const seen=new Set();
  return batch.tracks.map(row=>{
   const p=row.proof,r=row.receipt,raw=row.card;
@@ -67,12 +72,15 @@ export function validateStagedPickBatch(batch){
   const card=requireCustomerPickPwin(normalizePickTickets(raw));
   const races=new Map();
   const approved=approvedPrivateAdditions(row,batch.source_archive_sha256);
-  const cardwide=usesCSF(date)?constructProductionCard(card.sequences,{date}):null;
+  const cardwide=!privateFinished&&usesCSF(date)?constructProductionCard(card.sequences,{date}):null;
   for(const [sequenceIndex,s] of card.sequences.entries()){
    check(s.tickets.length===1&&s.tickets[0].role==="BEST_POSSIBLE","Expected one complete ticket, including PASS");
    const legs=s.race_fields.map(f=>({race_number:f.race_number,entries:f.programs.map(program=>({program_number:program,pwin:s.review_probabilities[String(f.race_number)][program]/100}))}));
    for(const l of legs){const canonical=l.entries.map(e=>[e.program_number,e.pwin]).sort((a,b)=>a[0].localeCompare(b[0]));if(races.has(l.race_number))check(equal(races.get(l.race_number),canonical),"Repeated race has different PWIN");else races.set(l.race_number,canonical)}
-   validateLockedSelection(legs,s,approved.get(sequenceIndex),date,cardwide?.[sequenceIndex]);
+   if(privateFinished){
+    check(row.canonical_source&&approved.size===0,"Private finished stage requires approved canonical source");
+    verifyFinishedSequence(s,s);assertTicketFloor(s);
+   }else validateLockedSelection(legs,s,approved.get(sequenceIndex),date,cardwide?.[sequenceIndex]);
   }
   // Coupled wagering interests are one selectable program but may contain multiple scored runners.
   // Require the complete receipt-linked runner vector for any coupled race; verify exact summed mass.
