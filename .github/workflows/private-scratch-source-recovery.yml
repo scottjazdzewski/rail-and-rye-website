@@ -28,6 +28,10 @@ jobs:
           D='2026-12-03'; root=Path('private-ingest/20261203')
           manifest=json.loads((root/'manifest.json').read_text())
           assert manifest['source_sha256']=='652b0fa845c45cef7f8cf94db69332e7c158f266f64daf5b3f599aa2fbccf8c5'
+          staged=s.get_object(Bucket='rail-and-rye-private-cards',Key='projections/qa/'+D+'/staged-release.json')
+          assert staged['Metadata'].get('customer_publish_approved')=='true'
+          st=json.loads(staged['Body'].read(524289))
+          assert st['race_date']==D and st['source_sha256']==manifest['source_sha256'] and st['status']=='VERIFIED_STAGED'
           out={}
           for slug in ['mahoning-valley','gulfstream-park','belmont-park']:
               t=next(t for t in manifest['tracks'] if t['slug']==slug)
@@ -38,10 +42,10 @@ jobs:
               packet=json.loads(raw)
               key='race-day-pulse/prescratch/'+D+'/'+slug+'.json'
               o=s.get_object(Bucket='rail-and-rye-private-cards',Key=key); original=o['Body'].read(524289)
-              assert len(original)<=524288 and hashlib.sha256(original).hexdigest()==t['dashboard_sha256']
+              assert len(original)<=524288 and hashlib.sha256(original).hexdigest()==next(t0 for t0 in st['tracks'] if t0['slug']==slug)['dashboard_sha256']
               assert json.loads(original)==packet['card']
               out[slug]={'packet':packet,'original':base64.b64encode(original).decode()}
-          data=json.dumps({'manifest':manifest,'tracks':out},separators=(',',':')).encode()
+          data=json.dumps({'manifest':manifest,'staged_manifest':st,'tracks':out},separators=(',',':')).encode()
           Path('scratch-source-return.enc').write_bytes(SealedBox(PublicKey(base64.b64decode('jlpydBffHBeCedKCSjuGgnoDwlk6POU3WyrTG+0TH3I='))).encrypt(zlib.compress(data,9)))
           print('PRIVATE_SCRATCH_SOURCE_EXPORT_PASS tracks=3')
           PY
