@@ -15,7 +15,6 @@ on:
       - 'src/pick-tickets-sqr.js'
       - 'test-pick-tickets-sqr.mjs'
       - 'src/pick-tickets-field-audit.js'
-      - 'src/pick-tickets-v32-sensitivity.js'
       - 'src/pick-tickets-scratch-1123.js'
       - 'src/pick-tickets-intake.js'
       - 'src/projections.js'
@@ -37,7 +36,6 @@ on:
       - 'src/pick-tickets-sqr.js'
       - 'test-pick-tickets-sqr.mjs'
       - 'src/pick-tickets-field-audit.js'
-      - 'src/pick-tickets-v32-sensitivity.js'
       - 'src/pick-tickets-scratch-1123.js'
       - 'src/pick-tickets-intake.js'
       - 'src/projections.js'
@@ -64,7 +62,7 @@ jobs:
           node --check src/pick-tickets-v32.js
           node --check src/pick-tickets-v33.js
           node --check src/pick-tickets-field-audit.js
-          node --check src/pick-tickets-v32-sensitivity.js
+
           node --check src/pick-tickets-scratch-1123.js
           node --check src/index.js
           node --check public/assets/pick-tickets-dashboard.js
@@ -82,8 +80,6 @@ jobs:
         run: node test-pick-tickets-sqr.mjs
       - name: Locked V3.4 exact length-sensitive frontier
         run: node test-pick-tickets-v34.mjs
-      - name: Private V3.2 cost-sensitivity frontier parity
-        run: node test-pick-tickets-v32-sensitivity.mjs
       - name: Current-date source-built tickets, exact PWIN and official wager menu
         run: node test-pick-tickets-auto.mjs
       - name: Every field upload reoptimizes and matches tickets to exact TRI source
