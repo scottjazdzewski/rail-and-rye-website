@@ -27,10 +27,10 @@ jobs:
       - run: |
           node --check src/index.js
           node test-production-parity.mjs
-      - if: github.event_name != 'push'
+      - if: github.event_name != 'push' || github.event.head_commit.message == 'Run existing read-only production parity audit'
         run: pip install --quiet boto3==1.40.36
       - name: Read-only audit of today's protected published scores
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || github.event.head_commit.message == 'Run existing read-only production parity audit'
         env:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
           TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
