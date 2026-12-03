@@ -1,0 +1,44 @@
+name: Recover private scratch Pick inputs
+on:
+  push:
+    branches: ['editorial/voice-audit-20261203']
+    paths: ['.github/workflows/private-scratch-pick-inputs.yml']
+permissions:
+  contents: read
+jobs:
+  recover:
+    if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.actor == 'scottjazdzewski'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: pip install --quiet boto3==1.40.36 pynacl
+      - name: Recover authenticated issued menus into sealed archive
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,json,os,base64,zlib,hashlib
+          from pathlib import Path
+          from nacl.public import PublicKey,SealedBox
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          out={}
+          for k in ['pick-tickets/staging/2026-12-03/revision-0001.json']+['racing-intelligence/product-tabs/pick-tickets/2026-12-03/'+t+'.json' for t in ['mahoning-valley','gulfstream-park','belmont-park']]:
+              o=s.get_object(Bucket='rail-and-rye-private-cards',Key=k); raw=o['Body'].read(4000001)
+              assert len(raw)<=4000000
+              assert o['Metadata'].get('content_sha256',o['Metadata'].get('sha256'))==hashlib.sha256(raw).hexdigest()
+              out[k]={'raw':raw.decode(),'meta':o['Metadata']}
+          Path('pick-return.enc').write_bytes(SealedBox(PublicKey(base64.b64decode('Nt+2LoalND6VOtd48WIUq+mjzXLb8xA1TUlUK3a5908='))).encrypt(zlib.compress(json.dumps(out,separators=(',',':')).encode(),9)))
+          print('PICK_PARENT_EXPORT_PASS',len(out))
+          PY
+          tar -czf public-delivery-code.tgz src scripts public/assets package.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scratch-pick-inputs
+          path: |
+            pick-return.enc
+            public-delivery-code.tgz
+          retention-days: 1
