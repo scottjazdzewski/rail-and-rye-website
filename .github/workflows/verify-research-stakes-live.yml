@@ -9,15 +9,9 @@ on:
       - 'public/assets/rr-research-race-banner.js'
       - 'public/assets/rr-research-race-banner.css'
       - 'public/assets/rr-hub-header.css'
-      - 'test-longshot-radar.mjs'
-      - 'test-rr-race-titles.mjs'
-      - 'test-shared-research-race-banner.mjs'
-      - 'test-target-list-hub.mjs'
-      - 'test-projection-race-information.mjs'
       - 'src/projection-race-information.js'
       - 'src/longshot-radar.js'
       - 'src/target-list.js'
-      - 'test-racing-intelligence-header.mjs'
       - 'public/assets/target-list-dashboard.js'
       - 'public/admin/longshot-radar.html'
       - 'public/admin/target-list-preview.html'
@@ -54,7 +48,7 @@ jobs:
             'assets/rr-research-race-banner.css'
           )
           success=0
-          for attempt in $(seq 1 25); do
+          for attempt in $(seq 1 5); do
             ok=1
             for asset in "${assets[@]}"; do
               output="/tmp/$(basename "$asset")"

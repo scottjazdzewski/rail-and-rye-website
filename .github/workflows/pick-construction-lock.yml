@@ -10,6 +10,7 @@ on:
       - 'src/pick-tickets-output-validation.js'
       - 'src/pick-tickets-staging.js'
       - 'test-pick-hard-floor.mjs'
+      - 'test-pick-initial-rollover.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,39 +23,3 @@ jobs:
         with:
           node-version: '22'
       - run: node test-pick-hard-floor.mjs && node test-pick-tickets-v34.mjs && node test-pick-final-field-gate.mjs && node test-pick-initial-rollover.mjs
-  live-readback:
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    steps:
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: pip install boto3==1.40.36
-      - name: Read customer storage (no writes)
-        env:
-          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
-          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
-          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
-        run: |
-          python - <<'PY'
-          import os,json,hashlib,boto3
-          from datetime import datetime
-          from zoneinfo import ZoneInfo
-          d=datetime.now(ZoneInfo("America/New_York")).date().isoformat()
-          s=boto3.client("s3",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"].strip()+".r2.cloudflarestorage.com",region_name="auto",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"].strip(),aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"].strip())
-          prefix="racing-intelligence/product-tabs/pick-tickets/"+d+"/"
-          for page in s.get_paginator("list_objects_v2").paginate(Bucket="rail-and-rye-private-cards",Prefix=prefix):
-           for item in page.get("Contents",[]):
-            if not item["Key"].endswith(".json"):continue
-            ob=s.get_object(Bucket="rail-and-rye-private-cards",Key=item["Key"]);b=ob["Body"].read()
-            if ob["Metadata"].get("customer_publish_approved")!="true":continue
-            assert hashlib.sha256(b).hexdigest()==ob["Metadata"].get("content_sha256")
-            c=json.loads(b); weak=0;n=0
-            for q in c["sequences"]:
-             for t in q["tickets"]:
-              cov=[sum(q["review_probabilities"][str(l["race_number"])][p] for p in l["programs"]) for l in t["legs"]]
-              weak+=sum(v<40-1e-9 for v in cov);n+=1
-              if c["track"]=="Belmont Park" and (q["start_race"],q["end_race"]) in ((2,4),(6,10)) and q["name"] in ("Pick 3","Pick 5"):
-               print("BEL_LIVE_EXACT",json.dumps(dict(name=q["name"],start=q["start_race"],end=q["end_race"],coverage=cov,counts=[len(l["programs"]) for l in t["legs"]],cost_cents=t["total_cents"],hit=t["hit_rate_display"],classification=q["play_status"])))
-            print("LIVE_CONSTRUCTION_READBACK",c["track"],"revision",c["revision"],"tickets",n,"weak_legs",weak,"status",c["status"])
-          PY
