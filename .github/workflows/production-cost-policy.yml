@@ -1,0 +1,23 @@
+name: Production cost policy regression
+on:
+  push:
+    branches: [main]
+    paths: ['src/production-cost-policy.js','test-production-cost-policy.mjs','src/index.js','wrangler.jsonc','test-pulse-scratch-watch.mjs','.github/workflows/production-cost-policy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check src/index.js
+          node test-production-cost-policy.mjs
+          node test-pulse-scratch-watch.mjs

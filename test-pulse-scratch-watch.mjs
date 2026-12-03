@@ -89,8 +89,8 @@ const config=JSON.parse(schema);
 assert.ok(config.assets.run_worker_first.includes('/pulse/*'),
   'Dynamic Pulse social share pages must route through Worker before static assets');
 const crons=config.triggers.crons;
-assert.deepEqual(crons,['*/10 * * * *','*/15 0-7,13-23 * * *'],'Existing 10-minute tasks must remain scheduled');
+assert.deepEqual(crons,['*/10 * * * *'],'Keep commerce/rollover; disconnected scratch watcher has no recurring trigger');
 const index=fs.readFileSync('src/index.js','utf8');
-assert.ok(index.includes("controller.cron==='*/15 0-7,13-23 * * *'"),'Route only quarter-hour cron to Pulse handler');
+assert.ok(index.includes("controller.cron==='*/15 0-7,13-23 * * *')return"),'Ignore legacy scheduled events without source calls');
 assert.match(index,/awaiting_approved_source_connector/);
 console.log('PULSE WATCH PASS — 9AM ET/15min/final scheduled post, EDT/EST, permission lock, no network writes');

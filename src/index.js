@@ -9,7 +9,7 @@ import {prepareScheduledPickStages,prepareSupplementalPickStages} from "./pick-t
 import {handleAdminProjectionUpload,handleAdminProjectionBatchUpload,readAdminProjectionCards} from './projections.js';
 import {readCertifiedF4Exotics} from './f4-exotics.js';
 import {handlePulseApi,handlePulsePage,handlePulseImage,capturePublishedPulseBaselines} from './race-day-pulse.js';
-import {evaluatePulseWatch} from './pulse-scratch-watch.js';
+import {runCatalogCycle,catalogCyclePolicy} from './production-cost-policy.js';
 import {handleAdminLongshotRadar,handleAdminLongshotEditorialPreview,publishLongshotRadarTab} from './longshot-radar.js';
 import {handleAdminPickTickets} from './pick-tickets.js';
 import {handleAdminTargetList,readAdminTargetListReview} from './target-list.js';
@@ -475,29 +475,24 @@ export default {
       if(path.startsWith("/api/product-tabs/"))return handleProductTabs(request,env,url);
       if(path.startsWith("/api/race-card-alerts/"))return handleRaceCardAlerts(request,env,url);
       if(path.startsWith("/api/membership/"))return handleMembershipApi(request,env,url);
-      if(path==="/api/products"||path==="/api/checkout"){await ensureUpcomingProductReleaseSchedules(env);if(path==="/api/products")await prepareSupplementalPickStages(env).catch(e=>console.warn("Late-track Pick Tickets reconciliation deferred",String(e.message||e).slice(0,140)));if(path==="/api/products")await syncDecember1MvrSupplement(env).then(r=>r.registered?syncDailyBundles(env,"2026-12-01"):null).catch(e=>console.warn("MVR supplementary catalog reconciliation deferred",String(e.message||e).slice(0,140)));if(path==="/api/products")await syncDecember2MvrSupplement(env).then(r=>r.registered?syncDailyBundles(env,"2026-12-02"):null).catch(e=>console.warn("Mahoning December 2 supplemental catalog deferred",String(e.message||e).slice(0,140)));if(path==="/api/products")await prepareScheduledTargetStages(env,Date.now(),true).catch(e=>console.warn("Target List catalog reconciliation deferred",String(e.message||e).slice(0,140)));if(path==="/api/products")await repairNovember30Universal(env).catch(e=>console.warn("November 30 Universal repair deferred",String(e).slice(0,140)));await releaseNovember30CardsEarly(env).catch(e=>console.warn("Early Race Cards release deferred",String(e).slice(0,140)));}
+       // Checkout retains the schedule guard. Scheduled/admin publication owns catalog repair; a public browse is not a production trigger.
+       if(path==="/api/products"||path==="/api/checkout")await ensureUpcomingProductReleaseSchedules(env);
       if(path.startsWith("/api/free-download/")||path==="/api/products"||path==="/api/checkout"||path==="/api/stripe/webhook"||path==="/api/stripe/live-webhook"||path.startsWith("/api/orders/")||path==="/api/delivery/download"||path==="/api/delivery/download-all"||path==="/api/delivery/items"||path==="/api/recovery/request")return handleCommerce(request,env,url,ctx);
       if(path.startsWith("/api/"))return fail("Not found",404);
       return env.ASSETS.fetch(request);
     }catch(e){console.error("Rail & Rye request error",e);return fail("An internal error occurred",500);}
   },
   async scheduled(controller,env,ctx){
-    // Pulse is an INDEPENDENT quarter-hour trigger. Do not accelerate or
-    // interfere with the approved 10-minute production/commerce jobs.
-    if(controller.cron==='*/15 0-7,13-23 * * *'){
-      ctx.waitUntil(evaluatePulseWatch(env,controller.scheduledTime).then(out=>{
-        if(out.status==='awaiting_approved_source_connector')
-          console.info('Race-Day Pulse watch window open; source remains disconnected',out.date);
-      }).catch(error=>console.warn('Pulse scratch watch gate deferred',String(error).slice(0,130))));
-      return;
-    }
+    // Ignore already-enqueued legacy Pulse ticks. Scratch notices are owner-driven; no source connector exists.
+    if(controller.cron==='*/15 0-7,13-23 * * *')return;
     // FREE-TIER COST LOCK: no paid services or upgrades. Keep the 10-minute
     // trigger for queues and exact ET rollover, but gate noncritical work.
     // Use the scheduled timestamp, not wall clock, for DST-safe daily windows.
     const easternParts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(controller.scheduledTime)).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
     const hour=Number(easternParts.hour),minute=Number(easternParts.minute);
     const rolloverWindow=hour===3&&minute<=20;
-    const catalogDue=minute===0||minute===30||rolloverWindow;
+    const policy=catalogCyclePolicy(hour,minute);
+    const catalogDue=policy.catalogDue;
     const hourlyDue=minute===40;
     const settlementDue=minute===50;
     const cleanupDue=minute===20&&[4,10,16,22].includes(hour);
@@ -509,23 +504,22 @@ export default {
     ctx.waitUntil(capturePublishedPulseBaselines(env,controller.scheduledTime).then(out=>{
       if(out.captured)console.info('Private Pulse original-field snapshots preserved',out.captured);
     }).catch(e=>console.warn('Pulse baseline safety net deferred',String(e).slice(0,130))));
-    if(catalogDue)ctx.waitUntil(applySingleTrackPriceChange(env).then(result=>{if(result.applied)console.info('Single-track default price updated',result.updated_count);}).catch(e=>console.warn('Single-track price update deferred',String(e.message||e).slice(0,140))));
-    if(catalogDue)ctx.waitUntil(prepareScheduledPickStages(env).then(result=>{
-      if(result.prepared)console.info("Dated Pick Tickets prepared for scheduled release",result.prepared);
-    }).catch(e=>console.warn("Scheduled Pick Tickets preparation deferred",String(e.message||e).slice(0,140))));
-    if(catalogDue)ctx.waitUntil(prepareScheduledRadarStages(env).then(result=>{
-      if(result.prepared)console.info('Dated Radar prepared for scheduled release',result.prepared);
-    }).catch(e=>console.warn('Scheduled Radar preparation deferred',String(e.message||e).slice(0,140))));
-    if(catalogDue)ctx.waitUntil(prepareScheduledTargetStages(env).then(result=>{
-      if(result.prepared)console.info('Dated Target List queued for 3AM Eastern release',result.prepared);
-      if(result.deferred)console.info('Target List awaits matching source projections',result.deferred);
-    }).catch(e=>console.warn('Target List stage reconciliation deferred',String(e.message||e).slice(0,140))));
-    if(catalogDue)ctx.waitUntil(syncExistingGPTProductCatalog(env,'sync_existing').then(result=>{
-      if(result.synced_count)console.info('Published GPT product tabs reconciled with catalog',result.synced_count);
-    }).catch(e=>console.warn('GPT product catalog reconciliation deferred',String(e.message||e).slice(0,140))));
-    if(catalogDue)ctx.waitUntil(syncStagedRaceCardCatalog(env).then(()=>syncDecember1MvrSupplement(env)).then(()=>syncDecember2MvrSupplement(env)).then(()=>releaseNovember30CardsEarly(env)).then(()=>repairNovember30Universal(env)).then(()=>syncDailyBundles(env)).then(result=>{
-      if(result.created||result.updated)console.info("Daily product bundles synchronized",result);
-    }).catch(e=>console.warn("Daily bundles sync deferred",String(e).slice(0,160))));
+    if(catalogDue)ctx.waitUntil(runCatalogCycle(policy,{
+      price:()=>applySingleTrackPriceChange(env),
+      cards:()=>syncStagedRaceCardCatalog(env,controller.scheduledTime),
+      pick:()=>prepareScheduledPickStages(env,controller.scheduledTime),
+      radar:()=>prepareScheduledRadarStages(env,controller.scheduledTime),
+      target:()=>prepareScheduledTargetStages(env,controller.scheduledTime),
+      extraPick:()=>prepareSupplementalPickStages(env,controller.scheduledTime),
+      extraCards1:()=>syncDecember1MvrSupplement(env,controller.scheduledTime),
+      extraCards2:()=>syncDecember2MvrSupplement(env,controller.scheduledTime),
+      earlyCards:()=>releaseNovember30CardsEarly(env,controller.scheduledTime),
+      repairBundle:()=>repairNovember30Universal(env),
+      recoverCatalog:()=>syncExistingGPTProductCatalog(env,'sync_existing'),
+      bundles:()=>syncDailyBundles(env)
+    }).then(out=>{
+      if(out.changed||out.failures.length)console.info('Production catalog cycle',JSON.stringify(out));
+    }).catch(e=>console.warn('Production catalog cycle deferred',String(e.message||e).slice(0,130))));
     // Racing Wire intentionally disabled: no background ingestion or API calls.
     ctx.waitUntil(publishScheduledJournalArticles(env).catch(e=>console.warn('Scheduled Journal publication deferred',String(e).slice(0,160))));
     ctx.waitUntil(sendQueuedEmails(env,8));

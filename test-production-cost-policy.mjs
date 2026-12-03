@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {catalogCyclePolicy,runCatalogCycle} from './src/production-cost-policy.js';
+let policies=[];for(let h=0;h<24;h++)for(let m=0;m<60;m+=10)policies.push(catalogCyclePolicy(h,m));
+assert.equal(policies.filter(p=>p.repairDue).length,2);
+assert.equal(policies.filter(p=>p.catalogDue).length,50);
+assert.equal(policies.filter(p=>p.bundleFallback).length,26);
+for(const m of [0,10,20])assert.ok(catalogCyclePolicy(3,m).catalogDue);
+let calls=[];const actions=Object.fromEntries(['price','cards','pick','radar','target','extraPick','extraCards1','extraCards2','earlyCards','repairBundle','recoverCatalog','bundles'].map(k=>[k,async()=>{calls.push(k);return {prepared:0}}]));
+await runCatalogCycle(catalogCyclePolicy(12,10),actions);assert.equal(calls.length,0);
+await runCatalogCycle(catalogCyclePolicy(12,30),actions);assert.ok(!calls.includes('recoverCatalog')&&!calls.includes('bundles'));
+calls=[];actions.pick=async()=>{calls.push('pick');throw Error('held');};actions.radar=async()=>{calls.push('radar');return {prepared:1};};
+let out=await runCatalogCycle(catalogCyclePolicy(12,30),actions);assert.equal(out.failures.length,1);assert.equal(calls.at(-1),'bundles');assert.ok(calls.includes('target'));
+calls=[];await runCatalogCycle(catalogCyclePolicy(3,20),actions);assert.ok(calls.includes('recoverCatalog'));assert.equal(calls.at(-1),'bundles');
+console.log('PRODUCTION_COST_POLICY_PASS');
