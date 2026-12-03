@@ -1,7 +1,7 @@
 """Single receipt-bound scratch publication for an existing daily track."""
 import os,json,hashlib,base64,zlib,subprocess,urllib.request,sys,re,argparse
 from pathlib import Path
-from scratch_release_inventory import load_track_inventory
+from scratch_release_inventory import load_track_inventory,publish_verified_updates
 from datetime import datetime,timezone
 from zoneinfo import ZoneInfo
 import boto3
@@ -36,9 +36,21 @@ def main():
   except ClientError as e:
    if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None
    raise
+ def head(k):
+  try:return client.head_object(Bucket=BUCKET,Key=k)
+  except ClientError as e:
+   if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None
+   raise
+ def write(k,v,prior):
+  response=client.put_object(Bucket=BUCKET,Key=k,Body=v['raw'].encode(),ContentType='application/json',CacheControl='private,no-store',Metadata=v['meta'],**({'IfMatch':prior['etag']} if prior else {'IfNoneMatch':'*'}))
+  return {'etag':response['ETag']}
+ def verify(k,v,revision=None):
+  r=get(k);need(r and r['raw']==v['raw'] and all(r['meta'].get(x)==y for x,y in v['meta'].items()) and (revision is None or r['etag']==revision['etag']),'Readback '+k);return r
  def put(k,v,prior):
-  client.put_object(Bucket=BUCKET,Key=k,Body=v['raw'].encode(),ContentType='application/json',CacheControl='private,no-store',Metadata=v['meta'],**({'IfMatch':prior['etag']} if prior else {'IfNoneMatch':'*'}))
-  r=get(k);need(r['raw']==v['raw'] and all(r['meta'].get(x)==y for x,y in v['meta'].items()),'Readback '+k);return r
+  revision=write(k,v,prior);return verify(k,v,revision)
+ def rollback(k,prior,revision):
+  if prior:put(k,prior,revision)
+  else:client.delete_object(Bucket=BUCKET,Key=k,IfMatch=revision['etag'])
  def immutable(k,v):
   old=get(k)
   if old:need(old['raw']==v['raw'],'Archive conflict '+k)
@@ -128,20 +140,11 @@ def main():
  allowed={ck,fk,qk,bk,'racing-intelligence/product-tabs/pick-tickets/'+D+'/'+T+'.json','production/supplements/'+D+'/'+T+'/pick-menu.json'}
  need(set(updates)==allowed,'Scratch write scope must be Race Cards, Pick Tickets and Pulse only')
  for k,v in updates.items():
-  prior=original[k];cur=get(k);need((cur or {}).get('etag')==(prior or {}).get('etag'),'Concurrent change '+k)
+  prior=original[k];cur=head(k);need((cur or {}).get('ETag')==(prior or {}).get('etag') and (not prior or (cur or {}).get('Metadata',{})==prior['meta']),'Concurrent change '+k)
   if prior:immutable(root+'previous/'+sha(prior['raw'].encode())+'.json',prior)
   immutable(root+'prepared/'+a['raw_sha256']+'/'+k,v|{'meta':v['meta']|{'customer_publish_approved':'false'}})
  need((datetime.now(timezone.utc)-clock(q['verified_at'])).total_seconds()<=1800,'Official evidence freshness cutoff')
- written=[]
- try:
-  for k,v in updates.items():written.append((k,put(k,v,original[k])))
-  for k,v in updates.items():need(get(k)['raw']==v['raw'],'Final product readback '+k)
- except Exception:
-  for k,cur in reversed(written):
-   prior=original[k]
-   if prior:put(k,prior,cur)
-   else:client.delete_object(Bucket=BUCKET,Key=k,IfMatch=cur['etag'])
-  raise
+ publish_verified_updates(updates,original,write,verify,rollback)
  receipt={'schema_version':1,'status':'VERIFIED_SCRATCH_RELEASE','date':D,'track':N,'slug':T,'packet_sha256':a['raw_sha256'],'races':s['races'],'runners':s['active_runners'],'scratches':len(n['scratches']),'results':result,'dfs_revision':dfs['revision'],'objects':{k:sha(v['raw'].encode()) for k,v in updates.items()},'published_at':stamp}
  rr=obj(receipt,{'customer_publish_approved':'true','content_sha256':sha(compact(receipt))})
  immutable(receiptkey,rr);put(root+'latest.json',rr,get(root+'latest.json'))
