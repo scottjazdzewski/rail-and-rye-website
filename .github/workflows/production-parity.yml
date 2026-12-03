@@ -105,8 +105,8 @@ jobs:
               local=pathlib.Path('public/'+path).read_bytes()
               req=urllib.request.Request('https://railandryeracing.com/'+path+'?qa=delivery-identity',headers={'User-Agent':'RailRyeProductionAudit/1'})
               with urllib.request.urlopen(req,timeout=15) as resp: remote=resp.read()
-              a=json.loads(local);b=json.loads(remote)
-              dfs={"status":"verified" if a==b else "different","races":len(b.get('races',[])),"byte_identity":local==remote}
+              local_slate=json.loads(local);remote_slate=json.loads(remote)
+              dfs={"status":"verified" if local_slate==remote_slate else "different","races":len(remote_slate.get('races',[])),"byte_identity":local==remote}
           except Exception as e:dfs={"status":"unverified","reason":type(e).__name__}
           print("DELIVERY_IDENTITY",json.dumps({"date":d,"staged_sequence_matches":stage_matches,"staged_sequence_differences":stage_diffs,"staged_sequence_missing":stage_missing,"customer_checksum_pass":live_customer_hashes,"initial_pick_stage_sha256":hashes.get('pick-tickets/staging/'+d+'/revision-0001.json'),"pulse_baselines_present":baseline_count,"pulse_baselines_match":baseline_match,"f4_present":f4_count,"f4_matches":f4_match,"dfs":dfs}),flush=True)
           # Authenticate the public storefront separately from private bytes.
