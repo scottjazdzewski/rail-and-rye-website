@@ -317,6 +317,13 @@ async function subscriptionData(env,mode,sub,emailHint){
       if(plan)break;
     }
   }
+  if(!plan&&priceIds.length){
+    const column=modeColumn(mode,"stripe_price_id");
+    for(const priceId of priceIds){
+      plan=await env.STORE_DB.prepare("SELECT * FROM membership_plans WHERE "+column+"=?").bind(priceId).first();
+      if(plan)break;
+    }
+  }
   const planMeta=String(sub.metadata?.plan_slug||"");
   if(!plan&&planDef(planMeta)){
     const candidate=await env.STORE_DB.prepare("SELECT * FROM membership_plans WHERE slug=?").bind(planMeta).first();
