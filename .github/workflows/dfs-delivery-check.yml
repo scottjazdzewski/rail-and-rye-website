@@ -1,0 +1,37 @@
+name: DFS customer delivery verification
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dfs-delivery-check.yml','public/fantasy/slate-*.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify source-only slate and frozen salary delivery
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import {validStage,contestDate} from './src/fantasy-calendar.js';
+          import {frozenBetaSlate} from './src/fantasy-beta-slate.js';
+          const date=contestDate(),d=JSON.parse(fs.readFileSync('public/fantasy/slate-'+date+'.json'));
+          if(!validStage(d,date))throw Error('Invalid source slate');
+          const p=frozenBetaSlate(d);
+          const expected=new Map(d.races.map(r=>[r.track+'-'+r.num,r.horses.map(h=>h.program+'|'+h.name).sort()]));
+          let live;
+          try {
+            const res=await fetch('https://railandryeracing.com/api/fantasy-preview?date='+date+'&qa='+Date.now(),{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(20000)});
+            if(!res.ok){console.log('DFS_LIVE_HTTP',res.status);process.exit(2);}
+            live=await res.json();
+          } catch { console.log('DFS_LIVE_UNAVAILABLE');process.exit(2); }
+          const counts={};
+          for(const r of live.races??[]){const id=r.track+'-'+r.num,actual=r.horses.map(h=>h.program+'|'+h.name).sort();if(JSON.stringify(expected.get(id))!==JSON.stringify(actual))throw Error('Customer roster mismatch');counts[r.track]??={races:0,horses:0};counts[r.track].races++;counts[r.track].horses+=r.horses.length;}
+          const missing=d.races.filter(r=>!live.races?.some(x=>x.track===r.track&&x.num===r.num)).map(r=>r.track+' R'+r.num);
+          const mismatched=[...p.horses].filter(([id,h])=>live.pricing?.salaries?.[id]!==h.salary).length;
+          console.log('DFS_DELIVERY',JSON.stringify({date,liveDate:live.date,complete:live.complete,tracks:counts,missing,salaryMismatches:mismatched}));
+          if(live.date!==date||!live.complete||missing.length||mismatched)throw Error('Live source parity failed');
+          JS
