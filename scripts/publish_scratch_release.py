@@ -1,7 +1,7 @@
 """Single receipt-bound scratch publication for an existing daily track."""
 import os,json,hashlib,base64,zlib,subprocess,urllib.request,sys,re,argparse
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
+from scratch_release_inventory import load_track_inventory
 from datetime import datetime,timezone
 from zoneinfo import ZoneInfo
 import boto3
@@ -73,19 +73,11 @@ def main():
    original[k]=get(k)
    if original[k]:objects[k]={x:original[k][x] for x in ('raw','meta')}
   return json.loads(original[k]['raw']) if original[k] else None
- # Bounded parallel reads, deduplicated across prefixes. Writes still serialized
- # and guarded by existing compare-and-swap + full readback.
- prefixes=['projections/dashboard/'+D+'/','projections/f4-ordered/'+D+'/','projections/qa/'+D+'/final-fields/','projections/qa/'+D+'/supplemental-release/','pick-tickets/staging/'+D+'/','pick-tickets/construction-revisions/'+D+'/','pick-tickets/customer-revisions/'+D+'/','racing-intelligence/product-tabs/pick-tickets/'+D+'/']
- def list_keys(prefix):
-  return [o['Key'] for page in client.get_paginator('list_objects_v2').paginate(Bucket=BUCKET,Prefix=prefix) for o in page.get('Contents',[]) if o['Key'].endswith('.json')]
- with ThreadPoolExecutor(max_workers=4) as pool:
-  keys=set(k for batch in pool.map(list_keys,prefixes) for k in batch)
-  keys.add('projections/qa/'+D+'/staged-release.json')
-  ordered=sorted(keys)
-  for k,v in zip(ordered,pool.map(get,ordered)):
-   original[k]=v
-   if v:objects[k]={x:v[x] for x in ('raw','meta')}
- print('RELEASE_INVENTORY_LOADED',len(original),flush=True)
+ # Track-scoped verification uses the same customer readers against an exact
+ # snapshot. The live catalog, conditional writes, archives and readbacks remain.
+ original.update(load_track_inventory(get,D,T))
+ objects.update({k:{x:v[x] for x in ('raw','meta')} for k,v in original.items() if v})
+ print('RELEASE_TRACK_INVENTORY_LOADED',len(original),flush=True)
  ck='projections/dashboard/'+D+'/'+T+'.json';fk='projections/f4-ordered/'+D+'/'+T+'.json';qk='projections/qa/'+D+'/final-fields/'+T+'.json';bk='race-day-pulse/same-state/'+D+'/'+T+'.json'
  c=load(ck);f=load(fk);priorproof=load(qk);load(bk)
  need(c['track_name']==N and c['race_date']==D and original[ck]['meta']['customer_publish_approved']=='true','Current card identity')
