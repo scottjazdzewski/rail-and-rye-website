@@ -1,0 +1,52 @@
+name: Private scratch source recovery
+on:
+  push:
+    branches: ['editorial/voice-audit-20261203']
+    paths: ['.github/workflows/private-scratch-source-recovery.yml']
+permissions:
+  contents: read
+jobs:
+  recover:
+    if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.actor == 'scottjazdzewski'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet boto3==1.40.36 pynacl
+      - name: Return exact existing morning artifacts encrypted to fresh local public key
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3, json, os, hashlib, zlib, base64, sys
+          from pathlib import Path
+          from nacl.public import PublicKey, SealedBox
+          sys.path.insert(0,'scripts')
+          from pick_private_score_bridge import private_key
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          D='2026-12-03'; root=Path('private-ingest/20261203')
+          manifest=json.loads((root/'manifest.json').read_text())
+          assert manifest['source_sha256']=='652b0fa845c45cef7f8cf94db69332e7c158f266f64daf5b3f599aa2fbccf8c5'
+          out={}
+          for slug in ['mahoning-valley','gulfstream-park','belmont-park']:
+              t=next(t for t in manifest['tracks'] if t['slug']==slug)
+              enc=(root/(slug+'.txt')).read_bytes().strip()
+              assert hashlib.sha256(enc).hexdigest()==t['cipher_sha256']
+              z=zlib.decompressobj();raw=z.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),200001)
+              assert z.eof and not z.unused_data and len(raw)<=200000 and hashlib.sha256(raw).hexdigest()==t['raw_sha256']
+              packet=json.loads(raw)
+              key='race-day-pulse/prescratch/'+D+'/'+slug+'.json'
+              o=s.get_object(Bucket='rail-and-rye-private-cards',Key=key); original=o['Body'].read(524289)
+              assert len(original)<=524288 and hashlib.sha256(original).hexdigest()==t['dashboard_sha256']
+              assert json.loads(original)==packet['card']
+              out[slug]={'packet':packet,'original':base64.b64encode(original).decode()}
+          data=json.dumps({'manifest':manifest,'tracks':out},separators=(',',':')).encode()
+          Path('scratch-source-return.enc').write_bytes(SealedBox(PublicKey(base64.b64decode('jlpydBffHBeCedKCSjuGgnoDwlk6POU3WyrTG+0TH3I='))).encrypt(zlib.compress(data,9)))
+          print('PRIVATE_SCRATCH_SOURCE_EXPORT_PASS tracks=3')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-scratch-source
+          path: scratch-source-return.enc
+          retention-days: 1
