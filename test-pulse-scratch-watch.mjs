@@ -92,5 +92,6 @@ const crons=config.triggers.crons;
 assert.deepEqual(crons,['*/10 * * * *'],'Keep commerce/rollover; disconnected scratch watcher has no recurring trigger');
 const index=fs.readFileSync('src/index.js','utf8');
 assert.ok(index.includes("controller.cron==='*/15 0-7,13-23 * * *')return"),'Ignore legacy scheduled events without source calls');
-assert.match(index,/awaiting_approved_source_connector/);
+assert.match(source,/awaiting_approved_source_connector/);
+assert.ok(!index.includes('evaluatePulseWatch(env,'),'No disconnected watch work on cron');
 console.log('PULSE WATCH PASS — 9AM ET/15min/final scheduled post, EDT/EST, permission lock, no network writes');

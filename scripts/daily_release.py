@@ -1,0 +1,155 @@
+"""Reusable one-runner daily release. Input: one approved checksum-bound daily control + sealed track/editorial packets + source-only DFS slate.
+Regression mode decrypts and validates existing Dec 3 fixture with no R2 client or writes.
+Production mode writes only absent objects, verifies exact bytes and metadata, and never replaces a conflict.
+"""
+import argparse,base64,hashlib,json,os,re,subprocess,sys,zlib
+from datetime import datetime,date,time,timedelta,timezone
+from zoneinfo import ZoneInfo
+from pathlib import Path
+from nacl.public import SealedBox
+from pick_private_score_bridge import private_key,BUCKET,REPO
+from daily_release_validation import validate
+import boto3
+from botocore.exceptions import ClientError
+sha=lambda b:hashlib.sha256(b).hexdigest()
+compact=lambda x:json.dumps(x,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode()
+def need(v,m):
+ if not v:raise ValueError(m)
+def h64(v):return isinstance(v,str) and bool(re.fullmatch("[a-f0-9]{64}",v))
+def open_sealed(enc,h,rawh,limit):
+ need(h64(h) and h64(rawh) and sha(enc)==h,"Cipher identity")
+ z=zlib.decompressobj();raw=z.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),limit+1)
+ need(z.eof and not z.unused_data and len(raw)<=limit and sha(raw)==rawh,"Receipt bundle identity")
+ return json.loads(raw)
+class Storage:
+ def __init__(self,dry):
+  self.dry=dry;self.objects={};self.reads=0;self.writes=0
+  self.client=None if dry else boto3.client("s3",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"].strip()+".r2.cloudflarestorage.com",region_name="auto",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"].strip(),aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"].strip())
+ def get(self,k):
+  self.reads+=1
+  if self.dry:return self.objects.get(k,(None,{}))
+  try:
+   o=self.client.get_object(Bucket=BUCKET,Key=k);return o["Body"].read(),o.get("Metadata",{})
+  except ClientError as e:
+   if e.response["Error"]["Code"] in ("404","NoSuchKey","NotFound"):return None,{}
+   raise
+ def put(self,k,b,md):
+  old,om=self.get(k)
+  if old is not None:
+   need(old==b and all(om.get(a)==v for a,v in md.items()),"Existing immutable stage conflict "+k)
+   print("VERIFIED_EXISTING",k,flush=True);return
+  if self.dry:self.objects[k]=(b,md)
+  else:self.client.put_object(Bucket=BUCKET,Key=k,Body=b,ContentType="application/json",CacheControl="private,no-store",Metadata=md,IfNoneMatch="*")
+  self.writes+=1
+  rb,rm=self.get(k);need(rb==b and all(rm.get(a)==v for a,v in md.items()),"Readback failure "+k)
+  print("VERIFIED_STAGE",k,sha(b),flush=True)
+def product(mode,control,m,mb,cards,proofs,e,storage):
+ D=control["date"];DUE=control["release_at"];SRC=control["source_sha256"];counts=control["counts"]
+ def put(k,b,extra=None):
+  md={"stage_only":"true","sha256":sha(b),"release_at":DUE,"source_sha256":SRC,"customer_publish_approved":"false",**(extra or {})}
+  if control.get("expected_regression_sha256") and k.endswith("/revision-0001.json"):
+   need(sha(b)==control["expected_regression_sha256"][mode],"Regression bytes differ "+mode)
+  storage.put(k,b,md)
+ if mode=="pick":
+  p=subprocess.run(["node","scripts/build_daily_pick_stage.mjs"],input=compact({"manifest":m,"cards":cards,"proofs":proofs,"control":control}),capture_output=True);need(p.returncode==0,"Ticket constructor/validator failed: "+p.stderr.decode(errors="replace")[-600:])
+  batch=json.loads(p.stdout);need(len(batch["tracks"])==counts["tracks"] and sum(len(t["card"]["sequences"]) for t in batch["tracks"])==counts["sequences"],"Sequence inventory")
+  put("pick-tickets/staging/"+D+"/revision-0001.json",p.stdout)
+  print("DAILY_PICK_STAGE_PASS",counts["tracks"],counts["sequences"],flush=True)
+  return
+ need(e["date"]==D and e["source"]==SRC and e["release_at"]==DUE and len(e["decisions"])==counts["decisions"],"Editorial packet identity")
+ ed=e["radar"] if mode=="radar" else e["target"]["customer_edition"]
+ need(mode in ("radar","target"),"Unknown product")
+ proofhash=sha(compact(e["decisions"]));need(proofhash==e["radar"]["receipts"]["editorial_qa_sha256"]==e["target"]["editorial_sha256"],"Editorial decision binding")
+ # Validate all qualified rows and editorial dispositions against the complete stored slate.
+ rows={ (c["track_name"],r["race_number"],h["program_number"]):h for c in cards for r in c["races"] for h in r["entries"]}
+ ml=lambda h:float(re.split(r"[-/]",h["morning_line"])[0])/float(re.split(r"[-/]",h["morning_line"])[1])
+ eligible=set()
+ for c in cards:
+  for r in c["races"]:
+   fav=min(r["entries"],key=ml); unique=sum(ml(h)==ml(fav) for h in r["entries"])==1
+   for h in r["entries"]:
+    p=h["win_probability_exact"]/100;v=ml(h);k=(c["track_name"],r["race_number"],h["program_number"])
+    if v>=6 and p>=1/7 and p*(1+v)-1>=.5:eligible.add(("Radar",*k))
+    if unique and h!=fav and v>ml(fav) and h["win_probability_exact"]-fav["win_probability_exact"]>=10 and v>1/p-1:eligible.add(("Target",*k))
+ decisions={(d["product"],d["track"],d["race"],d["program"]):d["decision"] for d in e["decisions"]}
+ need(len(decisions)==len(e["decisions"]) and set(decisions)==eligible and set(decisions.values())<={"PASS","HOLD"},"Editorial coverage")
+ expected={k for k,v in decisions.items() if v=="PASS" and k[0]==("Radar" if mode=="radar" else "Target")}
+ actual={("Radar",h["track"],h["race_number"],h["program_number"]) for h in ed["candidates"]} if mode=="radar" else {("Target",h["track"],h["race_number"],h["attack"]["program_number"]) for h in ed["targets"]}
+ need(actual==expected and len(actual)==counts[mode],"Editorial selection coverage")
+ p=subprocess.run(["node","scripts/verify_daily_editorial.mjs",mode],input=compact({"cards":cards,"edition":ed}),capture_output=True)
+ need(p.returncode==0,"Product validator/parity failure: "+p.stderr.decode(errors="replace")[-500:])
+ root="intelligence/longshot-radar/staging/"+D+"/" if mode=="radar" else "intelligence/target-list/staging/"+D+"/"
+ put(root+"editorial-decisions-0001.json",compact(e["decisions"]))
+ if mode=="radar":put(root+"revision-0001.json",p.stdout)
+ else:
+  target=e["target"];target["source_manifest_sha256"]=sha(mb)
+  for receipt in target["source_receipts"]:
+   pr=next(v for v in proofs if v["track"]["name"]==receipt["track"]);r=pr["receipt"];need(receipt["receipt_sha256"]==next(c for c in cards if c["track_name"]==receipt["track"])["model_receipts"]["tri_sha256"] and receipt["score_sha256"]==r["scored_pwin_output_sha256"] and receipt["effective_79_sha256"]==r["scored_79_feature_matrix_sha256"] and receipt["audit_sha256"]==r["trainer_jockey_model_input_audit_sha256"] and receipt["pdf_sha256"]==pr["original_pdf_sha256"] and receipt["listed_runners"]==r["starters"]+len(pr["excluded"]),"Target actual source receipt")
+  for field in target["selected_race_full_fields"]:
+   r=next(r for c in cards if c["track_name"]==field["track"] for r in c["races"] if r["race_number"]==field["race"]);need(r["entries"]==field["runners"],"Target field changed")
+  put(root+"revision-0001.json",compact(target),{"editorial_sha256":proofhash})
+ print("DAILY_"+mode.upper()+"_STAGE_PASS",len(actual),flush=True)
+
+def main():
+ parser=argparse.ArgumentParser();parser.add_argument("--verify-only",action="store_true");a=parser.parse_args()
+ need(os.environ["GITHUB_REPOSITORY"]==REPO and os.environ["GITHUB_REF"]=="refs/heads/main","Unauthorized")
+ cp=Path("tests/fixtures/daily-release-20261203.json" if a.verify_only else "private-ingest/daily-release/current.json")
+ control=json.loads(cp.read_text());D=control["date"];DUE=control["release_at"];SRC=control["source_sha256"];counts=control["counts"]
+ day=date.fromisoformat(D);tz=ZoneInfo("America/New_York");due=datetime.combine(day,time(3),tz).astimezone(timezone.utc)
+ need(control["schema_version"]==1 and due.isoformat().replace("+00:00","Z")==DUE and h64(SRC) and h64(control["bundle_sha256"]),"Control identity")
+ now=datetime.now(tz)
+ if not a.verify_only:need(now.astimezone(timezone.utc)<due and day in (now.date(),now.date()+timedelta(days=1)) and "expected_regression_sha256" not in control,"Outside authorized staging window")
+ need(all(type(counts[k]) is int and counts[k]>=0 for k in ("tracks","races","active","listed","dd","sequences","decisions","radar","target")) and 1<=counts["tracks"]<=25 and counts["races"]>0 and counts["active"]>0 and counts["listed"]>=counts["active"],"Inventory invalid")
+ P=Path("private-ingest")/D.replace("-","")
+ local=json.loads((P/"manifest.json").read_text())
+ need(local["date"]==D and local["release_at"]==DUE and local["source_sha256"]==SRC and len(local["tracks"])==counts["tracks"],"Source manifest")
+ slugs=[t["slug"] for t in local["tracks"]];need(len(set(slugs))==len(slugs) and all(re.fullmatch("[a-z0-9-]+",x) for x in slugs),"Track slug")
+ encrypted={slug:(P/(slug+".txt")).read_text().strip() for slug in slugs}
+ need(sha(compact({"manifest":local,"encrypted":encrypted}))==control["bundle_sha256"],"Bundle hash")
+ cards=[];proofs=[];tracks=[];objects=[];conditional=0;pool_count=0
+ for t in local["tracks"]:
+  slug=t["slug"];d=open_sealed(encrypted[slug].encode(),t["cipher_sha256"],t["raw_sha256"],200000)
+  c,f,pending=d["card"],d["model"],d["pending"];validate(c,f,pending,t,local)
+  need(h64(d["original_pdf_sha256"]) and h64(d["scoring_pdf_sha256"]),"Missing source identity")
+  r=json.loads(d["tri_receipt_raw"]);fr=json.loads(d["f4_receipt_raw"])
+  need(sha(d["tri_receipt_raw"].encode())==c["model_receipts"]["tri_sha256"] and sha(d["f4_receipt_raw"].encode())==c["model_receipts"]["f4_sha256"],"Receipt hash")
+  need(r["status"]=="PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME" and r["frozen_runtime_archive_sha256"]=="bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b" and r["swd_interim_policy"]["gamma"]==.925 and r["rating_resolution_gate"]["unresolved_fields"]==0 and r["races"]==t["races"] and r["starters"]==t["runners"] and fr["status"]=="PASS" and fr["scratch_state"]=="PRESCRATCH" and fr["pwin_output_sha256"]==r["scored_pwin_output_sha256"] and fr["pwin_receipt_sha256"]==c["model_receipts"]["tri_sha256"] and fr["consumed_feature_matrix_sha256"]==r["scored_79_feature_matrix_sha256"] and fr["pwin_mutated"] is False,"Actual model proof")
+  exclusions=d["conditional_roster"];conditional+=len(exclusions);pool_count+=len(c["daily_double_pools"])
+  active={(r["race_number"],e["program_number"]) for r in c["races"] for e in r["entries"]};excluded={(x["race"],x["program"]) for x in exclusions}
+  need(len(excluded)==len(exclusions) and not active&excluded and all(x["status"] in ("SCRATCHED","NOT_DRAWN") and x["horse"] for x in exclusions),"Conditional roster")
+  cb,fb=compact(c),compact(f)
+  meta={"source_sha256":SRC,"badge_sha256":f["badge_sha256"],"f4_receipt_sha256":f["f4_receipt_sha256"],"stage":"PRESCRATCH","customer_publish_approved":"true","release_at":DUE,"release_sha256":t["raw_sha256"]}
+  roster=compact({"race_date":D,"track":t["name"],"original_pdf_sha256":d["original_pdf_sha256"],"scoring_pdf_sha256":d["scoring_pdf_sha256"],"conditional_roster":exclusions,"pending_jockeys":pending})
+  objects.extend([("projections/dashboard/"+D+"/"+slug+".json",cb,meta),("projections/f4-ordered/"+D+"/"+slug+".json",fb,meta),("projections/qa/"+D+"/conditional-roster/"+slug+".json",roster,meta),("race-day-pulse/prescratch/"+D+"/"+slug+".json",cb,{"stage":"PRESCRATCH_PULSE_BASE","original_source_sha256":sha(cb)})])
+  mt={"name":t["name"],"slug":slug,"races":t["races"],"runners":t["runners"],"dashboard_sha256":sha(cb),"ordered_sha256":sha(fb),"unassigned_jockey_count":len(pending)}
+  tracks.append(mt);cards.append(c);proofs.append({"track":mt,"receipt":r,"f4":fr,"scoring_pdf_sha256":d["scoring_pdf_sha256"],"original_pdf_sha256":d["original_pdf_sha256"],"excluded":exclusions})
+ need(sum(t["races"] for t in tracks)==counts["races"] and sum(t["runners"] for t in tracks)==counts["active"] and conditional==counts["listed"]-counts["active"] and pool_count==counts["dd"],"Slate totals")
+ m={"schema_version":1,"status":"VERIFIED_STAGED","scope":"VERIFIED_COMPLETE_SLATE","missing_source_tracks":[],"race_date":D,"release_at":DUE,"source_sha256":SRC,"tracks":tracks}
+ mb=compact(m)
+ storage=Storage(a.verify_only);fail=[]
+ for k,b,md in objects:
+  try:storage.put(k,b,md)
+  except Exception as exc:
+   if not k.startswith("race-day-pulse/prescratch/"):raise
+   print("PULSE_BASELINE_HELD",k,str(exc)[:120],flush=True);fail.append("pulse")
+ storage.put("projections/qa/"+D+"/staged-release.json",mb,{"customer_publish_approved":"true","release_at":DUE})
+ # DFS uses only source morning lines/purses and the independent frozen salary engine.
+ try:
+  checkdfs="""import fs from 'node:fs';import {validStage} from './src/fantasy-calendar.js';import {frozenBetaSlate} from './src/fantasy-beta-slate.js';const [d,nr,nh,source]=process.argv.slice(1);const x=JSON.parse(fs.readFileSync('public/fantasy/slate-'+d+'.json'));if(!validStage(x,d)||x.races.length!==+nr||x.sourceManifest.expectedHorses!==+nh||x.sourceManifest.sourceSha256!==source)throw Error('DFS source slate differs');for(const size of [5,10,15]){const p=frozenBetaSlate(x,size);if(p.horses.size!==+nh||[...p.horses.values()].some(h=>!Number.isFinite(h.salary)||h.salary<100))throw Error('Salary validation');}console.log('DFS_SOURCE_AND_SALARY_PASS',nh);"""
+  subprocess.run(["node","--input-type=module","-e",checkdfs,D,str(counts["races"]),str(counts["listed"]),SRC],check=True)
+ except Exception as exc:fail.append("dfs");print("DFS_HELD",str(exc)[:120],flush=True)
+ # Decrypt one editorial packet for both products; missing editorial never blocks Pick.
+ e=None
+ try:
+  ed=control["editorial"];need(type(ed["parts"]) is int and 1<=ed["parts"]<=40,"Editorial parts")
+  enc=b"".join((P/("editorial-part%02d.txt"%i)).read_bytes().strip() for i in range(ed["parts"]))
+  e=open_sealed(enc,ed["cipher_sha256"],ed["raw_sha256"],1000000)
+ except Exception as exc:print("EDITORIAL_PACKET_HELD",str(exc)[:120],flush=True)
+ for mode in ("pick","radar","target"):
+  try:product(mode,control,m,mb,cards,proofs,e,storage)
+  except Exception as exc:fail.append(mode);print("DAILY_PRODUCT_HELD",mode,type(exc).__name__,str(exc)[:250],flush=True)
+ print("DAILY_RELEASE_SUMMARY",json.dumps({"date":D,"mode":"dry_replay" if a.verify_only else "private_stage","tracks":counts["tracks"],"races":counts["races"],"active":counts["active"],"storage_reads":0 if a.verify_only else storage.reads,"storage_writes":0 if a.verify_only else storage.writes,"held":fail}),flush=True)
+ if fail:raise SystemExit("Held: "+", ".join(fail))
+if __name__=="__main__":
+ try:main()
+ except Exception as e:raise SystemExit("DAILY_RELEASE_HOLD "+type(e).__name__+": "+str(e)[:500])
