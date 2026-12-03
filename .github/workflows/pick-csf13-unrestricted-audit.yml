@@ -1,42 +1,12 @@
-name: Verify CSF 1.3 unrestricted candidate search
+name: Retired legacy ticket maintenance route 3
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/pick-csf13-unrestricted-audit.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  audit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  retired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: node test-pick-hard-floor.mjs && node test-pick-tickets-v34.mjs && node test-pick-final-field-gate.mjs
-      - run: pip install --quiet boto3==1.40.36
-      - name: Inspect full-field frontier without production writes
-        env:
-          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
-          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
-          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
-        run: |
-          python - <<'PY'
-          import boto3,os,json,hashlib,subprocess
-          d='2026-12-02';b='rail-and-rye-private-cards';slug='turfway-park'
-          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
-          def get(k):
-              o=s.get_object(Bucket=b,Key=k);raw=o['Body'].read();return json.loads(raw),o['Metadata'],hashlib.sha256(raw).hexdigest()
-          c,m,h=get('racing-intelligence/product-tabs/pick-tickets/'+d+'/'+slug+'.json')
-          assert c['date']==d and c['track']=='Turfway Park' and m.get('customer_publish_approved')=='true'
-          stage,sm,sh=get('pick-tickets/staging/'+d+'/revision-0001.json')
-          assert sh==sm['sha256']
-          src,_,source_hash=get('projections/dashboard/'+d+'/'+slug+'.json')
-          js="""import fs from 'node:fs';import assert from 'node:assert/strict';import {constructProductionCard} from './src/pick-tickets-v34.js';import {assertTicketFloor} from './src/pick-ticket-hard-floor.js';const {c,stage}=JSON.parse(fs.readFileSync(0,'utf8'));let total=0,changed=0,expanded=0,beyond25=0,exceptions12=0,exceptions13=0;
-          for(const [label,card] of [...stage.tracks.map(r=>['stage',r.card]),['current',c]]){const seq=card.sequences,b=constructProductionCard(seq,{date:'2026-12-01'}),a=constructProductionCard(seq,{date:card.date,csfVersion:'CSF-1.2'}),v=constructProductionCard(seq,{date:card.date,csfVersion:'CSF-1.3'});for(const [i,x] of v.entries()){const t=x.ticket,base=b[i].ticket,prior=a[i];assertTicketFloor(x.sequence);assert.deepEqual(x.sequence.review_probabilities,b[i].sequence.review_probabilities);assert.deepEqual(x.sequence.race_fields,b[i].sequence.race_fields);assert.equal(x.audit.version,'CSF-1.3');assert.ok(t.total_cents<=x.audit.budget_cap_cents);assert.ok(t.hit_probability>=base.hit_probability*.85-1e-12);assert.ok(Math.log(t.hit_probability/base.hit_probability)-(t.total_cents-base.total_cents)/100/base.soft_cost_scale_dollars>=Math.log(.9)-1e-12);if(t.total_cents>=base.total_cents)assert.ok(t.hit_probability>=base.hit_probability-1e-12);if(b[i].classification==='PASS')assert.equal(x.classification,'PASS');if(x.audit.budget_flex_used){assert.ok(t.hit_probability>=x.audit.same_budget_hit-1e-12);assert.ok(x.audit.largest_connector_omission_after<x.audit.same_budget_largest_connector_omission-1e-12)}assert.ok(x.audit.largest_connector_omission_after<=prior.audit.largest_connector_omission_after+1e-12);total++;changed+=+(JSON.stringify(t.picks)!==JSON.stringify(prior.ticket.picks));expanded+=+x.audit.budget_flex_used;beyond25+=+(t.combinations>Math.floor(base.combinations*1.25));exceptions12+=+!!prior.audit.exception;exceptions13+=+!!x.audit.exception;if(label==='current'&&seq[i].start_race===1&&seq[i].end_race===5)console.log('TURFWAY_CSF13',JSON.stringify({oldCost:prior.ticket.total_cents/100,newCost:t.total_cents/100,oldHit:prior.ticket.hit_probability*100,newHit:t.hit_probability*100,classification:x.classification,counts:t.picks.map(p=>p.length)}));}}
-          assert.ok(total>0);console.log('CSF13_REPLAY_PASS',JSON.stringify({total,changed,expanded,beyond25,exceptions12,exceptions13}));"""
-          p=subprocess.run(['node','--input-type=module','-e',js],input=json.dumps({'c':c,'src':src,'source_hash':source_hash,'stage':stage}),text=True,capture_output=True)
-          if p.returncode: raise RuntimeError('Read-only constructor audit failed')
-          print(p.stdout)
-          PY
+      - run: |
+          echo "Legacy construction route retired. Use private production authority and finished-product delivery."

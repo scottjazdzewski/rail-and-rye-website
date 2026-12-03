@@ -1,93 +1,12 @@
-name: Pick Tickets — canonical production
+name: Retired standalone Pick production route
 on:
   workflow_dispatch:
-    inputs:
-      mode:
-        description: Audit or publish certified upcoming scratch revisions
-        type: choice
-        options: [audit, publish]
-        default: audit
-      race_date:
-        description: YYYY-MM-DD (blank uses current Eastern date)
-        required: false
-        type: string
-      track:
-        description: Optional exact track slug (blank covers all staged tracks)
-        required: false
-        type: string
-  schedule:
-    # 03:15 Eastern in either DST season, plus an independent midday check.
-    - cron: '15 7,8,17,18 * * *'
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/pick-production.yml'
-      - 'scripts/publish_pick_production.py'
-      - 'scripts/build_pick_production.mjs'
-      - 'scripts/verify_pick_production.mjs'
-      - 'scripts/pick_final_field_receipt_bridge.py'
-      - 'src/pick-tickets-v34.js'
-      - 'src/pick-ticket-hard-floor.js'
-      - 'src/pick-tickets-output-validation.js'
-      - 'src/pick-tickets-staging.js'
-      - 'src/product-tab-content.js'
-      - 'test-pick-production-workflow.mjs'
-      - 'src/pick-ticket-menu-completeness.js'
-      - 'test-pick-menu-completeness.mjs'
-      - 'scripts/audit_pick_customer_menu.py'
-      - 'scripts/audit_pick_customer_menu.mjs'
-      - 'src/commerce.js'
-      - 'public/assets/pick-tickets-dashboard.js'
 permissions:
   contents: read
-concurrency:
-  group: pick-production-canonical
-  cancel-in-progress: false
 jobs:
-  production:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  retired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Mandatory scoring and construction contract regression
-        run: |
-          node test-pick-menu-completeness.mjs
-          node test-pick-production-workflow.mjs
-          node test-pick-hard-floor.mjs
-          node test-pick-tickets-v34.mjs
-          node test-pick-final-field-gate.mjs
-          node test-pick-initial-rollover.mjs
-          node test-ssre-release-gate.mjs
-          python -m py_compile scripts/publish_pick_production.py scripts/tri_ssre_authorized.py scripts/ssre_release_attest.py scripts/pick_final_field_receipt_bridge.py
-      - run: pip install boto3==1.40.36
-      - name: Audit approved initial stage and deliver or publish certified revisions
-        env:
-          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
-          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
-          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
-          MODE: ${{ inputs.mode || 'audit' }}
-          RACE_DATE: ${{ inputs.race_date || '' }}
-          TRACK: ${{ inputs.track || '' }}
-        run: |
-          args=(--mode "$MODE")
-          if [ -n "$RACE_DATE" ]; then args+=(--date "$RACE_DATE"); fi
-          if [ -n "$TRACK" ]; then args+=(--track "$TRACK"); fi
-          python scripts/publish_pick_production.py "${args[@]}"
-      - name: Verify complete customer menu after publication or audit
-        if: always()
-        env:
-          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
-          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
-          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
-          RACE_DATE: ${{ inputs.race_date || '' }}
-        run: |
-          args=()
-          if [ -n "$RACE_DATE" ]; then args+=("$RACE_DATE"); fi
-          python scripts/audit_pick_customer_menu.py "${args[@]}"
+      - run: |
+          echo "Standalone production retired. Use unified daily or scratch release with privately approved finished outputs."

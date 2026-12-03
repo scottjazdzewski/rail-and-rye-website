@@ -1,45 +1,12 @@
-name: Read-only upcoming CSF ticket comparison
+name: Retired legacy ticket maintenance route 2
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/pick-csf-preview-example.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  preview:
+  retired:
     runs-on: ubuntu-24.04
-    timeout-minutes: 4
+    timeout-minutes: 1
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: pip install --quiet boto3==1.40.36
-      - name: Read published Turfway revision and compare its archived parent
-        run: |
-          python - <<'PY'
-          import os,json,hashlib,boto3
-          D='2026-12-02';T='turfway-park';B='rail-and-rye-private-cards'
-          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
-          def get(k):
-              o=s.get_object(Bucket=B,Key=k);b=o['Body'].read();return json.loads(b),o['Metadata'],hashlib.sha256(b).hexdigest()
-          c,m,h=get('racing-intelligence/product-tabs/pick-tickets/'+D+'/'+T+'.json')
-          assert m['content_sha256']==h and m['csf_version']=='CSF-1.2' and m['customer_publish_approved']=='true'
-          a,am,ah=get('pick-tickets/construction-revisions/'+D+'/'+T+'/csf12-r'+str(c['revision']).zfill(5)+'.json')
-          assert a['policy']=='CSF-1.2' and a['customer_sha256']==h and m['csf_approval_sha256']==ah
-          p,pm,ph=get('pick-tickets/customer-revisions/'+D+'/'+T+'/csf-parent-r'+str(c['revision']-1).zfill(5)+'-'+a['parent_sha256']+'.json')
-          assert ph==a['parent_sha256']
-          for i in a['updated_indices']:
-              b,n=p['sequences'][i],c['sequences'][i]
-              if b['tickets'][0]['legs']!=n['tickets'][0]['legs']:
-                  print('CSF12_PUBLISHED_EXAMPLE',json.dumps({'name':n['name'],'start':n['start_race'],'end':n['end_race'],'old_cents':b['tickets'][0]['total_cents'],'new_cents':n['tickets'][0]['total_cents'],'old_hit':b['hit_rate_display'],'new_hit':n['hit_rate_display']}),flush=True)
-          PY
-        env:
-          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
-          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
-          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+      - run: |
+          echo "Legacy construction route retired. Use private production authority and finished-product delivery."
