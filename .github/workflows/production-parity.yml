@@ -27,10 +27,10 @@ jobs:
       - run: |
           node --check src/index.js
           node test-production-parity.mjs
-      - if: github.event_name != 'push' || github.event.head_commit.message == 'Run existing read-only production parity audit'
+      - if: github.event_name != 'push' || github.event.head_commit.message == 'Verify stored product delivery identity'
         run: pip install --quiet boto3==1.40.36
       - name: Read-only audit of today's protected published scores
-        if: github.event_name != 'push' || github.event.head_commit.message == 'Run existing read-only production parity audit'
+        if: github.event_name != 'push' || github.event.head_commit.message == 'Verify stored product delivery identity'
         env:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
           TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
@@ -68,6 +68,47 @@ jobs:
           radar,rm=get('racing-intelligence/product-tabs/longshot-radar/'+d+'.json')
           target,tm=get('racing-intelligence/product-tabs/target-list/'+d+'.json')
           data=dict(date=d,cards=cards,picks=picks,radar=radar if rm.get('customer_publish_approved')=='true' else None,target=target if tm.get('customer_publish_approved')=='true' else None)
+          # Generic delivery identity checks only: no scoring or construction.
+          by_track={v['card']['track']:v['card'] for v in (stage or {}).get('tracks',[])}
+          stage_matches=0;stage_diffs=0;stage_missing=0;live_customer_hashes=0
+          for p in picks:
+              c=p['card'];a=by_track.get(c['track'])
+              if a is None:stage_missing+=1;continue
+              by_seq={(q['name'],q['start_race'],q['end_race']):q for q in a['sequences']}
+              for q in c['sequences']:
+                  bq=by_seq.get((q['name'],q['start_race'],q['end_race']))
+                  if bq is None:stage_missing+=1;continue
+                  def selected(x):
+                      return [(v['race_number'],v['programs']) for v in x['tickets'][0]['legs']]
+                  def value(x):
+                      t=x['tickets'][0];return (selected(x),t['unit_cents'],t['combinations'],t['total_cents'],t['hit_rate_display'],x['play_status'])
+                  if value(q)==value(bq):stage_matches+=1
+                  else:stage_diffs+=1
+          for k,o in objects.items():
+              if k.startswith('racing-intelligence/product-tabs/pick-tickets/'+d+'/') and o['md'].get('content_sha256')==hashes[k]:live_customer_hashes+=1
+          baseline_count=0;baseline_match=0;f4_count=0;f4_match=0
+          for t in (manifest or {}).get('tracks',[]):
+              try:
+                  c,cm=get('race-day-pulse/prescratch/'+d+'/'+t['slug']+'.json')
+                  if c is not None:
+                      baseline_count+=1
+                      if hashes['race-day-pulse/prescratch/'+d+'/'+t['slug']+'.json']==t['dashboard_sha256']:baseline_match+=1
+                  f,fm=get('projections/f4-ordered/'+d+'/'+t['slug']+'.json')
+                  if f is not None:
+                      f4_count+=1
+                      if hashes['projections/f4-ordered/'+d+'/'+t['slug']+'.json']==t['ordered_sha256']:f4_match+=1
+              except Exception:pass
+          dfs={"status":"unverified"}
+          try:
+              import pathlib
+              path='fantasy/slate-'+d+'.json'
+              local=pathlib.Path('public/'+path).read_bytes()
+              req=urllib.request.Request('https://railandryeracing.com/'+path+'?qa=delivery-identity',headers={'User-Agent':'RailRyeProductionAudit/1'})
+              with urllib.request.urlopen(req,timeout=15) as resp: remote=resp.read()
+              a=json.loads(local);b=json.loads(remote)
+              dfs={"status":"verified" if a==b else "different","races":len(b.get('races',[])),"byte_identity":local==remote}
+          except Exception as e:dfs={"status":"unverified","reason":type(e).__name__}
+          print("DELIVERY_IDENTITY",json.dumps({"date":d,"staged_sequence_matches":stage_matches,"staged_sequence_differences":stage_diffs,"staged_sequence_missing":stage_missing,"customer_checksum_pass":live_customer_hashes,"initial_pick_stage_sha256":hashes.get('pick-tickets/staging/'+d+'/revision-0001.json'),"pulse_baselines_present":baseline_count,"pulse_baselines_match":baseline_match,"f4_present":f4_count,"f4_matches":f4_match,"dfs":dfs}),flush=True)
           # Authenticate the public storefront separately from private bytes.
           try:
               req=urllib.request.Request('https://railandryeracing.com/api/products?qa=production-audit',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeProductionAudit/1'})
