@@ -55,6 +55,9 @@ def main():
   need(prior_release['meta'].get('customer_publish_approved')=='true' and prior_release['meta'].get('content_sha256')==sha(prior_release['raw'].encode()) and r['status']=='VERIFIED_SCRATCH_RELEASE' and r['packet_sha256']==a['raw_sha256'] and r['date']==D and r['slug']==T,'Stored release receipt integrity')
   print('ALREADY_RELEASED_REUSE_VERIFIED_RECEIPT',D,T,flush=True);return
  need(0<=(now-clock(q['verified_at'])).total_seconds()<=1800,'Official recheck expired')
+ # Finished tickets must have been constructed and validated in the private workspace.
+ finished=p.get('finished_pick')
+ need(isinstance(finished,dict) and finished.get('schema_version')==1 and finished.get('date')==D and finished.get('mode')=='scratch' and finished.get('policy')=='CSF-1.4' and isinstance(finished.get('tracks'),list) and len(finished['tracks'])==1 and finished['tracks'][0].get('track')==N,'Private finished ticket payload required; no constructor fallback')
  # DFS consumes only official withdrawals, never model prices.
  dk='fantasy/scratches/'+D+'.json';prior=get(dk);old=json.loads(prior['raw']) if prior else None
  notices=[{'track':N,'race':x['race'],'program':x['program'],'horse':x['horse'],'observed_at':n['latest_notice_received_at'],'source':n['official_url']} for x in n['scratches']]
