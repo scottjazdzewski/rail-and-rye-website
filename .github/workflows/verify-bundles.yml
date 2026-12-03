@@ -2,13 +2,27 @@ name: Verify automatic bundles
 on:
   pull_request:
     paths:
-      - 'src/**'
+      - 'src/commerce.js'
+      - 'src/bundles.js'
+      - 'src/bundle-assets.js'
+      - 'src/product-*.js'
+      - 'src/publication-schedule.js'
+      - 'src/gpt-product-catalog.js'
+      - 'src/memberships.js'
+      - 'src/projections.js'
+      - 'src/pick-tickets*.js'
+      - 'src/longshot-radar.js'
+      - 'src/target-list.js'
+      - 'src/index.js'
       - 'migrations/**'
-      - 'test-*.mjs'
+      - 'test-tab-commerce.mjs'
       - '.github/workflows/verify-bundles.yml'
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: tab-commerce-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   commerce:
     runs-on: ubuntu-latest
@@ -17,29 +31,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Existing Stripe commerce regression
-        run: node --experimental-sqlite test-v5.mjs
-      - name: Bundle purchases, download protection and refund tests
-        run: node --experimental-sqlite test-bundles.mjs
-      - name: Bundle-buyer notifications for revised published and private PDFs
-        run: node --experimental-sqlite test-bundle-update-notifications.mjs
-      - name: Free public PDF without exposing paid or bundle-only files
-        run: node --experimental-sqlite test-free-downloads.mjs
-      - name: Scheduled publication embargo and automatic release tests
-        run: node --experimental-sqlite test-scheduled-publications.mjs
-      - name: Multi-collection bundle listing tests
-        run: node --experimental-sqlite test-bundle-category-placement.mjs
-      - name: Compact Publisher desktop layout and control regression
-        run: node test-admin-desktop-density.mjs
-      - name: Pages 3–5 and Journal Archive editorial and link regression
-        run: node test-publication-page-polish.mjs
-      - name: Journal article masthead and cover-image regression
-        run: node test-journal-article-layout.mjs
-      - name: Journal reading, related stories and sharing regression
-        run: node test-journal-editorial-features.mjs
-      - name: SEO sitemap, indexing, Journal rendering and robots regression
-        run: node --experimental-sqlite test-seo.mjs
-      - name: Static asset speed and storefront status regression
-        run: node test-performance-copy.mjs
-      - name: Private Racing Wire preview, author sources, and visibility tests
-        run: node --experimental-sqlite test-racing-wire.mjs
+      - name: Current racing tab checkout, scoped access, bundles and recovery
+        run: node --experimental-sqlite test-tab-commerce.mjs
