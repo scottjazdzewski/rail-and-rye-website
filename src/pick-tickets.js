@@ -1,3 +1,4 @@
+import {requiresFinishedDelivery,LEGACY_FORWARD_HOLD} from "./production-delivery-policy.js";
 import {verifyCsfPublishedRevision,isCsfRevisionAuthority} from "./pick-csf-revision.js";
 import {assertCurrentProductParity} from "./production-parity.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
@@ -397,7 +398,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
  // Backfill older approved copies that were stripped by the former serializer.
  // Only match the exact certified current field and identical ticket arithmetic;
  // never change a paid edition's selections, label or hit rate here.
- const missing=cards.filter(c=>c.source_input_sha256&&c.sequences.some(s=>!s.review_probabilities));
+ const missing=cards.filter(c=>!requiresFinishedDelivery(c.date)&&c.source_input_sha256&&c.sequences.some(s=>!s.review_probabilities));
  if(missing.length){
   try{
    const response=await handleAdminPickTickets(new Request("https://internal.invalid/api/admin/pick-tickets",{method:"GET"}),env);
@@ -467,6 +468,7 @@ export async function publishGPTPickTicketReviews(env){
   if(row?.review_only!==true)continue;
   const source=row?.card||row;
   const date=source?.date,track=source?.track;
+  if(requiresFinishedDelivery(date)){skipped.push({date,track,reason:LEGACY_FORWARD_HOLD});continue;}
   try{
    const customerKey=CUSTOMER_PREFIX+date+"/"+slug(track)+".json";
    const prior=await env.CARDS_BUCKET.get(customerKey);
@@ -512,7 +514,7 @@ export async function handleAdminPickTickets(request,env){
   const byTrack=new Map();
   for(const row of sources){
    const card=row?.card||row;
-   if(!isPickV33Field(card))continue;
+   if(requiresFinishedDelivery(card.race_date)||!isPickV33Field(card))continue;
    const sourceKey=card.race_date+'|'+card.track_name;
    const prior=byTrack.get(sourceKey);
    if(!prior||(prior.card.projection_status!=="scratch_final"&&
@@ -664,6 +666,7 @@ export async function handleAdminPickTickets(request,env){
  }
  if(request.method!=="POST")return respond({error:"Method not allowed."},405);
  let cards;try{cards=await parseBody(request);}catch(e){return respond({error:e.message},400);}
+ if(cards.some(c=>requiresFinishedDelivery(c.date)))return respond({error:LEGACY_FORWARD_HOLD},409);
  const toWrite=[];
  try{
   // Preflight ALL editions before any write. A stale prescratch run cannot displace a scratch revision.

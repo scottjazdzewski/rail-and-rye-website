@@ -1,3 +1,4 @@
+import {requiresFinishedDelivery} from "./production-delivery-policy.js";
 import {assertCurrentProductParity} from "./production-parity.js";
 import {verifyFinishedSequence,FINISHED_PICK_AUTHORITY} from "./finished-pick-delivery.js";
 import {assertTicketFloor} from "./pick-ticket-hard-floor.js";
@@ -50,7 +51,7 @@ export function validateStagedPickBatch(batch){
  check(Array.isArray(batch.tracks)&&batch.tracks.length>0&&batch.tracks.length<=25,"Invalid stage inventory");
  const privateFinished=batch.finished_output_authority===FINISHED_PICK_AUTHORITY;
  check(batch.finished_output_authority===undefined||privateFinished,"Unknown finished output authority");
- check(date<"2026-12-04"||privateFinished,"Future stages require privately prepared finished output");
+ check(!requiresFinishedDelivery(date)||privateFinished,"Future stages require privately prepared finished output");
  const seen=new Set();
  return batch.tracks.map(row=>{
   const p=row.proof,r=row.receipt,raw=row.card;

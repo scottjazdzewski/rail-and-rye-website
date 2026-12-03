@@ -1,3 +1,4 @@
+import {requiresFinishedDelivery,LEGACY_FORWARD_HOLD} from "./production-delivery-policy.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {hasTimeformDailyDouble,restoreVerifiedDailyDoubleMetadata} from "./daily-double-eligibility.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
@@ -246,6 +247,7 @@ export async function handleAdminProjectionUpload(request,env){
   requireProductionPurses(card);
   requireProductionStakesNames(enrichRaceInformation(card));
  }catch(e){return fail(e.message||"Could not read projection data.");}
+ if(requiresFinishedDelivery(card.race_date))return fail(LEGACY_FORWARD_HOLD,409);
  // GPT-window pushes publish directly; product_id uploads remain supported for legacy PDFs.
  const directGPT=body.product_id===undefined||body.product_id===null||String(body.product_id).trim()==="";
  const product=directGPT?null:await env.STORE_DB.prepare("SELECT id,title,category,race_date,track,pdf_key,status FROM products WHERE id=? AND category='Race Cards' AND status IN ('draft','published','archived') AND pdf_key IS NOT NULL AND pdf_key!='__rr_bundle__' AND NOT EXISTS(SELECT 1 FROM bundle_only_assets a WHERE a.product_id=products.id)").bind(body.product_id).first();
@@ -328,6 +330,7 @@ export async function handleAdminProjectionBatchUpload(request,env){
    return card;
   });
  }catch(e){return fail(e.message||"Could not read projection data.");}
+ if(cards.some(c=>requiresFinishedDelivery(c.race_date)))return fail(LEGACY_FORWARD_HOLD,409);
  let products=[];
  if(env.STORE_DB){
   try{

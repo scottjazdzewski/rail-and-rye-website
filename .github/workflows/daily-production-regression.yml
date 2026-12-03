@@ -2,7 +2,7 @@ name: Finished product delivery regression
 on:
   push:
     branches: [main]
-    paths: ['src/finished-pick-delivery.js','scripts/build_daily_pick_stage.mjs','scripts/daily_release.py','src/pick-tickets-staging.js','scripts/publish_scratch_products.mjs','scripts/publish_scratch_release.py','test-finished-pick-delivery.mjs','test-pick-stage-reader.mjs','src/pick-stage-sources.js','.github/workflows/daily-production-regression.yml']
+    paths: ['src/finished-pick-delivery.js','scripts/build_daily_pick_stage.mjs','scripts/daily_release.py','src/pick-tickets-staging.js','scripts/publish_scratch_products.mjs','scripts/publish_scratch_release.py','test-finished-pick-delivery.mjs','src/production-delivery-policy.js','test-production-delivery-policy.mjs','src/projections.js','src/pick-tickets.js','test-pick-stage-reader.mjs','src/pick-stage-sources.js','.github/workflows/daily-production-regression.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,5 +19,6 @@ jobs:
           node --check src/pick-tickets-staging.js
           node --check scripts/publish_scratch_products.mjs
           node test-finished-pick-delivery.mjs
+          node test-production-delivery-policy.mjs
           node test-pick-stage-reader.mjs
           python -m py_compile scripts/daily_release.py scripts/publish_scratch_release.py
