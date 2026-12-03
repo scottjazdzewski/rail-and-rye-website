@@ -118,7 +118,8 @@ assert.equal((await recoverOwnerBetaLineup(env,new URL(origin),Date.parse("2026-
 console.log("SCHEDULED_OWNER_REPAIR_AND_ARCHIVED_DRAFT_PASS");
 
 const privateIdentity=(await call("stable-identity","GET",null,b)).body.identity;const stableId=privateIdentity.stableId,defaultName=privateIdentity.stableName,publicPath="public-profile?stable="+stableId;assert.match(stableId,/^[a-f0-9]{32}$/);assert.match(defaultName,/^Stable [A-F0-9]{8}$/);const pub=await call(publicPath);assert.equal(pub.status,200,JSON.stringify(pub.body));assert.ok(!("username" in pub.body.profile));assert.equal(pub.body.profile.days,0);
-assert.deepEqual(Object.keys(pub.body.profile).sort(),["stableId","competition","days","earnedCents","rostered","starters","winners","horseWinRate","firsts","top10","contestWinRate","avgDailyCents","salaryEfficiency","fullCapEfficiency","lateTestDays","bestDayCents","stableName","stableLogoUrl"].sort());
+assert.deepEqual(Object.keys(pub.body.profile).sort(),["stableId","competition","days","earnedCents","rostered","starters","winners","horseWinRate","firsts","top10","contestWinRate","avgDailyCents","salaryEfficiency","fullCapEfficiency","lateTestDays","bestDayCents","stableName","stableLogoUrl","trophyCase"].sort());
+assert.ok(pub.body.profile.trophyCase&&typeof pub.body.profile.trophyCase==="object");
 assert.equal((await call("public-profile?username=Unknown_Stable")).status,404);
 assert.equal((await call("public-profile?username=bad%40example.com")).status,404);assert.equal((await call("public-profile?username=Rail_Rye")).status,404);assert.equal((await call("profile?username=Rail_Rye","GET",null,b)).status,400);
 assert.equal((await call("profile?username=Rail_Rye")).status,401);

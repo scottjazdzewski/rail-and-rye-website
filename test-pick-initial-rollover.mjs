@@ -13,12 +13,12 @@ const mock=(c=card,m=meta,stage=staged)=>({CARDS_BUCKET:{list:async()=>({objects
 const oldNow=Date.now;Date.now=()=>Date.parse(date+"T12:25:00Z");
 try{
  assert.equal((await readPublishedPickTicketCards(mock(),date)).length,1);
- assert.equal((await readPublishedPickTicketCards(mock(card,{...meta,initial_stage_sha256:"b".repeat(64)}),date)).length,0);
+ {const rows=await readPublishedPickTicketCards(mock(card,{...meta,initial_stage_sha256:"b".repeat(64)}),date);assert.equal(rows.length,1);assert.equal(rows[0].revision,1);assert.equal(rows[0].last_published_reference?.status,"UPDATE_PENDING");assert.ok(rows[0].sequences.every(s=>s.historical_reference));assert.deepEqual(rows[0].sequences.map(s=>s.play_status),card.sequences.map(s=>s.play_status));}
  assert.equal((await readPublishedPickTicketCards(mock(card,meta,null),date)).length,0);
- assert.equal((await readPublishedPickTicketCards(mock({...card,revision:2}),date)).length,0);
- assert.equal((await readPublishedPickTicketCards(mock({...card,status:"scratch_updated",revision:2}),date)).length,0);
- assert.equal((await readPublishedPickTicketCards(mock({...card,sequences:card.sequences.map(s=>({...s,play_status:"PASS"}))}),date)).length,0);
+ {const rows=await readPublishedPickTicketCards(mock({...card,revision:2}),date);assert.equal(rows.length,1);assert.equal(rows[0].revision,1);assert.equal(rows[0].last_published_reference?.status,"UPDATE_PENDING");assert.ok(rows[0].sequences.every(s=>s.historical_reference));assert.deepEqual(rows[0].sequences.map(s=>s.play_status),card.sequences.map(s=>s.play_status));}
+ {const rows=await readPublishedPickTicketCards(mock({...card,status:"scratch_updated",revision:2}),date);assert.equal(rows.length,1);assert.equal(rows[0].revision,1);assert.equal(rows[0].last_published_reference?.status,"UPDATE_PENDING");assert.ok(rows[0].sequences.every(s=>s.historical_reference));assert.deepEqual(rows[0].sequences.map(s=>s.play_status),card.sequences.map(s=>s.play_status));}
+ {const rows=await readPublishedPickTicketCards(mock({...card,sequences:card.sequences.map(s=>({...s,play_status:"PASS"}))}),date);assert.equal(rows.length,1);assert.equal(rows[0].revision,1);assert.equal(rows[0].last_published_reference?.status,"UPDATE_PENDING");assert.ok(rows[0].sequences.every(s=>s.historical_reference));assert.deepEqual(rows[0].sequences.map(s=>s.play_status),card.sequences.map(s=>s.play_status));}
  Date.now=()=>Date.parse(date+"T07:59:00Z");
  assert.equal((await readPublishedPickTicketCards(mock(),date)).length,0);
 }finally{Date.now=oldNow}
-console.log("PICK_INITIAL_ROLLOVER_PASS: exact initial stage permitted; tamper, missing stage, scratch bypass, premature release rejected");
+console.log("PICK_INITIAL_ROLLOVER_PASS: exact initial stage permitted; invalid revisions return labeled immutable references; missing or premature stage rejected");
