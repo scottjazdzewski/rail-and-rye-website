@@ -1,7 +1,7 @@
 import {verifyCsfPublishedRevision,isCsfRevisionAuthority} from "./pick-csf-revision.js";
 import {assertCurrentProductParity} from "./production-parity.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
-import {approvedPickStageForTrack} from "./pick-stage-sources.js";
+import {approvedPickStageForTrack,approvedPickStage,mainPickStageKey,supplementalPickStagePrefix} from "./pick-stage-sources.js";
 import {assertTicketFloor} from "./pick-ticket-hard-floor.js";
 import {requireFinalPickField,requiresFinalPickField,verifyEquivalentPublishedPickField} from "./pick-final-field-gate.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
@@ -372,7 +372,27 @@ export async function readPublishedPickTicketCards(env,raceDate){
     }
    }
    if(card.date===match[1])cards.push({...card,...(scratches?{scratches_by_race:scratches}:{})});
-  }catch(error){console.warn("Invalid published Pick Tickets edition skipped",object.key,String(error).slice(0,100));}
+  }catch(error){
+   // A read failure must not erase an already-issued daily menu. Restore only
+   // the exact approved, released morning stage, never claim it is a fresh pick.
+   console.warn("Current Pick Tickets edition unavailable; attempting issued reference",object.key,String(error).slice(0,100));
+   try{
+    if(!raceDate||!requiresFinalPickField(raceDate))continue;
+    const stage=await approvedPickStage(env.CARDS_BUCKET,mainPickStageKey(raceDate),raceDate);
+    if(!stage||Date.parse(stage.batch.release_at)>Date.now())continue;
+    let row=stage.batch.tracks.find(x=>slug(x.card?.track||"")===match[2]);
+    let approved=stage;
+    if(!row){
+     approved=await approvedPickStage(env.CARDS_BUCKET,supplementalPickStagePrefix(raceDate)+match[2]+".json",raceDate,{supplement:true});
+     if(!approved||approved.batch.release_at!==stage.batch.release_at)continue;
+     row=approved.batch.tracks[0];
+    }
+    if(!row||slug(row.card.track)!==match[2])continue;
+    const original=requireCustomerPickPwin(normalizePickTickets(row.card));
+    if(original.date!==raceDate)continue;
+    cards.push({...original,last_published_reference:{status:"UPDATE_PENDING",kind:"initial_stage_reference",published_at:approved.batch.release_at},sequences:original.sequences.map(q=>({...q,historical_reference:{kind:"initial_stage_reference",reason:"update_pending"}}))});
+   }catch(fallbackError){console.warn("Issued Pick Tickets reference unavailable",object.key,String(fallbackError).slice(0,100));}
+  }
  }
  // Backfill older approved copies that were stripped by the former serializer.
  // Only match the exact certified current field and identical ticket arithmetic;

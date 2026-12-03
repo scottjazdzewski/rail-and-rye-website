@@ -3,7 +3,7 @@ import {approvedPickStageForTrack} from "./pick-stage-sources.js";
 // Preserve the complete approved daily wager menu without rewriting a closed ticket.
 // Historical references are never live picks and never fed to the scratch scorer.
 import {normalizePickTickets,requireCustomerPickPwin} from "./pick-tickets.js";
-export const PICK_MENU_POLICY="FULL_DAILY_MENU_CLOSED_REFERENCE_V1";
+export const PICK_MENU_POLICY="FULL_DAILY_MENU_RETAIN_ISSUED_V2";
 const key=q=>JSON.stringify([q.name,q.start_race,q.end_race,q.tickets?.[0]?.unit_cents]);
 const slug=x=>String(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 const hash=async s=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -39,7 +39,7 @@ export function completePickMenu(card,menu,archives=[],now=Date.now()){
   // Old publisher froze updates 5 minutes before scheduled post. Do not offer
   // an older source as a current recommendation, even in that final window.
   const reason=closure(card.date,post,now,5);
-  if(!reason){missing.push({name:original.name,start_race:original.start_race,end_race:original.end_race});continue;}
+  if(!reason)missing.push({name:original.name,start_race:original.start_race,end_race:original.end_race});
   let chosen=null;
   for(const a of sorted){
    const t=Date.parse(a.publishedAt);
@@ -47,7 +47,7 @@ export function completePickMenu(card,menu,archives=[],now=Date.now()){
    const q=a.card.sequences.find(v=>key(v)===k);if(q){chosen={q,kind:"archived_issued",published_at:a.publishedAt};break;}
   }
   if(!chosen)chosen={q:original,kind:"initial_stage_reference"};
-  sequences.push({...chosen.q,historical_reference:{kind:chosen.kind,reason,...(chosen.published_at?{published_at:chosen.published_at}:{})}});
+  sequences.push({...chosen.q,historical_reference:{kind:chosen.kind,reason:reason||"update_pending",...(chosen.published_at?{published_at:chosen.published_at}:{})}});
   restored++;
  }
  return {...card,sequences,menu_expected_count:expected.size,menu_restored_count:restored,menu_missing_upcoming:missing,menu_policy:PICK_MENU_POLICY};

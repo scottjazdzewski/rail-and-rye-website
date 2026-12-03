@@ -14,6 +14,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node test-pick-menu-completeness.mjs
       - run: pip install boto3==1.40.36
       - name: Compare approved daily menu with current ticket storage (read only)
         env:
@@ -51,3 +55,10 @@ jobs:
               total+=len(expected);present+=len(expected&actual)
           print("MENU_TOTAL",len(stage["tracks"]),total,present,total-present)
           PY
+
+      - name: Verify full customer-visible daily menu, read only
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/audit_pick_customer_menu.py

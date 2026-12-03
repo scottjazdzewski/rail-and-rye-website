@@ -36,7 +36,7 @@ export function publicPick(item){
  const card=item?.card||item;
  if(!card||card.date==null||!Array.isArray(card.sequences))return null;
  const guarded=card.date>='2026-11-28';
- const safe=guarded?card.sequences.flatMap(sequence=>{try{assertTicketFloor(sequence);return [sequence];}catch(error){try{return [buildPassReference(sequence)];}catch(sourceError){console.warn('Pick reference held: invalid source data',card.date,card.track,sequence.start_race,sequence.end_race);return [];}}}):card.sequences;
+ const safe=guarded?card.sequences.flatMap(sequence=>{if(sequence.historical_reference)return [sequence];try{assertTicketFloor(sequence);return [sequence];}catch(error){try{return [buildPassReference(sequence)];}catch(sourceError){console.warn('Pick reference held: invalid source data',card.date,card.track,sequence.start_race,sequence.end_race);return [];}}}):card.sequences;
  if(!safe.length)return null;
  return {date:card.date,track:card.track,
   ...(card.last_published_reference?{last_published_reference:card.last_published_reference}:{}),

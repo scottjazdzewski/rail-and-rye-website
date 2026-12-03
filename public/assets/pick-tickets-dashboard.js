@@ -364,6 +364,11 @@
    head.append(left,state(activeSeq.play_status));
   box.append(head);
   if(pending){const notice=node("p","rr-pt-wager-meta","Last published ticket — update pending. Selections and percentages may not reflect the latest scratches.");notice.setAttribute("role","status");box.append(notice);}
+  if(activeSeq.historical_reference&&!pending){
+   const ref=activeSeq.historical_reference;
+   const notice=node("p","rr-pt-wager-meta",ref.reason==="update_pending"?"Previously issued ticket · update pending":"Issued ticket · retained for the racing day");
+   box.append(notice);
+  }
   if(historical)activeMode="rail";
   else box.append(modeControls());
   if(activeMode==="builder")box.append(builder());
