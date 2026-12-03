@@ -1,0 +1,51 @@
+name: Recover private Charles Town scratch inputs
+on:
+  push:
+    branches: ['editorial/voice-audit-20261203']
+    paths: ['.github/workflows/private-scratch-ct-inputs.yml']
+permissions:
+  contents: read
+jobs:
+  recover:
+    if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.actor == 'scottjazdzewski'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: pip install --quiet boto3==1.40.36 pynacl
+      - name: Return exact morning package and issued customer ticket
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,json,os,hashlib,zlib,base64,sys
+          from pathlib import Path
+          from nacl.public import PublicKey,SealedBox
+          sys.path.insert(0,'scripts')
+          from pick_private_score_bridge import private_key
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          d='2026-12-03';slug='charles-town';root=Path('private-ingest/20261203')
+          m=json.loads((root/'manifest.json').read_text());t=next(t for t in m['tracks'] if t['slug']==slug)
+          assert m['source_sha256']=='652b0fa845c45cef7f8cf94db69332e7c158f266f64daf5b3f599aa2fbccf8c5'
+          e=(root/(slug+'.txt')).read_bytes().strip();assert hashlib.sha256(e).hexdigest()==t['cipher_sha256']
+          z=zlib.decompressobj();raw=z.decompress(SealedBox(private_key()).decrypt(base64.b64decode(e,validate=True)),200001)
+          assert z.eof and not z.unused_data and hashlib.sha256(raw).hexdigest()==t['raw_sha256']
+          p=json.loads(raw)
+          def read(k):
+              o=s.get_object(Bucket='rail-and-rye-private-cards',Key=k);b=o['Body'].read(524289);assert len(b)<=524288
+              return b,o['Metadata']
+          b,md=read('projections/qa/'+d+'/staged-release.json');st=json.loads(b);assert st['race_date']==d and st['source_sha256']==m['source_sha256'] and st['status']=='VERIFIED_STAGED'
+          b,md=read('race-day-pulse/prescratch/'+d+'/'+slug+'.json');assert hashlib.sha256(b).hexdigest()==next(x for x in st['tracks'] if x['slug']==slug)['dashboard_sha256'] and json.loads(b)==p['card']
+          key='racing-intelligence/product-tabs/pick-tickets/'+d+'/'+slug+'.json';r,rm=read(key);assert rm['content_sha256']==hashlib.sha256(r).hexdigest()
+          out={'packet':p,'original':base64.b64encode(b).decode(),'pick_key':key,'pick':{'raw':r.decode(),'meta':rm}}
+          Path('ct-return.enc').write_bytes(SealedBox(PublicKey(base64.b64decode('1TdvI5Q/rsugyvnMJMTCQmUW27ykEOfsIowplUYNPXo='))).encrypt(zlib.compress(json.dumps(out,separators=(',',':')).encode(),9)))
+          print('CT_MORNING_SOURCE_AND_PICK_PARENT_PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ct-scratch-inputs
+          path: ct-return.enc
+          retention-days: 1
