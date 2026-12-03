@@ -34,7 +34,7 @@ export function completePickMenu(card,menu,archives=[],now=Date.now()){
   const closed=closure(card.date,post,now);
   if(current.has(k)){
    const q=current.get(k);
-   sequences.push(closed?{...q,historical_reference:{kind:card.status==="scratch_updated"?"scratch_adjusted_display":"current_issued",reason:closed}}:q);continue;
+   sequences.push(q.historical_reference?q:closed?{...q,historical_reference:{kind:card.status==="scratch_updated"?"scratch_adjusted_display":"current_issued",reason:closed}}:q);continue;
   }
   // Old publisher froze updates 5 minutes before scheduled post. Do not offer
   // an older source as a current recommendation, even in that final window.

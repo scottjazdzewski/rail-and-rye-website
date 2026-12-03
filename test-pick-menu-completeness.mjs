@@ -23,5 +23,5 @@ const night=completePickMenu(current,menu,[{card:old,publishedAt:"2026-11-28T16:
 assert.equal(publicPick(night).sequences.length,5);
 const issued=structuredClone(night.sequences[0]);issued.review_probabilities["1"]={"1":90,"2":10}; // old ticket now below current construction floor
 const retained=publicPick({...night,sequences:[issued]});
-assert.deepEqual(retained.sequences[0].tickets,issued.tickets);
+assert.deepEqual(retained.sequences[0].tickets,issued.tickets.map(t=>({...t,notes:t.notes||""})));
 console.log("PICK_FULL_DAILY_MENU_REGRESSION_PASS");
