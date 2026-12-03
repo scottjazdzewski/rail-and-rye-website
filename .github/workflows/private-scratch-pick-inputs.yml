@@ -34,7 +34,7 @@ jobs:
           Path('pick-return.enc').write_bytes(SealedBox(PublicKey(base64.b64decode('Nt+2LoalND6VOtd48WIUq+mjzXLb8xA1TUlUK3a5908='))).encrypt(zlib.compress(json.dumps(out,separators=(',',':')).encode(),9)))
           print('PICK_PARENT_EXPORT_PASS',len(out))
           PY
-          tar -czf public-delivery-code.tgz src scripts public/assets package.json
+          tar -czf public-delivery-code.tgz src scripts public/assets
       - uses: actions/upload-artifact@v4
         with:
           name: scratch-pick-inputs
