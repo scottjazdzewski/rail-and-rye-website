@@ -1,8 +1,5 @@
 name: Verify December 3 independent DFS salary slate
 on:
-  push:
-    branches: [main]
-    paths: ['public/fantasy/slate-2026-12-03.json', '.github/workflows/fantasy-1203-stage.yml']
   workflow_dispatch:
 permissions:
   contents: read
