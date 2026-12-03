@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {requireEditorialVoice} from './src/editorial-voice-gate.js';
+const radar=(horse_name,betting_case)=>({horse_name,betting_case});
+const target=(favorite,attack,analysis)=>({favorite:{horse_name:favorite},attack:{horse_name:attack},analysis});
+const valid={candidates:[
+ radar('Blue Harbor','Blue Harbor was squeezed back at the break last time and finished well once clear; the longer stretch gives him more room.'),
+ radar('Silver Gate','A return to the distance of her maiden win makes Silver Gate interesting, although she has yet to face winners at this level.')
+]};
+assert.equal(requireEditorialVoice(valid,'radar').checked,2);
+assert.equal(requireEditorialVoice({candidates:[]},'radar').checked,0);
+assert.throws(()=>requireEditorialVoice({candidates:[radar('Blue Harbor','Blue Harbor has above-field speed evidence.')]},'radar'),/boilerplate/);
+assert.throws(()=>requireEditorialVoice({targets:[target('Favorite','Attack','The model rates Attack at 35% versus 12%.')]},'target'),/boilerplate/);
+assert.throws(()=>requireEditorialVoice({targets:[target('Favorite','Attack','Attack is 35% versus 12%.')]},'target'),/boilerplate/);
+assert.throws(()=>requireEditorialVoice({candidates:[
+ radar('Blue Harbor','Blue Harbor has a chance at 8/1 after a difficult trip last time.'),
+ radar('Silver Gate','Silver Gate has a chance at 10/1 after a difficult trip last time.')
+]},'radar'),/repeats/);
+assert.equal(requireEditorialVoice({targets:[target('Blue Harbor','Silver Gate','Blue Harbor faded after dueling for the lead in both local starts. Silver Gate won at this distance two back and could get first run on the leaders.')]},'target').checked,1);
+assert.throws(()=>requireEditorialVoice({targets:[target('Favorite','Attack','That matters because Attack ran third.')]},'target'),/boilerplate/);
+console.log('PASS editorial voice: distinct copy, model/percentage boilerplate, name/number-swapped repetition, empty Radar');
