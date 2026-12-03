@@ -1,7 +1,7 @@
 import {verifyCsfPublishedRevision,isCsfRevisionAuthority} from "./pick-csf-revision.js";
 import {assertCurrentProductParity} from "./production-parity.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
-import {approvedPickStageForTrack,approvedPickStage,mainPickStageKey,supplementalPickStagePrefix} from "./pick-stage-sources.js";
+import {approvedPickStageForTrack,approvedPickStage,mainPickStageKey,supplementalPickStagePrefix,createPickStageReader} from "./pick-stage-sources.js";
 import {assertTicketFloor} from "./pick-ticket-hard-floor.js";
 import {requireFinalPickField,requiresFinalPickField,verifyEquivalentPublishedPickField} from "./pick-final-field-gate.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
@@ -299,7 +299,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
  if(raceDate&&!validDate(raceDate))return [];
  const prefix=CUSTOMER_PREFIX+(raceDate?raceDate+"/":"");
  const listed=await env.CARDS_BUCKET.list({prefix,limit:1000});
- const cards=[];
+ const cards=[],stageReader=createPickStageReader(env.CARDS_BUCKET);
  for(const object of listed.objects||[]){
   const match=/^racing-intelligence\/product-tabs\/pick-tickets\/(\d{4}-\d{2}-\d{2})\/([a-z0-9-]+)\.json$/.exec(object.key);
   if(!match||(raceDate&&match[1]!==raceDate))continue;
@@ -328,7 +328,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
     }else if(card.status==="initial_current"&&card.date==="2026-12-02"&&card.revision===2){
      // Pre-off source-preparation correction, not an official scratch revision.
      const md=file.customMetadata||{},key="pick-tickets/construction-revisions/"+card.date+"/"+slug(card.track)+"/approved-0002.json";
-     const approved=await env.CARDS_BUCKET.get(key),original=await approvedPickStageForTrack(env.CARDS_BUCKET,card.date,card.track);
+     const approved=await env.CARDS_BUCKET.get(key),original=await stageReader.forTrack(card.date,card.track);
      if(!ownerRelease||scratches||!approved||approved.customMetadata?.customer_publish_approved!=="true"||!original||md.initial_stage_sha256!==original.sha)throw Error("Source correction approval missing");
      const atext=await approved.text(),a=JSON.parse(atext),manifest=await env.CARDS_BUCKET.get("projections/qa/"+card.date+"/staged-release.json");
      if(await sha256(atext)!==md.construction_approval_sha256||a.date!==card.date||a.track!==card.track||a.revision!==2||a.kind!=="VERIFIED_SOURCE_PREPARATION_CORRECTION_1202"||a.stage_sha256!==original.sha||a.source_input_sha256!==card.source_input_sha256||a.customer_sha256!==await sha256(rawText)||md.content_sha256!==a.customer_sha256||!manifest||manifest.customMetadata?.customer_publish_approved!=="true"||await sha256(await manifest.text())!==a.manifest_sha256)throw Error("Source correction binding mismatch");
@@ -343,7 +343,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
     }else if(card.status==="initial_current"){
      // Only the immutable, validated initial stage may use the initial-edition lane.
      // Scratch revisions still require the current official final-field proof.
-     const md=file.customMetadata||{},approved=await approvedPickStageForTrack(env.CARDS_BUCKET,card.date,card.track),stage=approved?.file;
+     const md=file.customMetadata||{},approved=await stageReader.forTrack(card.date,card.track),stage=approved?.file;
      if(card.revision!==1||scratches||!stage||stage.customMetadata?.stage_only!=="true"||!md.initial_stage_sha256||md.initial_stage_sha256!==stage.customMetadata.sha256)throw Error("Initial edition lacks approved stage binding");
      const stagedText=approved.raw;
      if(await sha256(stagedText)!==md.initial_stage_sha256)throw Error("Initial stage checksum mismatch");
@@ -358,7 +358,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
       // Only authenticated, checksum-bound, full-menu approved bytes qualify.
       // No stale selections are ever presented as freshly scored.
       if(!ownerRelease||md.content_sha256!==await sha256(rawText)||md.source_sha256!==card.source_input_sha256||String(card.revision)!==md.revision||!Number.isFinite(Date.parse(md.published_at))||Date.parse(md.published_at)>Date.now()+60000||card.status!=="scratch_updated")throw currentError;
-      const approved=await approvedPickStageForTrack(env.CARDS_BUCKET,card.date,card.track),stage=approved?.file;
+      const approved=await stageReader.forTrack(card.date,card.track),stage=approved?.file;
       if(!stage||stage.customMetadata?.stage_only!=="true")throw currentError;
       const st=approved.raw,batch=approved.batch;
       if(await sha256(st)!==stage.customMetadata.sha256||batch.date!==card.date||batch.revision!==1||batch.prescratch!==true||!Number.isFinite(Date.parse(batch.release_at))||Date.parse(batch.release_at)>Date.now())throw currentError;
@@ -378,12 +378,12 @@ export async function readPublishedPickTicketCards(env,raceDate){
    console.warn("Current Pick Tickets edition unavailable; attempting issued reference",object.key,String(error).slice(0,100));
    try{
     if(!raceDate||!requiresFinalPickField(raceDate))continue;
-    const stage=await approvedPickStage(env.CARDS_BUCKET,mainPickStageKey(raceDate),raceDate);
+    const stage=await stageReader.read(mainPickStageKey(raceDate),raceDate);
     if(!stage||Date.parse(stage.batch.release_at)>Date.now())continue;
     let row=stage.batch.tracks.find(x=>slug(x.card?.track||"")===match[2]);
     let approved=stage;
     if(!row){
-     approved=await approvedPickStage(env.CARDS_BUCKET,supplementalPickStagePrefix(raceDate)+match[2]+".json",raceDate,{supplement:true});
+     approved=await stageReader.read(supplementalPickStagePrefix(raceDate)+match[2]+".json",raceDate,{supplement:true});
      if(!approved||approved.batch.release_at!==stage.batch.release_at)continue;
      row=approved.batch.tracks[0];
     }

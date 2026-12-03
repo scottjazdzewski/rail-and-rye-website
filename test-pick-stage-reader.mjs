@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {createHash,webcrypto} from 'node:crypto';
+import {createPickStageReader,mainPickStageKey,supplementalPickStageKey} from './src/pick-stage-sources.js';
+globalThis.crypto??=webcrypto;
+const date='2026-12-03',release_at=date+'T08:00:00Z',tracks=Array.from({length:10},(_,i)=>({card:{track:'Test '+i}}));
+const key=mainPickStageKey(date),extraKey=supplementalPickStageKey(date,'Extra Track'),reads=new Map();
+const make=(rows,extra=false)=>{const raw=JSON.stringify({date,revision:1,prescratch:true,release_at,tracks:rows});return {text:async()=>raw,customMetadata:{stage_only:'true',sha256:createHash('sha256').update(raw).digest('hex'),...(extra?{source_kind:'OWNER_APPROVED_LATE_TRACK_V1'}:{})}};};
+const bucket={get:async k=>{reads.set(k,(reads.get(k)||0)+1);return k===key?make(tracks):k===extraKey?make([{card:{track:'Extra Track'}}],true):null;}};
+const reader=createPickStageReader(bucket);
+for(const t of tracks)assert.ok(await reader.forTrack(date,t.card.track));
+assert.equal(reads.get(key),1);
+assert.ok(await reader.forTrack(date,'Extra Track'));assert.ok(await reader.forTrack(date,'Extra Track'));assert.equal(reads.get(extraKey),1);assert.equal(reads.get(key),1);
+assert.ok(await createPickStageReader(bucket).forTrack(date,'Test 0'));assert.equal(reads.get(key),2);
+const bad=createPickStageReader({get:async()=>({...make(tracks),customMetadata:{stage_only:'true',sha256:'0'.repeat(64)}})});
+await assert.rejects(()=>bad.forTrack(date,'Test 0'),/identity mismatch/);
+console.log('REQUEST_STAGE_REUSE_PASS: 10 tracks one stage read; late track, fresh request, tamper checked');

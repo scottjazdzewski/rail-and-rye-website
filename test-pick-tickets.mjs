@@ -180,7 +180,7 @@ assert.equal(mock.cards.length,5);
 result=await post({cards:mock.cards.map(x=>x.card)});
 assert.equal(result.response.status,400,"synthetic test records cannot be saved as certified tickets");
 assert.match(result.body.error,/Mock layout selections cannot be uploaded/);
-assert.equal(env.CARDS_BUCKET.objects.size,3,"synthetic QA data never alters paid R2 storage");
+assert.deepEqual([...env.CARDS_BUCKET.objects],beforeInvalidBatch,"synthetic QA data never alters paid R2 storage");
 const route=fs.readFileSync("./src/index.js","utf8");
 const page=fs.readFileSync("./public/admin/pick-tickets-preview.html","utf8");
 const css=fs.readFileSync("./public/assets/pick-tickets-dashboard.css","utf8");

@@ -20,7 +20,7 @@ const archiveOrder=s.slice(s.indexOf("function orderHistoricalHorses("),s.indexO
 const archiveExport=vm.runInNewContext(clock+"\n"+common+"\n"+archiveOrder+"\n"+s.slice(s.indexOf("function historicalExportData("),s.indexOf("function stableExportButton("))+";historicalExportData",{archiveSort:"salary-desc"});
 const lineup=archiveExport(historic,false,{stableName:"Renamed Stable",stableLogoUrl:null});assert.ok(!("scored" in lineup)&&!("earnedCents" in lineup)&&!("result" in lineup.horses[0]));assert.equal(lineup.stableLogoUrl,null);assert.equal(lineup.stableName,"Renamed Stable");
 drawn.length=0;await fns.makeFullStableImage(canvas,archiveExport(historic,true,null));assert.equal(canvas.height,1140);assert.ok(drawn.includes("5 / 5"));assert.ok(drawn.includes("TOTAL EARNINGS: $1200"));assert.equal(drawn.filter(x=>x==="Pending").length,4);
-assert.ok(s.includes("button('Stable History'")&&s.includes("'Export scored stable'")&&s.includes("b.disabled=scored&&!d.scored"));
+assert.ok(s.includes("button('Stable History'")&&s.includes("'Export scored stable'")&&s.includes("stableExportButton(label,()=>historicalExportData(d,scored,stableIdentity),scored&&!d.scored)"));
 assert.ok(s.includes("format-draft")&&s.includes("format-entry")&&s.includes("format-board")&&s.includes("format-history")&&s.includes("format-profile"));
 assert.ok(s.includes("chosen.id!==requestedFormat")&&s.includes("formatId==='master'?'':'-'+formatId")&&s.includes("if(formatId!=='master'||readOnlyContest"));
 expCtx.betaEntryBusy=true;assert.equal(fns.fullStableExportData(),null);

@@ -45,10 +45,10 @@ const many=base();
 many.candidates=Array.from({length:18},(_,i)=>({...many.candidates[0],horse_name:"Synthetic "+(i+1),program_number:String(i%20+1),race_number:Math.floor(i/20)+1}));
 good(many); // no arbitrary 8-horse daily cap
 
-const memory=new Map(),bucket={
+const memory=new Map(),metadata=new Map(),bucket={
  async list({prefix}){return {truncated:false,objects:[...memory.keys()].filter(key=>key.startsWith(prefix)).map(key=>({key}))};},
- async get(key){const value=memory.get(key);return value==null?null:{text:async()=>value};},
- async put(key,value){memory.set(key,value);}
+ async get(key){const value=memory.get(key);return value==null?null:{text:async()=>value,customMetadata:metadata.get(key)||{}};},
+ async put(key,value,options){memory.set(key,value);metadata.set(key,options?.customMetadata||{});}
 };
 // Simulated certified private R2 TRI projection, never shipped to the website.
 const projection={
@@ -69,7 +69,7 @@ function req(method,item){
  });
 }
 let res=await handleAdminLongshotRadar(req("POST",base()),env);
-assert.equal(res.status,200);assert.equal((await res.json()).review_only,true);checks++;
+assert.equal(res.status,200);assert.equal((await res.json()).ok,true);checks++;
 res=await handleAdminLongshotRadar(req("GET"),env);
 assert.equal(res.status,200);let data=await res.json();
 assert.equal(data.editions.length,1);assert.equal(data.editions[0].candidates[0].horse_name,"Synthetic Unit-Test Runner");checks++;

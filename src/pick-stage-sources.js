@@ -17,3 +17,24 @@ export async function approvedPickStageForTrack(bucket,date,track){
  const extra=await approvedPickStage(bucket,supplementalPickStageKey(date,track),date,{supplement:true});
  return extra?.batch.tracks[0]?.card?.track===track&&extra.batch.release_at===main.batch.release_at?extra:null;
 }
+
+// Request-local snapshot of immutable, checksum-verified stage data.
+// No cross-request promises, entitlement caching, or mutable final-field caching.
+export function createPickStageReader(bucket){
+ const reads=new Map();
+ const read=async(key,date,opts={})=>{
+  const id=JSON.stringify([key,date,Boolean(opts.supplement)]);
+  if(reads.has(id))return reads.get(id);
+  const approved=await approvedPickStage(bucket,key,date,opts);
+  reads.set(id,approved);
+  return approved;
+ };
+ const forTrack=async(date,track)=>{
+  const main=await read(mainPickStageKey(date),date);
+  if(!main)return null;
+  if(main.batch.tracks.some(r=>r.card?.track===track))return main;
+  const extra=await read(supplementalPickStageKey(date,track),date,{supplement:true});
+  return extra?.batch.tracks[0]?.card?.track===track&&extra.batch.release_at===main.batch.release_at?extra:null;
+ };
+ return {read,forTrack};
+}
