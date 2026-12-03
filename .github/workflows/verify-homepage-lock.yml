@@ -16,14 +16,8 @@ on:
       - 'src/f4-exotics.js'
       - 'src/memberships.js'
       - 'src/index.js'
-      - 'scripts/tri_f4_exotics.py'
-      - 'tests/test_tri_f4_exotics.py'
       - 'test-prescratch-projection-import.mjs'
       - 'src/projections.js'
-      - 'scripts/tri_dashboard_sync.py'
-      - 'scripts/tri_f4_finish_order.py'
-      - 'tests/test_tri_f4_finish_order.py'
-      - 'tests/test_tri_dashboard_sync.py'
       - '.github/workflows/verify-homepage-lock.yml'
   push:
     branches: [main]
@@ -39,8 +33,6 @@ on:
       - 'src/pick-tickets.js'
       - 'test-prescratch-projection-import.mjs'
       - 'src/projections.js'
-      - 'scripts/tri_dashboard_sync.py'
-      - 'tests/test_tri_dashboard_sync.py'
       - '.github/workflows/verify-homepage-lock.yml'
   workflow_dispatch:
 
@@ -71,11 +63,3 @@ jobs:
         run: node test-rr-f4-exotics-api.mjs
       - name: Prescratch TRI F4 model roundtrip and release-label guard
         run: node test-prescratch-projection-import.mjs
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: TRI direct-to-R2 model receipt and overwrite tests
-        run: |
-          python -m unittest discover -s tests -p 'test_tri_dashboard_sync.py' -v
-          python -m unittest discover -s tests -p 'test_tri_f4_finish_order.py' -v
-          python -m unittest discover -s tests -p 'test_tri_f4_exotics.py' -v

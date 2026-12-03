@@ -5,10 +5,6 @@ on:
     paths:
       - 'src/ssre-release-gate.js'
       - 'scripts/ssre_release_attest.py'
-      - 'scripts/tri_tj_neutral_lock.py'
-      - 'scripts/tri_ssre_authorized.py'
-      - 'scripts/tri_timeform_tj_verified_score.py'
-      - 'tests/test_tri_tj_neutral_lock.py'
       - 'scripts/verify_pick_final_release.mjs'
       - 'test-ssre-release-gate.mjs'
       - '.github/workflows/ssre-release-contract.yml'
@@ -30,5 +26,3 @@ jobs:
       - run: node test-ssre-release-gate.mjs && node test-pick-final-field-gate.mjs && node test-pick-initial-rollover.mjs
       - run: python -m py_compile scripts/ssre_release_attest.py
 
-      - run: python -m unittest discover -s tests -p test_tri_tj_neutral_lock.py
-      - run: python -m py_compile scripts/tri_tj_neutral_lock.py scripts/tri_ssre_authorized.py scripts/tri_timeform_tj_verified_score.py
