@@ -1,4 +1,6 @@
-import fs from 'node:fs';import {indexCanonical,auditRadar,auditTarget,requireParity} from '../src/production-parity.js';import {validateLongshotEdition,verifyRadarAgainstStoredTri} from '../src/longshot-radar.js';import {validateGPTReleasedTargetList} from '../src/target-list.js';
+import fs from 'node:fs';import {requireEditorialVoice} from '../src/editorial-voice-gate.js';import {indexCanonical,auditRadar,auditTarget,requireParity} from '../src/production-parity.js';import {validateLongshotEdition,verifyRadarAgainstStoredTri} from '../src/longshot-radar.js';import {validateGPTReleasedTargetList} from '../src/target-list.js';
 const {cards,edition}=JSON.parse(fs.readFileSync(0,'utf8')),d=edition.race_date,idx=indexCanonical(cards,d),mode=process.argv[2];let ed;
 if(mode==='radar'){ed=validateLongshotEdition(edition);const map=new Map(cards.map((c,i)=>['projections/dashboard/'+d+'/'+i+'.json',JSON.stringify(c)]));await verifyRadarAgainstStoredTri(ed,{CARDS_BUCKET:{list:async()=>({objects:[...map.keys()].map(key=>({key})),truncated:false}),get:async key=>map.has(key)?{text:async()=>map.get(key)}:null}});requireParity(idx,auditRadar(idx,ed),'Radar');}else{ed=validateGPTReleasedTargetList(edition);requireParity(idx,auditTarget(idx,ed),'Target');}
+// Historical replay keeps the exact original bytes; all new morning editions must pass the new voice gate.
+if(d>='2026-12-04')requireEditorialVoice(ed,mode);
 process.stdout.write(JSON.stringify(ed));
