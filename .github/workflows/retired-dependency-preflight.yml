@@ -1,0 +1,36 @@
+name: Retired dependency preflight
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/retired-dependency-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify retired scripts have no active external references
+        run: |
+          python - <<'PY'
+          import pathlib,subprocess
+          candidates=["scripts/audit_pick_csf.mjs","scripts/audit_pick_csf_v11.mjs","scripts/build_pick_csf_same_day.mjs","scripts/pick_v33_audit_export.py","scripts/pick_v33_encrypted_audit.mjs","scripts/publish_pick_csf_same_day.py","scripts/research_pick_balance_1129.py","scripts/verify_pick_v35_private.mjs"]
+          targets=set(candidates)
+          matches=[]
+          for path in subprocess.check_output(['git','ls-files','-z']).decode().split('\0'):
+              if not path or path in targets or path=='.github/workflows/retired-dependency-preflight.yml':continue
+              if not path.startswith(('src/','scripts/','.github/workflows/','test-','tests/','public/','package')):continue
+              if pathlib.Path(path).suffix not in ('.js','.mjs','.cjs','.py','.yml','.yaml','.json','.toml','.html','.sh'):continue
+              if pathlib.Path(path).stat().st_size>2000000:continue
+              try:s=pathlib.Path(path).read_text()
+              except UnicodeError:continue
+              for target in candidates:
+                  name=pathlib.Path(target).name
+                  if name in s or (name.endswith('.py') and pathlib.Path(name).stem in s):matches.append((target,path))
+          for target in candidates:
+              refs=[p for t,p in matches if t==target]
+              print('DEPENDENCY_SCAN',target,len(refs),','.join(refs))
+          PY
