@@ -134,7 +134,7 @@ export async function prepareScheduledTargetStages(env,now=Date.now(),currentOnl
    const all=[...source.programs.values()].sort((a,b)=>ml(a.morning_line)-ml(b.morning_line));
    assert(ml(all[0].morning_line)<ml(all[1].morning_line)&&all[0].program_number===favorite.program_number,'Source ML favorite differs');
    assert(attack.win_probability_exact-favorite.win_probability_exact>=10&&ml(attack.morning_line)>ml(favorite.morning_line)&&ml(attack.morning_line)>100/attack.win_probability_exact-1,'Published ATTACK no longer has 10pp price edge');
-   const fromSite=(old,runner)=>({...old,win_probability:roundPercent(runner.win_probability_exact),fair_odds:toteFair(runner.win_probability_exact)});
+   const fromSite=(old,runner)=>({...old,win_probability:roundPercent(runner.win_probability_exact),fair_odds:runner.fair_odds});
    return {...t,rank:index+1,favorite:fromSite(t.favorite,favorite),attack:fromSite(t.attack,attack)};
   });
   approved={...approved,targets:synced};

@@ -104,7 +104,7 @@ export function validateTargetList(input){
  return {schema_version:1,product_type:"target_list",race_date:input.race_date,revision:input.revision,
   status:input.status,source:{receipt_id,sha256:sha256.toLowerCase()},targets};
 }
-function validateGPTReleasedTargetList(input){
+export function validateGPTReleasedTargetList(input){
  if(!object(input)||input.schema_version!==1||input.product_type!=="target_list"||
     input.publication_mode!=="owner-approved-gpt")throw Error("Expected an owner-released GPT Target List.");
  if(!dateValid(input.race_date))throw Error("Valid race_date is required.");

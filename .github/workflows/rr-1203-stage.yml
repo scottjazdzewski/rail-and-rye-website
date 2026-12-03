@@ -3,7 +3,14 @@ on:
   push:
     branches: [main]
     paths:
-      - 'private-ingest/20261203/**'
+      - 'private-ingest/20261203/manifest.json'
+      - 'private-ingest/20261203/*-park.txt'
+      - 'private-ingest/20261203/mahoning-valley.txt'
+      - 'private-ingest/20261203/woodbine.txt'
+      - 'private-ingest/20261203/penn-national.txt'
+      - 'private-ingest/20261203/charles-town.txt'
+      - 'private-ingest/20261203/delta-downs.txt'
+      - 'private-ingest/20261203/fair-grounds.txt'
       - 'scripts/rr_1203_stage.py'
   workflow_dispatch:
 permissions:

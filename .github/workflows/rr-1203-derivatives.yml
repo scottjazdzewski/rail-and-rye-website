@@ -2,7 +2,7 @@ name: December 3 unified daily derivative stages
 on:
   push:
     branches: [main]
-    paths: ['scripts/rr_1203_derivatives.py','scripts/build_1203_pick_stage.mjs','scripts/verify_1203_editorial.mjs','private-ingest/20261203/editorial-part*.txt','.github/workflows/rr-1203-derivatives.yml']
+    paths: ['scripts/rr_1203_derivatives.py','scripts/build_1203_pick_stage.mjs','scripts/verify_1203_editorial.mjs','src/target-list.js','src/target-list-staging.js','private-ingest/20261203/editorial-part*.txt','.github/workflows/rr-1203-derivatives.yml']
   workflow_dispatch:
 permissions:
   contents: read
