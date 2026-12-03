@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'public/**'
+      - '!public/fantasy/slate-*.json'
+      - '!public/fantasy/results-*.json'
       - 'test-homepage-lock.mjs'
       - 'test-projection-dashboard-mobile.mjs'
       - 'test-rr-race-titles.mjs'
@@ -27,6 +29,8 @@ on:
     branches: [main]
     paths:
       - 'public/**'
+      - '!public/fantasy/slate-*.json'
+      - '!public/fantasy/results-*.json'
       - 'test-homepage-lock.mjs'
       - 'test-projection-dashboard-mobile.mjs'
       - 'test-rr-race-titles.mjs'

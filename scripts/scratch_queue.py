@@ -2,7 +2,7 @@
 No scoring, source inference or private data in queue manifests.
 """
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 import json,re,sys,subprocess,os,hashlib
 ROOT=Path('private-ingest/scratch-release')
@@ -27,8 +27,9 @@ def select(records,date):
     return [x[1] for x in sorted(selected.values(),key=lambda x:(x[0],x[2]['slug']))]
 def main():
     now=datetime.now(ZoneInfo('America/New_York'))
-    date=now.date().isoformat()
-    paths=sorted((ROOT/'queue').glob('**/*.json'))
+    # Racing date follows the 03:00 ET storefront boundary.
+    date=(now-timedelta(hours=3)).date().isoformat()
+    paths=sorted((ROOT/'queue'/date).glob('*.json'))
     # Legacy pointer is fallback only. Immutable queue supersedes it.
     if not any(json.loads(p.read_text()).get('date')==date for p in paths) and (ROOT/'current.json').is_file():paths.append(ROOT/'current.json')
     records=[(p,json.loads(p.read_text())) for p in paths]
@@ -52,7 +53,7 @@ def main():
         m=json.loads(p.read_text());print('SCRATCH_QUEUE_TRACK',m['slug'],flush=True)
         if delivered(m):
             print('DELIVERY_ALREADY_VERIFIED',m['slug'],flush=True);continue
-        # Shared daily Radar/Target objects require serialized commits.
+        # Serialize core scratch writes; morning editorial remains immutable.
         r=subprocess.run([sys.executable,'scripts/publish_scratch_release.py','--manifest',str(p)])
         if r.returncode:failed.append(m['slug']);continue
         r=subprocess.run([sys.executable,'scripts/verify_scratch_release.py','--manifest',str(p)])

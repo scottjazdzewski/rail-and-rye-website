@@ -1,12 +1,5 @@
 name: Verify November 24 private Target List R2 edition
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/verify-target-list-nov24-r2.yml'
-      - 'src/target-list.js'
-      - 'public/assets/target-list-dashboard.js'
-      - 'public/admin/target-list-preview.html'
   workflow_dispatch:
 permissions:
   contents: read

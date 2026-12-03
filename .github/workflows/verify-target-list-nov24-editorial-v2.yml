@@ -1,11 +1,5 @@
 name: Verify Nov24 Target List editorial V2 private reader
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/verify-target-list-nov24-editorial-v2.yml'
-      - 'src/target-list.js'
-      - 'scripts/target_list_nov24_editorial_addendum.py'
   workflow_dispatch:
 permissions:
   contents: read

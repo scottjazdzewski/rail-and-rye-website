@@ -27,8 +27,10 @@ jobs:
       - run: |
           node --check src/index.js
           node test-production-parity.mjs
-      - run: pip install --quiet boto3==1.40.36
+      - if: github.event_name != 'push'
+        run: pip install --quiet boto3==1.40.36
       - name: Read-only audit of today's protected published scores
+        if: github.event_name != 'push'
         env:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
           TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}

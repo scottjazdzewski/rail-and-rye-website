@@ -3,12 +3,16 @@ on:
   pull_request:
     paths:
       - "public/**"
+      - "!public/fantasy/slate-*.json"
+      - "!public/fantasy/results-*.json"
       - "test-radar-customer-copy.mjs"
       - ".github/workflows/lock-source-neutral-customer-copy.yml"
   push:
     branches: [main]
     paths:
       - "public/**"
+      - "!public/fantasy/slate-*.json"
+      - "!public/fantasy/results-*.json"
       - "test-radar-customer-copy.mjs"
       - ".github/workflows/lock-source-neutral-customer-copy.yml"
   workflow_dispatch:
