@@ -1,0 +1,20 @@
+name: Editorial voice regression
+on:
+  push:
+    branches: [main]
+    paths: ['src/editorial-voice-gate.js','scripts/verify_daily_editorial.mjs','test-editorial-voice-gate.mjs','.github/workflows/editorial-voice-regression.yml']
+  pull_request:
+    paths: ['src/editorial-voice-gate.js','scripts/verify_daily_editorial.mjs','test-editorial-voice-gate.mjs','.github/workflows/editorial-voice-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node test-editorial-voice-gate.mjs
+      - run: node --check scripts/verify_daily_editorial.mjs
