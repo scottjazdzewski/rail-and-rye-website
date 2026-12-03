@@ -126,10 +126,13 @@ export async function prepareScheduledPickStages(env,now=Date.now()){
  for(const date of easternDates(now)){
   if(racePdfExpired(pdfExpiryFromRaceDate(date),now))continue;
   const key=prefix+date+"/revision-0001.json",marker=prefix+date+"/prepared-0001.json";
-  const file=await env.CARDS_BUCKET.get(key);if(!file||file.customMetadata?.stage_only!=="true")continue;
-  const raw=await file.text(),digest=await sha(raw);check(digest===file.customMetadata.sha256,"Private stage checksum mismatch");
+  // A completed stage is immutable; compare its current metadata to the verified marker before loading its large body.
+  const info=await env.CARDS_BUCKET.head(key);if(!info||info.customMetadata?.stage_only!=="true")continue;
+  check(hash(info.customMetadata.sha256),"Private stage checksum missing");
   const done=await env.CARDS_BUCKET.get(marker);
-  if(done){const d=JSON.parse(await done.text());if(d.sha256===digest)continue;}
+  if(done){const d=JSON.parse(await done.text());if(info.version&&d.date===date&&d.sha256===info.customMetadata.sha256&&d.storage_version===info.version&&Array.isArray(d.tracks)&&d.tracks.length>0)continue;}
+  const file=await env.CARDS_BUCKET.get(key);if(!file||file.customMetadata?.stage_only!=="true")continue;
+  const raw=await file.text(),digest=await sha(raw);check(digest===file.customMetadata.sha256&&digest===info.customMetadata.sha256,"Private stage checksum mismatch or concurrent update");
   const batch=JSON.parse(raw);check(batch.date===date,"Staging date/key mismatch");
   const cards=validateStagedPickBatch(batch);
   // Owner-authorized initial edition: release the exact validated prescratch stage.
@@ -193,7 +196,7 @@ export async function prepareScheduledPickStages(env,now=Date.now()){
    check(catalog?.status==="published"&&catalog.pdf_expires_at===pdfExpiryFromRaceDate(date)&&(!expected||catalog.release_at===expected),"Catalog schedule readback failed");
    results.push({track:card.track,product_id:listing.id,sequence_count:storedCard.sequences.length,release_at:listing.release_at});
   }
-  const receipt={date,sha256:digest,prepared_at:new Date(now).toISOString(),release_at:batch.release_at,tracks:results};
+  const receipt={date,sha256:digest,storage_version:file.version??null,prepared_at:new Date(now).toISOString(),release_at:batch.release_at,tracks:results};
   await env.CARDS_BUCKET.put(marker,JSON.stringify(receipt),{httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"}});
   prepared+=results.length;
  }

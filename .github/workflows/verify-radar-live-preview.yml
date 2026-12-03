@@ -17,7 +17,6 @@ on:
       - 'public/assets/target-list-dashboard.css'
       - 'public/admin/target-list-preview.html'
       - 'src/longshot-radar.js'
-      - 'src/index.js'
       - '.github/workflows/verify-radar-live-preview.yml'
   workflow_dispatch:
 permissions:

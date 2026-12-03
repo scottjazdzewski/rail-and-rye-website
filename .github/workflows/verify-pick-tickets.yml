@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'src/pick-tickets.js'
+      - 'src/pick-csf-revision.js'
+      - 'src/pick-tickets-staging.js'
+      - 'src/pick-stage-sources.js'
       - 'src/pick-tickets-auto.js'
       - 'src/pick-tickets-menu-1124.js'
       - 'src/pick-tickets-v32.js'
@@ -16,7 +19,6 @@ on:
       - 'src/pick-tickets-scratch-1123.js'
       - 'src/pick-tickets-intake.js'
       - 'src/projections.js'
-      - 'src/index.js'
       - 'public/assets/pick-tickets-dashboard.*'
       - 'public/admin/pick-tickets-preview.html'
       - 'test-pick-tickets*.mjs'
@@ -24,6 +26,9 @@ on:
   pull_request:
     paths:
       - 'src/pick-tickets.js'
+      - 'src/pick-csf-revision.js'
+      - 'src/pick-tickets-staging.js'
+      - 'src/pick-stage-sources.js'
       - 'src/pick-tickets-auto.js'
       - 'src/pick-tickets-menu-1124.js'
       - 'src/pick-tickets-v32.js'
@@ -36,7 +41,6 @@ on:
       - 'src/pick-tickets-scratch-1123.js'
       - 'src/pick-tickets-intake.js'
       - 'src/projections.js'
-      - 'src/index.js'
       - 'public/assets/pick-tickets-dashboard.*'
       - 'public/admin/pick-tickets-preview.html'
       - 'test-pick-tickets*.mjs'
