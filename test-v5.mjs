@@ -12,7 +12,7 @@ db.prepare('INSERT INTO products (id,title,slug,category,race_date,track,descrip
 const wrap={prepare(sql){let args=[];const x={bind(...a){args=a;return x;},first(){return db.prepare(sql).get(...args);},all(){return {results:db.prepare(sql).all(...args)};},run(){const r=db.prepare(sql).run(...args);return {meta:{changes:r.changes}};}};return x;},async batch(stmts){db.exec('BEGIN IMMEDIATE');try{const x=stmts.map(s=>s.run());db.exec('COMMIT');return x}catch(e){db.exec('ROLLBACK');throw e}}};
 const env={STORE_DB:wrap,CARDS_BUCKET:{async get(key){assert.equal(key,'cards/'+item+'/test.pdf');return {body:new TextEncoder().encode('%PDF- live simulator')}}},STRIPE_SECRET_KEY:'sk_test_fake',STRIPE_WEBHOOK_SECRET:'whsec_test_fake_0123456789abc',STRIPE_LIVE_SECRET_KEY:'rk_live_fake',STRIPE_LIVE_WEBHOOK_SECRET:'whsec_live_fake_0123456789abc',RR_DELIVERY_SIGNING_KEY:'0123456789abcdef0123456789abcdef0123456789abcdef',RESEND_API_KEY:'re_fake',ADMIN_EMAIL:'admin@example.test',RR_PAYMENT_MODE:'live',RR_LIVE_ACTIVATION:'CONFIRM_LIVE_SALES'};
 // Test least-privilege rk_live_ and the backward-compatible sk_live_ format.
-assert.deepEqual(checkoutReadiness(env),{payment_mode:'live',checkout_ready:true});
+assert.deepEqual(checkoutReadiness(env),{payment_mode:'live',checkout_ready:true,requirements:{store_database:true,private_storage:true,stripe_key:true,stripe_webhook:true,email_delivery:true,access_signing_key:true,live_activation:true,dedicated_live_signing_key:true}});
 for(const [key,ready] of [['sk_live_fake',true],['sk_test_fake',false],['rk_test_fake',false],['not_a_stripe_key',false],['rk_live_fake',true]]){
   env.STRIPE_LIVE_SECRET_KEY=key;
   assert.equal(checkoutReadiness(env).checkout_ready,ready,`Live readiness key format ${key}`);
