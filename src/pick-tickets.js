@@ -346,9 +346,9 @@ export async function readPublishedPickTicketCards(env,raceDate){
      // Scratch revisions still require the current official final-field proof.
      const md=file.customMetadata||{},approved=await stageReader.forTrack(card.date,card.track),stage=approved?.file;
      if(card.revision!==1||scratches||!stage||stage.customMetadata?.stage_only!=="true"||!md.initial_stage_sha256||md.initial_stage_sha256!==stage.customMetadata.sha256)throw Error("Initial edition lacks approved stage binding");
-     const stagedText=approved.raw;
-     if(await sha256(stagedText)!==md.initial_stage_sha256)throw Error("Initial stage checksum mismatch");
-     const staged=JSON.parse(stagedText),row=staged.tracks?.find(r=>r.card?.track===card.track);
+     // The request-local reader already hashed and parsed these exact bytes.
+     if(approved.sha!==md.initial_stage_sha256)throw Error("Initial stage checksum mismatch");
+     const staged=approved.batch,row=staged.tracks?.find(r=>r.card?.track===card.track);
      if(staged.date!==card.date||staged.prescratch!==true||staged.revision!==1||!row||JSON.stringify(requireCustomerPickPwin(normalizePickTickets(row.card)))!==JSON.stringify(card)||md.staged_release_at!==staged.release_at||Date.now()<Date.parse(staged.release_at))throw Error("Initial edition differs from verified stage or is not yet released");
     }else{
      const md=file.customMetadata||{};
@@ -361,8 +361,8 @@ export async function readPublishedPickTicketCards(env,raceDate){
       if(!ownerRelease||md.content_sha256!==await sha256(rawText)||md.source_sha256!==card.source_input_sha256||String(card.revision)!==md.revision||!Number.isFinite(Date.parse(md.published_at))||Date.parse(md.published_at)>Date.now()+60000||card.status!=="scratch_updated")throw currentError;
       const approved=await stageReader.forTrack(card.date,card.track),stage=approved?.file;
       if(!stage||stage.customMetadata?.stage_only!=="true")throw currentError;
-      const st=approved.raw,batch=approved.batch;
-      if(await sha256(st)!==stage.customMetadata.sha256||batch.date!==card.date||batch.revision!==1||batch.prescratch!==true||!Number.isFinite(Date.parse(batch.release_at))||Date.parse(batch.release_at)>Date.now())throw currentError;
+      const batch=approved.batch;
+      if(approved.sha!==stage.customMetadata.sha256||batch.date!==card.date||batch.revision!==1||batch.prescratch!==true||!Number.isFinite(Date.parse(batch.release_at))||Date.parse(batch.release_at)>Date.now())throw currentError;
       const initial=batch.tracks?.find(x=>x.card?.track===card.track)?.card;
       const menu=c=>c.sequences.map(q=>JSON.stringify([q.name,q.start_race,q.end_race,q.tickets[0].unit_cents])).sort();
       if(!initial||JSON.stringify(menu(initial))!==JSON.stringify(menu(card)))throw currentError;

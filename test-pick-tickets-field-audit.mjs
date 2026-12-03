@@ -6,12 +6,14 @@ import {auditV33FieldUpload,pickUploadAuditKey,projectionFieldFingerprint,
 import {getNov23ScratchLedger} from "./src/pick-tickets-scratch-1123.js";
 import {getPickTicketsIntake} from "./src/pick-tickets-intake.js";
 import {PICK_V33_ENGINE} from "./src/pick-tickets-v33.js";
+import {PICK_SCRATCH_1124_TRACKS} from "./src/pick-tickets-scratch-1124.js";
 class R2 {
  constructor(){this.objects=new Map()}
  async list({prefix}){return {objects:[...this.objects.keys()].filter(key=>key.startsWith(prefix)).map(key=>({key}))}}
  async get(key){const x=this.objects.get(key);return x?{
   text:async()=>x.text,json:async()=>JSON.parse(x.text),customMetadata:x.metadata||{}
  }:null}
+ async head(key){const x=this.objects.get(key);return x?{customMetadata:x.metadata||{}}:null}
  async put(key,data,options={}){this.objects.set(key,{text:String(data),metadata:options.customMetadata||{}})}
 }
 const env={CARDS_BUCKET:new R2()};
@@ -276,11 +278,13 @@ const lockedAudit=JSON.parse(await (await env.CARDS_BUCKET.get(pickUploadAuditKe
 assert.equal(lockedAudit.active_optimizer,"V3.4-TRI-ONLY-LENGTH-SENSITIVE-TRIAL-A");
 assert.equal(lockedAudit.v34_review_card.sequences.length,7);
 const currentView=await (await handleAdminPickTickets(new Request(currentRoute),env)).json();
-const activeNext=currentView.cards.find(x=>x.card.date==="2026-11-24");
-assert.equal(activeNext.card.formula_version,lockedAudit.active_optimizer);
-assert.deepEqual(activeNext.card.sequences.map(s=>s.tickets),lockedAudit.v34_review_card.sequences.map(s=>s.tickets));
+// The date-specific official notice supersedes this synthetic prescratch
+// field. Its mathematical audit survives, but neither preview mode may serve it.
+assert.ok(PICK_SCRATCH_1124_TRACKS["Finger Lakes"]);
+assert.equal(lockedAudit.v34_review_card.formula_version,lockedAudit.active_optimizer);
+assert.equal(currentView.cards.some(x=>x.card.date==="2026-11-24"&&x.card.track==="Finger Lakes"),false,"official scratch notice holds synthetic prescratch tickets");
 const baselineView=await (await handleAdminPickTickets(new Request(currentRoute+"?trial=v33"),env)).json();
-assert.equal(baselineView.cards.find(x=>x.card.date==="2026-11-24").card.formula_version,PICK_V33_ENGINE);
+assert.equal(baselineView.cards.some(x=>x.card.date==="2026-11-24"&&x.card.track==="Finger Lakes"),false,"baseline preview cannot bypass official scratch hold");
 const changedNext=structuredClone(scoredSource);
 changedNext.races[0].entries[0].horse_name="QA Changed Horse";
 const heldAudit=await auditV33FieldUpload(changedNext,scoredSource);

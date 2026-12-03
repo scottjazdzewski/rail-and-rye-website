@@ -1,0 +1,25 @@
+name: Historical PDF compatibility (manual only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  historical:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Historical PDF commerce
+        run: node --experimental-sqlite test-v5.mjs
+      - name: Historical PDF bundles
+        run: node --experimental-sqlite test-bundles.mjs
+      - name: Historical PDF replacement notifications
+        run: node --experimental-sqlite test-bundle-update-notifications.mjs
+      - name: Historical PDF download restrictions
+        run: node --experimental-sqlite test-free-downloads.mjs
+      - name: Historical PDF publication schedule
+        run: node --experimental-sqlite test-scheduled-publications.mjs
+      - name: Historical PDF storefront category placement
+        run: node --experimental-sqlite test-bundle-category-placement.mjs

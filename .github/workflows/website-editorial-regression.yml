@@ -1,0 +1,36 @@
+name: Website layout and editorial regression
+on:
+  pull_request:
+    paths:
+      - 'public/admin/**'
+      - 'public/journal/**'
+      - 'public/publications/**'
+      - 'public/assets/publication-detail-v1.js'
+      - 'public/assets/race-cards-page-v1.js'
+      - 'public/index.html'
+      - 'public/robots.txt'
+      - 'public/_headers'
+      - 'src/seo.js'
+      - 'test-admin-desktop-density.mjs'
+      - 'test-publication-page-polish.mjs'
+      - 'test-journal-*.mjs'
+      - 'test-seo.mjs'
+      - 'test-performance-copy.mjs'
+      - '.github/workflows/website-editorial-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node test-admin-desktop-density.mjs
+      - run: node test-publication-page-polish.mjs
+      - run: node test-journal-article-layout.mjs
+      - run: node test-journal-editorial-features.mjs
+      - run: node --experimental-sqlite test-seo.mjs
+      - run: node test-performance-copy.mjs

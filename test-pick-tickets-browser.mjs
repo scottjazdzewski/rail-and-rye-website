@@ -125,7 +125,9 @@ try{
   assert.equal(await page.locator(".rr-pt-race-row").count(),3);
   await page.locator(".rr-pt-sequence-tab").nth(2).click();
   assert.match(await page.locator(".rr-pt-ticket-header h2").innerText(),/Races 7–9/);
-  assert.equal(await page.locator(".rr-pt-pass-note").count(),1,"PASS still displays best possible source-shaped mock ticket");
+  assert.equal(await page.locator(".rr-pt-ticket-header .rr-pt-state").innerText(),"PASS","PASS classification remains visible");
+  assert.equal(await page.locator(".rr-pt-ticket-screen .rr-pt-race-row").count(),3,"PASS retains every source-shaped ticket leg");
+  assert.equal(await page.locator(".rr-pt-ticket-screen .rr-pt-ticket-stats strong").count(),4,"PASS retains the full ticket metrics");
   assert.equal(await page.locator(".rr-pt-ticket-screen .rr-pt-tier").count(),0,"PASS shows one best possible ticket");
 
   // A wager-type change updates available sequence tabs and complete ticket legs.
