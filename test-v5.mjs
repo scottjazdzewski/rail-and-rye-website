@@ -5,10 +5,12 @@ import {webcrypto} from 'node:crypto';
 import {handleCommerce,checkoutReadiness} from './src/commerce.js';
 const db=new DatabaseSync(':memory:');
 db.exec(`CREATE TABLE products (id TEXT PRIMARY KEY,title TEXT,slug TEXT,category TEXT,race_date TEXT,track TEXT,description TEXT,price_cents INTEGER,pdf_key TEXT,image_url TEXT,status TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
-for (const file of ['001_stripe_orders.sql','002_email_delivery.sql','003_live_readiness.sql','005_bundle_only_assets.sql','006_seven_day_access.sql']) db.exec(readFileSync('./migrations/'+file,'utf8'));
+for (const file of ['001_stripe_orders.sql','002_email_delivery.sql','003_live_readiness.sql','004_automatic_bundles.sql','005_bundle_only_assets.sql','006_seven_day_access.sql']) db.exec(readFileSync('./migrations/'+file,'utf8'));
 const item='ceb80f18-4e0d-4363-8323-0cdbe12d51de';
+// Checkout fixtures must remain eligible under the rolling 3 AM race-day cutoff.
+const fixtureDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 db.prepare('INSERT INTO products (id,title,slug,category,race_date,track,description,price_cents,pdf_key,status) VALUES (?,?,?,?,?,?,?,?,?,?)')
- .run(item,'Live Card','test','Race Cards','2026-10-28','Keeneland','Paid item',100,'cards/'+item+'/test.pdf','published');
+ .run(item,'Live Card','test','Race Cards',fixtureDate,'Keeneland','Paid item',100,'cards/'+item+'/test.pdf','published');
 const wrap={prepare(sql){let args=[];const x={bind(...a){args=a;return x;},first(){return db.prepare(sql).get(...args);},all(){return {results:db.prepare(sql).all(...args)};},run(){const r=db.prepare(sql).run(...args);return {meta:{changes:r.changes}};}};return x;},async batch(stmts){db.exec('BEGIN IMMEDIATE');try{const x=stmts.map(s=>s.run());db.exec('COMMIT');return x}catch(e){db.exec('ROLLBACK');throw e}}};
 const env={STORE_DB:wrap,CARDS_BUCKET:{async get(key){assert.equal(key,'cards/'+item+'/test.pdf');return {body:new TextEncoder().encode('%PDF- live simulator')}}},STRIPE_SECRET_KEY:'sk_test_fake',STRIPE_WEBHOOK_SECRET:'whsec_test_fake_0123456789abc',STRIPE_LIVE_SECRET_KEY:'rk_live_fake',STRIPE_LIVE_WEBHOOK_SECRET:'whsec_live_fake_0123456789abc',RR_DELIVERY_SIGNING_KEY:'0123456789abcdef0123456789abcdef0123456789abcdef',RESEND_API_KEY:'re_fake',ADMIN_EMAIL:'admin@example.test',RR_PAYMENT_MODE:'live',RR_LIVE_ACTIVATION:'CONFIRM_LIVE_SALES'};
 // Test least-privilege rk_live_ and the backward-compatible sk_live_ format.
