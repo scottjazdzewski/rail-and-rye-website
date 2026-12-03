@@ -55,6 +55,8 @@ def main():
   need(prior_release['meta'].get('customer_publish_approved')=='true' and prior_release['meta'].get('content_sha256')==sha(prior_release['raw'].encode()) and r['status']=='VERIFIED_SCRATCH_RELEASE' and r['packet_sha256']==a['raw_sha256'] and r['date']==D and r['slug']==T,'Stored release receipt integrity')
   print('ALREADY_RELEASED_REUSE_VERIFIED_RECEIPT',D,T,flush=True);return
  need(0<=(now-clock(q['verified_at'])).total_seconds()<=1800,'Official recheck expired')
+ if q.get('evidence_policy')=='OWNER_SUPPLIED_NOTICE_AS_OF':
+  need(D=='2026-12-03' and n.get('owner_notice_as_of') is True and q['official_snapshot_at']==n['latest_notice_received_at'] and all(r['official_evidence_origin']=='OWNER_SUPPLIED_OFFICIAL_SCREENSHOT' and r['official_evidence_sha256']==q['latest_notice_sha256'] and r['official_retrieved_at']==q['official_snapshot_at'] for r in q['races']),'Owner screenshot provenance mismatch')
  # Finished tickets must have been constructed and validated in the private workspace.
  finished=p.get('finished_pick')
  need(isinstance(finished,dict) and finished.get('schema_version')==1 and finished.get('date')==D and finished.get('mode')=='scratch' and finished.get('policy')=='CSF-1.4' and isinstance(finished.get('tracks'),list) and len(finished['tracks'])==1 and finished['tracks'][0].get('track')==N,'Private finished ticket payload required; no constructor fallback')
@@ -105,6 +107,7 @@ def main():
   nr={**oldr,'entries':r['entries'],'scratches':r['scratches'],'scratch_count':len(r['scratches']),'pace':r['pace'],'track_condition':n.get('condition') or oldr.get('track_condition'),'surface':n.get('surface') or oldr.get('surface')}
   if str(i) in n['distance_changes']:nr['distance']=n['distance_changes'][str(i)]
   if i in n['surface_changes']:nr['temporary_rail_feet']=None
+  if str(i) in n.get('temporary_rail_feet_by_race',{}):nr['temporary_rail_feet']=n['temporary_rail_feet_by_race'][str(i)]
   changes=[v for v in n.get('wagering_changes',[]) if v['race']==i]
   if changes:
    need(len(changes)==1 and changes[0]['type']=='SUPERFECTA_CANCELED' and clock(changes[0]['posted_at'])<=clock(n['latest_notice_received_at']),'Unsupported official wagering change')
