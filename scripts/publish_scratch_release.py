@@ -2,12 +2,13 @@
 import os,json,hashlib,base64,zlib,subprocess,urllib.request,sys,re,argparse
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime,timezone
+from datetime import datetime,timezone,timedelta
 from zoneinfo import ZoneInfo
 import boto3
 from botocore.exceptions import ClientError
 from nacl.public import SealedBox
 from pick_private_score_bridge import private_key,BUCKET,REPO
+from scratch_release_inventory import load_track_inventory,publish_verified_updates,same_object,owner_notice_valid
 def sha(b):return hashlib.sha256(b).hexdigest()
 def compact(x):return json.dumps(x,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
 def need(v,m):
@@ -36,9 +37,21 @@ def main():
   except ClientError as e:
    if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None
    raise
+ def head(k):
+  try:return client.head_object(Bucket=BUCKET,Key=k)
+  except ClientError as e:
+   if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None
+   raise
+ def write(k,v,prior):
+  response=client.put_object(Bucket=BUCKET,Key=k,Body=v['raw'].encode(),ContentType='application/json',CacheControl='private,no-store',Metadata=v['meta'],**({'IfMatch':prior['etag']} if prior else {'IfNoneMatch':'*'}))
+  return response['ETag']
+ def verify(k,v,revision=None):
+  r=get(k);need(r and r['raw']==v['raw'] and all(r['meta'].get(x)==y for x,y in v['meta'].items()) and (revision is None or r['etag']==revision),'Readback '+k);return r
  def put(k,v,prior):
-  client.put_object(Bucket=BUCKET,Key=k,Body=v['raw'].encode(),ContentType='application/json',CacheControl='private,no-store',Metadata=v['meta'],**({'IfMatch':prior['etag']} if prior else {'IfNoneMatch':'*'}))
-  r=get(k);need(r['raw']==v['raw'] and all(r['meta'].get(x)==y for x,y in v['meta'].items()),'Readback '+k);return r
+  return verify(k,v,write(k,v,prior))
+ def rollback(k,prior,revision):
+  if prior:put(k,prior,{'etag':revision})
+  else:client.delete_object(Bucket=BUCKET,Key=k,IfMatch=revision)
  def immutable(k,v):
   old=get(k)
   if old:need(old['raw']==v['raw'],'Archive conflict '+k)
@@ -56,7 +69,7 @@ def main():
   print('ALREADY_RELEASED_REUSE_VERIFIED_RECEIPT',D,T,flush=True);return
  need(0<=(now-clock(q['verified_at'])).total_seconds()<=1800,'Official recheck expired')
  if q.get('evidence_policy')=='OWNER_SUPPLIED_NOTICE_AS_OF':
-  need(D=='2026-12-03' and n.get('owner_notice_as_of') is True and q['official_snapshot_at']==n['latest_notice_received_at'] and all(r['official_evidence_origin']=='OWNER_SUPPLIED_OFFICIAL_SCREENSHOT' and r['official_evidence_sha256']==q['latest_notice_sha256'] and r['official_retrieved_at']==q['official_snapshot_at'] for r in q['races']),'Owner screenshot provenance mismatch')
+  need(owner_notice_valid(D,n,q,now),'Owner screenshot provenance mismatch')
  # Finished tickets must have been constructed and validated in the private workspace.
  finished=p.get('finished_pick')
  need(isinstance(finished,dict) and finished.get('schema_version')==1 and finished.get('date')==D and finished.get('mode')=='scratch' and finished.get('policy')=='CSF-1.4' and isinstance(finished.get('tracks'),list) and len(finished['tracks'])==1 and finished['tracks'][0].get('track')==N,'Private finished ticket payload required; no constructor fallback')
@@ -75,18 +88,9 @@ def main():
    original[k]=get(k)
    if original[k]:objects[k]={x:original[k][x] for x in ('raw','meta')}
   return json.loads(original[k]['raw']) if original[k] else None
- # Bounded parallel reads, deduplicated across prefixes. Writes still serialized
- # and guarded by existing compare-and-swap + full readback.
- prefixes=['projections/dashboard/'+D+'/','projections/f4-ordered/'+D+'/','projections/qa/'+D+'/final-fields/','projections/qa/'+D+'/supplemental-release/','pick-tickets/staging/'+D+'/','pick-tickets/construction-revisions/'+D+'/','pick-tickets/customer-revisions/'+D+'/','racing-intelligence/product-tabs/pick-tickets/'+D+'/']
- def list_keys(prefix):
-  return [o['Key'] for page in client.get_paginator('list_objects_v2').paginate(Bucket=BUCKET,Prefix=prefix) for o in page.get('Contents',[]) if o['Key'].endswith('.json')]
- with ThreadPoolExecutor(max_workers=4) as pool:
-  keys=set(k for batch in pool.map(list_keys,prefixes) for k in batch)
-  keys.add('projections/qa/'+D+'/staged-release.json')
-  ordered=sorted(keys)
-  for k,v in zip(ordered,pool.map(get,ordered)):
-   original[k]=v
-   if v:objects[k]={x:v[x] for x in ('raw','meta')}
+ # Exact track and shared stage reads. No day-wide object enumeration.
+ original.update(load_track_inventory(get,D,T))
+ objects.update({k:{x:v[x] for x in ('raw','meta')} for k,v in original.items() if v})
  print('RELEASE_INVENTORY_LOADED',len(original),flush=True)
  ck='projections/dashboard/'+D+'/'+T+'.json';fk='projections/f4-ordered/'+D+'/'+T+'.json';qk='projections/qa/'+D+'/final-fields/'+T+'.json';bk='race-day-pulse/same-state/'+D+'/'+T+'.json'
  c=load(ck);f=load(fk);priorproof=load(qk);load(bk)
@@ -143,20 +147,12 @@ def main():
  allowed={ck,fk,qk,bk,'racing-intelligence/product-tabs/pick-tickets/'+D+'/'+T+'.json','production/supplements/'+D+'/'+T+'/pick-menu.json'}
  need(set(updates)==allowed,'Scratch write scope must be Race Cards, Pick Tickets and Pulse only')
  for k,v in updates.items():
-  prior=original[k];cur=get(k);need((cur or {}).get('etag')==(prior or {}).get('etag'),'Concurrent change '+k)
+  prior=original[k];cur=head(k);need((cur or {}).get('ETag')==(prior or {}).get('etag'),'Concurrent change '+k)
+  if same_object(prior,v):continue
   if prior:immutable(root+'previous/'+sha(prior['raw'].encode())+'.json',prior)
   immutable(root+'prepared/'+a['raw_sha256']+'/'+k,v|{'meta':v['meta']|{'customer_publish_approved':'false'}})
  need((datetime.now(timezone.utc)-clock(q['verified_at'])).total_seconds()<=1800,'Official evidence freshness cutoff')
- written=[]
- try:
-  for k,v in updates.items():written.append((k,put(k,v,original[k])))
-  for k,v in updates.items():need(get(k)['raw']==v['raw'],'Final product readback '+k)
- except Exception:
-  for k,cur in reversed(written):
-   prior=original[k]
-   if prior:put(k,prior,cur)
-   else:client.delete_object(Bucket=BUCKET,Key=k,IfMatch=cur['etag'])
-  raise
+ publish_verified_updates(updates,original,write,verify,rollback)
  receipt={'schema_version':1,'status':'VERIFIED_SCRATCH_RELEASE','date':D,'track':N,'slug':T,'packet_sha256':a['raw_sha256'],'races':s['races'],'runners':s['active_runners'],'scratches':len(n['scratches']),'results':result,'dfs_revision':dfs['revision'],'objects':{k:sha(v['raw'].encode()) for k,v in updates.items()},'published_at':stamp}
  rr=obj(receipt,{'customer_publish_approved':'true','content_sha256':sha(compact(receipt))})
  immutable(receiptkey,rr);put(root+'latest.json',rr,get(root+'latest.json'))
