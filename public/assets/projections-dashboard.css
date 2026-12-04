@@ -643,3 +643,22 @@ width:13px;
 .rr-profile-notes p{margin:9px 0 0;padding:0 0 0 10px;border-left:2px solid #b58a36;background:transparent;color:#254761;font:400 14px/1.55 Inter,Arial,system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(min-width:801px){.rr-dash-horse-dialog-inner{padding:0 24px 24px}.rr-profile .rr-dash-sheet-section{margin-top:16px}.rr-profile-bar-row{grid-template-columns:150px minmax(50px,1fr) 60px}.rr-profile-ring{width:76px;height:76px}}
 @media(max-width:370px){.rr-dash-horse-dialog-inner{padding-left:12px;padding-right:12px}.rr-profile-panel{padding:11px}.rr-profile-bar-row{grid-template-columns:87px minmax(32px,1fr) 51px;gap:6px;font-size:13px}.rr-profile-stat span{font-size:10px}.rr-profile-stat strong{font-size:25px}.rr-profile-stat:first-child strong{font-size:28px}.rr-profile-stat:last-child strong{font-size:22px}.rr-profile-ring{width:64px;height:64px}.rr-profile-ring strong{font-size:17px}.rr-profile-factor{font-size:13px;gap:6px}.rr-profile-factor-status{font-size:12px}}
+
+/* Mobile runner identity: preserve the full name on one line; move the intact
+   M/L + PCI group only when its natural width would collide with market odds.
+   The market column reserves its actual content width, not a fixed 99px. */
+@media(max-width:800px){
+ .rr-dash-runner-row{grid-template-columns:39px minmax(0,1fr) max-content;column-gap:6px}
+ .rr-dash-runner-row .rr-dash-horse-heading,
+ .rr-dash-horse-cell--confidence .rr-dash-horse-heading{flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:2px 4px}
+ .rr-dash-runner-row .rr-dash-horse-name{flex:0 1 auto;max-width:100%;white-space:nowrap;overflow:hidden;overflow-wrap:normal;text-overflow:ellipsis}
+ .rr-dash-horse-cell--confidence .rr-dash-horse-open{flex:0 1 auto;max-width:100%;min-width:0}
+ .rr-dash-runner-row .rr-dash-ml-confidence{gap:1px;flex:0 0 auto;max-width:100%}
+}
+@media(max-width:410px){
+ .rr-dash-runner-row .rr-dash-horse-name{font-size:16px}
+ .rr-dash-runner-row .rr-dash-horse-ml{font-size:11px}
+}
+@media(max-width:370px){
+ .rr-dash-runner-row{grid-template-columns:34px minmax(0,1fr) max-content;column-gap:5px}
+}
