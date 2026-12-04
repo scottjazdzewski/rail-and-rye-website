@@ -25,6 +25,39 @@ def select(records,date):
         if old and old[0]==order and old[2]['raw_sha256']!=h:raise ValueError('Conflicting packets at identical notice revision: '+slug)
         if not old or order>old[0]:selected[slug]=(order,p,m)
     return [x[1] for x in sorted(selected.values(),key=lambda x:(x[0],x[2]['slug']))]
+def receipt_state(m,get_receipt):
+    """Only authenticated immutable receipts may suppress completed work."""
+    root='production/scratch-release/'+m['date']+'/'+m['slug']+'/'
+    h=m['raw_sha256']
+    def verified(kind,status,hash_key):
+        obj=get_receipt(root+kind+'/'+h+'.json')
+        if obj is None:return None
+        raw,metadata=obj
+        r=json.loads(raw)
+        if (metadata.get(hash_key)!=hashlib.sha256(raw).hexdigest()
+            or metadata.get('customer_publish_approved')!='true'
+            or r.get('schema_version')!=1 or r.get('status')!=status
+            or (r.get('date'),r.get('slug'),r.get('packet_sha256'))!=(m['date'],m['slug'],h)):
+            raise ValueError('Invalid '+kind+' checkpoint')
+        return r
+    delivered=verified('delivery-receipts','VERIFIED_CUSTOMER_DELIVERY','sha256')
+    if delivered is not None:
+        if not re.fullmatch(r'[a-f0-9]{64}',delivered.get('release_receipt_sha256','')):
+            raise ValueError('Delivery checkpoint missing publication binding')
+        return 'DELIVERED'
+    released=verified('receipts','VERIFIED_SCRATCH_RELEASE','content_sha256')
+    if released is not None:
+        expected={ 'projections/dashboard/'+m['date']+'/'+m['slug']+'.json',
+                   'projections/f4-ordered/'+m['date']+'/'+m['slug']+'.json',
+                   'projections/qa/'+m['date']+'/final-fields/'+m['slug']+'.json',
+                   'race-day-pulse/same-state/'+m['date']+'/'+m['slug']+'.json',
+                   'racing-intelligence/product-tabs/pick-tickets/'+m['date']+'/'+m['slug']+'.json',
+                   'production/supplements/'+m['date']+'/'+m['slug']+'/pick-menu.json' }
+        objects=released.get('objects',{})
+        if set(objects)!=expected or not all(isinstance(v,str) and re.fullmatch(r'[a-f0-9]{64}',v) for v in objects.values()):
+            raise ValueError('Publication checkpoint incomplete')
+        return 'PUBLISHED'
+    return 'PENDING'
 def main():
     now=datetime.now(ZoneInfo('America/New_York'))
     # Racing date follows the 03:00 ET storefront boundary.
@@ -38,26 +71,29 @@ def main():
     from botocore.exceptions import ClientError
     from pick_private_score_bridge import BUCKET
     client=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
-    def delivered(m):
-        key='production/scratch-release/'+m['date']+'/'+m['slug']+'/delivery-receipts/'+m['raw_sha256']+'.json'
+    def get_receipt(key):
         try:o=client.get_object(Bucket=BUCKET,Key=key)
         except ClientError as e:
-            if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return False
+            if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None
             raise
-        raw=o['Body'].read();r=json.loads(raw)
-        if o['Metadata'].get('sha256')!=hashlib.sha256(raw).hexdigest() or o['Metadata'].get('customer_publish_approved')!='true' or r.get('status')!='VERIFIED_CUSTOMER_DELIVERY' or (r.get('date'),r.get('slug'),r.get('packet_sha256'))!=(m['date'],m['slug'],m['raw_sha256']):
-            raise ValueError('Invalid delivery checkpoint')
-        return True
+        return o['Body'].read(),o['Metadata']
     failed=[]
     for p in jobs:
         m=json.loads(p.read_text());print('SCRATCH_QUEUE_TRACK',m['slug'],flush=True)
-        if delivered(m):
-            print('DELIVERY_ALREADY_VERIFIED',m['slug'],flush=True);continue
-        # Serialize core scratch writes; morning editorial remains immutable.
-        r=subprocess.run([sys.executable,'scripts/publish_scratch_release.py','--manifest',str(p)])
-        if r.returncode:failed.append(m['slug']);continue
-        r=subprocess.run([sys.executable,'scripts/verify_scratch_release.py','--manifest',str(p)])
-        if r.returncode:failed.append(m['slug'])
+        try:
+            state=receipt_state(m,get_receipt)
+            if state=='DELIVERED':
+                print('DELIVERY_ALREADY_VERIFIED',m['slug'],flush=True);continue
+            if state=='PUBLISHED':
+                print('PUBLICATION_ALREADY_VERIFIED_RESUME_DELIVERY_ONLY',m['slug'],flush=True)
+            else:
+                r=subprocess.run([sys.executable,'scripts/publish_scratch_release.py','--manifest',str(p)])
+                if r.returncode:failed.append(m['slug']);continue
+            r=subprocess.run([sys.executable,'scripts/verify_scratch_release.py','--manifest',str(p)])
+            if r.returncode:failed.append(m['slug'])
+        except Exception as exc:
+            failed.append(m['slug'])
+            print('SCRATCH_QUEUE_TRACK_HELD',m['slug'],type(exc).__name__,flush=True)
     print('SCRATCH_QUEUE_COMPLETE',len(jobs)-len(failed),'of',len(jobs),'tracks',flush=True)
     if failed:raise SystemExit('Held tracks: '+', '.join(failed))
 if __name__=='__main__':main()

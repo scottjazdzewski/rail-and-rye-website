@@ -1,0 +1,18 @@
+name: Production receipt resume regression
+on:
+  push:
+    branches: ['production/receipt-resume-lock']
+    paths: ['scripts/scratch_queue.py','scripts/test_scratch_queue_resume.py','.github/workflows/receipt-resume-regression.yml']
+  pull_request:
+    paths: ['scripts/scratch_queue.py','scripts/test_scratch_queue_resume.py']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m py_compile scripts/scratch_queue.py && python scripts/test_scratch_queue_resume.py && python scripts/test_scratch_release_inventory.py
