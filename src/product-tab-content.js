@@ -26,7 +26,8 @@ function publicProjection(card){
     ...(entry.f4_probabilities?{f4_probabilities:Object.fromEntries(["exact_p1","exact_p2","exact_p3","exact_p4","exact_p5","p6_plus","top2","top3","top4"].map(k=>[k,num(entry.f4_probabilities[k])]))}:{}),morning_line:text(entry.morning_line,30),
     fair_odds:text(entry.fair_odds,30),trainer:text(entry.trainer,100),jockey:text(entry.jockey,100),
     metrics:Array.isArray(entry.metrics)?entry.metrics.map(m=>({label:text(m.label,40),value:m.value})):[],
-    notes:text(entry.notes,1200)
+    notes:text(entry.notes,1200),
+    ...((race.entries||[]).length>0&&(race.entries||[]).every(e=>["H","M","L"].includes(e.prediction_confidence))?{prediction_confidence:entry.prediction_confidence}:{})
    })).sort((a,b)=>(b.win_probability??-1)-(a.win_probability??-1))
   }))
  };
