@@ -19,7 +19,7 @@ for(const c of cards){
   const legs=Array.from({length:n},(_,i)=>{const k=start+i;return {race_number:k,programs:fields[k].map(e=>e.program_number)};});
   if(![3,4,5,6].includes(n)||!Number.isSafeInteger(start)||!Number.isSafeInteger(unit)||unit<=0||unique.has(start+'|'+n))throw Error('Invalid or duplicate official menu');unique.add(start+'|'+n);
   const end=start+n-1,source=c.races.find(r=>r.race_number===start).timeform_wagers;
-  if(!source||!new RegExp('(?:Pick\\s*'+n+'|Bet\\s*'+n+'|PK'+n+'|Rainbow\\s*'+n+'|Single\\s*'+n+')','i').test(source))throw Error('Wager menu mismatch '+c.track_name+' '+start+' '+n);
+  if(!source||!new RegExp('(?:Pick\\s*(?:'+n+'|'+({3:'Three',4:'Four',5:'Five',6:'Six'}[n])+')|Bet\\s*'+n+'|PK'+n+'|Rainbow\\s*'+n+'|Single\\s*'+n+(n===6?'|Ultimate\\s*6':'')+')','i').test(source))throw Error('Wager menu mismatch '+c.track_name+' '+start+' '+n);
   seq.push({name:'Pick '+n,start_race:start,end_race:end,play_status:'PASS',hit_rate_display:'',recommendation:'',race_fields:legs,review_probabilities:Object.fromEntries(legs.map(l=>[String(l.race_number),Object.fromEntries(fields[l.race_number].map(e=>[e.program_number,e.win_probability_exact]))])),tickets:[{role:'BEST_POSSIBLE',title:'Rail & Rye Ticket',unit_cents:unit,combinations:1,total_cents:unit,legs:legs.map(l=>({race_number:l.race_number,programs:[l.programs[0]]})),hit_rate_display:'',notes:''}]});
  }
  seq.sort((a,b)=>a.start_race-b.start_race||a.end_race-b.end_race);

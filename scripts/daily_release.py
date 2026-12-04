@@ -109,7 +109,7 @@ def main():
  slugs=[t["slug"] for t in local["tracks"]];need(len(set(slugs))==len(slugs) and all(re.fullmatch("[a-z0-9-]+",x) for x in slugs),"Track slug")
  encrypted={slug:(P/(slug+".txt")).read_text().strip() for slug in slugs}
  need(sha(compact({"manifest":local,"encrypted":encrypted}))==control["bundle_sha256"],"Bundle hash")
- cards=[];proofs=[];tracks=[];objects=[];conditional=0;pool_count=0
+ cards=[];proofs=[];tracks=[];objects=[];conditional=0;prescratched=0;pool_count=0
  for t in local["tracks"]:
   slug=t["slug"];d=open_sealed(encrypted[slug].encode(),t["cipher_sha256"],t["raw_sha256"],200000)
   c,f,pending=d["card"],d["model"],d["pending"];validate(c,f,pending,t,local)
@@ -117,7 +117,7 @@ def main():
   r=json.loads(d["tri_receipt_raw"]);fr=json.loads(d["f4_receipt_raw"])
   need(sha(d["tri_receipt_raw"].encode())==c["model_receipts"]["tri_sha256"] and sha(d["f4_receipt_raw"].encode())==c["model_receipts"]["f4_sha256"],"Receipt hash")
   need(r["status"]=="PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME" and r["frozen_runtime_archive_sha256"]=="bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b" and r["swd_interim_policy"]["gamma"]==.925 and r["rating_resolution_gate"]["unresolved_fields"]==0 and r["races"]==t["races"] and r["starters"]==t["runners"] and fr["status"]=="PASS" and fr["scratch_state"]=="PRESCRATCH" and fr["pwin_output_sha256"]==r["scored_pwin_output_sha256"] and fr["pwin_receipt_sha256"]==c["model_receipts"]["tri_sha256"] and fr["consumed_feature_matrix_sha256"]==r["scored_79_feature_matrix_sha256"] and fr["pwin_mutated"] is False,"Actual model proof")
-  exclusions=d["conditional_roster"];conditional+=len(exclusions);pool_count+=len(c["daily_double_pools"])
+  exclusions=d["conditional_roster"];conditional+=len(exclusions);prescratched+=sum(x["status"]=="SCRATCHED" for x in exclusions);pool_count+=len(c["daily_double_pools"])
   active={(r["race_number"],e["program_number"]) for r in c["races"] for e in r["entries"]};excluded={(x["race"],x["program"]) for x in exclusions}
   need(len(excluded)==len(exclusions) and not active&excluded and all(x["status"] in ("SCRATCHED","NOT_DRAWN") and x["horse"] for x in exclusions),"Conditional roster")
   cb,fb=compact(c),compact(f)
@@ -139,7 +139,7 @@ def main():
  # DFS uses only source morning lines/purses and the independent frozen salary engine.
  try:
   checkdfs="""import fs from 'node:fs';import {validStage} from './src/fantasy-calendar.js';import {frozenBetaSlate} from './src/fantasy-beta-slate.js';const [d,nr,nh,source]=process.argv.slice(1);const x=JSON.parse(fs.readFileSync('public/fantasy/slate-'+d+'.json'));if(!validStage(x,d)||x.races.length!==+nr||x.sourceManifest.expectedHorses!==+nh||x.sourceManifest.sourceSha256!==source)throw Error('DFS source slate differs');for(const size of [5,10,15]){const p=frozenBetaSlate(x,size);if(p.horses.size!==+nh||[...p.horses.values()].some(h=>!Number.isFinite(h.salary)||h.salary<100))throw Error('Salary validation');}console.log('DFS_SOURCE_AND_SALARY_PASS',nh);"""
-  subprocess.run(["node","--input-type=module","-e",checkdfs,D,str(counts["races"]),str(counts["listed"]),SRC],check=True)
+  subprocess.run(["node","--input-type=module","-e",checkdfs,D,str(counts["races"]),str(counts["listed"]-prescratched),SRC],check=True)
  except Exception as exc:fail.append("dfs");print("DFS_HELD",str(exc)[:120],flush=True)
  # Decrypt one editorial packet for both products; missing editorial never blocks Pick.
  e=None

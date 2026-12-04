@@ -18,7 +18,7 @@ export function hasTimeformDailyDouble(wagers,first=null,second=null){
  const legs=wagers.match(/\bdouble\s*(?:\(\s*\$\d+(?:\.\d+)?\s*\)\s*)?\(\s*races?\s+(\d{1,2})\s*[-–]\s*(\d{1,2})\s*\)/i)
   ||wagers.match(/\bdouble\s*(?:\(\s*\$\d+(?:\.\d+)?\s*\)\s*)?(\d{1,2})\s*&\s*(\d{1,2})(?!\d)/i);
  if(legs)return Number(legs[2])===Number(legs[1])+1&&(first===null||Number(legs[1])===Number(first))&&(second===null||Number(legs[2])===Number(second));
- return /\b(?:(?:daily|rolling|late)\s+double|double\s+wagers?)\b|(?:^|[/*:])\s*double\b/i.test(wagers);
+ return /\b(?:(?:daily|rolling|late)\s+double|double\s+wagers?)\b|(?:^|[/*:])\s*(?:\$\d+(?:\.\d+)?\s*)?double\b/i.test(wagers);
 }
 export function restoreVerifiedDailyDoubleMetadata(card){
  if(card?.race_date!=="2026-11-25"||!Array.isArray(card.races))return card;
