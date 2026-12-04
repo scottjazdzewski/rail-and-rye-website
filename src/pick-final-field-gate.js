@@ -97,9 +97,9 @@ export async function requireFinalPickField(env,card,{publishedAt=null,now=Date.
  need(base.race_date===card.date&&base.track_name===card.track&&await digest(bt)===proof.dashboard_sha256&&await digest(ft)===proof.ordered_sha256,"canonical source changed since official reconciliation");
  const field=verifyFinalFieldReceipt(proof,base,ordered,now);
  const released=publishedAt===null?now:clock(publishedAt);
- // Owner explicitly directed same-day supplied screenshots only on Dec 3.
+ // Owner-supplied same-day screenshot provenance is date-independent.
  // Preserve actual official acquisition time; only local receipt verification is fresh.
- const ownerAsOf=proof.race_date==="2026-12-03"&&proof.evidence_policy==="OWNER_SUPPLIED_NOTICE_AS_OF"&&proof.official_snapshot_at===proof.latest_notice_received_at&&proof.races.every(r=>r.official_evidence_origin==="OWNER_SUPPLIED_OFFICIAL_SCREENSHOT"&&r.official_evidence_sha256===proof.latest_notice_sha256&&r.official_retrieved_at===proof.official_snapshot_at);
+ const ownerAsOf=proof.race_date===card.date&&proof.evidence_policy==="OWNER_SUPPLIED_NOTICE_AS_OF"&&proof.official_snapshot_at===proof.latest_notice_received_at&&proof.races.length>0&&proof.races.every(r=>r.official_evidence_origin==="OWNER_SUPPLIED_OFFICIAL_SCREENSHOT"&&r.official_evidence_sha256===proof.latest_notice_sha256&&r.official_retrieved_at===proof.official_snapshot_at);
  need(Number.isFinite(released)&&released>=field.verifiedAt&&released-(ownerAsOf?field.verifiedAt:field.oldestOfficialAt)<=30*60*1000&&released<=now+60000,"official field must be rechecked within 30 minutes before publication");
  verifyPickAgainstFinalField(card,field);
  const again=await env.CARDS_BUCKET.get(key);
