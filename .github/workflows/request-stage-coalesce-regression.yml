@@ -1,0 +1,16 @@
+name: Request-local stage coalescing regression
+on:
+  push:
+    branches: ['production/request-stage-coalesce-20261204']
+    paths: ['src/pick-stage-sources.js','test-pick-stage-reader.mjs','.github/workflows/request-stage-coalesce-regression.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node test-pick-stage-reader.mjs
