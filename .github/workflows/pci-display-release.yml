@@ -1,0 +1,41 @@
+name: PCI confidence card verification and publication
+on:
+  push:
+    branches: ['production/pci-confidence-integration-v08','main']
+    paths: ['private-ingest/20261204/pci-manifest.json','scripts/publish_pci_display.py','scripts/pci_card_overlay.py','src/pci-card-overlay.js','.github/workflows/pci-display-release.yml']
+permissions:
+  contents: read
+concurrency:
+  group: pci-display-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.actor == 'scottjazdzewski'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36 pynacl
+      - run: python -m py_compile scripts/pci_card_overlay.py scripts/daily_release.py scripts/publish_scratch_release.py scripts/publish_pci_display.py && python scripts/test_pci_card_overlay.py
+      - name: Verify actual current approved fields and customer reader
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/publish_pci_display.py --date 2026-12-04 --verify-only
+      - name: Real Chrome desktop and mobile regression
+        run: |
+          npm install --no-save --package-lock=false playwright
+          node scripts/test_pci_browser.mjs
+      - name: Publish only verified display revisions
+        if: github.ref == 'refs/heads/main'
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/publish_pci_display.py --date 2026-12-04
