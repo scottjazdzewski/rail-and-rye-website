@@ -40,6 +40,9 @@ jobs:
               raise
           p=get(root+'revision-0001.json')
           assert p and hashlib.sha256(objects[root+'revision-0001.json']['raw'].encode()).hexdigest()=='097ce50f67e40645cce2e6eacb1b26adef1714f8093b938d27d33d581a344592'
+          for r in p['source_receipts']:
+            t=r.get('tj_role_receipt') or {}
+            print('TARGET_ROLE_CHECK',r.get('track_code'),json.dumps({'status':r.get('receipt_status'),'policy':t.get('permanent_tj_v4_policy_id'),'before_pwin':t.get('permanent_v4_both_roles_before_pwin'),'matrix':t.get('exact_consumed_model_matrix_verified'),'complete':t.get('all_roles_complete'),'mass':r.get('max_mass_error'),'role_keys':sorted(t.keys())}),flush=True)
           marker=get(root+'prepared-0001.json'); customer=get('racing-intelligence/product-tabs/target-list/'+d+'.json')
           manifest=get('projections/qa/'+d+'/staged-release.json')
           for t in manifest['tracks']:
