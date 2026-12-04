@@ -273,9 +273,9 @@ function makeMetricGroup(entry){
 }
 // Display only a server-supplied PCI level; never infer confidence from odds or PWIN.
 const PCI_LABELS=Object.freeze({
- H:Object.freeze({title:"High Confidence",description:"This projection is well-supported by Rail & Rye’s analysis and exhibits relatively low uncertainty."}),
- M:Object.freeze({title:"Moderate Confidence",description:"This projection is supported by Rail & Rye’s analysis, but meaningful uncertainty remains."}),
- L:Object.freeze({title:"Low Confidence",description:"This projection carries higher uncertainty, including cases with limited supporting evidence."})
+ H:Object.freeze({title:"High Confidence",description:"High confidence indicates that Rail & Rye’s projections have strong supporting evidence and relatively low uncertainty."}),
+ M:Object.freeze({title:"Moderate Confidence",description:"Moderate confidence indicates that Rail & Rye’s projections have reasonable supporting evidence, but meaningful uncertainty remains."}),
+ L:Object.freeze({title:"Low Confidence",description:"Low confidence indicates greater projection uncertainty, including cases where supporting evidence is limited."})
 });
 function confidenceLevel(entry){
  const value=entry?.prediction_confidence;
