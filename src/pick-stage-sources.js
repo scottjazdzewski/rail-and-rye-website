@@ -25,9 +25,10 @@ export function createPickStageReader(bucket){
  const read=async(key,date,opts={})=>{
   const id=JSON.stringify([key,date,Boolean(opts.supplement)]);
   if(reads.has(id))return reads.get(id);
-  const approved=await approvedPickStage(bucket,key,date,opts);
-  reads.set(id,approved);
-  return approved;
+  // Share in-flight verification only within this request; failed reads may retry.
+  const pending=approvedPickStage(bucket,key,date,opts);
+  reads.set(id,pending);
+  try{return await pending;}catch(error){if(reads.get(id)===pending)reads.delete(id);throw error;}
  };
  const forTrack=async(date,track)=>{
   const main=await read(mainPickStageKey(date),date);
