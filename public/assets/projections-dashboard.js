@@ -271,6 +271,31 @@ function makeMetricGroup(entry){
  }
  return group;
 }
+// Display only a server-supplied PCI level; never infer confidence from odds or PWIN.
+const PCI_LABELS=Object.freeze({
+ H:Object.freeze({title:"High Confidence",description:"High confidence indicates that Rail & Rye’s projections have strong supporting evidence and relatively low uncertainty."}),
+ M:Object.freeze({title:"Moderate Confidence",description:"Moderate confidence indicates that Rail & Rye’s projections have reasonable supporting evidence, but meaningful uncertainty remains."}),
+ L:Object.freeze({title:"Low Confidence",description:"Low confidence indicates greater projection uncertainty, including cases where supporting evidence is limited."})
+});
+function confidenceLevel(entry){
+ const value=entry?.prediction_confidence;
+ return typeof value==="string"&&["H","M","L"].includes(value)?value:null;
+}
+function confidenceButton(level){
+ const meaning=PCI_LABELS[level];
+ const button=makeNode("button","rr-dash-confidence-button");
+ button.type="button";button.setAttribute("aria-label",meaning.title+" — explain confidence rating");button.setAttribute("aria-haspopup","dialog");
+ const circle=makeNode("span","rr-dash-confidence-circle",level);circle.dataset.level=level;circle.setAttribute("aria-hidden","true");button.append(circle);
+ button.addEventListener("click",event=>{
+  event.stopPropagation();
+  const dialog=q("#rr-dash-confidence-dialog");
+  setText(q("#rr-dash-confidence-title"),meaning.title);
+  setText(q("#rr-dash-confidence-description"),meaning.description);
+  const mark=q("#rr-dash-confidence-mark");mark.dataset.level=level;setText(mark,level);
+  if(!dialog.open)dialog.showModal();
+ });
+ return button;
+}
 // Horse intelligence presentation: never modify the published TRI inputs.
 function profileNumber(value){
  if(value==null||String(value).trim()==="")return null;
@@ -508,6 +533,8 @@ function renderCard(){
   if(b===lead)return 1;
   return sourceRanked?(a.entry.rank-b.entry.rank||a.index-b.index):a.index-b.index;
  });
+ // PCI is issued for the entire current field or hidden for the entire field.
+ const completeConfidenceField=entries.length>0&&entries.every(({entry})=>confidenceLevel(entry)!==null);
  for(const {entry} of entries){
   const row=makeNode("div","rr-dash-runner-row");row.setAttribute("role","row");
   const program=makeNode("div","rr-dash-program");program.setAttribute("role","cell");
@@ -521,12 +548,24 @@ function renderCard(){
   const horseCell=makeNode("div","rr-dash-runner-cell rr-dash-horse-cell");horseCell.setAttribute("role","cell");
   const horseButton=makeNode("button","rr-dash-horse-open");horseButton.type="button";horseButton.setAttribute("aria-label","Open projection details for "+entry.horse_name);
   const horseHeading=makeNode("span","rr-dash-horse-heading");
-  horseHeading.append(makeNode("span","rr-dash-horse-name",entry.horse_name));
-  horseHeading.append(makeNode("span","rr-dash-horse-ml","M/L "+(tote(entry.morning_line))));
-  horseButton.append(horseHeading);
+  const horseName=makeNode("span","rr-dash-horse-name",entry.horse_name);
+  const morningLine=makeNode("span","rr-dash-horse-ml","M/L "+(tote(entry.morning_line)));
   const connections=[entry.trainer||"",entry.jockey||""].filter(Boolean).join(" | ");
-  if(connections)horseButton.append(makeNode("span","rr-dash-horse-connections",connections));
-  horseButton.addEventListener("click",()=>showHorse(entry));horseCell.append(horseButton);
+  const level=completeConfidenceField?confidenceLevel(entry):null;
+  horseButton.addEventListener("click",()=>showHorse(entry));
+  if(level){
+   horseCell.classList.add("rr-dash-horse-cell--confidence");
+   horseButton.append(horseName);
+   const oddsGroup=makeNode("span","rr-dash-ml-confidence");
+   oddsGroup.append(morningLine,confidenceButton(level));
+   horseHeading.append(horseButton,oddsGroup);
+   horseCell.append(horseHeading);
+   if(connections)horseCell.append(makeNode("span","rr-dash-horse-connections",connections));
+  }else{
+   horseHeading.append(horseName,morningLine);horseButton.append(horseHeading);
+   if(connections)horseButton.append(makeNode("span","rr-dash-horse-connections",connections));
+   horseCell.append(horseButton);
+  }
   const metricGroup=makeMetricGroup(entry);metricGroup.setAttribute("role","cell");
   const odds=fairOdds(entry)||"—",win=makeNode("div","rr-dash-win");win.setAttribute("role","cell");
   win.setAttribute("aria-label",(entry.win_probability==null?"No win probability":String(entry.win_probability)+"% win probability")+"; fair odds "+odds);

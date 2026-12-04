@@ -8,6 +8,8 @@ import boto3
 from botocore.exceptions import ClientError
 from nacl.public import SealedBox
 from pick_private_score_bridge import private_key,BUCKET,REPO
+from pci_card_overlay import load_bundle,overlay
+from daily_release import open_sealed
 from scratch_release_inventory import load_track_inventory,publish_verified_updates,same_object,owner_notice_valid
 def sha(b):return hashlib.sha256(b).hexdigest()
 def compact(x):return json.dumps(x,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
@@ -132,7 +134,14 @@ def main():
  meta={'customer_publish_approved':'true','source_sha256':p['source_pdf_sha256'],'badge_sha256':p['badge_sha256'],'f4_receipt_sha256':s['f4_receipt_sha256'],'uploaded_at':stamp,'stage':'SCRATCH_FINAL','engine_version':'1.4.1','official_changes_sha256':q['official_changes_sha256']}
  def propose(k,v,m):
   load(k);updates[k]=obj(v,m);objects[k]=updates[k]
- propose(ck,c,meta);propose(fk,f,meta)
+ pci_meta={};pci_report={'rated':0,'held_races':[r['race_number'] for r in c['races']]}
+ try:
+  bundle,_=load_bundle(D,open_sealed)
+  pci_meta,pci_report=overlay(compact(c),bundle['tracks'][T])
+  print('PCI_FROZEN_CARRY_FORWARD',T,pci_report,flush=True)
+ except Exception as exc:
+  print('PCI_EXCEPTION_CARD_REMAINS_AVAILABLE',T,type(exc).__name__,str(exc)[:120],flush=True)
+ propose(ck,c,meta|pci_meta);propose(fk,f,meta)
  baseline={'schema_version':1,'race_date':D,'track_name':N,'projection_status':'prescratch','factor_basis':'verified_prescratch','races':base}
  propose(bk,baseline,{'customer_publish_approved':'true','engine_version':'1.4.1','prescratch_pwin_sha256':s['prescratch_reference_output_sha256']})
  q.update(dashboard_sha256=sha(compact(c)),ordered_sha256=sha(compact(f)),pulse_same_state={'status':'VERIFIED_SAME_STATE_PRESCRATCH','prescratch_pwin_sha256':s['prescratch_reference_output_sha256'],'tri_receipt_sha256':s['tri_receipt_sha256'],'dashboard_sha256':sha(compact(baseline))})
@@ -153,7 +162,7 @@ def main():
   immutable(root+'prepared/'+a['raw_sha256']+'/'+k,v|{'meta':v['meta']|{'customer_publish_approved':'false'}})
  need((datetime.now(timezone.utc)-clock(q['verified_at'])).total_seconds()<=1800,'Official evidence freshness cutoff')
  publish_verified_updates(updates,original,write,verify,rollback)
- receipt={'schema_version':1,'status':'VERIFIED_SCRATCH_RELEASE','date':D,'track':N,'slug':T,'packet_sha256':a['raw_sha256'],'races':s['races'],'runners':s['active_runners'],'scratches':len(n['scratches']),'results':result,'dfs_revision':dfs['revision'],'objects':{k:sha(v['raw'].encode()) for k,v in updates.items()},'published_at':stamp}
+ receipt={'schema_version':1,'status':'VERIFIED_SCRATCH_RELEASE','date':D,'track':N,'slug':T,'packet_sha256':a['raw_sha256'],'races':s['races'],'runners':s['active_runners'],'scratches':len(n['scratches']),'results':result,'pci':pci_report,'dfs_revision':dfs['revision'],'objects':{k:sha(v['raw'].encode()) for k,v in updates.items()},'published_at':stamp}
  rr=obj(receipt,{'customer_publish_approved':'true','content_sha256':sha(compact(receipt))})
  immutable(receiptkey,rr);put(root+'latest.json',rr,get(root+'latest.json'))
  print('VERIFIED_SCRATCH_RELEASE',D,T,s['races'],s['active_runners'],len(n['scratches']),result,flush=True)

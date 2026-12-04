@@ -9,6 +9,7 @@ from pathlib import Path
 from nacl.public import SealedBox
 from pick_private_score_bridge import private_key,BUCKET,REPO
 from daily_release_validation import validate
+from pci_card_overlay import load_bundle,overlay
 import boto3
 from botocore.exceptions import ClientError
 sha=lambda b:hashlib.sha256(b).hexdigest()
@@ -109,6 +110,10 @@ def main():
  slugs=[t["slug"] for t in local["tracks"]];need(len(set(slugs))==len(slugs) and all(re.fullmatch("[a-z0-9-]+",x) for x in slugs),"Track slug")
  encrypted={slug:(P/(slug+".txt")).read_text().strip() for slug in slugs}
  need(sha(compact({"manifest":local,"encrypted":encrypted}))==control["bundle_sha256"],"Bundle hash")
+ pci=None
+ if not a.verify_only and D>='2026-12-05':
+  pci,pm=load_bundle(D,open_sealed)
+  need(pm['source_sha256']==SRC and pm['tracks']==counts['tracks'] and pm['runners']==counts['active'] and pm['races']==counts['races'] and set(pci['tracks'])==set(slugs),'Mandatory PCI morning inventory')
  cards=[];proofs=[];tracks=[];objects=[];conditional=0;prescratched=0;pool_count=0
  for t in local["tracks"]:
   slug=t["slug"];d=open_sealed(encrypted[slug].encode(),t["cipher_sha256"],t["raw_sha256"],200000)
@@ -122,6 +127,13 @@ def main():
   need(len(excluded)==len(exclusions) and not active&excluded and all(x["status"] in ("SCRATCHED","NOT_DRAWN") and x["horse"] for x in exclusions),"Conditional roster")
   cb,fb=compact(c),compact(f)
   meta={"source_sha256":SRC,"badge_sha256":f["badge_sha256"],"f4_receipt_sha256":f["f4_receipt_sha256"],"stage":"PRESCRATCH","customer_publish_approved":"true","release_at":DUE,"release_sha256":t["raw_sha256"]}
+  if pci is not None:
+   pt=pci['tracks'][slug];pm,pr=overlay(cb,pt,morning=True)
+   need(pr['rated']==t['runners'] and not pr['held_races'],'Mandatory complete morning PCI')
+   meta=meta|pm
+   pcirec=compact({'schema_version':1,'status':'VERIFIED_PCI_DISPLAY_REVISION','date':D,'slug':slug,'ledger_sha256':pci['ledger_sha256'],'rules_sha256':pci['rules_sha256'],'checkpoint_sha256':pt['checkpoint_sha256'],'tri_sha256':pt['tri_sha256'],'f4_sha256':pt['f4_sha256'],**pr})
+   objects.append(('production/pci/'+D+'/'+slug+'/'+pr['rated_sha256']+'.json',pcirec,{'customer_publish_approved':'true','sha256':sha(pcirec)}))
+   print('PCI_MORNING_COMPLETE',slug,pr['rated'],flush=True)
   roster=compact({"race_date":D,"track":t["name"],"original_pdf_sha256":d["original_pdf_sha256"],"scoring_pdf_sha256":d["scoring_pdf_sha256"],"conditional_roster":exclusions,"pending_jockeys":pending})
   objects.extend([("projections/dashboard/"+D+"/"+slug+".json",cb,meta),("projections/f4-ordered/"+D+"/"+slug+".json",fb,meta),("projections/qa/"+D+"/conditional-roster/"+slug+".json",roster,meta),("race-day-pulse/prescratch/"+D+"/"+slug+".json",cb,{"stage":"PRESCRATCH_PULSE_BASE","original_source_sha256":sha(cb)})])
   mt={"name":t["name"],"slug":slug,"races":t["races"],"runners":t["runners"],"dashboard_sha256":sha(cb),"ordered_sha256":sha(fb),"unassigned_jockey_count":len(pending)}
