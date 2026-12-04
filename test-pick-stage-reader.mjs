@@ -13,4 +13,20 @@ assert.ok(await reader.forTrack(date,'Extra Track'));assert.ok(await reader.forT
 assert.ok(await createPickStageReader(bucket).forTrack(date,'Test 0'));assert.equal(reads.get(key),2);
 const bad=createPickStageReader({get:async()=>({...make(tracks),customMetadata:{stage_only:'true',sha256:'0'.repeat(64)}})});
 await assert.rejects(()=>bad.forTrack(date,'Test 0'),/identity mismatch/);
-console.log('REQUEST_STAGE_REUSE_PASS: 10 tracks one stage read; late track, fresh request, tamper checked');
+// Parallel track lookups must share one in-flight GET and checksum verification.
+const concurrent=createPickStageReader(bucket),before=reads.get(key);
+const rows=await Promise.all(tracks.map(t=>concurrent.forTrack(date,t.card.track)));
+assert.ok(rows.every(r=>r===rows[0]));
+assert.equal(reads.get(key),before+1);
+const beforeExtra=reads.get(extraKey);
+await Promise.all([concurrent.forTrack(date,'Extra Track'),concurrent.forTrack(date,'Extra Track')]);
+assert.equal(reads.get(extraKey),beforeExtra+1);
+// A transient or invalid read must not poison the request-local cache.
+let attempts=0;
+const retry=createPickStageReader({get:async()=>{if(++attempts===1)throw Error('transient read');return make(tracks);}});
+const failures=await Promise.allSettled([retry.forTrack(date,'Test 0'),retry.forTrack(date,'Test 1')]);
+assert.ok(failures.every(r=>r.status==='rejected'));
+assert.equal(attempts,1);
+assert.ok(await retry.forTrack(date,'Test 0'));
+assert.equal(attempts,2);
+console.log('REQUEST_STAGE_REUSE_PASS: serial and parallel tracks share one verified stage; late track, fresh request, tamper and retry checked');
