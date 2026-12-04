@@ -1,0 +1,51 @@
+name: Verify December 4 Target catalog recovery
+on:
+  push:
+    branches: ['production/target-rollover-20261204']
+    paths: ['.github/workflows/target-catalog-final-check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.actor == 'scottjazdzewski'
+    steps:
+      - run: pip install --quiet boto3==1.40.36
+      - name: Trigger bounded verified catalog recovery and confirm customer listing
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib,urllib.request,time
+          from botocore.exceptions import ClientError
+          d='2026-12-04';b='rail-and-rye-private-cards'
+          c=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def get(k):
+              try:
+                  o=c.get_object(Bucket=b,Key=k);raw=o['Body'].read();return json.loads(raw),o['Metadata'],hashlib.sha256(raw).hexdigest()
+              except ClientError as e:
+                  if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None
+                  raise
+          k='racing-intelligence/product-tabs/target-list/'+d+'.json';ed,md,h=get(k)
+          assert md['content_sha256']==h and md['customer_publish_approved']=='true' and len(ed['targets'])==27
+          for delay in (0,15,30,30):
+              if delay:time.sleep(delay)
+              try:
+                  req=urllib.request.Request('https://railandryeracing.com/api/products?qa=target1204-resume',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+                  with urllib.request.urlopen(req,timeout=18) as f:products=json.load(f)['products']
+                  rows=products+[x for p in products for x in p.get('included_products',[])]
+                  live=[x for x in rows if x.get('category')=='Target List' and x.get('race_date')==d]
+                  r=get('intelligence/target-list/staging/'+d+'/prepared-0001.json')
+                  print('TARGET_CATALOG_STATE',len(live),'receipt',bool(r),flush=True)
+                  if live and r:
+                      q,qm,qh=r
+                      assert qm['sha256']==qh and q['sha256']=='097ce50f67e40645cce2e6eacb1b26adef1714f8093b938d27d33d581a344592' and q['targets']==27 and any(x['id']==q['product_id'] for x in live)
+                      assert get(k)[2]==h
+                      print('VERIFIED_TARGET_CUSTOMER_DELIVERY 27/27',q['product_id'],flush=True);raise SystemExit(0)
+              except (urllib.error.URLError,TimeoutError) as e:
+                  print('CATALOG_HTTP_HELD',type(e).__name__,flush=True)
+          raise SystemExit('Catalog not yet verified')
+          PY
