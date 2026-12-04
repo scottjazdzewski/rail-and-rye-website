@@ -40,6 +40,20 @@ assert.equal(pulse.choosePulseInsights([...fixtureAlerts,fixtureAlerts[0]]).leng
 assert.equal(diversified.filter(x=>x.track==='Other Track').length,4);
 assert.equal(pulse.choosePulseInsights(fixtureAlerts.slice(0,6)).length,6,'Do not suppress a single track with six genuine stories');
 assert.equal(pulse.choosePulseInsights(fixtureAlerts.slice(0,1)).length,1,'Never force six stories');
+// Permanent display order is independent of qualification priority. Numeric
+// race order (2 before 10), stable same-race ties, no mutation or dropped items.
+const unordered=[
+ {id:'w10',track:'Woodbine',race_number:10,priority:100},
+ {id:'o8',track:'Oaklawn Park',race_number:8,priority:90},
+ {id:'w2a',track:'Woodbine',race_number:2,priority:80},
+ {id:'b7',track:'Belmont Park',race_number:7,priority:70},
+ {id:'o1',track:'Oaklawn Park',race_number:1,priority:60},
+ {id:'w2b',track:'Woodbine',race_number:2,priority:50}
+];
+assert.deepEqual(pulse.orderPulseByTrackAndRace(unordered).map(x=>x.id),['b7','o1','o8','w2a','w2b','w10']);
+assert.deepEqual(unordered.map(x=>x.id),['w10','o8','w2a','b7','o1','w2b']);
+assert.deepEqual(pulse.orderPulseByTrackAndRace([]),[]);
+assert.match(src,/orderPulseByTrackAndRace\(choosePulseInsights\(items\)\)/);
 // Direct-to-R2 production paths sometimes bypass the API prescratch hook.
 // The opt-in scheduled safety net may only preserve certified initial fields.
 const gateEnv={CARDS_BUCKET:new R2()};

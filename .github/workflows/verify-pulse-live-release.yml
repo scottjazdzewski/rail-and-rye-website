@@ -23,6 +23,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pulse qualification and track/race ordering regression
+        run: node test-race-day-pulse.mjs
       - name: Verify exact live homepage assets and guarded public feed
         run: |
           python - <<'PY'
@@ -59,11 +64,13 @@ jobs:
                       assert f['status']=='ok'
                       if date=='2026-11-27':assert len(f['items'])>0
                       assert all(i['date']==date and not i['id'].startswith('demo-') for i in f['items'])
+                      ordering=[(i['track'].casefold(),int(i['race_number'])) for i in f['items']]
+                      assert ordering==sorted(ordering), 'Pulse track/race order differs'
                       if f['items']:
                           i=f['items'][0]
                           detail=get('/pulse/'+i['date']+'/'+i['id']+bust).decode()
                           assert 'Race-Day Pulse' in detail and 'model_receipts' not in detail
-                  print('PULSE_LIVE_DEPLOYMENT_VERIFIED',json.dumps({'date':date,'status':f['status'],'insights':len(f['items']),'renderer_sha256':hashlib.sha256(live).hexdigest(),'stylesheet_sha256':hashlib.sha256(live_css).hexdigest(),'css_path':css_path,'js_path':js_path}),flush=True)
+                  print('PULSE_LIVE_DEPLOYMENT_VERIFIED',json.dumps({'date':date,'status':f['status'],'insights':len(f['items']),'track_race_order':[(i['track'],i['race_number']) for i in f['items']],'renderer_sha256':hashlib.sha256(live).hexdigest(),'stylesheet_sha256':hashlib.sha256(live_css).hexdigest(),'css_path':css_path,'js_path':js_path}),flush=True)
                   break
               except Exception as e:
                   print('Readback attempt',attempt+1,type(e).__name__,str(e),flush=True)

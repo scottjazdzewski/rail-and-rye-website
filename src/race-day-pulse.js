@@ -264,6 +264,11 @@ export function choosePulseInsights(sortedCandidates){
     seen.add(key);return true;
   });
 }
+// Presentation lock: alphabetical track groups, numeric race order. Preserve
+// qualification, deduplication, and strongest-first ordering within a race.
+export function orderPulseByTrackAndRace(items){
+  return [...items].sort((a,b)=>a.track.localeCompare(b.track,'en')||a.race_number-b.race_number);
+}
 export async function capturePublishedPulseBaselines(env,now=Date.now()){
   // Guarded private archive only. No public exposure and no private scorer.
   // Twice daily at 03:10 and 08:50 ET, as a safety net for direct-to-R2
@@ -685,7 +690,7 @@ export async function readRaceDayPulse(env,now=Date.now()){
     }while(next);
   }
   items.sort((a,b)=>b.priority-a.priority||a.track.localeCompare(b.track)||a.race_number-b.race_number);
-  const publicItems=choosePulseInsights(items).map(({priority,...rest})=>rest);
+  const publicItems=orderPulseByTrackAndRace(choosePulseInsights(items)).map(({priority,...rest})=>rest);
   // Save only facts we ALREADY exposed through this approved public API. This
   // lets old shared links remain useful after 3AM rollover or source pruning.
   // Never archive the private cards, runner matrices or F4 receipts.
@@ -744,7 +749,7 @@ export async function handlePulseApi(request,env){
   const cache=globalThis.caches?.default;
   const cacheUrl=new URL('/api/race-day-pulse',request.url);
   cacheUrl.searchParams.set('et_date',newYorkCutoff(Date.now()));
-  cacheUrl.searchParams.set('narrative','13-stakes-and-late-notices');
+  cacheUrl.searchParams.set('narrative','14-track-race-order');
   const cacheRequest=new Request(cacheUrl.toString(),{method:'GET'});
   if(cache){
     try{
