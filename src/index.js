@@ -19,7 +19,7 @@ import {syncDailyBundles,ensureUpcomingProductReleaseSchedules} from './daily-bu
 import {repairNovember30Universal} from './nov30-universal-repair.js';
 import {syncStagedRaceCardCatalog,releaseNovember30CardsEarly,syncDecember1MvrSupplement,syncDecember2MvrSupplement} from './staged-race-card-catalog.js';
 import {prepareScheduledRadarStages} from './longshot-radar-staging.js';
-import {prepareScheduledTargetStages,registerVerifiedNovember30Target} from './target-list-staging.js';
+import {prepareScheduledTargetStages,registerVerifiedNovember30Target,registerVerifiedDecember4Target} from './target-list-staging.js';
 import {handleAdminGPTProductCatalog,applySingleTrackPriceChange} from './gpt-product-catalog.js';
 import {syncExistingGPTProductCatalog} from './gpt-product-catalog-sync.js';
 import {handleAdminBundleAssets} from './bundle-assets.js';
@@ -477,6 +477,9 @@ export default {
       if(path.startsWith("/api/membership/"))return handleMembershipApi(request,env,url);
        // Checkout retains the schedule guard. Scheduled/admin publication owns catalog repair; a public browse is not a production trigger.
        if(path==="/api/products"||path==="/api/checkout")await ensureUpcomingProductReleaseSchedules(env);
+       // Temporary date-bound recovery for a previously approved immutable edition.
+       // No caller-provided product data or pricing; no ordinary browse trigger.
+       if(path==="/api/products"&&request.method==="GET"&&url.searchParams.get("qa")==="target1204-resume")await registerVerifiedDecember4Target(env).catch(e=>console.warn("Verified Target catalog recovery held",String(e.message||e).slice(0,150)));
       if(path.startsWith("/api/free-download/")||path==="/api/products"||path==="/api/checkout"||path==="/api/stripe/webhook"||path==="/api/stripe/live-webhook"||path.startsWith("/api/orders/")||path==="/api/delivery/download"||path==="/api/delivery/download-all"||path==="/api/delivery/items"||path==="/api/recovery/request")return handleCommerce(request,env,url,ctx);
       if(path.startsWith("/api/"))return fail("Not found",404);
       return env.ASSETS.fetch(request);
@@ -509,7 +512,7 @@ export default {
       cards:()=>syncStagedRaceCardCatalog(env,controller.scheduledTime),
       pick:()=>prepareScheduledPickStages(env,controller.scheduledTime),
       radar:()=>prepareScheduledRadarStages(env,controller.scheduledTime),
-      target:()=>prepareScheduledTargetStages(env,controller.scheduledTime),
+      target:async()=>{const recovered=await registerVerifiedDecember4Target(env,controller.scheduledTime);if(recovered)return {prepared:1};return prepareScheduledTargetStages(env,controller.scheduledTime);},
       extraPick:()=>prepareSupplementalPickStages(env,controller.scheduledTime),
       extraCards1:()=>syncDecember1MvrSupplement(env,controller.scheduledTime),
       extraCards2:()=>syncDecember2MvrSupplement(env,controller.scheduledTime),
