@@ -1,0 +1,113 @@
+name: December 4 Target List delivery resume
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/target-1204-delivery-resume.yml']
+permissions:
+  contents: read
+concurrency:
+  group: target-1204-delivery
+  cancel-in-progress: false
+jobs:
+  resume:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.actor == 'scottjazdzewski'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Resume only verified Target List edition
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.TRI_CLOUDFLARE_API_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,uuid,urllib.request,urllib.error,boto3,subprocess
+          from datetime import datetime,timezone
+          from botocore.exceptions import ClientError
+          from concurrent.futures import ThreadPoolExecutor
+          d='2026-12-04';due=d+'T08:00:00Z';expiry='2026-12-05 08:00:00'
+          assert datetime.fromisoformat(due.replace('Z','+00:00'))<=datetime.now(timezone.utc)<datetime.fromisoformat('2026-12-05T08:00:00+00:00')
+          assert os.environ['GITHUB_REPOSITORY']=='scottjazdzewski/rail-and-rye-website' and os.environ['GITHUB_REF']=='refs/heads/main'
+          account=os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip();b='rail-and-rye-private-cards'
+          s=boto3.client('s3',endpoint_url='https://'+account+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          sha=lambda raw:hashlib.sha256(raw).hexdigest()
+          compact=lambda obj:json.dumps(obj,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
+          root='intelligence/target-list/staging/'+d+'/';sk=root+'revision-0001.json';mk='projections/qa/'+d+'/staged-release.json';ck='racing-intelligence/product-tabs/target-list/'+d+'.json';rk=root+'prepared-0001.json'
+          stagehash='097ce50f67e40645cce2e6eacb1b26adef1714f8093b938d27d33d581a344592'
+          def get(k):
+              try:
+                  o=s.get_object(Bucket=b,Key=k);raw=o['Body'].read();return {'raw':raw.decode(),'meta':o['Metadata'],'etag':o['ETag']}
+              except ClientError as e:
+                  if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None
+                  raise
+          def public():
+              req=urllib.request.Request('https://railandryeracing.com/api/products?qa=target1204-resume',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+              with urllib.request.urlopen(req,timeout=15) as r:products=json.load(r)['products']
+              return [x for x in products+[x for p in products for x in p.get('included_products',[])] if x.get('category')=='Target List' and x.get('race_date')==d]
+          stage=get(sk);assert stage and sha(stage['raw'].encode())==stagehash==stage['meta']['sha256'] and stage['meta']['stage_only']=='true'
+          p=json.loads(stage['raw']);assert p['race_date']==d and p['release_at']==due and len(p['targets'])==27
+          prior=get(ck);marker=get(rk)
+          if marker:
+              q=json.loads(marker['raw']);assert marker['meta']['sha256']==sha(marker['raw'].encode()) and q['sha256']==stagehash and q['targets']==27 and prior and prior['meta']['content_sha256']==sha(prior['raw'].encode())
+              if any(x['id']==q['product_id'] for x in public()):
+                  print('VERIFIED_TARGET_CUSTOMER_DELIVERY 27/27 (existing receipt, zero writes)',flush=True);raise SystemExit(0)
+              raise SystemExit('Prepared receipt exists but catalog missing; do not overwrite')
+          manifest=get(mk);assert manifest and sha(manifest['raw'].encode())==p['source_manifest_sha256'] and manifest['meta']['customer_publish_approved']=='true'
+          m=json.loads(manifest['raw']);assert m['status']=='VERIFIED_STAGED' and m['scope']=='VERIFIED_COMPLETE_SLATE' and len(m['tracks'])==13 and sum(t['races'] for t in m['tracks'])==111 and sum(t['runners'] for t in m['tracks'])==984
+          wanted={x['track'] for x in p['customer_edition']['targets']}
+          keys=[k for t in m['tracks'] if t['name'] in wanted for k in ('projections/dashboard/'+d+'/'+t['slug']+'.json','projections/f4-ordered/'+d+'/'+t['slug']+'.json')]
+          with ThreadPoolExecutor(max_workers=6) as ex:values=list(ex.map(get,keys))
+          assert all(values);objects=dict(zip(keys,values));objects.update({sk:stage,mk:manifest})
+          js="""import fs from 'node:fs';import {webcrypto} from 'node:crypto';import {prepareScheduledTargetStages} from './src/target-list-staging.js';import {validateGPTReleasedTargetList,storeGPTReleasedTargetList,readTargetListEdition} from './src/target-list.js';import {assertCurrentProductParity} from './src/production-parity.js';globalThis.crypto??=webcrypto;const {objects,d}=JSON.parse(fs.readFileSync(0,'utf8'));const stage=JSON.parse(objects['intelligence/target-list/staging/'+d+'/revision-0001.json'].raw);const map=new Map(Object.entries(objects));const obj=k=>{const o=map.get(k);return o?{text:async()=>o.raw,json:async()=>JSON.parse(o.raw),customMetadata:o.meta}:null};const bucket={get:async k=>obj(k),list:async({prefix})=>({objects:[...map.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key})),truncated:false}),put:async(k,v,o)=>map.set(k,{raw:v,meta:o.customMetadata})};const readOnly={CARDS_BUCKET:{...bucket,put:async()=>{throw Error('UNEXPECTED_WRITE')}},STORE_DB:{prepare(){throw Error('VALIDATED_CATALOG_BOUNDARY')}}};let passed=false;try{await prepareScheduledTargetStages(readOnly,Date.now(),true)}catch(e){passed=e.message.endsWith(': VALIDATED_CATALOG_BOUNDARY')}if(!passed)throw Error('Target stage gates did not reach catalog boundary');const ed=validateGPTReleasedTargetList(stage.customer_edition);for(const t of ed.targets){const x=stage.selected_race_full_fields.find(r=>r.track===t.track&&r.race===t.race_number);for(const role of ['favorite','attack']){const h=x.runners.find(h=>h.program_number===t[role].program_number);if(!h||h.win_probability_exact!==t[role].win_probability_exact||h.fair_odds!==t[role].fair_odds||Math.round((h.win_probability_exact+Number.EPSILON)*10)/10!==t[role].win_probability)throw Error('Customer stage normalization would change source bytes')}}await assertCurrentProductParity({CARDS_BUCKET:bucket,STORE_DB:{}},d,'Target List',ed);const env={CARDS_BUCKET:bucket};await storeGPTReleasedTargetList(env,ed);const reader=await readTargetListEdition(env,d);if(reader?.targets?.length!==27||reader.revision!==1)throw Error('Protected reader validation failed');const v=map.get('racing-intelligence/product-tabs/target-list/'+d+'.json');process.stdout.write(JSON.stringify(v));"""
+          proc=subprocess.run(['node','--input-type=module','-e',js],input=compact({'objects':objects,'d':d}),capture_output=True)
+          if proc.returncode:print('TARGET_VALIDATION_HOLD',proc.stderr.decode(errors='replace').splitlines()[-10:],flush=True);raise SystemExit(1)
+          v=json.loads(proc.stdout);body=v['raw'].encode();meta=v['meta'];assert sha(body)==meta['content_sha256'] and len(json.loads(body)['targets'])==27
+          # Recheck immutable inputs by ETag only. A concurrent revision cannot be silently published.
+          for k,o in objects.items():assert s.head_object(Bucket=b,Key=k)['ETag']==o['etag'],'Source changed during release'
+          if not prior:
+              try:s.put_object(Bucket=b,Key=ck,Body=body,ContentType='application/json',CacheControl='private,no-store',Metadata=meta,IfNoneMatch='*')
+              except ClientError as e:
+                  if e.response['Error']['Code'] not in ('412','PreconditionFailed'):raise
+          rb=get(ck);assert rb and rb['raw'].encode()==body and rb['meta']['content_sha256']==sha(body) and rb['meta']['customer_publish_approved']=='true'
+          print('TARGET_CUSTOMER_OBJECT_VERIFIED 27/27',flush=True)
+          # Use the same authorized dated catalog reconciliation as Dec 2.
+          live=public()
+          if not live:
+              token=os.environ.get('CLOUDFLARE_API_TOKEN','').strip()
+              if not token:raise SystemExit('Customer object verified; D1 administration credential unavailable; existing Worker catalog promotion required')
+              url='https://api.cloudflare.com/client/v4/accounts/'+account+'/d1/database/9109de34-c3f1-4482-af87-02c3461b84f1/query'
+              def query(sql,params=()):
+                  req=urllib.request.Request(url,data=json.dumps({'sql':sql,'params':list(params)}).encode(),headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'},method='POST')
+                  try:
+                      with urllib.request.urlopen(req,timeout=15) as r:j=json.load(r)
+                  except urllib.error.HTTPError as e:
+                      print('D1_HTTP_STATUS',e.code,flush=True);raise SystemExit('D1 catalog administration unavailable')
+                  assert j['success'] and len(j['result'])==1 and j['result'][0]['success'],'D1 query rejected'
+                  return j['result'][0]['results']
+              select="SELECT p.id,p.status,p.price_cents,p.pdf_expires_at,s.release_at FROM products p LEFT JOIN product_release_schedule s ON s.product_id=p.id WHERE p.category='Target List' AND p.race_date=? AND COALESCE(TRIM(p.track),'')='' AND p.status<>'archived' AND (p.pdf_key IS NULL OR p.pdf_key='') AND NOT EXISTS(SELECT 1 FROM bundle_only_assets a WHERE a.product_id=p.id)"
+              existing=query(select,[d])
+              if not existing:
+                  price=query("SELECT price_cents FROM gpt_product_price_defaults WHERE category='Target List'")
+                  assert len(price)==1 and isinstance(price[0]['price_cents'],int) and 50<=price[0]['price_cents']<=500000
+                  raw=bytearray(hashlib.sha256(('rr-gpt-product-v1|Target List|'+d+'|').encode()).digest()[:16]);raw[6]=(raw[6]&15)|80;raw[8]=(raw[8]&63)|128
+                  pid=str(uuid.UUID(bytes=bytes(raw)))
+                  query("INSERT INTO products (id,title,slug,category,race_date,track,description,price_cents,pdf_key,image_url,status,pdf_expires_at) SELECT ?,?,?,'Target List',?,'',?,?,NULL,NULL,'published',? WHERE NOT EXISTS (SELECT 1 FROM products WHERE category='Target List' AND race_date=? AND COALESCE(TRIM(track),'')='' AND status<>'archived') ON CONFLICT(id) DO NOTHING",[pid,'Target List — '+d,'target-list-'+d+'-'+pid[:8],d,'Digital access to the published Target List edition dated '+d+'. Open it in the Rail & Rye Racing Intelligence Hub.',price[0]['price_cents'],expiry,d])
+              rows=query(select,[d]);assert len(rows)==1 and rows[0]['status']=='published' and rows[0]['pdf_expires_at']==expiry and (not rows[0]['release_at'] or rows[0]['release_at']<='2026-12-04 08:00:00'),'Existing catalog differs; no overwrite'
+              live=public();assert any(x['id']==rows[0]['id'] for x in live),'D1 registered; public catalog not yet verified'
+          assert len({x['id'] for x in live})==1
+          pid=live[0]['id']
+          receipt=compact(dict(date=d,sha256=stagehash,release_at=due,editorial_sha256=p['editorial_sha256'],source_sha256=p['source_zip_sha256'],product_id=pid,targets=27,original_targets=27,heldSelections=[],display_source_parity=True,max_scored_site_pct_delta=0,catalog_release_at=None,prepared_at=datetime.now(timezone.utc).isoformat()))
+          try:s.put_object(Bucket=b,Key=rk,Body=receipt,ContentType='application/json',CacheControl='private,no-store',Metadata={'sha256':sha(receipt),'release_at':due,'stage_only':'false'},IfNoneMatch='*')
+          except ClientError as e:
+              if e.response['Error']['Code'] not in ('412','PreconditionFailed'):raise
+          mark=get(rk);q=json.loads(mark['raw']);assert mark['meta']['sha256']==sha(mark['raw'].encode()) and q['sha256']==stagehash and q['targets']==27 and q['product_id']==pid
+          print('VERIFIED_TARGET_CUSTOMER_DELIVERY 27/27',pid,flush=True)
+          PY
