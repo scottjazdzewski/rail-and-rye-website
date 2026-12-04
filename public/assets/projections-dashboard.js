@@ -533,6 +533,8 @@ function renderCard(){
   if(b===lead)return 1;
   return sourceRanked?(a.entry.rank-b.entry.rank||a.index-b.index):a.index-b.index;
  });
+ // PCI is issued for the entire current field or hidden for the entire field.
+ const completeConfidenceField=entries.length>0&&entries.every(({entry})=>confidenceLevel(entry)!==null);
  for(const {entry} of entries){
   const row=makeNode("div","rr-dash-runner-row");row.setAttribute("role","row");
   const program=makeNode("div","rr-dash-program");program.setAttribute("role","cell");
@@ -549,7 +551,7 @@ function renderCard(){
   const horseName=makeNode("span","rr-dash-horse-name",entry.horse_name);
   const morningLine=makeNode("span","rr-dash-horse-ml","M/L "+(tote(entry.morning_line)));
   const connections=[entry.trainer||"",entry.jockey||""].filter(Boolean).join(" | ");
-  const level=confidenceLevel(entry);
+  const level=completeConfidenceField?confidenceLevel(entry):null;
   horseButton.addEventListener("click",()=>showHorse(entry));
   if(level){
    horseCell.classList.add("rr-dash-horse-cell--confidence");
