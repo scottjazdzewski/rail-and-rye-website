@@ -47,9 +47,11 @@ jobs:
             get('projections/f4-ordered/'+d+'/'+t['slug']+'.json')
           from collections import Counter
           print('TARGET_STATE',json.dumps({'stage_targets':len(p['targets']),'selected_fields':len(p['selected_race_full_fields']),'unique_target_races':len(set((x['track'],x['race_number']) for x in p['customer_edition']['targets'])),'marker':bool(marker),'customer':len(customer['targets']) if customer else None,'selected_prewithdrawals':sum(bool(r.get('scratches')) for t in manifest['tracks'] for r in json.loads(objects['projections/dashboard/'+d+'/'+t['slug']+'.json']['raw'])['races'] if (t['name'],r['race_number']) in {(x['track'],x['race']) for x in p['selected_race_full_fields']})}),flush=True)
-          with urllib.request.urlopen('https://railandryeracing.com/api/products',timeout=20) as resp:items=json.load(resp)['products']
-          allitems=items+[v for x in items for v in x.get('included_products',[])]
-          print('TARGET_CATALOG',sum(v.get('category')=='Target List' and v.get('race_date')==d for v in allitems),flush=True)
           proc=subprocess.run(['node','--input-type=module','-e',"""import fs from 'node:fs';import {webcrypto} from 'node:crypto';import {prepareScheduledTargetStages} from './src/target-list-staging.js';globalThis.crypto??=webcrypto;const m=JSON.parse(fs.readFileSync(0,'utf8'));const b={get:async k=>m[k]?{text:async()=>m[k].raw,json:async()=>JSON.parse(m[k].raw),customMetadata:m[k].meta}:null,list:async()=>({objects:[],truncated:false}),put:async()=>{throw Error('READ_ONLY_REACHED_WRITE')}};try{const r=await prepareScheduledTargetStages({CARDS_BUCKET:b,STORE_DB:{prepare(){throw Error('READ_ONLY_REACHED_CATALOG')}}},Date.parse('2026-12-04T10:16:00Z'),true);console.log('TARGET_REPLAY',JSON.stringify(r));}catch(e){console.log('TARGET_REPLAY_HOLD',e.message)}"""],input=json.dumps(objects).encode(),capture_output=True)
           print(proc.stdout.decode());assert proc.returncode==0
+          try:
+            with urllib.request.urlopen(urllib.request.Request('https://railandryeracing.com/api/products',headers={'User-Agent':'RailRyeReleaseQA/1','Cache-Control':'no-cache'}),timeout=20) as resp:items=json.load(resp)['products']
+            allitems=items+[v for x in items for v in x.get('included_products',[])]
+            print('TARGET_CATALOG',sum(v.get('category')=='Target List' and v.get('race_date')==d for v in allitems),flush=True)
+          except Exception as e:print('CATALOG_READ_HELD',type(e).__name__)
           PY
