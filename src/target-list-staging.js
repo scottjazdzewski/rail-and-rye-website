@@ -1,7 +1,7 @@
 /* Owner-approved private Target List stage -> customer edition at the 3AM Eastern release gate.
    Only source-matched full-field TRI and short editorial may enter the customer catalog.
    Never replace existing editions, silently change PWIN, or infer unverified odds. */
-import {storeGPTReleasedTargetList,readTargetListEdition} from './target-list.js';
+import {storeGPTReleasedTargetList,readTargetListEdition,validateGPTReleasedTargetList} from './target-list.js';
 import {publishGPTProductCatalogEntry} from './gpt-product-catalog.js';
 import {releaseAt3amEastern,ensureReleaseSchedule,pdfExpiryFromRaceDate,racePdfExpired} from './publication-schedule.js';
 const stageRoot='intelligence/target-list/staging/';
@@ -227,5 +227,56 @@ export async function registerVerifiedDecember2Target(env,now=Date.now()){
  assert(row?.category==='Target List'&&row.race_date===date&&row.status==='published'&&(row.release_at==null||row.release_at<='2026-12-02 08:00:00'),'Target catalog D1 readback failed');
  const rec=JSON.stringify({status:'VERIFIED_CUSTOMER_CATALOG',race_date:date,product_id:row.id,targets:7,release_at:due,content_sha256:digest,verified_at:new Date(now).toISOString()});
  await b.put(marker,rec,{httpMetadata:{contentType:'application/json',cacheControl:'private,no-store'},customMetadata:{sha256:await hash(rec)}});
+ return true;
+}
+
+/* Bounded recovery of the already owner-approved December 4 customer object.
+   No caller-provided content, prices, identifiers or new write API.
+   This is catalog registration only; the protected product is never rewritten. */
+export async function registerVerifiedDecember4Target(env,now=Date.now()){
+ const date='2026-12-04',due=date+'T08:00:00Z',until='2026-12-05T08:00:00Z';
+ if(now<Date.parse(due)||now>=Date.parse(until)||!env?.STORE_DB||!env?.CARDS_BUCKET)return false;
+ const b=env.CARDS_BUCKET,root=stageRoot+date+'/',marker=root+'prepared-0001.json',stageKey=root+'revision-0001.json',customerKey='racing-intelligence/product-tabs/target-list/'+date+'.json';
+ const expected='097ce50f67e40645cce2e6eacb1b26adef1714f8093b938d27d33d581a344592';
+ const lookup=()=>env.STORE_DB.prepare("SELECT p.id,p.status,p.pdf_expires_at,s.release_at FROM products p LEFT JOIN product_release_schedule s ON s.product_id=p.id WHERE p.category='Target List' AND p.race_date=? AND COALESCE(TRIM(p.track),'')='' AND p.status<>'archived' AND (p.pdf_key IS NULL OR p.pdf_key='') AND NOT EXISTS(SELECT 1 FROM bundle_only_assets a WHERE a.product_id=p.id)").bind(date).all();
+ const ready=row=>row?.status==='published'&&row.pdf_expires_at==='2026-12-05 08:00:00'&&(!row.release_at||row.release_at<='2026-12-04 08:00:00');
+ const [old,existing]=await Promise.all([b.get(marker),lookup()]);
+ assert((existing.results||[]).length<=1,'Target catalog identity conflict');
+ const prior=existing.results?.[0];
+ if(old){
+  const raw=await old.text(),q=JSON.parse(raw);
+  assert(await hash(raw)===old.customMetadata?.sha256&&q.date===date&&q.sha256===expected&&q.targets===27,'Existing Target completion receipt differs');
+  if(ready(prior)&&prior.id===q.product_id)return false;
+  throw Error('Target completion receipt/catalog conflict');
+ }
+ const [stage,customer,manifest]=await Promise.all([b.get(stageKey),b.get(customerKey),b.get('projections/qa/'+date+'/staged-release.json')]);
+ if(!stage||!customer||!manifest)return false;
+ const [sr,cr,mr]=await Promise.all([stage.text(),customer.text(),manifest.text()]);
+ const p=JSON.parse(sr),m=JSON.parse(mr),digest=await hash(cr);
+ assert(await hash(sr)===expected&&stage.customMetadata?.sha256===expected&&stage.customMetadata?.stage_only==='true'&&stage.customMetadata?.release_at===due&&p.race_date===date&&p.release_at===due&&p.targets?.length===27,'Approved Target stage identity differs');
+ assert(await hash(mr)===p.source_manifest_sha256&&manifest.customMetadata?.customer_publish_approved==='true'&&m.race_date===date&&m.source_sha256===p.source_zip_sha256&&m.status==='VERIFIED_STAGED'&&m.scope==='VERIFIED_COMPLETE_SLATE'&&m.tracks?.length===13&&p.source_receipts?.length===13&&p.source_receipts.every(r=>validTargetTJProof(r.tj_role_receipt,r.runners)&&r.receipt_status==='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME'),'Approved source manifest/receipt differs');
+ assert(customer.customMetadata?.content_sha256===digest&&customer.customMetadata?.customer_publish_approved==='true'&&customer.customMetadata?.publication_mode==='owner-approved-gpt'&&customer.customMetadata?.revision==='1','Protected Target customer approval differs');
+ const approved={...p.customer_edition,targets:p.customer_edition.targets.map((t,index)=>{
+  const field=p.selected_race_full_fields.find(r=>r.track===t.track&&r.race===t.race_number),next={...t,rank:index+1};
+  for(const role of ['favorite','attack']){
+   const h=field?.runners.find(x=>x.program_number===t[role].program_number);
+   assert(h&&roundPercent(h.win_probability_exact)===t[role].win_probability,'Target display source differs');
+   next[role]={...t[role],win_probability:roundPercent(h.win_probability_exact),fair_odds:h.fair_odds};
+  }return next;
+ })};
+ assert(JSON.stringify(validateGPTReleasedTargetList(approved))===cr,'Protected customer edition differs from approved stage');
+ const reader=await readTargetListEdition(env,date);
+ assert(reader?.revision===1&&reader.targets?.length===27,'Protected Target reader failed');
+ let pid=prior?.id;
+ if(!ready(prior)){
+  const result=await publishGPTProductCatalogEntry(env,{category:'Target List',race_date:date,track:''});
+  assert(result?.published&&result.id,'Target catalog publisher failed');pid=result.id;
+ }
+ const rows=(await lookup()).results||[];
+ assert(rows.length===1&&ready(rows[0])&&rows[0].id===pid,'Target catalog readback failed');
+ const receipt=JSON.stringify({date,sha256:expected,release_at:due,editorial_sha256:p.editorial_sha256,source_sha256:p.source_zip_sha256,product_id:pid,targets:27,original_targets:27,heldSelections:[],display_source_parity:true,max_scored_site_pct_delta:0,catalog_release_at:rows[0].release_at??null,prepared_at:new Date(now).toISOString()});
+ await b.put(marker,receipt,{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:'application/json',cacheControl:'private,no-store'},customMetadata:{sha256:await hash(receipt),release_at:due,stage_only:'false'}});
+ const confirmed=await b.get(marker),raw=await confirmed?.text(),q=JSON.parse(raw||'null');
+ assert(q&&await hash(raw)===confirmed.customMetadata?.sha256&&q.sha256===expected&&q.product_id===pid&&q.targets===27,'Target catalog receipt readback failed');
  return true;
 }
