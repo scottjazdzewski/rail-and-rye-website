@@ -2,7 +2,7 @@ name: PCI confidence card verification and publication
 on:
   push:
     branches: ['production/pci-confidence-integration-v08','main']
-    paths: ['private-ingest/20261204/pci-manifest.json','scripts/publish_pci_display.py','scripts/pci_card_overlay.py','src/pci-card-overlay.js','.github/workflows/pci-display-release.yml']
+    paths: ['private-ingest/20261204/pci-manifest.json','scripts/publish_pci_display.py','scripts/pci_card_overlay.py','src/pci-card-overlay.js','scripts/test_pci_browser.mjs','.github/workflows/pci-display-release.yml']
 permissions:
   contents: read
 concurrency:
