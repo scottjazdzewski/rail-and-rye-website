@@ -1,3 +1,4 @@
+import {applyPredictionConfidence} from "./pci-card-overlay.js";
 import {requiresFinishedDelivery,LEGACY_FORWARD_HOLD} from "./production-delivery-policy.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {hasTimeformDailyDouble,restoreVerifiedDailyDoubleMetadata} from "./daily-double-eligibility.js";
@@ -42,7 +43,7 @@ async function readDashboardCards(env,products=[],onlyCurrent=false){
   try{
    const file=onlyCurrent?await readListedJsonObject(env.CARDS_BUCKET,object):await env.CARDS_BUCKET.get(object.key);
    if(!file)return null;
-   const raw=JSON.parse(await file.text());
+   const raw=await applyPredictionConfidence(await file.text(),file.customMetadata);
    const prior=await readHistoricalRaceSnapshot(env,raw);
    if(prior){if(!verifyCertifiedScratchFinalTrack(prior.base,prior.source))throw Error("Original forecast certification");raw.races=raw.races.map(r=>({...r,retrospective_recalculation:prior.numbers.has(r.race_number)}));}
    const card=enrichRaceInformation(normalizeCard(restoreVerifiedDailyDoubleMetadata(raw)));
@@ -190,8 +191,9 @@ function normalizeCard(input){
     if(exactWin===null||Math.abs(f4.exact_p1*100-exactWin)>0.000001)throw Error("F4 first-place probability must match exact TRI PWIN.");
     if(win===null||Math.abs(win-exactWin)>0.051)throw Error("Displayed TRI PWIN must agree with exact win probability.");
    }
-   return {program_number:program,horse_name:horseName,rank,win_probability:win,win_probability_exact:exactWin,fair_odds_net_to_1_exact:exactFair,morning_line:morning,fair_odds:fairOdds,jockey,trainer,metrics:normalizeMetrics(entry.metrics),notes,f4_probabilities:f4};
+   return {program_number:program,horse_name:horseName,rank,win_probability:win,win_probability_exact:exactWin,fair_odds_net_to_1_exact:exactFair,morning_line:morning,fair_odds:fairOdds,jockey,trainer,metrics:normalizeMetrics(entry.metrics),notes,f4_probabilities:f4,...(["H","M","L"].includes(entry.prediction_confidence)?{prediction_confidence:entry.prediction_confidence}:{})};
   });
+  if(!entries.every(e=>["H","M","L"].includes(e.prediction_confidence)))for(const e of entries)delete e.prediction_confidence;
   if(projectionStatus==="prescratch"||projectionStatus==="scratch_final"){
    if(projectionStatus==="prescratch"&&(scratchCount!==null||scratches.length))throw Error("Prescratch projection must not assert scratch counts.");
    if(projectionStatus==="scratch_final"){
