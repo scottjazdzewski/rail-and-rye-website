@@ -1,0 +1,29 @@
+name: Verify deployed PCI dialog wording
+on:
+  push:
+    branches: ['diagnostics/pci-dialog-live-lock']
+    paths: ['.github/workflows/pci-dialog-live-check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read actual public customer shell and asset without authentication
+        run: |
+          python - <<'PY'
+          import urllib.request,re,hashlib
+          from pathlib import Path
+          base='https://railandryeracing.com'
+          source=Path('public/admin/projections-preview.html').read_text()
+          print('REPOSITORY_NOTE',re.search(r'<p id="rr-dash-confidence-note"[^>]*>(.*?)</p>',source,re.S).group(1))
+          for path in ['/intelligence/race-cards/?date=2026-12-04','/intelligence/race-cards/?date=2026-12-04&revision=7a4aec9a','/assets/projections-dashboard.js?v=63']:
+            try:
+              req=urllib.request.Request(base+path,headers={'User-Agent':'RailRyeReleaseQA/1','Cache-Control':'no-cache'})
+              with urllib.request.urlopen(req,timeout=15) as r:
+                raw=r.read().decode('utf-8','replace')
+                m=re.search(r'<p id="rr-dash-confidence-note"[^>]*>(.*?)</p>',raw,re.S)
+                print('LIVE_CHECK',path,'status',r.status,'cache',r.headers.get('CF-Cache-Status'),'age',r.headers.get('Age'),'note',m.group(1) if m else None,'provisional',bool(re.search('provisional confidence indicator',raw,re.I)),'sha',hashlib.sha256(raw.encode()).hexdigest(),flush=True)
+            except Exception as e:print('LIVE_CHECK_ERROR',path,type(e).__name__,str(e)[:120],flush=True)
+          PY
