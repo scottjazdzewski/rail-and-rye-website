@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="/assets/rail-rye-components.css?v=9">
 <link rel="stylesheet" href="/assets/membership.css?v=3">
 <link rel="stylesheet" href="/assets/rr-hub-header.css?v=2">
-<link rel="stylesheet" href="/assets/projections-dashboard.css?v=37">
+<link rel="stylesheet" href="/assets/projections-dashboard.css?v=39">
 <link rel="stylesheet" href="/assets/rr-intelligence-chips.css?v=6">
 <link rel="stylesheet" href="/assets/rr-projections-command.css?v=2">
 <link rel="stylesheet" href="/assets/rr-projections-track-identity.css?v=4">
@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="/assets/rr-exotic-bet-builder.css?v=6">
 <script defer src="/assets/rr-exotic-bet-builder.js?v=dd-eligibility-8"></script>
 <script defer src="/assets/rr-race-titles.js?v=11"></script>
-<script defer src="/assets/projections-dashboard.js?v=60"></script>
+<script defer src="/assets/projections-dashboard.js?v=63"></script>
 <link rel="stylesheet" href="/assets/rr-intelligence-document.css?v=3">
 <link rel="stylesheet" href="/assets/rr-intelligence-desktop.css?v=2" media="(min-width: 1100px)">
 <script defer src="/assets/rr-intelligence-desktop.js?v=1"></script>
@@ -90,6 +90,12 @@
   </div>
  </section>
 </main>
+<dialog id="rr-dash-confidence-dialog" class="rr-dash-confidence-dialog" aria-labelledby="rr-dash-confidence-title" aria-describedby="rr-dash-confidence-description rr-dash-confidence-note">
+ <div class="rr-dash-confidence-head"><span id="rr-dash-confidence-mark" class="rr-dash-confidence-circle" aria-hidden="true"></span><h2 id="rr-dash-confidence-title">Prediction Confidence</h2></div>
+ <p id="rr-dash-confidence-description"></p>
+ <p id="rr-dash-confidence-note" class="rr-dash-confidence-note">Provisional confidence indicator. Confidence is not the probability of winning or a guarantee of the outcome.</p>
+ <form method="dialog"><button type="submit" class="rr-dash-confidence-close" autofocus>Close</button></form>
+</dialog>
 <dialog id="rr-dash-horse-dialog" class="rr-dash-horse-dialog" aria-labelledby="rr-dash-horse-title">
  <div class="rr-dash-horse-dialog-inner">
   <div class="rr-dash-dialog-head"><h2 id="rr-dash-horse-title"></h2><button id="rr-dash-horse-close" type="button" class="rr-member-button" aria-label="Close horse profile">×</button></div>
