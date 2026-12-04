@@ -1,0 +1,55 @@
+name: MAC3 current parent verification only
+on:
+  push:
+    branches: ['diagnostics/mac3-current-parent-check']
+    paths: ['.github/workflows/mac3-current-parent-check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.actor == 'scottjazdzewski'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3 pynacl
+      - name: Check current issued source, release receipt, and locked receiver
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import sys,os,boto3,json,hashlib,re
+          from botocore.exceptions import ClientError
+          sys.path.insert(0,'scripts')
+          from pick_private_score_bridge import BUCKET
+          s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          date='2026-12-04'
+          def get(k):
+            try:
+              o=s.get_object(Bucket=BUCKET,Key=k);b=o['Body'].read();return json.loads(b),hashlib.sha256(b).hexdigest(),o['Metadata']
+            except ClientError as e:
+              if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None,None,{}
+              raise
+          m,h,meta=get('projections/qa/'+date+'/staged-release.json')
+          assert h=='a60acecbeaa330f69e95bc9b7ff7c50f1f8fa62edbeb0036715958cd168fccf2' and meta.get('customer_publish_approved')=='true'
+          stage,sh,sm=get('pick-tickets/staging/'+date+'/revision-0001.json')
+          assert sh=='d5f10631f10268db7d7e3f803656d1ea2e3573082c85a97fa71a2b3e8a84f174'
+          expected={t['card']['track']:t['card'] for t in stage['tracks']}
+          from collections import Counter
+          totals=Counter()
+          for t in m['tracks']:
+            slug=t['slug'];card,ch,cm=get('projections/dashboard/'+date+'/'+slug+'.json')
+            pick,ph,pm=get('racing-intelligence/product-tabs/pick-tickets/'+date+'/'+slug+'.json')
+            samecard=ch==t['dashboard_sha256'] and cm.get('customer_publish_approved')=='true'
+            samepick=bool(pick and pick.get('sequences')==expected[t['name']]['sequences'] and pm.get('customer_publish_approved')=='true')
+            totals['same_cards']+=samecard;totals['same_picks']+=samepick
+            totals['sequences']+=len(pick.get('sequences',[])) if pick else 0
+            print('CURRENT_PARENT_CHECK',slug,json.dumps(dict(card_unchanged=samecard,pick_unchanged=samepick,pick_sha256=ph,card_sha256=ch)),flush=True)
+          print('MAC3_CURRENT_PARENT_SUMMARY',dict(totals),flush=True)
+          receiver=open('src/finished-pick-delivery.js').read()
+          print('MAC3_RECEIVER_AUTHORITY',re.search(r'FINISHED_PICK_AUTHORITY="([^"]+)"',receiver).group(1),flush=True)
+          PY
