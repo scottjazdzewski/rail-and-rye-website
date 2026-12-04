@@ -21,6 +21,16 @@ const ml=value=>{
  assert(m&&+m[2]>0,'One runner is missing its authentic North American morning line');
  return +m[1]/+m[2];
 };
+// Accept both actual V4 receipt schemas, never an absent or contradictory proof.
+export function validTargetTJProof(t,runners){
+ if(!t||t.exact_consumed_model_matrix_verified!==true)return false;
+ const id='TRI_TJ_NEUTRAL_MEAN_V4_ALWAYS_ON';
+ const old=t.permanent_tj_v4_policy_id!==undefined||t.permanent_v4_both_roles_before_pwin!==undefined;
+ const modern=t.permanent_policy_id!==undefined||t.pre_score_v4_policy!==undefined;
+ const legacyOK=t.permanent_tj_v4_policy_id===id&&t.permanent_v4_both_roles_before_pwin===true;
+ const modernOK=t.permanent_policy_id===id&&t.pre_score_v4_policy==='FROZEN_MODEL_FEATURE_MEANS_UNIVERSAL_V4'&&t.all_roles_complete===true&&Number.isInteger(runners)&&runners>0&&t.complete_active_runner_count===runners&&t.trainer_jockey_roles_proven===2*runners;
+ return (old||modern)&&(!old||legacyOK)&&(!modern||modernOK);
+}
 export async function prepareScheduledTargetStages(env,now=Date.now(),currentOnly=false){
  if(!env?.CARDS_BUCKET||!env?.STORE_DB)return {prepared:0,deferred:0};
  let prepared=0,deferred=0;
@@ -71,8 +81,7 @@ export async function prepareScheduledTargetStages(env,now=Date.now(),currentOnl
     'Whole-day source/score receipt mismatch; cannot queue Target List');
   for(const receipt of receipts){
     assert(receipt.receipt_status==='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME'
-      &&receipt.tj_role_receipt?.permanent_tj_v4_policy_id==='TRI_TJ_NEUTRAL_MEAN_V4_ALWAYS_ON'
-      &&receipt.tj_role_receipt?.permanent_v4_both_roles_before_pwin===true
+      &&validTargetTJProof(receipt.tj_role_receipt,receipt.runners)
       &&receipt.tj_role_receipt?.exact_consumed_model_matrix_verified===true
       &&Number.isFinite(receipt.max_mass_error)&&receipt.max_mass_error<1e-9,
       'One source track failed its frozen scoring or trainer/jockey model-input gate');
