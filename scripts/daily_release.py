@@ -102,7 +102,11 @@ def main():
  day=date.fromisoformat(D);tz=ZoneInfo("America/New_York");due=datetime.combine(day,time(3),tz).astimezone(timezone.utc)
  need(control["schema_version"]==1 and due.isoformat().replace("+00:00","Z")==DUE and h64(SRC) and h64(control["bundle_sha256"]),"Control identity")
  now=datetime.now(tz)
- if not a.verify_only:need(now.astimezone(timezone.utc)<due and day in (now.date(),now.date()+timedelta(days=1)) and "expected_regression_sha256" not in control,"Outside authorized staging window")
+ recovery=not a.verify_only and control.get("mode")=="late_partial_cards"
+ if recovery:
+  need(D=="2026-12-05" and SRC=="68f85a6b3ff3426bee04dec69a731a3228b7684446633b302c617ae49b0c96dd" and now.date()==day and now.astimezone(timezone.utc)>=due and "expected_regression_sha256" not in control,"Outside authorized December 5 card recovery window")
+  need(control.get("missing_source_tracks")==["Charles Town","Gulfstream Park","Los Alamitos Race Course"] and counts["tracks"]==10 and counts["races"]==88 and counts["active"]==782,"Exact recovery scope")
+ elif not a.verify_only:need(now.astimezone(timezone.utc)<due and day in (now.date(),now.date()+timedelta(days=1)) and "expected_regression_sha256" not in control,"Outside authorized staging window")
  need(all(type(counts[k]) is int and counts[k]>=0 for k in ("tracks","races","active","listed","dd","sequences","decisions","radar","target")) and 1<=counts["tracks"]<=25 and counts["races"]>0 and counts["active"]>0 and counts["listed"]>=counts["active"],"Inventory invalid")
  P=Path("private-ingest")/D.replace("-","")
  local=json.loads((P/"manifest.json").read_text())
@@ -118,6 +122,9 @@ def main():
  for t in local["tracks"]:
   slug=t["slug"];d=open_sealed(encrypted[slug].encode(),t["cipher_sha256"],t["raw_sha256"],200000)
   c,f,pending=d["card"],d["model"],d["pending"];validate(c,f,pending,t,local)
+  if recovery:
+   first=min(datetime.combine(day,datetime.strptime(r["post_time_et"].replace(" ET",""),"%I:%M %p").time(),tz) for r in c["races"])
+   need(first-datetime.now(tz)>=timedelta(seconds=60),"Recovery before first post required "+t["slug"])
   need(h64(d["original_pdf_sha256"]) and h64(d["scoring_pdf_sha256"]),"Missing source identity")
   r=json.loads(d["tri_receipt_raw"]);fr=json.loads(d["f4_receipt_raw"])
   need(sha(d["tri_receipt_raw"].encode())==c["model_receipts"]["tri_sha256"] and sha(d["f4_receipt_raw"].encode())==c["model_receipts"]["f4_sha256"],"Receipt hash")
@@ -140,6 +147,10 @@ def main():
   tracks.append(mt);cards.append(c);proofs.append({"track":mt,"receipt":r,"f4":fr,"scoring_pdf_sha256":d["scoring_pdf_sha256"],"original_pdf_sha256":d["original_pdf_sha256"],"excluded":exclusions})
  need(sum(t["races"] for t in tracks)==counts["races"] and sum(t["runners"] for t in tracks)==counts["active"] and conditional==counts["listed"]-counts["active"] and pool_count==counts["dd"],"Slate totals")
  m={"schema_version":1,"status":"VERIFIED_STAGED","scope":"VERIFIED_COMPLETE_SLATE","missing_source_tracks":[],"race_date":D,"release_at":DUE,"source_sha256":SRC,"tracks":tracks}
+ if recovery:
+  need(sorted([t["name"] for t in tracks]+control["missing_source_tracks"])==control["expected_tracks"] and len(set(control["expected_tracks"]))==13,"Recovery inventory")
+  m["scope"]="VERIFIED_PARTIAL_SLATE"
+  m["missing_source_tracks"]=control["missing_source_tracks"]
  mb=compact(m)
  storage=Storage(a.verify_only);fail=[]
  for k,b,md in objects:
@@ -148,6 +159,10 @@ def main():
    if not k.startswith("race-day-pulse/prescratch/"):raise
    print("PULSE_BASELINE_HELD",k,str(exc)[:120],flush=True);fail.append("pulse")
  storage.put("projections/qa/"+D+"/staged-release.json",mb,{"customer_publish_approved":"true","release_at":DUE})
+ if recovery:
+  need(not fail,"Pulse baseline write held")
+  print("LATE_PARTIAL_CARD_STORAGE_VERIFIED",json.dumps({"date":D,"tracks":len(tracks),"races":counts["races"],"runners":counts["active"],"missing":m["missing_source_tracks"]}),flush=True)
+  return
  # DFS uses only source morning lines/purses and the independent frozen salary engine.
  try:
   checkdfs="""import fs from 'node:fs';import {validStage} from './src/fantasy-calendar.js';import {frozenBetaSlate} from './src/fantasy-beta-slate.js';const [d,nr,nh,source]=process.argv.slice(1);const x=JSON.parse(fs.readFileSync('public/fantasy/slate-'+d+'.json'));if(!validStage(x,d)||x.races.length!==+nr||x.sourceManifest.expectedHorses!==+nh||x.sourceManifest.sourceSha256!==source)throw Error('DFS source slate differs');for(const size of [5,10,15]){const p=frozenBetaSlate(x,size);if(p.horses.size!==+nh||[...p.horses.values()].some(h=>!Number.isFinite(h.salary)||h.salary<100))throw Error('Salary validation');}console.log('DFS_SOURCE_AND_SALARY_PASS',nh);"""
