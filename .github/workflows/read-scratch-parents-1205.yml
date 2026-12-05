@@ -1,0 +1,33 @@
+name: December 5 scratch parent identity readback
+on:
+  push:
+    branches: [main]
+    paths: ['private-ingest/scratch-release/parent-readback-1205.json']
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - run: pip install --quiet boto3==1.40.36
+      - name: Read only issued parent checksums
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,boto3,json,hashlib
+          from botocore.exceptions import ClientError
+          s=boto3.client('s3',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',region_name='auto',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          for slug in ['belmont-park','laurel-park','tampa-bay-downs','fair-grounds','charles-town','gulfstream-park','los-alamitos-race-course']:
+           try:
+            k='racing-intelligence/product-tabs/pick-tickets/2026-12-05/'+slug+'.json'
+            o=s.get_object(Bucket='rail-and-rye-private-cards',Key=k);b=o['Body'].read();j=json.loads(b)
+            assert o['Metadata']['customer_publish_approved']=='true'
+            print('ISSUED_PICK_PARENT',slug,hashlib.sha256(b).hexdigest(),j['revision'],len(j['sequences']),flush=True)
+           except ClientError as e:
+            if e.response['Error']['Code'] not in ['404','NoSuchKey','NotFound']:raise
+            print('ISSUED_PICK_MISSING',slug,flush=True)
+          PY
