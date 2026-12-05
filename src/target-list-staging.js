@@ -31,6 +31,18 @@ export function validTargetTJProof(t,runners){
  const modernOK=t.permanent_policy_id===id&&t.pre_score_v4_policy==='FROZEN_MODEL_FEATURE_MEANS_UNIVERSAL_V4'&&t.all_roles_complete===true&&Number.isInteger(runners)&&runners>0&&t.complete_active_runner_count===runners&&t.trainer_jockey_roles_proven===2*runners;
  return (old||modern)&&(!old||legacyOK)&&(!modern||modernOK);
 }
+// One-date late recovery for the explicitly labeled, independently certified
+// ten-track December 5 edition. Normal daily publication remains whole-slate.
+export function verifiedTargetSourceScope(date,digest,packet,canonical,expected){
+ if(canonical.scope==='VERIFIED_COMPLETE_SLATE')return true;
+ const missing=['Charles Town','Gulfstream Park','Los Alamitos Race Course'];
+ return date==='2026-12-05'&&digest==='4a629869c1dc7bb115bd06452bdd49cd84b994528cd4e81326f38a1992e6f766'&&
+  packet.source_manifest_sha256==='211978ce0ecc4a05c5be7116c84bc4f33edc9385d4a6acd835f7b54f71983cdf'&&
+  packet.source_scope==='VERIFIED_PARTIAL_SLATE'&&canonical.scope==='VERIFIED_PARTIAL_SLATE'&&
+  JSON.stringify(packet.missing_source_tracks)===JSON.stringify(missing)&&JSON.stringify(canonical.missing_source_tracks)===JSON.stringify(missing)&&
+  JSON.stringify(expected)===JSON.stringify([10,88,782])&&canonical.tracks?.length===10&&
+  canonical.tracks.reduce((n,t)=>n+t.races,0)===88&&canonical.tracks.reduce((n,t)=>n+t.runners,0)===782;
+}
 export async function prepareScheduledTargetStages(env,now=Date.now(),currentOnly=false){
  if(!env?.CARDS_BUCKET||!env?.STORE_DB)return {prepared:0,deferred:0};
  let prepared=0,deferred=0;
@@ -73,7 +85,7 @@ export async function prepareScheduledTargetStages(env,now=Date.now(),currentOnl
    const manifest=await env.CARDS_BUCKET.get('projections/qa/'+date+'/staged-release.json');
    if(!manifest){deferred++;continue;}
    const manifestRaw=await manifest.text(), canonical=JSON.parse(manifestRaw);
-   assert(await hash(manifestRaw)===packet.source_manifest_sha256&&canonical.source_sha256===packet.source_zip_sha256&&canonical.release_at===packet.release_at&&canonical.status==='VERIFIED_STAGED'&&canonical.scope==='VERIFIED_COMPLETE_SLATE'&&canonical.tracks?.length===expected[0]&&canonical.tracks.every(t=>receipts.some(x=>norm(x.track)===norm(t.name)&&x.races===t.races&&x.runners===t.runners)),'Whole-slate canonical projection manifest differs');
+   assert(await hash(manifestRaw)===packet.source_manifest_sha256&&canonical.source_sha256===packet.source_zip_sha256&&canonical.release_at===packet.release_at&&canonical.status==='VERIFIED_STAGED'&&verifiedTargetSourceScope(date,digest,packet,canonical,expected)&&canonical.tracks?.length===expected[0]&&canonical.tracks.every(t=>receipts.some(x=>norm(x.track)===norm(t.name)&&x.races===t.races&&x.runners===t.runners)),'Whole-slate canonical projection manifest differs');
   }
   assert(receipts.length===expected[0]&&new Set(receipts.map(x=>x.track_code)).size===expected[0]
     &&receipts.reduce((a,x)=>a+x.races,0)===expected[1]

@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {verifiedTargetSourceScope} from './src/target-list-staging.js';
+const date='2026-12-05',digest='4a629869c1dc7bb115bd06452bdd49cd84b994528cd4e81326f38a1992e6f766',missing=['Charles Town','Gulfstream Park','Los Alamitos Race Course'];
+const packet={source_manifest_sha256:'211978ce0ecc4a05c5be7116c84bc4f33edc9385d4a6acd835f7b54f71983cdf',source_scope:'VERIFIED_PARTIAL_SLATE',missing_source_tracks:missing};
+const canonical={scope:'VERIFIED_PARTIAL_SLATE',missing_source_tracks:missing,tracks:[{races:7,runners:80},...Array.from({length:9},(_,i)=>({races:9,runners:i===0?78:78}))]};
+assert.equal(canonical.tracks.reduce((a,t)=>a+t.runners,0),782);
+assert(verifiedTargetSourceScope(date,digest,packet,canonical,[10,88,782]));
+assert(!verifiedTargetSourceScope('2026-12-06',digest,packet,canonical,[10,88,782]));
+assert(!verifiedTargetSourceScope(date,'0'.repeat(64),packet,canonical,[10,88,782]));
+assert(!verifiedTargetSourceScope(date,digest,{...packet,missing_source_tracks:[]},canonical,[10,88,782]));
+assert(!verifiedTargetSourceScope(date,digest,packet,{...canonical,tracks:canonical.tracks.slice(1)},[10,88,782]));
+assert(!verifiedTargetSourceScope(date,digest,packet,canonical,[10,87,782]));
+assert(verifiedTargetSourceScope('2026-12-06','other',{}, {scope:'VERIFIED_COMPLETE_SLATE'},[13,111,984]));
+console.log('TARGET_SCOPE_EXACT_DATE_RECOVERY_PASS');
