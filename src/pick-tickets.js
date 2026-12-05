@@ -1,3 +1,4 @@
+import {PICK_QUALITY_POLICY,requiresPickQuality} from './pick-quality-gate.js';
 import {requiresFinishedDelivery,LEGACY_FORWARD_HOLD} from "./production-delivery-policy.js";
 import {verifyCsfPublishedRevision,isCsfRevisionAuthority,RR_PICK_POLICY,RR_PICK_MIGRATION_AUTHORITY} from "./pick-csf-revision.js";
 import {assertCurrentProductParity} from "./production-parity.js";
@@ -302,7 +303,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
  const listed=await env.CARDS_BUCKET.list({prefix,limit:1000});
  const cards=[],stageReader=createPickStageReader(env.CARDS_BUCKET);
  const migrated=new Map();
- const required=async date=>{if(!migrated.has(date)){const m=await env.CARDS_BUCKET.get("pick-tickets/construction-policy/"+date+"/rr-pick-1-0.json");migrated.set(date,m?.customMetadata?.customer_publish_approved==="true");}return migrated.get(date);};
+ const required=async date=>{if(requiresPickQuality(date))return PICK_QUALITY_POLICY;if(!migrated.has(date)){const q=await env.CARDS_BUCKET.get("pick-tickets/construction-policy/"+date+"/rr-pick-quality.json");const m=q?.customMetadata?.customer_publish_approved==="true"?null:await env.CARDS_BUCKET.get("pick-tickets/construction-policy/"+date+"/rr-pick-1-0.json");migrated.set(date,q?.customMetadata?.customer_publish_approved==="true"?PICK_QUALITY_POLICY:m?.customMetadata?.customer_publish_approved==="true"?RR_PICK_POLICY:null);}return migrated.get(date);};
  for(const object of listed.objects||[]){
   const match=/^racing-intelligence\/product-tabs\/pick-tickets\/(\d{4}-\d{2}-\d{2})\/([a-z0-9-]+)\.json$/.exec(object.key);
   if(!match||(raceDate&&match[1]!==raceDate))continue;
@@ -313,7 +314,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
    const ownerRelease=raw?.publication_mode==="owner-approved-gpt";
    if(ownerRelease!== (file.customMetadata?.publication_mode==="owner-approved-gpt"))continue;
    const card=normalizePickTickets(raw),scratches=publicScratches(raw?.scratches_by_race);
-   if(await required(card.date)&&card.formula_version!==RR_PICK_POLICY)throw Error("Retired Pick construction cannot replace approved revision");
+   const policy=await required(card.date);if(policy&&card.formula_version!==policy)throw Error("Retired Pick construction cannot replace approved revision");
    if(requiresFinalPickField(card.date)){
     if(isCsfRevisionAuthority(file.customMetadata?.csf_revision_authority)){
      await verifyCsfPublishedRevision(env,card,rawText,file.customMetadata,normalizePickTickets,assertTicketFloor);

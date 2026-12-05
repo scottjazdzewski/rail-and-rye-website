@@ -1,3 +1,4 @@
+import {PICK_QUALITY_POLICY} from './pick-quality-gate.js';
 import {verifyFinishedSequence} from "./finished-pick-delivery.js";
 import {constructProductionCard} from "./pick-tickets-v34.js";
 // Construction-only revisions: owner-authorized CSF 1.1 and 1.2, with issued history retained.
@@ -10,8 +11,9 @@ export const CSF_LEGACY_AUTHORITY="CSF-1.1-owner-2026-12-02";
 export const CSF_PRIVATE_OUTPUT_AUTHORITY="CSF-1.4-owner-2026-12-03";
 export const RR_PICK_POLICY="RR-PICK-1.0-2026-12-05";
 export const RR_PICK_MIGRATION_AUTHORITY="RR-PICK-1.0-full-slate-owner-2026-12-05";
-export const isCsfRevisionAuthority=v=>v===RR_PICK_MIGRATION_AUTHORITY||v===CSF_REVISION_AUTHORITY||v===CSF_LEGACY_AUTHORITY||v===CSF_PRIVATE_OUTPUT_AUTHORITY;
-export const csfApprovalKey=(c,authority=CSF_REVISION_AUTHORITY)=>"pick-tickets/construction-revisions/"+c.date+"/"+slug(c.track)+"/"+(authority===RR_PICK_MIGRATION_AUTHORITY?"rrpick10":authority===CSF_LEGACY_AUTHORITY?"csf11":authority===CSF_PRIVATE_OUTPUT_AUTHORITY?"csf14":"csf12")+"-r"+String(c.revision).padStart(5,"0")+".json";
+export const QUALITY_MIGRATION_AUTHORITY="RR-PICK-1.1-full-slate-owner-2026-12-05";
+export const isCsfRevisionAuthority=v=>v===QUALITY_MIGRATION_AUTHORITY||v===RR_PICK_MIGRATION_AUTHORITY||v===CSF_REVISION_AUTHORITY||v===CSF_LEGACY_AUTHORITY||v===CSF_PRIVATE_OUTPUT_AUTHORITY;
+export const csfApprovalKey=(c,authority=CSF_REVISION_AUTHORITY)=>"pick-tickets/construction-revisions/"+c.date+"/"+slug(c.track)+"/"+(authority===QUALITY_MIGRATION_AUTHORITY?"rrpick11":authority===RR_PICK_MIGRATION_AUTHORITY?"rrpick10":authority===CSF_LEGACY_AUTHORITY?"csf11":authority===CSF_PRIVATE_OUTPUT_AUTHORITY?"csf14":"csf12")+"-r"+String(c.revision).padStart(5,"0")+".json";
 export const csfParentKey=(c,h)=>"pick-tickets/customer-revisions/"+c.date+"/"+slug(c.track)+"/csf-parent-r"+String(c.revision-1).padStart(5,"0")+"-"+h+".json";
 export function sequencePost(date,value){
  const m=String(value??"").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?(?:\s*ET)?$/i);
@@ -29,8 +31,9 @@ export function verifyCsfRevisionShape(parent,card,approval){
  const when=Date.parse(approval.published_at);
  need(Number.isFinite(when)&&parent.sequences.length===card.sequences.length,"invalid time or menu");
  const selected=new Set(approval.updated_indices);
- const whole=approval.kind===RR_PICK_MIGRATION_AUTHORITY;
- if(whole)need(card.date==="2026-12-05"&&card.formula_version===RR_PICK_POLICY&&approval.scope==="OWNER_AUTHORIZED_FULL_SLATE_REPLACEMENT"&&selected.size===card.sequences.length,"full-slate migration scope");
+ const quality=approval.kind===QUALITY_MIGRATION_AUTHORITY;
+ const whole=quality||approval.kind===RR_PICK_MIGRATION_AUTHORITY;
+ if(whole)need(card.date==="2026-12-05"&&card.formula_version===(quality?PICK_QUALITY_POLICY:RR_PICK_POLICY)&&approval.scope==="OWNER_AUTHORIZED_FULL_SLATE_REPLACEMENT"&&selected.size===card.sequences.length,"full-slate migration scope");
  need(Array.isArray(approval.updated_indices)&&selected.size===approval.updated_indices.length&&selected.size>0&&[...selected].every(i=>Number.isSafeInteger(i)&&i>=0&&i<card.sequences.length),"invalid sequence inventory");
  for(const [i,s] of card.sequences.entries()){
   const p=parent.sequences[i];
@@ -76,6 +79,11 @@ export async function verifyCsfPublishedRevision(env,card,raw,md,normalize,asser
    need(ranks[s.play_status]<=ranks[old.play_status]&&s.tickets[0].title===old.tickets[0].title,"classification or title changed");
    for(const l of s.tickets[0].legs){const p=seen.get(l.race_number);need(!p||eq(p,l.programs),"overlapping leg differs");seen.set(l.race_number,l.programs);}
   }
+ }
+ if(md.csf_revision_authority===QUALITY_MIGRATION_AUTHORITY){
+  need(md.csf_version===PICK_QUALITY_POLICY&&v.policy===PICK_QUALITY_POLICY&&v.prior_revision===parent.revision&&v.validation_status==="PRIVATE_REPLAY_AND_SOURCE_PARITY_PASS"&&/^[a-f0-9]{64}$/.test(v.private_output_sha256)&&v.private_output_sha256===md.private_output_sha256&&v.quality_audit_status==="PASS"&&/^[a-f0-9]{64}$/.test(v.quality_audit_sha256),"quality revision approval");
+  const ranks={PASS:0,CONDITIONAL:1,PLAY:2};
+  for(const [i,s] of card.sequences.entries()){verifyFinishedSequence(s,parent.sequences[i]);need(ranks[s.play_status]<=ranks[parent.sequences[i].play_status],"classification promotion");}
  }
  for(const s of card.sequences)assertFloor(s);
  return v;

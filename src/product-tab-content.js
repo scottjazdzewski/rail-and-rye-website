@@ -1,3 +1,4 @@
+import {PICK_QUALITY_POLICY} from './pick-quality-gate.js';
 import {readMemberProjectionCards} from './projections.js';
 import {readPublishedPickTicketCards} from './pick-tickets.js';
 import {restoreDailyPickMenus} from './pick-ticket-menu-completeness.js';
@@ -37,11 +38,13 @@ export function publicPick(item){
  const card=item?.card||item;
  if(!card||card.date==null||!Array.isArray(card.sequences))return null;
  const guarded=card.date>='2026-11-28';
- const safe=guarded?card.sequences.flatMap(sequence=>{if(sequence.historical_reference)return [sequence];try{assertTicketFloor(sequence);return [sequence];}catch(error){try{return [buildPassReference(sequence)];}catch(sourceError){console.warn('Pick reference held: invalid source data',card.date,card.track,sequence.start_race,sequence.end_race);return [];}}}):card.sequences;
+ const quality=card.formula_version===PICK_QUALITY_POLICY;
+ if(quality){try{for(const s of card.sequences){if(s.historical_reference||s.reference_rebuilt)throw Error('Stale reference');assertTicketFloor(s);}}catch{return null;}}
+ const safe=quality?card.sequences:guarded?card.sequences.flatMap(sequence=>{if(sequence.historical_reference)return [sequence];try{assertTicketFloor(sequence);return [sequence];}catch(error){try{return [buildPassReference(sequence)];}catch(sourceError){console.warn('Pick reference held: invalid source data',card.date,card.track,sequence.start_race,sequence.end_race);return [];}}}):card.sequences;
  if(!safe.length)return null;
  return {date:card.date,track:card.track,
   ...(card.last_published_reference?{last_published_reference:card.last_published_reference}:{}),
-  ...(guarded?{construction_standard:PICK_CONSTRUCTION_LOCK,reference_policy:PICK_REFERENCE_POLICY,reference_rebuilt_count:safe.filter(s=>s.reference_rebuilt).length,construction_hold_count:card.sequences.length-safe.length}:{}),
+  ...(guarded?{construction_standard:quality?PICK_QUALITY_POLICY:PICK_CONSTRUCTION_LOCK,reference_policy:PICK_REFERENCE_POLICY,reference_rebuilt_count:safe.filter(s=>s.reference_rebuilt).length,construction_hold_count:card.sequences.length-safe.length}:{}),
   ...(card.menu_policy?{menu_policy:card.menu_policy,menu_expected_count:card.menu_expected_count,menu_restored_count:card.menu_restored_count,menu_missing_upcoming:card.menu_missing_upcoming}:{}),
   ...(card.scratches_by_race?{scratches_by_race:card.scratches_by_race}:{}),
   ...(card.post_times_by_race?{post_times_by_race:card.post_times_by_race}:{}),
