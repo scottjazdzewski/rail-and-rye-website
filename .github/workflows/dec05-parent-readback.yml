@@ -1,4 +1,4 @@
-name: Private readback of two current scratch parents
+name: Private readback of current scratch parents
 on:
   push:
     branches: [main]
@@ -24,7 +24,7 @@ jobs:
           from nacl.public import PublicKey,SealedBox
           assert datetime.now(ZoneInfo('America/New_York')).date().isoformat()=='2026-12-05'
           ctrl=json.load(open('private-ingest/20261205/parent-readback-control.json'))
-          assert ctrl['date']=='2026-12-05' and ctrl['tracks']==['oaklawn-park','woodbine']
+          assert ctrl['date']=='2026-12-05' and ctrl['tracks']==['laurel-park']
           c=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
           def get(k):
            o=c.get_object(Bucket='rail-and-rye-private-cards',Key=k);raw=o['Body'].read()
