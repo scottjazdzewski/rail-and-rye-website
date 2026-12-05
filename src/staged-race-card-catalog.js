@@ -50,6 +50,7 @@ export async function syncStagedRaceCardCatalog(env,now=Date.now()){
   const proof={race_date,source_sha256:receipt.source_sha256,release_at:receipt.release_at,tracks:products,registered_at:new Date().toISOString()};
   await env.CARDS_BUCKET.put(prefix+"staged-catalog-receipt.json",JSON.stringify(proof),{httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"}});
  }
+ registered+=await syncDecember5CardSupplements(env,now);
  return {registered};
 }
 
@@ -164,4 +165,27 @@ export async function syncDecember2MvrSupplement(env,now=Date.now()){
   mvr1202Done=true;return {registered:2};
  })().finally(()=>{mvr1202Pending=null});
  return mvr1202Pending;
+}
+
+// Dec 5 source recovery only; keep initial manifest and all issued tracks immutable.
+async function syncDecember5CardSupplements(env,now){
+ const date="2026-12-05",due=date+"T08:00:00Z",source="68f85a6b3ff3426bee04dec69a731a3228b7684446633b302c617ae49b0c96dd",parent="211978ce0ecc4a05c5be7116c84bc4f33edc9385d4a6acd835f7b54f71983cdf";
+ if(now<Date.parse(due)||now>=Date.parse("2026-12-06T08:00:00Z"))return 0;
+ const b=env.CARDS_BUCKET,prefix="projections/qa/"+date+"/";let count=0;
+ for(const [slug,name,nr,nh] of [["charles-town","Charles Town",8,74],["gulfstream-park","Gulfstream Park",11,87],["los-alamitos-race-course","Los Alamitos Race Course",10,79]]){
+  const proofKey=prefix+"supplemental-catalog/"+slug+".json";
+  if(await b.get(proofKey))continue;
+  const o=await b.get(prefix+"supplemental-release/"+slug+".json");if(!o)continue;
+  const raw=await o.arrayBuffer(),r=JSON.parse(new TextDecoder().decode(raw)),t=r.track;
+  if(o.customMetadata?.customer_publish_approved!=="true"||r.schema_version!==1||r.status!=="VERIFIED_SUPPLEMENT"||r.race_date!==date||r.release_at!==due||r.source_sha256!==source||r.original_manifest_sha256!==parent||t?.slug!==slug||t.name!==name||t.races!==nr||t.runners!==nh||!hashPattern.test(t.dashboard_sha256)||!hashPattern.test(t.ordered_sha256))throw Error("Dec 5 supplemental manifest mismatch "+slug);
+  const original=await b.get(prefix+"staged-release.json");if(!original||await digest(await original.arrayBuffer())!==parent)throw Error("Dec 5 original parent mismatch");
+  const [c,f]=await Promise.all([b.get("projections/dashboard/"+date+"/"+slug+".json"),b.get("projections/f4-ordered/"+date+"/"+slug+".json")]);
+  if(!c||!f||c.customMetadata?.customer_publish_approved!=="true"||f.customMetadata?.customer_publish_approved!=="true"||c.customMetadata?.source_sha256!==source||f.customMetadata?.source_sha256!==source||c.customMetadata?.release_at!==due||f.customMetadata?.release_at!==due||c.customMetadata?.pci_policy!=="RR_PCI_V08_MORNING_FROZEN")throw Error("Dec 5 supplement authority "+slug);
+  const [cb,fb]=await Promise.all([c.arrayBuffer(),f.arrayBuffer()]);if(await digest(cb)!==t.dashboard_sha256||await digest(fb)!==t.ordered_sha256)throw Error("Dec 5 supplement bytes "+slug);
+  const card=JSON.parse(new TextDecoder().decode(cb)),model=JSON.parse(new TextDecoder().decode(fb));
+  if(card.race_date!==date||card.track_name!==name||card.projection_status!=="prescratch"||card.races.length!==nr||card.races.reduce((n,x)=>n+x.entries.length,0)!==nh||model.date!==date||model.track_name!==name||model.f4_receipt_sha256!==card.model_receipts?.f4_sha256)throw Error("Dec 5 supplement identity "+slug);
+  const p=await publishGPTProductCatalogEntry(env,{category:"Race Cards",race_date:date,track:name});if(!p.published||!p.id)throw Error("Dec 5 catalog registration "+slug);
+  await b.put(proofKey,JSON.stringify({race_date:date,track:name,product_id:p.id,supplement_sha256:await digest(raw),registered_at:new Date(now).toISOString()}),{httpMetadata:{contentType:"application/json",cacheControl:"private,no-store"}});count++;
+ }
+ return count;
 }
