@@ -23,8 +23,8 @@ jobs:
           from zoneinfo import ZoneInfo
           from nacl.public import PublicKey,SealedBox
           assert datetime.now(ZoneInfo('America/New_York')).date().isoformat()=='2026-12-05'
-          ctrl={'date':'2026-12-05','tracks':['belmont-park','delta-downs','fair-grounds','laurel-park','oaklawn-park','remington-park','tampa-bay-downs','turfway-park','turf-paradise','woodbine','charles-town','gulfstream-park','los-alamitos-race-course'],'public_key':'C6yZ7jqFdX7J43hQXgs2ui+rvC/vrOoIUbdK4XSV/3Y='}
-          assert ctrl['date']=='2026-12-05' and len(ctrl['tracks'])==13
+          ctrl={'date':'2026-12-05','tracks':['turfway-park'],'public_key':'C6yZ7jqFdX7J43hQXgs2ui+rvC/vrOoIUbdK4XSV/3Y='}
+          assert ctrl['date']=='2026-12-05' and len(ctrl['tracks'])==1
           c=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
           def get(k,optional=False):
            from botocore.exceptions import ClientError
@@ -46,6 +46,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: rr-pick-full-slate-sealed-readback
+          name: rr-pick-turfway-current-sealed-parent
           path: sealed-readback/
           retention-days: 1
