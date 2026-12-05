@@ -1,3 +1,4 @@
+import {verifyFinishedSequence} from "./finished-pick-delivery.js";
 import {constructProductionCard} from "./pick-tickets-v34.js";
 // Construction-only revisions: owner-authorized CSF 1.1 and 1.2, with issued history retained.
 const sha=async x=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(x))),v=>v.toString(16).padStart(2,"0")).join("");
@@ -7,8 +8,10 @@ const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export const CSF_REVISION_AUTHORITY="CSF-1.2-owner-2026-12-02";
 export const CSF_LEGACY_AUTHORITY="CSF-1.1-owner-2026-12-02";
 export const CSF_PRIVATE_OUTPUT_AUTHORITY="CSF-1.4-owner-2026-12-03";
-export const isCsfRevisionAuthority=v=>v===CSF_REVISION_AUTHORITY||v===CSF_LEGACY_AUTHORITY||v===CSF_PRIVATE_OUTPUT_AUTHORITY;
-export const csfApprovalKey=(c,authority=CSF_REVISION_AUTHORITY)=>"pick-tickets/construction-revisions/"+c.date+"/"+slug(c.track)+"/"+(authority===CSF_LEGACY_AUTHORITY?"csf11":authority===CSF_PRIVATE_OUTPUT_AUTHORITY?"csf14":"csf12")+"-r"+String(c.revision).padStart(5,"0")+".json";
+export const RR_PICK_POLICY="RR-PICK-1.0-2026-12-05";
+export const RR_PICK_MIGRATION_AUTHORITY="RR-PICK-1.0-full-slate-owner-2026-12-05";
+export const isCsfRevisionAuthority=v=>v===RR_PICK_MIGRATION_AUTHORITY||v===CSF_REVISION_AUTHORITY||v===CSF_LEGACY_AUTHORITY||v===CSF_PRIVATE_OUTPUT_AUTHORITY;
+export const csfApprovalKey=(c,authority=CSF_REVISION_AUTHORITY)=>"pick-tickets/construction-revisions/"+c.date+"/"+slug(c.track)+"/"+(authority===RR_PICK_MIGRATION_AUTHORITY?"rrpick10":authority===CSF_LEGACY_AUTHORITY?"csf11":authority===CSF_PRIVATE_OUTPUT_AUTHORITY?"csf14":"csf12")+"-r"+String(c.revision).padStart(5,"0")+".json";
 export const csfParentKey=(c,h)=>"pick-tickets/customer-revisions/"+c.date+"/"+slug(c.track)+"/csf-parent-r"+String(c.revision-1).padStart(5,"0")+"-"+h+".json";
 export function sequencePost(date,value){
  const m=String(value??"").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?(?:\s*ET)?$/i);
@@ -26,12 +29,14 @@ export function verifyCsfRevisionShape(parent,card,approval){
  const when=Date.parse(approval.published_at);
  need(Number.isFinite(when)&&parent.sequences.length===card.sequences.length,"invalid time or menu");
  const selected=new Set(approval.updated_indices);
+ const whole=approval.kind===RR_PICK_MIGRATION_AUTHORITY;
+ if(whole)need(card.date==="2026-12-05"&&card.formula_version===RR_PICK_POLICY&&approval.scope==="OWNER_AUTHORIZED_FULL_SLATE_REPLACEMENT"&&selected.size===card.sequences.length,"full-slate migration scope");
  need(Array.isArray(approval.updated_indices)&&selected.size===approval.updated_indices.length&&selected.size>0&&[...selected].every(i=>Number.isSafeInteger(i)&&i>=0&&i<card.sequences.length),"invalid sequence inventory");
  for(const [i,s] of card.sequences.entries()){
   const p=parent.sequences[i];
   need(p.name===s.name&&p.start_race===s.start_race&&p.end_race===s.end_race&&p.tickets[0].unit_cents===s.tickets[0].unit_cents&&eq(p.race_fields,s.race_fields)&&eq(p.review_probabilities,s.review_probabilities),"menu or field changed");
-  if(selected.has(i)){need(sequencePost(card.date,card.post_times_by_race?.[String(s.start_race)])>when+120000,"started or imminent sequence revised");}
-  else need(eq(p,s),"unselected sequence changed");
+  if(selected.has(i)&&!whole){need(sequencePost(card.date,card.post_times_by_race?.[String(s.start_race)])>when+120000,"started or imminent sequence revised");}
+  else if(!selected.has(i))need(eq(p,s),"unselected sequence changed");
  }
  return true;
 }
@@ -61,6 +66,15 @@ export async function verifyCsfPublishedRevision(env,card,raw,md,normalize,asser
    need(next.tickets.length===1&&old.tickets.length===1&&next.tickets[0].role===old.tickets[0].role&&next.tickets[0].title===old.tickets[0].title,"ticket presentation identity");
    const t=next.tickets[0],hit=t.legs.reduce((h,l)=>h*l.programs.reduce((p,k)=>p+next.review_probabilities[String(l.race_number)][k],0)/100,1);
    need(Number.isFinite(hit)&&Math.abs(parseFloat(t.hit_rate_display)-100*hit)<=.050000001&&next.hit_rate_display===t.hit_rate_display,"finished output arithmetic");
+  }
+ }
+ if(md.csf_revision_authority===RR_PICK_MIGRATION_AUTHORITY){
+  need(md.csf_version===RR_PICK_POLICY&&v.policy===RR_PICK_POLICY&&v.prior_revision===parent.revision&&v.validation_status==="PRIVATE_REPLAY_AND_SOURCE_PARITY_PASS"&&/^[a-f0-9]{64}$/.test(v.private_output_sha256)&&v.private_output_sha256===md.private_output_sha256,"new engine approval binding");
+  const ranks={PASS:0,CONDITIONAL:1,PLAY:2},seen=new Map();
+  for(const [i,s] of card.sequences.entries()){
+   const old=parent.sequences[i];verifyFinishedSequence(s,old);
+   need(ranks[s.play_status]<=ranks[old.play_status]&&s.tickets[0].title===old.tickets[0].title,"classification or title changed");
+   for(const l of s.tickets[0].legs){const p=seen.get(l.race_number);need(!p||eq(p,l.programs),"overlapping leg differs");seen.set(l.race_number,l.programs);}
   }
  }
  for(const s of card.sequences)assertFloor(s);
