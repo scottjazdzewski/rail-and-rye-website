@@ -1,3 +1,4 @@
+import {PICK_QUALITY_POLICY} from './pick-quality-gate.js';
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {approvedPickStageForTrack} from "./pick-stage-sources.js";
 // Preserve the complete approved daily wager menu without rewriting a closed ticket.
@@ -34,8 +35,9 @@ export function completePickMenu(card,menu,archives=[],now=Date.now()){
   const closed=closure(card.date,post,now);
   if(current.has(k)){
    const q=current.get(k);
-   sequences.push(card.formula_version==="RR-PICK-1.0-2026-12-05"?q:q.historical_reference?q:closed?{...q,historical_reference:{kind:card.status==="scratch_updated"?"scratch_adjusted_display":"current_issued",reason:closed}}:q);continue;
+   sequences.push([PICK_QUALITY_POLICY,"RR-PICK-1.0-2026-12-05"].includes(card.formula_version)?q:q.historical_reference?q:closed?{...q,historical_reference:{kind:card.status==="scratch_updated"?"scratch_adjusted_display":"current_issued",reason:closed}}:q);continue;
   }
+  if(card.formula_version===PICK_QUALITY_POLICY)throw Error("Quality edition must contain every approved sequence");
   // Old publisher froze updates 5 minutes before scheduled post. Do not offer
   // an older source as a current recommendation, even in that final window.
   const reason=closure(card.date,post,now,5);
