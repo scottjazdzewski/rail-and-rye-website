@@ -1,0 +1,25 @@
+name: December 5 customer catalog readback
+on:
+  push:
+    branches: [main]
+    paths: ['private-ingest/daily-release/dec05-readback.json']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: |
+          python - <<'PY'
+          import urllib.request,json
+          from collections import defaultdict
+          d='2026-12-05'
+          req=urllib.request.Request('https://railandryeracing.com/api/products?qa=dec05-catalog-after-nine',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+          with urllib.request.urlopen(req,timeout=20) as f:p=json.load(f)['products']
+          rows=p+[x for v in p for x in v.get('included_products',[])]
+          cats=defaultdict(set)
+          for x in rows:
+           if x.get('race_date')==d:cats[x.get('category')].add((x.get('id'),x.get('track')))
+          for c in ['Race Cards','Pick Tickets','Longshot Radar','Target List']:print('LIVE_CATALOG',c,len(cats[c]),sorted(str(t) for _,t in cats[c]),flush=True)
+          PY
