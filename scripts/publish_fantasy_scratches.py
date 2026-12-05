@@ -22,8 +22,8 @@ def main():
  p=subprocess.run(["node","scripts/publish_fantasy_scratches.mjs"],input=json.dumps({"notice":notice,"prior":json.loads(old) if old else None}).encode(),capture_output=True)
  if p.returncode:raise RuntimeError("Scratch packet rejected; no changes written: "+p.stderr.decode()[-350:])
  v=json.loads(p.stdout);raw=v["raw"].encode();assert hashlib.sha256(raw).hexdigest()==v["sha256"]
- md={"official_scratch_only":"true","sha256":v["sha256"],"revision":str(v["revision"])}
- if raw!=old:
+ md={"official_scratch_only":"true","sha256":v["sha256"],"revision":str(v["revision"]),"customer_publish_approved":"true"}
+ if raw!=old or obj["Metadata"]!=md:
   archive="fantasy/scratch-revisions/"+date+"/"+str(v["revision"]).zfill(5)+"-"+v["sha256"]+".json"
   a,_=read(archive)
   if a is None:s.put_object(Bucket=bucket,Key=archive,Body=raw,ContentType="application/json",Metadata=md,CacheControl="private,no-store",IfNoneMatch="*")
