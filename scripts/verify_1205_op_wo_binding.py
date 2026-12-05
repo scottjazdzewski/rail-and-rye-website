@@ -3,7 +3,7 @@ from pathlib import Path
 from nacl.public import SealedBox
 from pick_private_score_bridge import private_key
 from daily_release import Storage,compact,sha
-st=Storage(True);D='2026-12-05'
+st=Storage(False);D='2026-12-05'
 for slug,h in [('oaklawn-park','87dafd64a90b'),('woodbine','72430d25445b')]:
  m=json.loads(Path('private-ingest/scratch-release/queue/'+D+'/'+slug+'-'+h+'.json').read_text())
  enc=Path(m['path']).read_bytes().strip();assert sha(enc)==m['cipher_sha256']
@@ -12,7 +12,7 @@ for slug,h in [('oaklawn-park','87dafd64a90b'),('woodbine','72430d25445b')]:
  n.update(distance_changes={},surface_changes=[])
  q['official_changes_sha256']=sha(compact(n))
  cb,cm=st.get('projections/dashboard/'+D+'/'+slug+'.json');pk,pm=st.get('racing-intelligence/product-tabs/pick-tickets/'+D+'/'+slug+'.json')
- assert cb and pk and cm['customer_publish_approved']=='true' and pm['customer_publish_approved']=='true'
+ assert cb and pk and cm['customer_publish_approved']=='true' and pm['customer_publish_approved']=='true', ('Parent availability',slug,bool(cb),bool(pk),cm.get('customer_publish_approved'),pm.get('customer_publish_approved'))
  c=json.loads(cb);prev=json.loads(pk);assert c['projection_status']=='prescratch' and prev['revision']==1
  earlier={r['race_number']:r for r in c['races']};new=[]
  for r in p['races']:
