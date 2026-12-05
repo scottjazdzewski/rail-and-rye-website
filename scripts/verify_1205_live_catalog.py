@@ -20,7 +20,7 @@ for attempt in range(20):
  except s.exceptions.NoSuchKey:
   if attempt==19:raise
   time.sleep(15)
- print("CATALOG_RECEIPT_TRACKS", sorted(t["track"] for t in q["tracks"]),flush=True)
+print("CATALOG_RECEIPT_TRACKS", sorted(t["track"] for t in q["tracks"]),flush=True)
 assert q["race_date"]==date and q["release_at"]==due and q["source_sha256"]==m["source_sha256"]
 req=urllib.request.Request("https://railandryeracing.com/api/products?qa=dec05-recovery",headers={"Cache-Control":"no-cache","User-Agent":"RailRyeReleaseQA/1"})
 with urllib.request.urlopen(req,timeout=25) as response:products=json.load(response)["products"]
