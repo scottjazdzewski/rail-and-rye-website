@@ -1,6 +1,6 @@
 import unittest
 from pathlib import Path
-from scratch_queue import select
+from scratch_queue import select, intake_gaps
 D='2026-12-02'
 def row(slug,stamp,h):
  return Path(slug+'-'+h+'.json'),{'date':D,'slug':slug,'path':'private-ingest/20261202/'+slug+'.enc','notice_at':stamp,'raw_sha256':h*64,'cipher_sha256':'f'*64}
@@ -18,4 +18,10 @@ class Queue(unittest.TestCase):
   with self.assertRaises(ValueError):select([(p,m)],D)
  def test_legacy(self):
   _,m=row('ct',D+'T15:00:00Z','a');del m['notice_at'];p=Path('current.json');self.assertEqual(select([(p,m)],D),[p])
+ def test_expected_notice_cannot_disappear(self):
+  _,m=row('ct',D+'T14:00:00Z','a')
+  expected={'schema_version':1,'date':D,'tracks':{'ct':{'notice_at':D+'T15:00:00Z','minimum_scratches':4},'lrl':{'notice_at':D+'T14:00:00Z','minimum_scratches':17}}}
+  self.assertEqual(intake_gaps(D,[m],expected),['ct','lrl'])
+  _,m2=row('ct',D+'T15:00:00Z','b')
+  self.assertEqual(intake_gaps(D,[m2],expected),['lrl'])
 if __name__=='__main__':unittest.main()

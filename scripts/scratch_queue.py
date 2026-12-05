@@ -25,7 +25,24 @@ def select(records,date):
         if old and old[0]==order and old[2]['raw_sha256']!=h:raise ValueError('Conflicting packets at identical notice revision: '+slug)
         if not old or order>old[0]:selected[slug]=(order,p,m)
     return [x[1] for x in sorted(selected.values(),key=lambda x:(x[0],x[2]['slug']))]
-def receipt_state(m,get_receipt):
+def intake_gaps(date, records, expected):
+    """A supplied notice remains open until its track has a current sealed packet."""
+    if expected is None:return []
+    if expected.get('date')!=date or expected.get('schema_version')!=1 or not isinstance(expected.get('tracks'),dict):
+        raise ValueError('Invalid expected scratch intake ledger')
+    selected={m['slug']:m for m in records}
+    gaps=[]
+    for slug,entry in expected['tracks'].items():
+        if not re.fullmatch(r'[a-z0-9-]+',slug) or not isinstance(entry.get('minimum_scratches'),int) or entry['minimum_scratches']<0:
+            raise ValueError('Invalid expected scratch track')
+        stamp=datetime.fromisoformat(entry['notice_at'].replace('Z','+00:00'))
+        if stamp.utcoffset() is None:raise ValueError('Intake timestamp lacks timezone')
+        m=selected.get(slug)
+        if not m or not m.get('notice_at') or datetime.fromisoformat(m['notice_at'].replace('Z','+00:00'))<stamp:
+            gaps.append(slug)
+    return sorted(gaps)
+
+def receipt_state(m,get_receipt,minimum_scratches=0):
     """Only authenticated immutable receipts may suppress completed work."""
     root='production/scratch-release/'+m['date']+'/'+m['slug']+'/'
     h=m['raw_sha256']
@@ -44,6 +61,10 @@ def receipt_state(m,get_receipt):
     if delivered is not None:
         if not re.fullmatch(r'[a-f0-9]{64}',delivered.get('release_receipt_sha256','')):
             raise ValueError('Delivery checkpoint missing publication binding')
+        if minimum_scratches:
+            release=verified('receipts','VERIFIED_SCRATCH_RELEASE','content_sha256')
+            if release is None or not isinstance(release.get('scratches'),int) or release['scratches']<minimum_scratches:
+                raise ValueError('Delivery does not cover expected withdrawal count')
         return 'DELIVERED'
     released=verified('receipts','VERIFIED_SCRATCH_RELEASE','content_sha256')
     if released is not None:
@@ -67,6 +88,11 @@ def main():
     if not any(json.loads(p.read_text()).get('date')==date for p in paths) and (ROOT/'current.json').is_file():paths.append(ROOT/'current.json')
     records=[(p,json.loads(p.read_text())) for p in paths]
     jobs=select(records,date)
+    ledger=ROOT/'expected'/ (date+'.json')
+    expected=json.loads(ledger.read_text()) if ledger.is_file() else None
+    gaps=intake_gaps(date,[json.loads(p.read_text()) for p in jobs],expected)
+    for slug in gaps:print('SCRATCH_INTAKE_MISSING_OR_STALE_PACKET',slug,flush=True)
+    minimum={k:v['minimum_scratches'] for k,v in (expected or {}).get('tracks',{}).items()}
     import boto3
     from botocore.exceptions import ClientError
     from pick_private_score_bridge import BUCKET
@@ -81,7 +107,7 @@ def main():
     for p in jobs:
         m=json.loads(p.read_text());print('SCRATCH_QUEUE_TRACK',m['slug'],flush=True)
         try:
-            state=receipt_state(m,get_receipt)
+            state=receipt_state(m,get_receipt,minimum.get(m['slug'],0))
             if state=='DELIVERED':
                 print('DELIVERY_ALREADY_VERIFIED',m['slug'],flush=True);continue
             if state=='PUBLISHED':
@@ -91,9 +117,13 @@ def main():
                 if r.returncode:failed.append(m['slug']);continue
             r=subprocess.run([sys.executable,'scripts/verify_scratch_release.py','--manifest',str(p)])
             if r.returncode:failed.append(m['slug'])
+            elif minimum.get(m['slug'],0) and receipt_state(m,get_receipt,minimum[m['slug']])!='DELIVERED':
+                failed.append(m['slug'])
         except Exception as exc:
             failed.append(m['slug'])
             print('SCRATCH_QUEUE_TRACK_HELD',m['slug'],type(exc).__name__,flush=True)
     print('SCRATCH_QUEUE_COMPLETE',len(jobs)-len(failed),'of',len(jobs),'tracks',flush=True)
-    if failed:raise SystemExit('Held tracks: '+', '.join(failed))
+    outstanding=sorted(set(failed+gaps))
+    print('SCRATCH_INTAKE_OUTSTANDING',len(outstanding),','.join(outstanding),flush=True)
+    if outstanding:raise SystemExit('Held or missing tracks: '+', '.join(outstanding))
 if __name__=='__main__':main()

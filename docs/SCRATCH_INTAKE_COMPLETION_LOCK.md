@@ -1,0 +1,3 @@
+# Scratch intake completion lock
+
+Before scoring, register every owner-supplied track in the dated expected ledger. Record the latest supplied notice timestamp and cumulative official withdrawal count; never decrease the count unless an explicit official correction is documented. Preserve previously received tracks. A missing or stale sealed packet is outstanding even when every queued packet succeeds. A track is complete only with a verified customer delivery receipt covering its expected withdrawals. Resume from the latest verified stage; do not rescore delivered tracks. Preserve morning-only research products and DFS salaries. No change to scoring or ticket construction authority.
