@@ -202,7 +202,26 @@ export function requireProductionStakesNames(card){
    throw Error("Race "+race.race_number+": full official stakes race name required; generic STAKES is not publishable.");
  }
 }
+// December 5 source-only display repair. Timeform printed G2/G3 race headers
+// BEL pages 7,10,13,17,19; WO page 22; LRC page 22. Exact event-name match.
+// No model or source objects are written; never infer grade from purse.
+const printedGrades1205={
+ "Belmont Park":{4:["Demoiselle Stakes",2],6:["Elite Power Stakes",3],7:["Brooklyn Stakes",2],8:["Remsen Stakes",2],9:["Cigar Mile Stakes",2]},
+ "Woodbine":{9:["Valedictory Stakes",3]},
+ "Los Alamitos Race Course":{9:["Starlet Stakes",2]}
+};
+function verifiedGrades1205(card){
+ if(card.race_date!=="2026-12-05")return card;
+ const grades=printedGrades1205[card.track_name];if(!grades)return card;
+ return {...card,races:card.races.map(r=>{
+  const expected=grades[r.race_number];if(!expected)return r;
+  const d=raceTitles.describe(r);
+  if(d.title.toLowerCase()!==expected[0].toLowerCase()||(d.grade&&d.grade!==expected[1]))return r;
+  return {...r,stakes_grade:expected[1],stakes_name:expected[0],is_stakes:true};
+ })};
+}
 export function enrichRaceInformation(card){
+ card=verifiedGrades1205(card);
  const classes=(card.races||[]).map(race=>{
   const label=sourceMaidenClass(race);
   return label&&label!==race.display_race_class?{...race,display_race_class:label}:race;

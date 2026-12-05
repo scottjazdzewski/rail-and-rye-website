@@ -224,7 +224,19 @@ export async function prepareSupplementalPickStages(env,now=Date.now()){
   if(!item.key.startsWith(prefix)||!item.key.endsWith(".json"))continue;
   const extra=await approvedPickStage(b,item.key,date,{supplement:true});
   check(extra&&extra.batch.release_at===main.batch.release_at,"Supplemental stage rollover mismatch");
-  const row=extra.batch.tracks[0];check(!main.batch.tracks.some(r=>r.card.track===row.card.track)&&row.independent_source&&!row.canonical_source,"Duplicate or nonindependent late track");
+  const row=extra.batch.tracks[0];
+  const recovery=date==="2026-12-05"&&extra.batch.finished_output_authority===FINISHED_PICK_AUTHORITY&&row.canonical_source&&!row.independent_source&&["Charles Town","Gulfstream Park","Los Alamitos Race Course"].includes(row.card.track);
+  check(!main.batch.tracks.some(r=>r.card.track===row.card.track)&&(recovery||row.independent_source&&!row.canonical_source),"Duplicate or nonindependent late track");
+  if(recovery){
+   const c=row.canonical_source,root="projections/qa/"+date+"/";
+   const [po,mo,co]=await Promise.all([b.get(root+"supplemental-release/"+slug(row.card.track)+".json"),b.get(root+"staged-release.json"),b.get(c.key)]);
+   check(po&&mo&&co&&po.customMetadata?.customer_publish_approved==="true"&&co.customMetadata?.customer_publish_approved==="true","Supplement approved source missing");
+   const proof=JSON.parse(await po.text()),mr=await mo.text(),raw=await co.text();
+   check(await sha(mr)==="211978ce0ecc4a05c5be7116c84bc4f33edc9385d4a6acd835f7b54f71983cdf"&&proof.original_manifest_sha256===await sha(mr)&&proof.status==="VERIFIED_SUPPLEMENT"&&proof.race_date===date&&proof.source_sha256===extra.batch.source_archive_sha256&&proof.release_at===extra.batch.release_at&&proof.track?.name===row.card.track&&proof.track.dashboard_sha256===c.sha256&&proof.track.races===row.races&&proof.track.runners===row.runners&&await sha(raw)===c.sha256,"Supplement canonical identity");
+   const card=JSON.parse(raw);check(card.track_name===row.card.track&&card.race_date===date&&card.projection_status==="prescratch"&&card.model_receipts?.tri_sha256===c.tri_sha256&&card.model_receipts?.f4_sha256===c.f4_sha256,"Supplement source receipts");
+   for(const r of card.races){const v=row.runner_pwin[String(r.race_number)];check(Array.isArray(v)&&v.length===r.entries.length&&r.entries.every(e=>v.some(x=>x[0]===e.program_number&&x[1]===e.horse_name&&Math.abs(x[2]*100-e.win_probability_exact)<1e-9&&Math.abs(x[3]-e.f4_probabilities.exact_p1)<1e-12)),"Supplement exact field");}
+   for(const seq of row.card.sequences)for(const field of seq.race_fields){const r=card.races.find(r=>r.race_number===field.race_number);check(r&&field.programs.length===r.entries.length&&r.entries.every(e=>field.programs.includes(e.program_number)&&Math.abs(seq.review_probabilities[String(r.race_number)][e.program_number]-e.win_probability_exact)<1e-9),"Supplement sequence parity");}
+  }
   const marker="pick-tickets/staging/"+date+"/supplement-prepared/"+slug(row.card.track)+".json";
   const done=await b.get(marker);if(done&&JSON.parse(await done.text()).sha256===extra.sha)continue;
   const [card]=validateStagedPickBatch(extra.batch),content=JSON.stringify(card),target=customerPrefix+date+"/"+slug(card.track)+".json";

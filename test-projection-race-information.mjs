@@ -78,3 +78,10 @@ for(const [track,n,nums,label] of [["Delta Downs",8,[2,3],"Maiden Claiming"],["F
  for(const num of nums)assert.equal(repaired.races[num-1].display_race_class,label,track+" Race "+num);
  assert.ok(original.races.every(r=>!r.display_race_class),"Never mutate scored source");
 }
+
+// Verify current source-bound trophies without changing the frozen card.
+for(const [track,n,title,expected] of [["Belmont Park",4,"Demoiselle Stakes",2],["Belmont Park",6,"Elite Power Stakes",3],["Belmont Park",7,"Brooklyn Stakes",2],["Belmont Park",8,"Remsen Stakes",2],["Belmont Park",9,"Cigar Mile Stakes",2],["Woodbine",9,"Valedictory Stakes",3],["Los Alamitos Race Course",9,"Starlet S. (Grade 2)",2]]){
+ const original={race_date:"2026-12-05",track_name:track,races:[{race_number:n,conditions:title,entries:[]}]};const before=JSON.stringify(original);const result=enrichRaceInformation(original);if(globalThis.RRRaceTitles.describe(result.races[0]).grade!==expected||JSON.stringify(original)!==before)throw Error("December 5 grade display "+track+" "+n);
+ const next=enrichRaceInformation({...original,race_date:"2026-12-06"});if(next.races[0].stakes_grade!==undefined)throw Error("Dated grade leak");
+}
+console.log("DEC05_SEVEN_SOURCE_GRADED_TROPHIES_PASS");
