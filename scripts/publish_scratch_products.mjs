@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {approvedPickStageForTrack} from '../src/pick-stage-sources.js';
 import {certifiedSameState,insightForRace} from '../src/race-day-pulse.js';
 import {createHash,webcrypto} from 'node:crypto';
 import {indexCanonical,auditPick,requireParity,assertCurrentProductParity} from '../src/production-parity.js';
@@ -29,7 +30,9 @@ const pulseCount=card.races.filter(r=>insightForRace(D,name,paired.original.race
 
 const member=(await readMemberProjectionCards(env,[{id:'mvr-qa',category:'Race Cards',race_date:D,track:name}])).filter(v=>v.product_id==='mvr-qa'&&v.card.track_name===name&&v.race_date===D);
 need(member.length===1&&member[0].card.races.length===proof.ssre.races&&member[0].card.races.reduce((n,r)=>n+r.entries.length,0)===proof.ssre.active_runners,'Actual Race Card customer reader');
-const previous=normalizePickTickets(JSON.parse(m.get(pk).raw)),stage=JSON.parse(m.get('pick-tickets/staging/'+D+'/revision-0001.json').raw),initial=stage.tracks.find(v=>v.card.track===name);
+const previous=normalizePickTickets(JSON.parse(m.get(pk).raw)),approvedStage=await approvedPickStageForTrack(b,D,name),initial=approvedStage?.batch.tracks.find(v=>v.card.track===name);
+need(approvedStage&&Date.parse(approvedStage.batch.release_at)<=Date.parse(x.now),'Original verified Pick stage unavailable');
+if(previous.status==='initial_current')need(m.get(pk).meta.initial_stage_sha256===approvedStage.sha,'Issued stage binding mismatch');
 need(previous.track===name&&initial&&(!initial.coupled_interests||!Object.keys(initial.coupled_interests).length),'Verified original wagering menu and no unresolved coupled interests');
 const menu=c=>c.sequences.map(q=>JSON.stringify([q.name,q.start_race,q.end_race,q.tickets[0].unit_cents])).sort();
 need(JSON.stringify(menu(previous))===JSON.stringify(menu(initial.card)),'Wagering menu changed');

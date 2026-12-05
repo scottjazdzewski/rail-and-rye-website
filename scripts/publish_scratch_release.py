@@ -93,6 +93,10 @@ def main():
  # Exact track and shared stage reads. No day-wide object enumeration.
  original.update(load_track_inventory(get,D,T))
  objects.update({k:{x:v[x] for x in ('raw','meta')} for k,v in original.items() if v})
+ # Read the exact supplemental stage only when the immutable main stage lacks this track.
+ main_stage=load('pick-tickets/staging/'+D+'/revision-0001.json')
+ if main_stage and not any(z['card']['track']==N for z in main_stage['tracks']):
+  load('pick-tickets/staging/'+D+'/supplements/'+T+'.json')
  print('RELEASE_INVENTORY_LOADED',len(original),flush=True)
  ck='projections/dashboard/'+D+'/'+T+'.json';fk='projections/f4-ordered/'+D+'/'+T+'.json';qk='projections/qa/'+D+'/final-fields/'+T+'.json';bk='race-day-pulse/same-state/'+D+'/'+T+'.json'
  c=load(ck);f=load(fk);priorproof=load(qk);load(bk)
