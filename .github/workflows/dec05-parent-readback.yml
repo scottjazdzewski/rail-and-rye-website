@@ -26,13 +26,18 @@ jobs:
           ctrl=json.load(open('private-ingest/20261205/parent-readback-control.json'))
           assert ctrl['date']=='2026-12-05' and ctrl['tracks']==['laurel-park']
           c=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
-          def get(k):
-           o=c.get_object(Bucket='rail-and-rye-private-cards',Key=k);raw=o['Body'].read()
+          def get(k,optional=False):
+           from botocore.exceptions import ClientError
+           try: o=c.get_object(Bucket='rail-and-rye-private-cards',Key=k)
+           except ClientError as e:
+            if optional and e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None
+            raise
+           raw=o['Body'].read()
            assert o['Metadata'].get('customer_publish_approved')=='true'
            return {'raw':raw.decode(),'sha256':hashlib.sha256(raw).hexdigest(),'meta':o['Metadata']}
           for t in ctrl['tracks']:
-           r={'track':t,'card':get('projections/dashboard/2026-12-05/'+t+'.json'),'pick':get('racing-intelligence/product-tabs/pick-tickets/2026-12-05/'+t+'.json')}
-           assert json.loads(r['card']['raw'])['race_date']==json.loads(r['pick']['raw'])['date']=='2026-12-05'
+           r={'track':t,'card':get('projections/dashboard/2026-12-05/'+t+'.json'),'pick':get('racing-intelligence/product-tabs/pick-tickets/2026-12-05/'+t+'.json',True)}
+           assert json.loads(r['card']['raw'])['race_date']=='2026-12-05' and (r['pick'] is None or json.loads(r['pick']['raw'])['date']=='2026-12-05')
            enc=base64.b64encode(SealedBox(PublicKey(base64.b64decode(ctrl['public_key'],validate=True))).encrypt(zlib.compress(json.dumps(r,separators=(',',':')).encode(),9))).decode()
            for i in range(0,len(enc),2048): print('PRIVATE_SEALED_PARENT',t,i//2048,enc[i:i+2048],flush=True)
            print('PRIVATE_PARENT_COMPLETE',t,len(enc),hashlib.sha256(enc.encode()).hexdigest(),flush=True)
