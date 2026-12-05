@@ -20,3 +20,5 @@ jobs:
         run: python -c 'import sys,base64;sys.path.insert(0,"scripts");from pick_private_score_bridge import private_key;print("SSRE_TRANSFER_PUBLIC_KEY="+base64.b64encode(bytes(private_key().public_key)).decode())'
 
 # November 30 authorized scratch release key refresh.
+
+# December 5 authorized missing-product recovery: public key only.
