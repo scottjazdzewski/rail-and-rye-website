@@ -23,8 +23,8 @@ jobs:
           from zoneinfo import ZoneInfo
           from nacl.public import PublicKey,SealedBox
           assert datetime.now(ZoneInfo('America/New_York')).date().isoformat()=='2026-12-05'
-          ctrl={'date':'2026-12-05','tracks':['turfway-park','remington-park','delta-downs','charles-town','turf-paradise'],'public_key':'dTRH50muaEGZkK6es1JPTTu8yKFsP2Z5cV9c1sJmWgU='}
-          assert ctrl['date']=='2026-12-05' and len(ctrl['tracks'])==5
+          ctrl={'date':'2026-12-05','tracks':['charles-town'],'public_key':'P1dPknM66d6ZSNiV3XuSK6XTZIPB0SVJ/UtS7QZGOzw='}
+          assert ctrl['date']=='2026-12-05' and len(ctrl['tracks'])==1
           c=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
           def get(k,optional=False):
            from botocore.exceptions import ClientError
@@ -46,6 +46,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: rr-evening-five-track-current
+          name: rr-ct-latest-parent
           path: sealed-readback/
           retention-days: 1
