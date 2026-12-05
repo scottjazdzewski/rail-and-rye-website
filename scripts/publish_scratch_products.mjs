@@ -9,7 +9,7 @@ import {verifyCertifiedScratchFinalTrack} from '../src/f4-exotics.js';
 import {readMemberProjectionCards} from '../src/projections.js';
 import {requireProductionPurses,requireProductionStakesNames} from '../src/projection-race-information.js';
 import {PICK_V34_ENGINE} from '../src/pick-tickets-v34.js';
-import {acceptFinishedPickTrack} from '../src/finished-pick-delivery.js';
+import {acceptFinishedPickTrack,FINISHED_PICK_AUTHORITY,RR_PICK_FINISHED_AUTHORITY} from '../src/finished-pick-delivery.js';
 import {normalizePickTickets,requireCustomerPickPwin,readPublishedPickTicketCards} from '../src/pick-tickets.js';
 import {assertTicketFloor} from '../src/pick-ticket-hard-floor.js';
 globalThis.crypto??=webcrypto;
@@ -37,9 +37,15 @@ need(previous.track===name&&initial&&(!initial.coupled_interests||!Object.keys(i
 const menu=c=>c.sequences.map(q=>JSON.stringify([q.name,q.start_race,q.end_race,q.tickets[0].unit_cents])).sort();
 need(JSON.stringify(menu(previous))===JSON.stringify(menu(initial.card)),'Wagering menu changed');
 const seqs=previous.sequences.map(q=>{const legs=Array.from({length:q.end_race-q.start_race+1},(_,i)=>card.races.find(r=>r.race_number===q.start_race+i));return {...q,race_fields:legs.map(l=>({race_number:l.race_number,programs:l.entries.map(e=>e.program_number)})),review_probabilities:Object.fromEntries(legs.map(l=>[String(l.race_number),Object.fromEntries(l.entries.map(e=>[e.program_number,e.win_probability_exact]))]))};});
-const built=acceptFinishedPickTrack(p.finished_pick,{date:D,mode:'scratch',track:name,sourceHash:proof.dashboard_sha256,sourceReceipts:card.model_receipts,expected:seqs,parentHash:sha(m.get(pk).raw)});
+const marker=m.get('pick-tickets/construction-policy/'+D+'/rr-pick-1-0.json');
+const migrated=previous.formula_version===RR_PICK_FINISHED_AUTHORITY;
+if(marker){const control=JSON.parse(marker.raw);need(marker.meta.customer_publish_approved==='true'&&control.date===D&&control.policy===RR_PICK_FINISHED_AUTHORITY&&migrated,'Retired Pick policy cannot overwrite approved revision');}
+const authority=migrated?RR_PICK_FINISHED_AUTHORITY:FINISHED_PICK_AUTHORITY;
+need(p.finished_pick?.policy===authority,'Current Pick policy required');
+const built=acceptFinishedPickTrack(p.finished_pick,{date:D,mode:'scratch',track:name,sourceHash:proof.dashboard_sha256,sourceReceipts:card.model_receipts,expected:seqs,parentHash:sha(m.get(pk).raw),authority});
+if(migrated){const seen=new Map(),rank={PASS:0,CONDITIONAL:1,PLAY:2};for(const [i,s] of built.entries()){need(rank[s.play_status]<=rank[previous.sequences[i].play_status],'Classification promotion');for(const l of s.tickets[0].legs){const p=seen.get(l.race_number);need(!p||JSON.stringify(p)===JSON.stringify(l.programs),'RR-PICK overlap continuity');seen.set(l.race_number,l.programs);}}}
 for(const sequence of built)assertTicketFloor(sequence);
-const pick=requireCustomerPickPwin(normalizePickTickets({schema_version:1,product_type:'pick_tickets',date:D,track:name,revision:previous.revision+1,status:'scratch_updated',formula_version:PICK_V34_ENGINE,source_input_sha256:proof.dashboard_sha256,publication_mode:'owner-approved-gpt',scratch_verified_at:proof.verified_at,scratches_by_race:Object.fromEntries(card.races.filter(r=>r.scratches.length).map(r=>[String(r.race_number),r.scratches.map(s=>s.program_number)])),post_times_by_race:Object.fromEntries(card.races.map(r=>[String(r.race_number),r.post_time_et])),sequences:built}));
+const pick=requireCustomerPickPwin(normalizePickTickets({schema_version:1,product_type:'pick_tickets',date:D,track:name,revision:previous.revision+1,status:'scratch_updated',formula_version:migrated?RR_PICK_FINISHED_AUTHORITY:PICK_V34_ENGINE,source_input_sha256:proof.dashboard_sha256,publication_mode:'owner-approved-gpt',scratch_verified_at:proof.verified_at,scratches_by_race:Object.fromEntries(card.races.filter(r=>r.scratches.length).map(r=>[String(r.race_number),r.scratches.map(s=>s.program_number)])),post_times_by_race:Object.fromEntries(card.races.map(r=>[String(r.race_number),r.post_time_et])),sequences:built}));
 verifyPickAgainstFinalField(pick,field);await requireFinalPickField(env,pick,{publishedAt:x.now});await assertCurrentProductParity({...env,STORE_DB:{}},D,'Pick Tickets',pick);
 const pickRaw=JSON.stringify(pick);
 save(pk,pickRaw,{customer_publish_approved:'true',publication_mode:'owner-approved-gpt',revision:String(pick.revision),source_sha256:proof.dashboard_sha256,content_sha256:sha(pickRaw),published_at:x.now,engine_version:'1.4.1'});
