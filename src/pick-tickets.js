@@ -1,5 +1,5 @@
 import {requiresFinishedDelivery,LEGACY_FORWARD_HOLD} from "./production-delivery-policy.js";
-import {verifyCsfPublishedRevision,isCsfRevisionAuthority} from "./pick-csf-revision.js";
+import {verifyCsfPublishedRevision,isCsfRevisionAuthority,RR_PICK_POLICY,RR_PICK_MIGRATION_AUTHORITY} from "./pick-csf-revision.js";
 import {assertCurrentProductParity} from "./production-parity.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {approvedPickStageForTrack,approvedPickStage,mainPickStageKey,supplementalPickStagePrefix,createPickStageReader} from "./pick-stage-sources.js";
@@ -301,6 +301,8 @@ export async function readPublishedPickTicketCards(env,raceDate){
  const prefix=CUSTOMER_PREFIX+(raceDate?raceDate+"/":"");
  const listed=await env.CARDS_BUCKET.list({prefix,limit:1000});
  const cards=[],stageReader=createPickStageReader(env.CARDS_BUCKET);
+ const migrated=new Map();
+ const required=async date=>{if(!migrated.has(date)){const m=await env.CARDS_BUCKET.get("pick-tickets/construction-policy/"+date+"/rr-pick-1-0.json");migrated.set(date,m?.customMetadata?.customer_publish_approved==="true");}return migrated.get(date);};
  for(const object of listed.objects||[]){
   const match=/^racing-intelligence\/product-tabs\/pick-tickets\/(\d{4}-\d{2}-\d{2})\/([a-z0-9-]+)\.json$/.exec(object.key);
   if(!match||(raceDate&&match[1]!==raceDate))continue;
@@ -311,6 +313,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
    const ownerRelease=raw?.publication_mode==="owner-approved-gpt";
    if(ownerRelease!== (file.customMetadata?.publication_mode==="owner-approved-gpt"))continue;
    const card=normalizePickTickets(raw),scratches=publicScratches(raw?.scratches_by_race);
+   if(await required(card.date)&&card.formula_version!==RR_PICK_POLICY)throw Error("Retired Pick construction cannot replace approved revision");
    if(requiresFinalPickField(card.date)){
     if(isCsfRevisionAuthority(file.customMetadata?.csf_revision_authority)){
      await verifyCsfPublishedRevision(env,card,rawText,file.customMetadata,normalizePickTickets,assertTicketFloor);
@@ -378,7 +381,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
    // the exact approved, released morning stage, never claim it is a fresh pick.
    console.warn("Current Pick Tickets edition unavailable; attempting issued reference",object.key,String(error).slice(0,100));
    try{
-    if(!raceDate||!requiresFinalPickField(raceDate))continue;
+    if(!raceDate||!requiresFinalPickField(raceDate)||await required(raceDate))continue;
     const stage=await stageReader.read(mainPickStageKey(raceDate),raceDate);
     if(!stage||Date.parse(stage.batch.release_at)>Date.now())continue;
     let row=stage.batch.tracks.find(x=>slug(x.card?.track||"")===match[2]);
