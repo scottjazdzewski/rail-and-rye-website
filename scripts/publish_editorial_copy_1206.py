@@ -1,0 +1,107 @@
+"""Owner-approved Dec 6 copy-only correction; no scoring, catalog or scratch writes."""
+import base64, copy, hashlib, json, os, re, subprocess, zlib
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+from pathlib import Path
+import boto3
+from botocore.exceptions import ClientError
+from nacl.public import SealedBox
+from pick_private_score_bridge import private_key, BUCKET, REPO
+D="2026-12-06"
+SRC="166ec2107570aba17993fc2f686f2d1433ef071d7cca996da82729773e78ae9a"
+RAW="56978948f46ccf1e5b3bf2aad9a4bec5f9b73bd6123477f1714ec706f703784d"
+CIPHER="9d667182e7c0ed4f19bec4e597fe6ae57ff067f809090cf58c87d9da8e1cf213"
+PREFIX="racing-intelligence/product-tabs/"
+def sha(v):return hashlib.sha256(v).hexdigest()
+def compact(v):return json.dumps(v,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()
+def need(ok,msg):
+ if not ok:raise RuntimeError(msg)
+def main():
+ need(os.environ.get("GITHUB_REPOSITORY")==REPO and os.environ.get("GITHUB_REF")=="refs/heads/main" and os.environ.get("GITHUB_ACTOR")=="scottjazdzewski","Unauthorized production correction")
+ now=datetime.now(timezone.utc)
+ need(now.astimezone(ZoneInfo("America/New_York")).date().isoformat()==D and now.astimezone(ZoneInfo("America/New_York")).hour>=3,"Wrong racing day")
+ enc=Path("private-ingest/editorial-copy/2026-12-06.enc.txt").read_bytes().strip()
+ need(sha(enc)==CIPHER,"Sealed copy checksum")
+ z=zlib.decompressobj();raw=z.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),100001)
+ need(z.eof and not z.unused_data and len(raw)<=100000 and sha(raw)==RAW,"Private copy integrity")
+ packet=json.loads(raw)
+ need(packet["date"]==D and packet["schema_version"]==1 and packet["source_archive_sha256"]==SRC and packet["status"]=="OWNER_APPROVED_COPY_ONLY_CORRECTION","Wrong review authority")
+ specs={PREFIX+"longshot-radar/"+D+".json":("radar","candidates","betting_case",11),PREFIX+"target-list/"+D+".json":("target","targets","analysis",13)}
+ need(len(packet["edits"])==24 and {x["product"] for x in packet["edits"]}=={"radar","target"},"Wrong product scope")
+ s=boto3.client("s3",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"].strip()+".r2.cloudflarestorage.com",region_name="auto",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"].strip(),aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"].strip())
+ def get(k,optional=False):
+  try:
+   o=s.get_object(Bucket=BUCKET,Key=k);return {"raw":o["Body"].read(524289),"meta":o["Metadata"],"etag":o["ETag"]}
+  except ClientError as e:
+   if optional and e.response["Error"]["Code"] in ("NoSuchKey","404","NotFound"):return None
+   raise
+ def put(k,v,prior=None):
+  r=s.put_object(Bucket=BUCKET,Key=k,Body=v["raw"],Metadata=v["meta"],ContentType="application/json; charset=utf-8",CacheControl="private,no-store",**({"IfMatch":prior["etag"]} if prior else {"IfNoneMatch":"*"}))
+  return {"etag":r["ETag"]}
+ def verify(k,v):
+  g=get(k);need(g["raw"]==v["raw"] and g["meta"]==v["meta"],"Copy-only readback failure")
+ def archive(k,v):
+  old=get(k,True)
+  if old:need(old["raw"]==v["raw"] and old["meta"]==v["meta"],"Archive identity differs")
+  else:put(k,v)
+  verify(k,v)
+ # Existing customer-approved morning edition is the immutable factual authority.
+ manifest=get("projections/qa/"+D+"/staged-release.json")
+ need(json.loads(manifest["raw"])["source_sha256"]==SRC and sha(manifest["raw"])=="4e387f925dccf059c89d53ab891276d0a9eb13ba9303fab2eeaffac920911c5a","Morning source differs")
+ originals={};updates={}
+ for k,(mode,rows,field,count) in specs.items():
+  old=get(k);body=json.loads(old["raw"])
+  root="intelligence/"+("longshot-radar" if mode=="radar" else "target-list")+"/staging/"+D+"/"
+  stage=get(root+"revision-0001.json")
+  stage_hash=packet["parent_"+mode+"_stage_sha256"]
+  need(sha(stage["raw"])==stage_hash==stage["meta"].get("sha256"),"Audited stage changed "+mode)
+  proof=get(root+"editorial-decisions-0001.json")
+  need(sha(proof["raw"])==packet["parent_editorial_qa_sha256"],"Editorial decision proof changed")
+  need(old["meta"].get("customer_publish_approved")=="true" and old["meta"].get("content_sha256")==sha(old["raw"]),"Customer edition approval/hash differs "+mode)
+  need(body["race_date"]==D and body["revision"]==1 and old["meta"].get("revision")=="1" and body["status"]==("prescratch" if mode=="radar" else "initial"),"Not the audited morning edition "+mode)
+  staged=json.loads(stage["raw"])
+  if mode=="target":staged=staged["customer_edition"]
+  def identity(row):
+   h=row if mode=="radar" else row["attack"]
+   return (row["track"],row["race_number"],h["program_number"],h["horse_name"])
+  def editid(x):return (x["track"],x["race_number"],x["program_number"],x["horse_name"])
+  edits={editid(x):x for x in packet["edits"] if x["product"]==mode}
+  stage_rows={identity(x):x for x in staged[rows]}
+  need(len(edits)==len(stage_rows)==len(body[rows])==count and set(edits)==set(stage_rows)=={identity(x) for x in body[rows]},"Copy inventory differs")
+  new=copy.deepcopy(body)
+  for row in new[rows]:
+   ident=identity(row);edit=edits[ident]
+   need(set(edit)=={"product","track","race_number","program_number","horse_name","old","new"} and edit["old"]==row[field]==stage_rows[ident][field],"Original copy changed "+mode)
+   value=edit["new"];need(isinstance(value,str) and 0<len(value)<=(360 if mode=="radar" else 4000) and value!=row[field],"Invalid revised prose")
+   row[field]=value
+  new["revision"]=2
+  if mode=="target":new["status"]="editorial_update"
+  # Revert exactly the allowed text and administrative fields; compare everything else.
+  check=copy.deepcopy(new);check["revision"]=body["revision"];check["status"]=body["status"]
+  for a,b in zip(check[rows],body[rows]):a[field]=b[field]
+  need(check==body,"Non-editorial content changed")
+  payload=compact(new)
+  validator="""import fs from 'node:fs';import {validateLongshotEdition,readLongshotRadarEdition} from './src/longshot-radar.js';import {validateGPTReleasedTargetList,readTargetListEdition} from './src/target-list.js';import {requireEditorialVoice} from './src/editorial-voice-gate.js';const e=JSON.parse(fs.readFileSync(0,'utf8'));const mode=process.argv[1];if(mode==='radar')validateLongshotEdition(e);else validateGPTReleasedTargetList(e);requireEditorialVoice(e,mode);const rows=mode==='radar'?e.candidates:e.targets;const field=mode==='radar'?'betting_case':'analysis';const key='racing-intelligence/product-tabs/'+(mode==='radar'?'longshot-radar':'target-list')+'/'+e.race_date+'.json';const raw=JSON.stringify(e);const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),b=>b.toString(16).padStart(2,'0')).join('');const env={CARDS_BUCKET:{list:async()=>({objects:[],truncated:false}),get:async k=>k===key?{text:async()=>raw,customMetadata:{customer_publish_approved:'true',publication_mode:'owner-approved-gpt',revision:'2',content_sha256:hash}}:null}};const read=await (mode==='radar'?readLongshotRadarEdition(env,e.race_date):readTargetListEdition(env,e.race_date));if(!read||read.revision!==2||JSON.stringify((mode==='radar'?read.candidates:read.targets).map(x=>x[field]))!==JSON.stringify(rows.map(x=>x[field])))throw Error('Protected reader rejects copy correction');"""
+  result=subprocess.run(["node","--input-type=module","-e",validator,mode],input=payload,capture_output=True)
+  need(result.returncode==0,"Customer edition or voice validation failed for "+mode)
+  metadata={**old["meta"],"revision":"2","content_sha256":sha(payload),"editorial_copy_sha256":RAW,"editorial_copy_at":now.isoformat(),"editorial_parent_sha256":sha(old["raw"])}
+  originals[k]=old;updates[k]={"raw":payload,"meta":metadata}
+ # Preserve both originals and prepared revisions, independently of live keys.
+ for k,v in originals.items():
+  mode=specs[k][0];root="intelligence/editorial-copy-revisions/"+D+"/"+mode+"/"
+  archive(root+"before-"+sha(v["raw"])+".json",v)
+  n=updates[k];archive(root+"prepared-"+sha(n["raw"])+".json",n)
+ written=[]
+ try:
+  for k,v in updates.items():
+   rev=put(k,v,originals[k]);written.append((k,rev));verify(k,v)
+  for k,v in updates.items():verify(k,v)
+ except Exception:
+  failures=[]
+  for k,rev in reversed(written):
+   try:put(k,originals[k],rev);verify(k,originals[k])
+   except Exception:failures.append(specs[k][0])
+  need(not failures,"Rollback incomplete: "+",".join(failures))
+  raise
+ print("EDITORIAL_COPY_ONLY_CUSTOMER_READBACK_PASS",D,"radar=11 target=13 revision=2 original selections, probabilities, QA and catalog preserved",flush=True)
+if __name__=="__main__":main()
