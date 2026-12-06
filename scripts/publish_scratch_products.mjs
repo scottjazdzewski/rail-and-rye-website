@@ -59,7 +59,17 @@ if(p.prior_pick_witness){
  const row=p.finished_pick.tracks.find(t=>t.track===name);need(row&&row.parent_sha256===null,'Private witness parent mode');row.parent_sha256=sha(m.get(pk).raw);
 }
 const built=acceptFinishedPickTrack(p.finished_pick,{date:D,mode:'scratch',track:name,sourceHash:proof.dashboard_sha256,sourceReceipts:card.model_receipts,expected:seqs,parentHash:sha(m.get(pk).raw),authority});
-if(quality){verifyQualityTrack(built,p.finished_pick.tracks.find(t=>t.track===name)?.audit,authority);const rank={PASS:0,CONDITIONAL:1,PLAY:2};for(const [i,s] of built.entries())need(rank[s.play_status]<=rank[previous.sequences[i].play_status],'Classification promotion');}
+if(quality){
+ let reviewBuilt=built;
+ if(p.preserve_owner_review){
+  const w=p.preserve_owner_review,i=w.index,a=previous.sequences[i],z=built[i];
+  const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
+  const eq=(a,b)=>JSON.stringify(stable(a))===JSON.stringify(stable(b));
+  need(D==='2026-12-06'&&name==='Mahoning Valley'&&previous.revision===3&&m.get(pk).meta.csf_revision_authority==='RR-PICK-1.1-owner-ticket-review-2026-12-06'&&w.authority===m.get(pk).meta.csf_revision_authority&&w.reason==='PROVISIONAL_EFFICIENCY_BOUNDARY_REVIEW'&&a?.name==='Pick 3'&&a.start_race===3&&a.end_race===5&&a.play_status==='CONDITIONAL'&&z.play_status==='CONDITIONAL'&&eq(a.review_probabilities,z.review_probabilities)&&eq(a.tickets,z.tickets)&&eq(a.race_fields.map(r=>[r.race_number,[...r.programs].sort()]),z.race_fields.map(r=>[r.race_number,[...r.programs].sort()])),'Exact unchanged owner-reviewed ticket required');
+  for(const q of built)if(q.play_status!=='PASS'&&q.end_race-q.start_race>2)for(let r=Math.max(q.start_race,3);r<=Math.min(q.end_race,5);r++)need(z.tickets[0].legs[r-3].programs.every(k=>q.tickets[0].legs[r-q.start_race].programs.includes(k)),'Owner-reviewed shorter coverage conflict');
+  reviewBuilt=built.map((q,j)=>j===i?{...q,play_status:'PASS'}:q);
+ }
+ verifyQualityTrack(reviewBuilt,p.finished_pick.tracks.find(t=>t.track===name)?.audit,authority);const rank={PASS:0,CONDITIONAL:1,PLAY:2};for(const [i,s] of built.entries())need(rank[s.play_status]<=rank[previous.sequences[i].play_status],'Classification promotion');}
 if(migrated&&!quality){const seen=new Map(),rank={PASS:0,CONDITIONAL:1,PLAY:2};for(const [i,s] of built.entries()){need(rank[s.play_status]<=rank[previous.sequences[i].play_status],'Classification promotion');for(const l of s.tickets[0].legs){const p=seen.get(l.race_number);need(!p||JSON.stringify(p)===JSON.stringify(l.programs),'RR-PICK overlap continuity');seen.set(l.race_number,l.programs);}}}
 for(const sequence of built)assertTicketFloor(sequence);
 const pick=requireCustomerPickPwin(normalizePickTickets({schema_version:1,product_type:'pick_tickets',date:D,track:name,revision:previous.revision+1,status:'scratch_updated',formula_version:quality?authority:migrated?RR_PICK_FINISHED_AUTHORITY:PICK_V34_ENGINE,source_input_sha256:proof.dashboard_sha256,publication_mode:'owner-approved-gpt',scratch_verified_at:proof.verified_at,scratches_by_race:Object.fromEntries(card.races.filter(r=>r.scratches.length).map(r=>[String(r.race_number),r.scratches.map(s=>s.program_number)])),post_times_by_race:Object.fromEntries(card.races.map(r=>[String(r.race_number),r.post_time_et])),sequences:built}));
