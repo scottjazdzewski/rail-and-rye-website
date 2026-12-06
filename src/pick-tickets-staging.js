@@ -1,4 +1,4 @@
-import {PICK_QUALITY_POLICY,requiresPickQuality,verifyQualityTrack} from './pick-quality-gate.js';
+import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,isPickQualityPolicy,qualityPolicyForDate,requiresPickQuality,verifyQualityTrack} from './pick-quality-gate.js';
 import {requiresFinishedDelivery} from "./production-delivery-policy.js";
 import {assertCurrentProductParity} from "./production-parity.js";
 import {verifyFinishedSequence,FINISHED_PICK_AUTHORITY} from "./finished-pick-delivery.js";
@@ -50,15 +50,16 @@ export function validateStagedPickBatch(batch){
  const date=batch.date,release=releaseAt3amEastern(date,0);
  check(release&&batch.release_at===release.replace(" ","T")+"Z","Stage release must be 3 AM Eastern");
  check(Array.isArray(batch.tracks)&&batch.tracks.length>0&&batch.tracks.length<=25,"Invalid stage inventory");
- const quality=batch.finished_output_authority===PICK_QUALITY_POLICY;
+ const quality=isPickQualityPolicy(batch.finished_output_authority);
+ const activePolicy=qualityPolicyForDate(date);
  const privateFinished=quality||batch.finished_output_authority===FINISHED_PICK_AUTHORITY;
- check(!requiresPickQuality(date)||quality,'Current quality authority required; old logic forbidden');
+ check(!requiresPickQuality(date)||quality&&batch.finished_output_authority===activePolicy,'Current quality authority required; old logic forbidden');
  check(batch.finished_output_authority===undefined||privateFinished,"Unknown finished output authority");
  check(!requiresFinishedDelivery(date)||privateFinished,"Future stages require privately prepared finished output");
  const seen=new Set();
  return batch.tracks.map(row=>{
   const p=row.proof,r=row.receipt,raw=row.card;
-  check(raw.date===date&&!seen.has(raw.track)&&raw.status==="initial_current"&&raw.formula_version===(quality?PICK_QUALITY_POLICY:PICK_V34_ENGINE),"Wrong or duplicate staged edition");seen.add(raw.track);
+  check(raw.date===date&&!seen.has(raw.track)&&raw.status==="initial_current"&&raw.formula_version===(quality?batch.finished_output_authority:PICK_V34_ENGINE),"Wrong or duplicate staged edition");seen.add(raw.track);
   check(p?.permanent_policy_id==="TRI_TJ_NEUTRAL_MEAN_V4_ALWAYS_ON"&&p.pre_score_v4_policy==="FROZEN_MODEL_FEATURE_MEANS_UNIVERSAL_V4"&&p.all_roles_complete===true&&p.exact_consumed_model_matrix_verified===true&&p.trainer_jockey_roles_proven===2*row.runners&&p.complete_active_runner_count===row.runners,"Incomplete trainer/jockey proof");
   if(row.canonical_source){
    const c=row.canonical_source;
@@ -74,7 +75,7 @@ export function validateStagedPickBatch(batch){
   check(raw.model_receipts?.tri_sha256===r.tri_sha256&&raw.model_receipts?.f4_sha256===r.f4_sha256&&raw.source_input_sha256===r.pwin_sha256&&raw.source_receipt?.sha256===r.f4_sha256,"Receipt identity mismatch");
   }
   const card=requireCustomerPickPwin(normalizePickTickets(raw));
-  if(quality)verifyQualityTrack(card.sequences,row.quality_audit);
+  if(quality)verifyQualityTrack(card.sequences,row.quality_audit,batch.finished_output_authority);
   const races=new Map();
   const approved=approvedPrivateAdditions(row,batch.source_archive_sha256);
   const cardwide=!privateFinished&&usesCSF(date)?constructProductionCard(card.sequences,{date}):null;
