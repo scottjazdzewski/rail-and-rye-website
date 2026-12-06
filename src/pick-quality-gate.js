@@ -1,25 +1,30 @@
 // Independent finished-ticket QA. No TRI scoring or production selection generator.
 import {verifyFinishedSequence} from './finished-pick-delivery.js';
 export const PICK_QUALITY_POLICY='RR-PICK-1.1-QUALITY-2026-12-05';
+export const CORE_PASS_POLICY='RR-PICK-1.1-CORE-PASS-2026-12-06';
+export const isPickQualityPolicy=p=>p===PICK_QUALITY_POLICY||p===CORE_PASS_POLICY;
+export const qualityPolicyForDate=date=>date>='2026-12-07'?CORE_PASS_POLICY:PICK_QUALITY_POLICY;
 export const QUALITY_START='2026-12-06';
 export const requiresPickQuality=date=>typeof date==='string'&&date>=QUALITY_START;
 const need=(ok,m)=>{if(!ok)throw Error('PICK_QUALITY: '+m)};
 const EPS=1e-10,scale={3:15,4:30,5:60,6:120},single={3:[.50,.12],4:[.55,.15],5:[.60,.20],6:[.60,.20]};
+const coreSingle={3:[.40,.12],4:[.45,.15],5:[.50,.20],6:[.50,.20]};
+const efficiencyRef={3:9.5192/.2598,4:19.2308/.156,5:37/.0828,6:72/.094};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const menu=s=>[s.name,s.start_race,s.end_race,s.tickets[0].unit_cents];
 const ranked=p=>Object.entries(p).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:a[0]>b[0]?1:0));
-function legOptions(p,n,min){
+function legOptions(p,n,min,rule=single){
  const r=ranked(p),out=[];let mass=0;
  for(let k=1;k<=r.length;k++){
   mass+=r[k-1][1]/100;
-  if(k<min||mass<.4-EPS||k===1&&(mass<single[n][0]-EPS||mass-(r[1]?.[1]??0)/100<single[n][1]-EPS))continue;
+  if(k<min||mass<.4-EPS||k===1&&(mass<rule[n][0]-EPS||mass-(r[1]?.[1]??0)/100<rule[n][1]-EPS))continue;
   out.push({k,h:mass});
  }return out;
 }
 // Independent numeric frontier: retain highest hit probability for each exact
 // combination count and single mask. Does not generate or return horse selections.
-function frontier(s,mins){
- const n=s.end_race-s.start_race+1,opts=mins.map((m,i)=>legOptions(s.review_probabilities[String(s.start_race+i)],n,m)),best=new Map();
+function frontier(s,mins,rule=single){
+ const n=s.end_race-s.start_race+1,opts=mins.map((m,i)=>legOptions(s.review_probabilities[String(s.start_race+i)],n,m,rule)),best=new Map();
  for(let mask=0;mask<2**n;mask++){
   let joint=1,ok=true;
   const chosen=opts.map((a,i)=>a.filter(o=>(o.k===1)===Boolean(mask&(1<<i))));
@@ -31,7 +36,9 @@ function frontier(s,mins){
  }
  need(best.size>0,'no admissible frontier');return best;
 }
-export function verifyQualityTrack(sequences,audit){
+export function verifyQualityTrack(sequences,audit,policy=PICK_QUALITY_POLICY){
+ if(policy===CORE_PASS_POLICY)return verifyCorePassTrack(sequences,audit);
+ need(policy===PICK_QUALITY_POLICY,'unknown quality policy');
  need(Array.isArray(sequences)&&sequences.length>0&&Array.isArray(audit)&&audit.length===sequences.length,'every sequence requires private QA record');
  const refs=new Map(),fields=new Map(),seen=new Set();
  for(const s of sequences){
@@ -63,6 +70,56 @@ export function verifyQualityTrack(sequences,audit){
    const trial=[...mins];trial[j]=ref[j];const alternative=[...frontier(s,trial)].filter(([k])=>k<=N).sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0],x=a.omissions.find(v=>v.race===s.start_race+j);
    need(x&&alternative&&H>alternative[1]+EPS&&Math.abs(x.keep_hit-alternative[1])<EPS&&x.keep_combinations<=N&&x.chosen_combinations===N&&Math.abs(x.chosen_hit-H)<EPS,'unjustified shorter-sequence omission');count++;
   }need(a.omissions.length===count,'omission audit inventory');omissions+=count;
+ }
+ return {sequences:sequences.length,omissions};
+}
+
+/* Independent numeric QA of finished private output. No horse selections generated. */
+function verifyCorePassTrack(sequences,audit){
+ need(Array.isArray(sequences)&&sequences.length>0&&Array.isArray(audit)&&audit.length===sequences.length,'full correction audit inventory');
+ const p3=new Map(),fields=new Map(),menus=new Set(),rank={PASS:0,CONDITIONAL:1,PLAY:2};
+ for(const s of sequences){
+  verifyFinishedSequence(s,s);
+  const id=JSON.stringify(menu(s)),n=s.end_race-s.start_race+1;need(!menus.has(id)&&[3,4,5,6].includes(n),'menu inventory');menus.add(id);
+  for(const l of s.tickets[0].legs){const r=ranked(s.review_probabilities[String(l.race_number)]);need(same(l.programs,r.slice(0,l.programs.length).map(x=>x[0])),'ranked prefix');
+   need(!fields.has(l.race_number)||same(fields.get(l.race_number),r),'field drift');fields.set(l.race_number,r);
+   if(n===3)p3.set(l.race_number,Math.max(p3.get(l.race_number)??0,l.programs.length));
+  }
+ }
+ let omissions=0;
+ for(const [i,s] of sequences.entries()){
+  const a=audit[i],t=s.tickets[0],n=t.legs.length,N=t.combinations,ps=t.legs.map(l=>s.review_probabilities[String(l.race_number)]),depths=t.legs.map(l=>l.programs.length),H=t.legs.reduce((h,l,j)=>h*l.programs.reduce((v,k)=>v+ps[j][k],0)/100,1);
+  need(a&&same(a.menu,menu(s))&&a.combinations===N&&a.cost_cents===t.total_cents&&Math.abs(a.hit-H)<EPS&&same(a.depths,depths),'audit math');
+  const ref=t.legs.map(l=>n===3?Math.max(0,...sequences.filter((q,j)=>q.end_race-q.start_race===2&&(q.start_race<s.start_race||q.start_race===s.start_race&&j<i)).flatMap(q=>q.tickets[0].legs.filter(x=>x.race_number===l.race_number).map(x=>x.programs.length))):p3.get(l.race_number)??0);
+  const core=ps.map(p=>{const m=Object.keys(p).length,opts=legOptions(p,n,1,coreSingle),scores=opts.map(({k,h})=>({k,v:k<m?(h-k/m)**2/(k*(m-k)):0})),mx=Math.max(...scores.map(x=>x.v));return scores.find(x=>x.v>=mx-1e-12).k;});
+  const mins=a.minimum_depths;
+  need(same(a.reference_depths,ref)&&same(a.core_depths,core)&&Array.isArray(mins)&&mins.length===n&&mins.every((v,j)=>Number.isSafeInteger(v)&&v>=Math.max(core[j],Math.min(2,ref[j]))&&v<=Math.max(core[j],ref[j],1)),'protected core/ref minima');
+  let joint=1;
+  for(let j=0;j<n;j++){const o=legOptions(ps[j],n,mins[j],coreSingle).find(x=>x.k===depths[j]);need(o,'weak single or omitted contender');if(o.k===1)joint*=o.h;}
+  need(n<5||joint>=.4-EPS,'compound single risk');
+  const eff=(n===3?1:.5)*Math.pow(t.unit_cents/100/(n===3?1:.5),.25),obj=(k,h)=>Math.log(h)-k*eff/scale[n],f=frontier(s,mins,coreSingle);
+  need(Math.abs((f.get(N)??-1)-H)<EPS&&obj(N,H)>=Math.max(...[...f].map(([k,h])=>obj(k,h)))-EPS,'whole sequence frontier');
+  const un=frontier(s,ref.map(k=>Math.min(2,k)||1),coreSingle),best=[...un].sort((a,b)=>obj(b[0],b[1])-obj(a[0],a[1])||a[0]-b[0])[0];
+  need(best&&a.unprotected_combinations===best[0]&&Math.abs(a.unprotected_hit-best[1])<EPS&&Math.abs(a.dollars_per_hit-t.total_cents/100/H)<1e-8*Math.max(1,a.dollars_per_hit)&&Math.abs(a.existing_efficiency_reference-efficiencyRef[n])<EPS,'cost efficiency audit');
+  const clamp=x=>Math.max(0,Math.min(100,x)),r=ps.map(p=>ranked(p).map(x=>x[1]/100)),mean=x=>x.reduce((a,b)=>a+b,0)/x.length;
+  const sq=(25*mean(r.map(p=>clamp(100*(p[0]-(p[1]??0))/.25)))+25*100*efficiencyRef[n]/(efficiencyRef[n]+t.total_cents/100/H)+20*clamp(100*Math.exp(mean(r.map(p=>Math.log(p.slice(0,3).reduce((a,b)=>a+b,0))))))+15*clamp(100*Math.max(...r.map(p=>p[0]))/.55))/85;
+  need(rank[s.play_status]<=(sq>=65?2:sq>=50?1:0),'classification not supported');
+  need(s.play_status!=='CONDITIONAL'||N<=best[0]||t.total_cents/100/H<=efficiencyRef[n]+EPS,'inefficient protected conditional');
+  let count=0;
+  for(let j=0;j<n;j++)if(depths[j]<ref[j]){
+   const trial=[...mins];trial[j]=ref[j];const alt=[...frontier(s,trial,coreSingle)].filter(([k])=>k<=N).sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0],x=a.omissions?.find(v=>v.race===s.start_race+j);
+   need(x&&alt&&H>alt[1]+1e-12&&Math.abs(x.keep_hit-alt[1])<EPS&&x.keep_combinations===alt[0]&&x.chosen_combinations===N&&Math.abs(x.chosen_hit-H)<EPS,'unjustified P3 omission');count++;
+  }
+  need(Array.isArray(a.omissions)&&a.omissions.length===count,'P3 omission inventory');omissions+=count;
+  if(s.play_status!=='PASS')for(const short of sequences){
+   if(short.play_status==='PASS'||short.end_race-short.start_race+1>=n)continue;
+   for(let race=Math.max(short.start_race,s.start_race);race<=Math.min(short.end_race,s.end_race);race++){
+    const j=race-s.start_race,k=short.tickets[0].legs[race-short.start_race].programs.length;
+    if(depths[j]>=k)continue;
+    const trial=[...mins];trial[j]=Math.max(trial[j],k);const alt=[...frontier(s,trial,coreSingle)].filter(([k])=>k<=N).sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0];
+    need(alt&&H>alt[1]+1e-12,'unjustified recommended shorter-sequence omission');omissions++;
+   }
+  }
  }
  return {sequences:sequences.length,omissions};
 }

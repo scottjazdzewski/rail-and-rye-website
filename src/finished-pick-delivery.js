@@ -6,6 +6,7 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export const FINISHED_PICK_AUTHORITY="CSF-1.4";
 export const RR_PICK_FINISHED_AUTHORITY="RR-PICK-1.0-2026-12-05";
 export const QUALITY_FINISHED_AUTHORITY="RR-PICK-1.1-QUALITY-2026-12-05";
+export const CORE_PASS_FINISHED_AUTHORITY="RR-PICK-1.1-CORE-PASS-2026-12-06";
 export function verifyFinishedSequence(s,expected){
  need(s&&expected&&menu(s)===menu(expected),"menu identity");
  need(s.tickets?.length===1&&s.tickets[0].role==="BEST_POSSIBLE"&&["PLAY","CONDITIONAL","PASS"].includes(s.play_status),"ticket presentation");
@@ -24,7 +25,7 @@ export function verifyFinishedSequence(s,expected){
  return s;
 }
 export function acceptFinishedPickTrack(packet,{date,mode,track,sourceHash,sourceReceipts,expected,parentHash=null,authority=FINISHED_PICK_AUTHORITY}){
- need(packet?.schema_version===1&&packet.date===date&&packet.mode===mode&&packet.policy===authority&&[FINISHED_PICK_AUTHORITY,RR_PICK_FINISHED_AUTHORITY,QUALITY_FINISHED_AUTHORITY].includes(authority)&&(authority!==RR_PICK_FINISHED_AUTHORITY||mode==="scratch")&&Array.isArray(packet.tracks),"authority or date");
+ need(packet?.schema_version===1&&packet.date===date&&packet.mode===mode&&packet.policy===authority&&[FINISHED_PICK_AUTHORITY,RR_PICK_FINISHED_AUTHORITY,QUALITY_FINISHED_AUTHORITY,CORE_PASS_FINISHED_AUTHORITY].includes(authority)&&(authority!==RR_PICK_FINISHED_AUTHORITY||mode==="scratch")&&Array.isArray(packet.tracks),"authority or date");
  const matches=packet.tracks.filter(r=>r.track===track);
  need(matches.length===1&&new Set(packet.tracks.map(t=>t.track)).size===packet.tracks.length,"track inventory");
  const r=matches[0];
