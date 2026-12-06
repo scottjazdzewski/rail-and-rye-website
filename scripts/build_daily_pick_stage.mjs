@@ -5,6 +5,33 @@ import {acceptFinishedPickTrack,FINISHED_PICK_AUTHORITY} from '../src/finished-p
 import {assertTicketFloor} from '../src/pick-ticket-hard-floor.js';
 import {validateStagedPickBatch} from '../src/pick-tickets-staging.js';
 import {indexCanonical,auditPick,requireParity} from '../src/production-parity.js';
+// Only explicit, independently source-confirmed coupled groups may collapse.
+// Canonical cards and F4 keep every runner; this is a Pick betting-interest view only.
+function buildBettingInterestFields(c,coupled){
+ const need=(ok,msg)=>{if(!ok)throw Error("Coupled interest: "+msg+" / "+c.track_name)};
+ need(coupled&&typeof coupled==="object"&&!Array.isArray(coupled),"invalid evidence object");
+ const out={};
+ for(const r of c.races){
+  const by=new Map(r.entries.map(e=>[e.program_number,e])),used=new Set(),merged=new Map();
+  const groups=coupled[String(r.race_number)]??[];
+  need(Array.isArray(groups),"invalid groups");
+  for(const g of groups){
+   need(g&&/^\d{1,2}$/.test(g.program)&&Array.isArray(g.members)&&g.members.length>=2&&typeof g.source_evidence==="string"&&g.source_evidence.includes("https://")&&g.members.some(v=>v.program===g.program),"missing source-bound group");
+   let mass=0;
+   for(const v of g.members){
+    const e=by.get(v.program);
+    need(e&&!used.has(v.program)&&new RegExp("^"+g.program+"[A-Z]?$").test(v.program)&&typeof v.pwin==="number"&&Number.isFinite(v.pwin)&&Math.abs(v.pwin*100-e.win_probability_exact)<1e-9,"runner/probability mismatch");
+    used.add(v.program);mass+=e.win_probability_exact;
+   }
+   merged.set(g.program,mass);
+  }
+  need(r.entries.every(e=>/^\d+$/.test(e.program_number)||used.has(e.program_number)),"unverified suffix");
+  out[r.race_number]=r.entries.filter(e=>!used.has(e.program_number)||merged.has(e.program_number)).map(e=>merged.has(e.program_number)?{...e,win_probability_exact:merged.get(e.program_number)}:e);
+  need(Math.abs(out[r.race_number].reduce((s,e)=>s+e.win_probability_exact,0)-100)<1e-6,"interest mass");
+ }
+ need(Object.keys(coupled).every(n=>Object.hasOwn(out,n)),"foreign race evidence");
+ return out;
+}
 const {manifest:m,cards,proofs,control,finished}=JSON.parse(fs.readFileSync(0,'utf8'));
 const D=m.race_date;const specs=control.pick_specs;
 if(Object.keys(specs).length!==cards.length||cards.some(c=>!Array.isArray(specs[c.track_name])))throw Error('Missing independently verified complete wager menu');
@@ -14,8 +41,8 @@ const batch={finished_output_authority:authority,schema_version:1,product_type:'
 const idx=indexCanonical(cards,D);
 for(const c of cards){
  const pr=proofs.find(p=>p.track.name===c.track_name),t=pr.track,r=pr.receipt,f=pr.f4;
- const fields=Object.fromEntries(c.races.map(r=>[r.race_number,r.entries]));
- if(c.races.some(r=>r.entries.some(e=>/^\d+[A-Z]$/i.test(e.program_number))))throw Error('Coupled/suffixed program requires independently verified betting-interest stage: '+c.track_name);
+ const coupled=control.coupled_interests?.[c.track_name]??{};
+ const fields=buildBettingInterestFields(c,coupled);
  const seq=[];const unique=new Set();
  for(const [n,starts,unit] of specs[c.track_name])for(const start of starts){
   const legs=Array.from({length:n},(_,i)=>{const k=start+i;return {race_number:k,programs:fields[k].map(e=>e.program_number)};});
@@ -29,8 +56,8 @@ for(const c of cards){
  const qualityAudit=finished.tracks.find(t=>t.track===c.track_name)?.audit;
  if(authority===PICK_QUALITY_POLICY)verifyQualityTrack(card.sequences,qualityAudit);
  for(const q of card.sequences)assertTicketFloor(q);
- requireParity(idx,auditPick(idx,card),'Pick '+c.track_name);
- batch.tracks.push({...(authority===PICK_QUALITY_POLICY?{quality_audit:qualityAudit}:{}),races:t.races,runners:t.runners,proof:r.permanent_tj_v4_role_proof,receipt:{tri_status:r.status,f4_status:f.status,unresolved_fields:r.rating_resolution_gate.unresolved_fields,scratch_state:f.scratch_state,f4_p1_equals_tri:true,tri_sha256:c.model_receipts.tri_sha256,f4_sha256:c.model_receipts.f4_sha256,pwin_sha256:r.scored_pwin_output_sha256,source_pdf_sha256:pr.scoring_pdf_sha256},canonical_source:{kind:'APPROVED_PROJECTION_SNAPSHOT_V1',key:'projections/dashboard/'+D+'/'+t.slug+'.json',sha256:t.dashboard_sha256,tri_sha256:c.model_receipts.tri_sha256,f4_sha256:c.model_receipts.f4_sha256,source_archive_sha256:m.source_sha256},runner_pwin:Object.fromEntries(c.races.map(r=>[String(r.race_number),r.entries.map(e=>[e.program_number,e.horse_name,e.win_probability_exact/100,e.f4_probabilities.exact_p1])])),card});
+ requireParity(idx,auditPick(idx,card,coupled),'Pick '+c.track_name);
+ batch.tracks.push({...(Object.keys(coupled).length?{coupled_interests:coupled}:{}),...(authority===PICK_QUALITY_POLICY?{quality_audit:qualityAudit}:{}),races:t.races,runners:t.runners,proof:r.permanent_tj_v4_role_proof,receipt:{tri_status:r.status,f4_status:f.status,unresolved_fields:r.rating_resolution_gate.unresolved_fields,scratch_state:f.scratch_state,f4_p1_equals_tri:true,tri_sha256:c.model_receipts.tri_sha256,f4_sha256:c.model_receipts.f4_sha256,pwin_sha256:r.scored_pwin_output_sha256,source_pdf_sha256:pr.scoring_pdf_sha256},canonical_source:{kind:'APPROVED_PROJECTION_SNAPSHOT_V1',key:'projections/dashboard/'+D+'/'+t.slug+'.json',sha256:t.dashboard_sha256,tri_sha256:c.model_receipts.tri_sha256,f4_sha256:c.model_receipts.f4_sha256,source_archive_sha256:m.source_sha256},runner_pwin:Object.fromEntries(c.races.map(r=>[String(r.race_number),r.entries.map(e=>[e.program_number,e.horse_name,e.win_probability_exact/100,e.f4_probabilities.exact_p1])])),card});
 }
 validateStagedPickBatch(batch);
 process.stdout.write(JSON.stringify(batch));
