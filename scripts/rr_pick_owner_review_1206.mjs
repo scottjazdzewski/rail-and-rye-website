@@ -16,7 +16,7 @@ const D='2026-12-06',P='racing-intelligence/product-tabs/pick-tickets/'+D+'/',C=
 const need=(ok,msg)=>{if(!ok)throw Error(msg)},sha=s=>createHash('sha256').update(s).digest('hex'),slug=x=>x.toLowerCase().replace(/[^a-z0-9]+/g,'-'),eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const sort=x=>Array.isArray(x)?x.map(sort):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,sort(x[k])])):x;
 const equal=(a,b)=>eq(sort(a),sort(b));
-need(packet.date===D&&packet.policy===CORE_PASS_POLICY&&packet.schema_version===1&&packet.tracks.length===3&&packet.tracks.reduce((n,t)=>n+t.rows.length,0)===4,'Exact review scope');
+need(packet.date===D&&packet.policy==='RR-PICK-1.1-TARGETED-COVERAGE-PASS-REVIEW'&&packet.schema_version===1&&packetHash==='1cbd6e55ebe0cf6df646acd5210f999c1990ddde0327e061004ca055071f33e3'&&packet.tracks.length===3&&packet.tracks.reduce((n,t)=>n+t.rows.length,0)===4,'Exact review scope');
 need(objects[B]?.md.customer_publish_approved==='true'&&JSON.parse(objects[B].raw).packet_sha256===packet.parent_packet_sha256,'Original live policy binding');
 need(objects[S]?.md.stage_only==='true'&&sha(objects[S].raw)===objects[S].md.sha256,'Immutable stage binding');
 const stage=JSON.parse(objects[S].raw),out={},obj=(raw,md)=>({raw,md}),add=(k,v)=>{out[k]=v;objects[k]=v;};
