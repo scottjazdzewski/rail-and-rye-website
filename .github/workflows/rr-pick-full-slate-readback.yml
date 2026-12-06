@@ -23,7 +23,7 @@ jobs:
           from zoneinfo import ZoneInfo
           from nacl.public import PublicKey,SealedBox
           assert datetime.now(ZoneInfo('America/New_York')).date().isoformat()=='2026-12-05'
-          ctrl={'date':'2026-12-05','tracks':['charles-town'],'public_key':'P1dPknM66d6ZSNiV3XuSK6XTZIPB0SVJ/UtS7QZGOzw='}
+          ctrl={'date':'2026-12-05','tracks':['delta-downs'],'public_key':'P1dPknM66d6ZSNiV3XuSK6XTZIPB0SVJ/UtS7QZGOzw='}
           assert ctrl['date']=='2026-12-05' and len(ctrl['tracks'])==1
           c=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
           def get(k,optional=False):
@@ -38,6 +38,17 @@ jobs:
           for t in ctrl['tracks']:
            r={'track':t,'card':get('projections/dashboard/2026-12-05/'+t+'.json'),'pick':get('racing-intelligence/product-tabs/pick-tickets/2026-12-05/'+t+'.json',True)}
            assert json.loads(r['card']['raw'])['race_date']=='2026-12-05' and (r['pick'] is None or json.loads(r['pick']['raw'])['date']=='2026-12-05')
+           card=json.loads(r['card']['raw']);pick=json.loads(r['pick']['raw'])
+           expected={(1,'1'),(1,'11'),(2,'1'),(2,'2'),(8,'2')}
+           removed={(v['race_number'],str(h['program_number'])) for v in card['races'] for h in v['scratches']}
+           active={(v['race_number'],str(h['program_number'])) for v in card['races'] for h in v['entries']}
+           selected={(l['race_number'],str(p)) for s in pick['sequences'] for l in s['tickets'][0]['legs'] for p in l['programs']}
+           builder={(v['race_number'],str(p)) for s in pick['sequences'] for v in s['race_fields'] for p in v['programs']}
+           print('DELTA_CURRENT_CARD',card['projection_status'],len(active),sorted(removed),r['card']['meta'].get('uploaded_at'),flush=True)
+           print('DELTA_CURRENT_PICK',pick['formula_version'],pick['status'],pick['revision'],len(pick['sequences']),r['pick']['meta'].get('published_at'),flush=True)
+           print('DELTA_SCRATCHES_MATCH',expected==removed,'ACTIVE_LEAK',sorted(expected&active),'SELECTED_LEAK',sorted(expected&selected),'BUILDER_LEAK',sorted(expected&builder),flush=True)
+           f=get('fantasy/scratches/2026-12-05.json');fd=json.loads(f['raw']);print('DFS_SHAPE',list(fd.keys()),flush=True)
+           print('DELTA_SOURCE_MATCH',pick['source_input_sha256']==r['card']['sha256'],flush=True)
            enc=base64.b64encode(SealedBox(PublicKey(base64.b64decode(ctrl['public_key'],validate=True))).encrypt(zlib.compress(json.dumps(r,separators=(',',':')).encode(),9))).decode()
            os.makedirs('sealed-readback',exist_ok=True)
            open('sealed-readback/'+t+'.enc','w').write(enc)
@@ -46,6 +57,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: rr-ct-latest-parent
+          name: rr-delta-current-verification
           path: sealed-readback/
           retention-days: 1
