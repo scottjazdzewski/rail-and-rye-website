@@ -13,8 +13,9 @@ export const RR_PICK_POLICY="RR-PICK-1.0-2026-12-05";
 export const RR_PICK_MIGRATION_AUTHORITY="RR-PICK-1.0-full-slate-owner-2026-12-05";
 export const QUALITY_MIGRATION_AUTHORITY="RR-PICK-1.1-full-slate-owner-2026-12-05";
 export const CORE_PASS_MIGRATION_AUTHORITY="RR-PICK-1.1-core-pass-full-slate-owner-2026-12-06";
-export const isCsfRevisionAuthority=v=>v===CORE_PASS_MIGRATION_AUTHORITY||v===QUALITY_MIGRATION_AUTHORITY||v===RR_PICK_MIGRATION_AUTHORITY||v===CSF_REVISION_AUTHORITY||v===CSF_LEGACY_AUTHORITY||v===CSF_PRIVATE_OUTPUT_AUTHORITY;
-export const csfApprovalKey=(c,authority=CSF_REVISION_AUTHORITY)=>"pick-tickets/construction-revisions/"+c.date+"/"+slug(c.track)+"/"+(authority===CORE_PASS_MIGRATION_AUTHORITY?"rrpick11-core-pass":authority===QUALITY_MIGRATION_AUTHORITY?"rrpick11":authority===RR_PICK_MIGRATION_AUTHORITY?"rrpick10":authority===CSF_LEGACY_AUTHORITY?"csf11":authority===CSF_PRIVATE_OUTPUT_AUTHORITY?"csf14":"csf12")+"-r"+String(c.revision).padStart(5,"0")+".json";
+export const REVIEW_1206_AUTHORITY='RR-PICK-1.1-owner-ticket-review-2026-12-06';
+export const isCsfRevisionAuthority=v=>v===REVIEW_1206_AUTHORITY||v===CORE_PASS_MIGRATION_AUTHORITY||v===QUALITY_MIGRATION_AUTHORITY||v===RR_PICK_MIGRATION_AUTHORITY||v===CSF_REVISION_AUTHORITY||v===CSF_LEGACY_AUTHORITY||v===CSF_PRIVATE_OUTPUT_AUTHORITY;
+export const csfApprovalKey=(c,authority=CSF_REVISION_AUTHORITY)=>"pick-tickets/construction-revisions/"+c.date+"/"+slug(c.track)+"/"+(authority===REVIEW_1206_AUTHORITY?"rrpick11-reviewed":authority===CORE_PASS_MIGRATION_AUTHORITY?"rrpick11-core-pass":authority===QUALITY_MIGRATION_AUTHORITY?"rrpick11":authority===RR_PICK_MIGRATION_AUTHORITY?"rrpick10":authority===CSF_LEGACY_AUTHORITY?"csf11":authority===CSF_PRIVATE_OUTPUT_AUTHORITY?"csf14":"csf12")+"-r"+String(c.revision).padStart(5,"0")+".json";
 export const csfParentKey=(c,h)=>"pick-tickets/customer-revisions/"+c.date+"/"+slug(c.track)+"/csf-parent-r"+String(c.revision-1).padStart(5,"0")+"-"+h+".json";
 export function sequencePost(date,value){
  const m=String(value??"").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?(?:\s*ET)?$/i);
@@ -87,6 +88,25 @@ export async function verifyCsfPublishedRevision(env,card,raw,md,normalize,asser
   need(md.csf_version===policy&&v.policy===policy&&v.prior_revision===parent.revision&&v.validation_status==="PRIVATE_REPLAY_AND_SOURCE_PARITY_PASS"&&/^[a-f0-9]{64}$/.test(v.private_output_sha256)&&v.private_output_sha256===md.private_output_sha256&&v.quality_audit_status==="PASS"&&/^[a-f0-9]{64}$/.test(v.quality_audit_sha256),"quality revision approval");
   const ranks={PASS:0,CONDITIONAL:1,PLAY:2};
   for(const [i,s] of card.sequences.entries()){verifyFinishedSequence(s,parent.sequences[i]);need(ranks[s.play_status]<=ranks[parent.sequences[i].play_status],"classification promotion");}
+ }
+ if(md.csf_revision_authority===REVIEW_1206_AUTHORITY){
+  need(card.date==="2026-12-06"&&card.formula_version===CORE_PASS_POLICY&&parent.formula_version===CORE_PASS_POLICY&&parent.revision===2&&card.revision===3&&v.policy===CORE_PASS_POLICY&&v.scope==="OWNER_AUTHORIZED_FOUR_SEQUENCE_REVIEW"&&v.prior_revision===parent.revision&&v.validation_status==="PRIVATE_REVIEW_AND_SOURCE_PARITY_PASS"&&v.private_output_sha256==="1cbd6e55ebe0cf6df646acd5210f999c1990ddde0327e061004ca055071f33e3"&&v.private_output_sha256===md.private_output_sha256,"targeted review authority");
+  const expected={"Belmont Park":[[1,5,"CONDITIONAL","CONDITIONAL"]],"Los Alamitos Race Course":[[1,5,"CONDITIONAL","PASS"]],"Mahoning Valley":[[1,5,"CONDITIONAL","PASS"],[3,5,"PASS","CONDITIONAL"]]}[card.track];
+  need(expected&&expected.length===v.updated_indices.length&&Array.isArray(v.review)&&v.review.length===expected.length,"targeted review inventory");
+  const covered=(q,l)=>l.programs.reduce((a,k)=>a+q.review_probabilities[String(l.race_number)][k],0)/100;
+  for(const i of v.updated_indices){
+   const a=parent.sequences[i],b=card.sequences[i],r=v.review.find(x=>x.index===i);
+   need(expected.some(e=>eq(e,[a.start_race,a.end_race,a.play_status,b.play_status]))&&r&&typeof r.reason==="string","targeted review identity");
+   verifyFinishedSequence(b,a);
+   if(card.track==="Belmont Park"){
+    const before=a.tickets[0],after=b.tickets[0],oldC=before.legs.map(l=>covered(a,l)),newC=after.legs.map(l=>covered(b,l));
+    need(eq(before.legs.map(l=>l.programs.length),[3,2,2,3,2])&&eq(after.legs.map(l=>l.programs.length),[2,3,2,3,2])&&before.total_cents===after.total_cents&&Math.min(...newC)>Math.min(...oldC)&&oldC.reduce((x,y)=>x*y,1)-newC.reduce((x,y)=>x*y,1)<.00033&&r.reason==="SAME_COST_BALANCED_COVERAGE_OWNER_REVIEW","specific balanced coverage review");
+    for(const l of after.legs){const p=b.review_probabilities[String(l.race_number)],ranked=Object.keys(p).sort((x,y)=>p[y]-p[x]||(x<y?-1:x>y?1:0));need(eq(l.programs,ranked.slice(0,l.programs.length)),"ranked prefix");}
+   }else{
+    need(eq({...a,play_status:b.play_status},b),"classification-only review changed ticket");
+    need(r.reason===(b.play_status==="PASS"?"REBALANCE_WOULD_BREAK_SHORTER_SEQUENCE_COVERAGE":"PROVISIONAL_EFFICIENCY_BOUNDARY_REVIEW"),"classification reason");
+   }
+  }
  }
  for(const s of card.sequences)assertFloor(s);
  return v;
