@@ -77,7 +77,7 @@ def main():
  need(isinstance(finished,dict) and finished.get('schema_version')==1 and finished.get('date')==D and finished.get('mode')=='scratch' and finished.get('policy') in ('CSF-1.4','RR-PICK-1.0-2026-12-05','RR-PICK-1.1-QUALITY-2026-12-05','RR-PICK-1.1-CORE-PASS-2026-12-06') and isinstance(finished.get('tracks'),list) and len(finished['tracks'])==1 and finished['tracks'][0].get('track')==N,'Private finished ticket payload required; no constructor fallback')
  # DFS consumes only official withdrawals, never model prices.
  dk='fantasy/scratches/'+D+'.json';prior=get(dk);old=json.loads(prior['raw']) if prior else None
- notices=[{'track':N,'race':x['race'],'program':x['program'],'horse':x['horse'],'observed_at':n['latest_notice_received_at'],'source':'OWNER_SUPPLIED_OFFICIAL_NOTICE' if q.get('evidence_policy')=='OWNER_SUPPLIED_NOTICE_AS_OF' else n['official_url']} for x in n['scratches']]
+ notices=[{'track':N,'race':x['race'],'program':x['program'],'horse':x['horse'],'observed_at':clock(n['latest_notice_received_at']).astimezone(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z'),'source':'OWNER_SUPPLIED_OFFICIAL_NOTICE' if q.get('evidence_policy')=='OWNER_SUPPLIED_NOTICE_AS_OF' else n['official_url']} for x in n['scratches']]
  dfs=node('scripts/publish_fantasy_scratches.mjs',{'notice':{'schema_version':1,'date':D,'notices':notices},'prior':old})
  dv={'raw':dfs['raw'],'meta':{'sha256':dfs['sha256'],'official_scratch_only':'true','revision':str(dfs['revision']),'customer_publish_approved':'true'}}
  if not prior or prior['raw']!=dv['raw'] or any(prior['meta'].get(k)!=v for k,v in dv['meta'].items()):

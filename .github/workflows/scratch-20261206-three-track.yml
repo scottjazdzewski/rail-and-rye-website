@@ -35,3 +35,5 @@ jobs:
           python scripts/publish_scratch_release.py --manifest private-ingest/scratch-release/queue/2026-12-06/gulfstream-park-12d71c2d5744.json && python scripts/verify_scratch_release.py --manifest private-ingest/scratch-release/queue/2026-12-06/gulfstream-park-12d71c2d5744.json || fail=1
           python scripts/publish_scratch_release.py --manifest private-ingest/scratch-release/queue/2026-12-06/laurel-park-405934e9cb8e.json && python scripts/verify_scratch_release.py --manifest private-ingest/scratch-release/queue/2026-12-06/laurel-park-405934e9cb8e.json || fail=1
           exit "$fail"
+
+# Retry exact sealed packets; normalize DFS observation timestamps to UTC.
