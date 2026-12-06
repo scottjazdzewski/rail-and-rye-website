@@ -34,7 +34,12 @@ need(member.length===1&&member[0].card.races.length===proof.ssre.races&&member[0
 const previous=normalizePickTickets(JSON.parse(m.get(pk).raw)),approvedStage=await approvedPickStageForTrack(b,D,name),initial=approvedStage?.batch.tracks.find(v=>v.card.track===name);
 need(approvedStage&&Date.parse(approvedStage.batch.release_at)<=Date.parse(x.now),'Original verified Pick stage unavailable');
 if(previous.status==='initial_current')need(m.get(pk).meta.initial_stage_sha256===approvedStage.sha,'Issued stage binding mismatch');
-need(previous.track===name&&initial&&(!initial.coupled_interests||!Object.keys(initial.coupled_interests).length),'Verified original wagering menu and no unresolved coupled interests');
+need(previous.track===name&&initial,'Verified original wagering menu');
+const uncouplings=p.notice.other_changes?.uncouple??[];
+for(const [race,groups] of Object.entries(initial.coupled_interests??{}))for(const g of groups){
+ const r=proof.races.find(x=>x.race_number===Number(race)),w=r?.uncoupled_interests?.find(x=>x.program===g.program),members=g.members.map(x=>x.program);
+ need(w&&w.official_url===p.notice.official_url&&w.official_evidence_sha256===proof.latest_notice_sha256&&JSON.stringify([...w.members].sort())===JSON.stringify([...members].sort())&&members.filter(k=>r.official.some(x=>x.program===k&&x.status==='ACTIVE')).length===1&&w.remaining_program===g.program&&r.official.some(x=>x.program===g.program&&x.status==='ACTIVE')&&members.filter(k=>k!==g.program).every(k=>w.withdrawn_members.includes(k)&&r.official.some(x=>x.program===k&&x.status==='SCRATCHED')&&uncouplings.some(u=>u.race===Number(race)&&u.program===g.program&&u.withdrawn_partner===k)),'Original coupling must be explicitly resolved by official withdrawals');
+}
 const menu=c=>c.sequences.map(q=>JSON.stringify([q.name,q.start_race,q.end_race,q.tickets[0].unit_cents])).sort();
 need(JSON.stringify(menu(previous))===JSON.stringify(menu(initial.card)),'Wagering menu changed');
 const seqs=previous.sequences.map(q=>{const legs=Array.from({length:q.end_race-q.start_race+1},(_,i)=>card.races.find(r=>r.race_number===q.start_race+i));return {...q,race_fields:legs.map(l=>({race_number:l.race_number,programs:l.entries.map(e=>e.program_number)})),review_probabilities:Object.fromEntries(legs.map(l=>[String(l.race_number),Object.fromEntries(l.entries.map(e=>[e.program_number,e.win_probability_exact]))]))};});
@@ -45,6 +50,14 @@ const migrated=previous.formula_version===RR_PICK_FINISHED_AUTHORITY;
 if(marker&&!quality){const control=JSON.parse(marker.raw);need(marker.meta.customer_publish_approved==='true'&&control.date===D&&control.policy===RR_PICK_FINISHED_AUTHORITY&&migrated,'Retired Pick policy cannot overwrite approved revision');}
 const authority=quality?(core?CORE_PASS_POLICY:PICK_QUALITY_POLICY):migrated?RR_PICK_FINISHED_AUTHORITY:FINISHED_PICK_AUTHORITY;
 need(p.finished_pick?.policy===authority,'Current Pick policy required');
+// Private, sealed prior sequence witness: resolve current serialized parent hash only
+// after verifying the complete exact previously issued ticket state.
+if(p.prior_pick_witness){
+ const w=p.prior_pick_witness,stable=x=>Array.isArray(x)?x.map(stable):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
+ const view=q=>({name:q.name,start_race:q.start_race,end_race:q.end_race,play_status:q.play_status,hit_rate_display:q.hit_rate_display,race_fields:q.race_fields,review_probabilities:q.review_probabilities,tickets:q.tickets.map(t=>({role:t.role,legs:t.legs,unit_cents:t.unit_cents,combinations:t.combinations,total_cents:t.total_cents,hit_rate_display:t.hit_rate_display}))});
+ need(w.revision===previous.revision&&w.formula_version===previous.formula_version&&w.source_input_sha256===previous.source_input_sha256&&JSON.stringify(stable(w.sequences.map(view)))===JSON.stringify(stable(previous.sequences.map(view))),'Exact previously issued Pick witness differs');
+ const row=p.finished_pick.tracks.find(t=>t.track===name);need(row&&row.parent_sha256===null,'Private witness parent mode');row.parent_sha256=sha(m.get(pk).raw);
+}
 const built=acceptFinishedPickTrack(p.finished_pick,{date:D,mode:'scratch',track:name,sourceHash:proof.dashboard_sha256,sourceReceipts:card.model_receipts,expected:seqs,parentHash:sha(m.get(pk).raw),authority});
 if(quality){verifyQualityTrack(built,p.finished_pick.tracks.find(t=>t.track===name)?.audit,authority);const rank={PASS:0,CONDITIONAL:1,PLAY:2};for(const [i,s] of built.entries())need(rank[s.play_status]<=rank[previous.sequences[i].play_status],'Classification promotion');}
 if(migrated&&!quality){const seen=new Map(),rank={PASS:0,CONDITIONAL:1,PLAY:2};for(const [i,s] of built.entries()){need(rank[s.play_status]<=rank[previous.sequences[i].play_status],'Classification promotion');for(const l of s.tickets[0].legs){const p=seen.get(l.race_number);need(!p||JSON.stringify(p)===JSON.stringify(l.programs),'RR-PICK overlap continuity');seen.set(l.race_number,l.programs);}}}
