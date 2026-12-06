@@ -90,7 +90,7 @@ updates=r['updates'];need(len(updates)==10 and M in updates,'Exact write scope')
 for t in packet['tracks']:
  slug=t['track'].lower().replace(' ','-')
  for k,h in [(P+slug+'.json',sha(objects[P+slug+'.json']['raw'].encode())),('projections/dashboard/'+D+'/'+slug+'.json',t['source_hash'])]:
-  x=get(k);need(x and sha(x['raw'].encode())==h and x['etag']==objects[k]['etag'],'Current revision changed: '+t['slug'])
+  x=get(k);need(x and sha(x['raw'].encode())==h and x['etag']==objects[k]['etag'],'Current revision changed: '+slug)
 # Stage immutable archives and approval receipts before changing customer objects.
 for k,v in updates.items():
  if k==M or k.startswith(P):continue
