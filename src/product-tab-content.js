@@ -51,11 +51,11 @@ export function publicPick(item){
   ...(card.stakes_by_race?{stakes_by_race:card.stakes_by_race}:{}),
   sequences:safe.map(sequence=>({
    name:sequence.name,start_race:sequence.start_race,end_race:sequence.end_race,
-   play_status:sequence.play_status,hit_rate_display:corePass&&sequence.play_status==='PASS'?'':sequence.hit_rate_display,...(sequence.reference_rebuilt?{reference_rebuilt:true}:{}),...(sequence.historical_reference?{historical_reference:sequence.historical_reference}:{}),
-   recommendation:corePass&&sequence.play_status==='PASS'?'PASS — no recommended ticket.':text(sequence.recommendation,1500),
+   play_status:sequence.play_status,hit_rate_display:sequence.hit_rate_display,...(sequence.reference_rebuilt?{reference_rebuilt:true}:{}),...(sequence.historical_reference?{historical_reference:sequence.historical_reference}:{}),
+   recommendation:corePass&&sequence.play_status==='PASS'?'PASS — reference ticket only; not recommended.':text(sequence.recommendation,1500),
    ...(Array.isArray(sequence.race_fields)?{race_fields:sequence.race_fields.map(f=>({race_number:f.race_number,programs:f.programs}))}:{}),
    ...(sequence.review_probabilities?{review_probabilities:sequence.review_probabilities}:{}),
-   tickets:((corePass&&sequence.play_status==='PASS')?[]:(sequence.tickets||[])).map(ticket=>({
+   tickets:(sequence.tickets||[]).map(ticket=>({
     role:ticket.role,title:ticket.title,unit_cents:ticket.unit_cents,
     combinations:ticket.combinations,total_cents:ticket.total_cents,
     hit_rate_display:ticket.hit_rate_display,notes:text(ticket.notes,1200),

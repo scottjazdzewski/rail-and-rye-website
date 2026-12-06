@@ -137,7 +137,7 @@ function pickCard(row){
  head.append(node('h3','',row.track+' Pick Tickets'),node('p','',dateParts(row.date)?.long||row.date));card.append(head);
  for(const sequence of row.sequences||[]){
   const section=node('section','rr-race-card');const label=node('h4','rr-race-title',sequence.name+' · Races '+sequence.start_race+'–'+sequence.end_race);
-  section.append(label,node('p','rr-race-meta','Status '+sequence.play_status+(sequence.play_status==='PASS'&&!(sequence.tickets||[]).length?' · No recommended ticket':' · Projected hit '+pct(sequence.hit_rate_display))));
+  section.append(label,node('p','rr-race-meta','Status '+sequence.play_status+(sequence.play_status==='PASS'?' · Reference only; not recommended':'')+' · Projected hit '+pct(sequence.hit_rate_display)));
   if(sequence.recommendation)section.append(node('p','rr-race-meta',sequence.recommendation));
   for(const ticket of sequence.tickets||[]){
    const box=node('div','rr-ticket'),top=node('div','rr-ticket-head');

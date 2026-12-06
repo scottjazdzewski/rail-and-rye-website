@@ -53,8 +53,8 @@ for(const t of packet.tracks){
  verifyQualityTrack(c.sequences,t.audit,CORE_PASS_POLICY);const seen={};
  for(const [i,q] of c.sequences.entries()){
   const display=v.sequences[i];need(!display.historical_reference&&q.play_status===t.labels[i]&&display.play_status===q.play_status,'Display mismatch: '+t.slug);
-  if(q.play_status==='PASS')need(display.tickets.length===0&&display.hit_rate_display===''&&display.recommendation.includes('no recommended ticket'),'PASS wager exposed');
-  else need(eq(q.tickets[0].legs,display.tickets[0].legs),'Customer picks differ');
+  need(display.tickets.length===1&&eq(q.tickets[0].legs,display.tickets[0].legs)&&display.tickets[0].combinations===q.tickets[0].combinations&&display.tickets[0].total_cents===q.tickets[0].total_cents&&display.hit_rate_display===q.hit_rate_display,'Customer ticket missing or differs');
+  if(q.play_status==='PASS')need(display.recommendation.includes('not recommended'),'PASS reference label missing');
   count[q.play_status]++;
   for(const [j,l] of q.tickets[0].legs.entries()){need(eq(l.programs,t.picks[i][j]),'Finished selection mismatch');overlaps+=seen[l.race_number]||0;seen[l.race_number]=(seen[l.race_number]||0)+1;}
  }
