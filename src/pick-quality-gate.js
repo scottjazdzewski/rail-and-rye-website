@@ -123,3 +123,49 @@ function verifyCorePassTrack(sequences,audit){
  }
  return {sequences:sequences.length,omissions};
 }
+
+/* Mandatory independent review evidence, separate from protected-core optimizer.
+   Numeric comparisons are verified, not used to construct horse selections.
+   Signed private packets must contain an explicit completed decision for every
+   sequence, including PASS. No changes to the frozen construction policy. */
+export const EVERY_TICKET_REVIEW='RR-EVERY-TICKET-REVIEW-2026-12-07';
+export const requiresEveryTicketReview=date=>typeof date==='string'&&date>='2026-12-07';
+export function verifyReasonablenessTrack(sequences,audit,date){
+ if(!requiresEveryTicketReview(date))return {required:false};
+ need(Array.isArray(sequences)&&sequences.length>0&&Array.isArray(audit)&&sequences.length===audit.length,'reasonableness review inventory');
+ const close=(a,b)=>typeof a==='number'&&Number.isFinite(a)&&Math.abs(a-b)<EPS;
+ const justification=v=>typeof v==='string'&&v.trim().length>=20&&!/^(?:review required|not reviewed|all rules pass|rules pass|n\/a|approved)\b/i.test(v.trim());
+ const verifyAlternative=(x,expected,s,n,mins)=>{
+  if(!expected){need(x===null,'unexpected alternative');return}
+  need(x&&x.combinations===expected[0]&&x.cost_cents===expected[0]*s.tickets[0].unit_cents&&close(x.hit,expected[1])&&Array.isArray(x.programs)&&x.programs.length===n,'alternative arithmetic');
+  let N=1,H=1,joint=1;
+  for(let j=0;j<n;j++){const p=s.review_probabilities[String(s.start_race+j)],r=ranked(p),k=x.programs[j].length,o=legOptions(p,n,mins[j],coreSingle).find(y=>y.k===k);need(o&&same(x.programs[j],r.slice(0,k).map(y=>y[0])),'alternative prefix/eligibility');N*=k;H*=o.h;if(k===1)joint*=o.h;}
+  need(N===expected[0]&&close(H,expected[1])&&(n<5||joint>=.4-EPS),'alternative path mismatch');
+ };
+ const pickBest=(f,N,strict=false)=>[...f].filter(([k])=>strict?k<N:k<=N).sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0];
+ for(const [i,s] of sequences.entries()){
+  verifyFinishedSequence(s,s);
+  const a=audit[i],v=a?.reasonableness,t=s.tickets[0],n=t.legs.length,N=t.combinations,u=t.unit_cents;
+  need(v?.version===EVERY_TICKET_REVIEW&&same(v.menu,menu(s))&&same(v.programs,t.legs.map(l=>l.programs))&&v.status===s.play_status&&v.combinations===N&&v.cost_cents===N*u,'missing or stale final ticket review');
+  need(['RETAIN','REFINE'].includes(v.decision)&&justification(v.rationale),'unresolved independent ticket decision');
+  const ps=t.legs.map(l=>s.review_probabilities[String(l.race_number)]),q=t.legs.map((l,j)=>l.programs.reduce((h,k)=>h+ps[j][k]/100,0)),H=q.reduce((a,b)=>a*b,1);
+  need(close(v.hit,H)&&close(v.weakest_coverage,Math.min(...q))&&Array.isArray(v.legs)&&v.legs.length===n,'review coverage mismatch');
+  for(let j=0;j<n;j++){
+   const l=t.legs[j],r=ranked(ps[j]),k=l.programs.length,w=v.legs[j],step=N/k,other=q.reduce((h,x,z)=>z===j?h:h*x,1);
+   need(w&&w.race===l.race_number&&w.depth===k&&w.field_size===r.length&&close(w.coverage,q[j])&&justification(w.rationale),'missing leg-specific review');
+   const impact=(x,p)=>{if(!p){need(x===null,'unexpected marginal');return}need(x&&x.program===p[0]&&close(x.pwin,p[1]/100)&&x.combinations===step&&x.cost_cents===step*u&&close(x.hit_delta,p[1]/100*other),'marginal arithmetic')};
+   impact(w.trim,k>1?r[k-1]:null);impact(w.add,k<r.length?r[k]:null);
+  }
+  const mins=a.minimum_depths,wide=Array(n).fill(1),f=frontier(s,mins,coreSingle),g=frontier(s,wide,coreSingle),eff=(n===3?1:.5)*Math.pow(u/100/(n===3?1:.5),.25),obj=([k,h])=>Math.log(h)-k*eff/scale[n];
+  const pAt=pickBest(f,N),pBelow=pickBest(f,N,true),gAt=pickBest(g,N),gBelow=pickBest(g,N,true),gObj=[...g].sort((a,b)=>obj(b)-obj(a)||a[0]-b[0])[0];
+  for(const [x,expected,m] of [[v.protected_at_budget,pAt,mins],[v.protected_cheaper,pBelow,mins],[v.broad_at_budget,gAt,wide],[v.broad_cheaper,gBelow,wide],[v.broad_objective_best,gObj,wide]])verifyAlternative(x,expected,s,n,m);
+  // The approved protected policy must never silently issue a dominated result.
+  need(!(pAt&&pAt[1]>H+EPS)&&!(pBelow&&pBelow[1]>=H-EPS),'dominated under approved constraints');
+  const flags=[];
+  if(gAt&&gAt[1]>H+EPS)flags.push('BROADER_LEGAL_FRONTIER_IMPROVES_HIT_AT_NO_GREATER_COST');
+  if(gBelow&&gBelow[1]>=H-EPS)flags.push('BROADER_LEGAL_FRONTIER_HAS_CHEAPER_COMPARABLE_HIT');
+  if(gObj[0]<N)flags.push('LOWER_COST_EXISTING_OBJECTIVE_WITHOUT_CORE_PROTECTION');
+  need(same(v.flags,flags),'unreported construction tradeoff');
+ }
+ return {required:true,sequences:sequences.length};
+}
