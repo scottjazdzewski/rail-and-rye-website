@@ -175,8 +175,28 @@ def main():
   enc=b"".join((P/("editorial-part%02d.txt"%i)).read_bytes().strip() for i in range(ed["parts"]))
   e=open_sealed(enc,ed["cipher_sha256"],ed["raw_sha256"],1000000)
  except Exception as exc:print("EDITORIAL_PACKET_HELD",str(exc)[:120],flush=True)
+ target_editorial=e
+ # Scoped recovery of an unpublished Target List after the Radar stage is immutable.
+ if control.get("target_editorial"):
+  need(not a.verify_only and D=="2026-12-07" and e is not None,"Target recovery scope")
+  override=control["target_editorial"]
+  fixed=open_sealed((P/"target-editorial-corrected.enc.txt").read_bytes().strip(),override["cipher_sha256"],override["raw_sha256"],1000000)
+  def without_target_copy(packet):
+   q=json.loads(json.dumps(packet))
+   q["radar"]["receipts"].pop("editorial_qa_sha256")
+   q["target"].pop("editorial_sha256")
+   q["target"]["customer_edition"]["source"].pop("editorial_sha256")
+   for row in q["decisions"]:
+    if row["product"]=="Target" and row["decision"]=="PASS":row.pop("analysis")
+   for rows in (q["target"]["targets"],q["target"]["customer_edition"]["targets"]):
+    for row in rows:row.pop("analysis")
+   return q
+  need(without_target_copy(fixed)==without_target_copy(e),"Target recovery changed more than editorial copy")
+  copy_by={(row["track"],row["race"],row["program"]):row["analysis"] for row in fixed["decisions"] if row["product"]=="Target" and row["decision"]=="PASS"}
+  need(fixed["target"]["targets"]==fixed["target"]["customer_edition"]["targets"] and all(copy_by[(row["track"],row["race_number"],row["attack"]["program_number"])]==row["analysis"] for row in fixed["target"]["targets"]),"Target recovery editorial decision mismatch")
+  target_editorial=fixed
  for mode in ("pick","radar","target"):
-  try:product(mode,control,m,mb,cards,proofs,e,storage)
+  try:product(mode,control,m,mb,cards,proofs,target_editorial if mode=="target" else e,storage)
   except Exception as exc:fail.append(mode);print("DAILY_PRODUCT_HELD",mode,type(exc).__name__,str(exc)[:250],flush=True)
  print("DAILY_RELEASE_SUMMARY",json.dumps({"date":D,"mode":"dry_replay" if a.verify_only else "private_stage","tracks":counts["tracks"],"races":counts["races"],"active":counts["active"],"storage_reads":0 if a.verify_only else storage.reads,"storage_writes":0 if a.verify_only else storage.writes,"held":fail}),flush=True)
  if fail:raise SystemExit("Held: "+", ".join(fail))
