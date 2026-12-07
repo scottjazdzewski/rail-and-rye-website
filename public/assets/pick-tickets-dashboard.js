@@ -369,9 +369,6 @@
    const notice=node("p","rr-pt-wager-meta",ref.reason==="update_pending"?"Previously issued ticket · update pending":"Issued ticket · retained for the racing day");
    box.append(notice);
   }
-  if(activeSeq.play_status==="PASS"&&card.construction_standard==="RR-PICK-1.1-CORE-PASS-2026-12-06"){
-   box.append(node("p","rr-pt-wager-meta","PASS — reference ticket only; not recommended."));
-  }
   if(historical)activeMode="rail";
   else box.append(modeControls());
   if(activeMode==="builder")box.append(builder());

@@ -52,7 +52,7 @@ export function publicPick(item){
   sequences:safe.map(sequence=>({
    name:sequence.name,start_race:sequence.start_race,end_race:sequence.end_race,
    play_status:sequence.play_status,hit_rate_display:sequence.hit_rate_display,...(sequence.reference_rebuilt?{reference_rebuilt:true}:{}),...(sequence.historical_reference?{historical_reference:sequence.historical_reference}:{}),
-   recommendation:corePass&&sequence.play_status==='PASS'?'PASS — reference ticket only; not recommended.':text(sequence.recommendation,1500),
+   recommendation:corePass&&sequence.play_status==='PASS'?'':text(sequence.recommendation,1500),
    ...(Array.isArray(sequence.race_fields)?{race_fields:sequence.race_fields.map(f=>({race_number:f.race_number,programs:f.programs}))}:{}),
    ...(sequence.review_probabilities?{review_probabilities:sequence.review_probabilities}:{}),
    tickets:(sequence.tickets||[]).map(ticket=>({
