@@ -9,6 +9,7 @@ from botocore.exceptions import ClientError
 from nacl.public import SealedBox
 from pick_private_score_bridge import private_key,BUCKET,REPO
 from pci_card_overlay import load_bundle,overlay
+from pci_scratch_guard import verified_scratch_overlay
 from daily_release import open_sealed
 from scratch_release_inventory import load_track_inventory,publish_verified_updates,same_object,owner_notice_valid
 def sha(b):return hashlib.sha256(b).hexdigest()
@@ -145,9 +146,15 @@ def main():
  pci_meta={};pci_report={'rated':0,'held_races':[r['race_number'] for r in c['races']]}
  try:
   bundle,_=load_bundle(D,open_sealed)
-  pci_meta,pci_report=overlay(compact(c),bundle['tracks'][T])
+  if D>='2026-12-07':
+   pci_meta,pci_report=verified_scratch_overlay(c,bundle['tracks'][T],(cr or {}).get('conditional_roster',[]))
+   readback=node('scripts/verify_pci_reader.mjs',{'raw':compact(c).decode(),'meta':meta|pci_meta,'ordered':compact(f).decode(),'track':N,'date':D})
+   need(readback['rated']==pci_report['rated'],'Scratch customer PCI coverage')
+  else:
+   pci_meta,pci_report=overlay(compact(c),bundle['tracks'][T])
   print('PCI_FROZEN_CARRY_FORWARD',T,pci_report,flush=True)
  except Exception as exc:
+  if D>='2026-12-07':raise RuntimeError('Scratch confidence preservation failed; retain current rated card') from exc
   print('PCI_EXCEPTION_CARD_REMAINS_AVAILABLE',T,type(exc).__name__,str(exc)[:120],flush=True)
  propose(ck,c,meta|pci_meta);propose(fk,f,meta)
  baseline={'schema_version':1,'race_date':D,'track_name':N,'projection_status':'prescratch','factor_basis':'verified_prescratch','races':base}
