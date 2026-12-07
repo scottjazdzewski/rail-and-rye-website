@@ -23,8 +23,8 @@ function legOptions(p,n,min,rule=single){
 }
 // Independent numeric frontier: retain highest hit probability for each exact
 // combination count and single mask. Does not generate or return horse selections.
-function frontier(s,mins,rule=single){
- const n=s.end_race-s.start_race+1,opts=mins.map((m,i)=>legOptions(s.review_probabilities[String(s.start_race+i)],n,m,rule)),best=new Map();
+function frontier(s,mins,rule=single,maxs=null){
+ const n=s.end_race-s.start_race+1,opts=mins.map((m,i)=>legOptions(s.review_probabilities[String(s.start_race+i)],n,m,rule).filter(o=>!maxs||o.k<=maxs[i])),best=new Map();
  for(let mask=0;mask<2**n;mask++){
   let joint=1,ok=true;
   const chosen=opts.map((a,i)=>a.filter(o=>(o.k===1)===Boolean(mask&(1<<i))));
@@ -36,8 +36,14 @@ function frontier(s,mins,rule=single){
  }
  need(best.size>0,'no admissible frontier');return best;
 }
-export function verifyQualityTrack(sequences,audit,policy=PICK_QUALITY_POLICY){
- if(policy===CORE_PASS_POLICY)return verifyCorePassTrack(sequences,audit);
+export const EFFICIENCY_POLICY='RR-PICK-EFFICIENCY-2026-12-08';
+export const requiresEfficiency=date=>typeof date==='string'&&date>='2026-12-08';
+export function verifyQualityTrack(sequences,audit,policy=PICK_QUALITY_POLICY,date=null){
+ if(policy===CORE_PASS_POLICY){
+  const hasModifier=Array.isArray(audit)&&audit.some(a=>a?.efficiency);
+  need(!hasModifier||date===null||requiresEfficiency(date),'prospective efficiency only');
+  return requiresEfficiency(date)||hasModifier?verifyEfficiencyTrack(sequences,audit):verifyCorePassTrack(sequences,audit);
+ }
  need(policy===PICK_QUALITY_POLICY,'unknown quality policy');
  need(Array.isArray(sequences)&&sequences.length>0&&Array.isArray(audit)&&audit.length===sequences.length,'every sequence requires private QA record');
  const refs=new Map(),fields=new Map(),seen=new Set();
@@ -124,6 +130,37 @@ function verifyCorePassTrack(sequences,audit){
  return {sequences:sequences.length,omissions};
 }
 
+// Validate the frozen core-pass baseline and then independently check a bounded
+// cost/coverage refinement. No scoring or selection generation on the receiver.
+function verifyEfficiencyTrack(sequences,audit){
+ need(Array.isArray(sequences)&&sequences.length&&Array.isArray(audit)&&audit.length===sequences.length,'efficiency inventory');
+ const baseline=[],baseAudit=[];
+ for(const [i,s] of sequences.entries()){
+  const a=audit[i],n=s.end_race-s.start_race+1,e=a?.efficiency;
+  if(n===3){need(!e,'Pick 3 unchanged by efficiency modifier');baseline.push(s);baseAudit.push(a);continue}
+  need([4,5,6].includes(n)&&e?.version===EFFICIENCY_POLICY&&e.retention===.75&&e.elasticity===.65&&e.baseline_sequence&&e.baseline_audit&&!e.baseline_audit.efficiency,'missing efficiency baseline');
+  verifyFinishedSequence(s,e.baseline_sequence);
+  baseline.push(e.baseline_sequence);baseAudit.push(e.baseline_audit);
+ }
+ const verified=verifyCorePassTrack(baseline,baseAudit);
+ let refined=0;
+ for(const [i,s] of sequences.entries()){
+  const n=s.end_race-s.start_race+1;if(n===3)continue;
+  const a=audit[i],e=a.efficiency,b=baseline[i],ba=baseAudit[i],t=s.tickets[0],bt=b.tickets[0];
+  const maxs=bt.legs.map(l=>l.programs.length),mins=maxs.map((k,j)=>k>1?Math.min(k,Math.max(2,ba.core_depths[j])):1);
+  const depths=t.legs.map(l=>l.programs.length),N=t.combinations,H=t.legs.reduce((h,l)=>h*l.programs.reduce((v,k)=>v+s.review_probabilities[String(l.race_number)][k],0)/100,1);
+  need(same(e.max_depths,maxs)&&same(a.minimum_depths,mins)&&same(a.depths,depths)&&same(a.menu,menu(s))&&a.combinations===N&&a.cost_cents===t.total_cents&&Math.abs(a.hit-H)<EPS,'refinement audit arithmetic');
+  need(t.legs.every((l,j)=>depths[j]>=mins[j]&&depths[j]<=maxs[j]&&same(l.programs,bt.legs[j].programs.slice(0,depths[j]))),'core or single preservation');
+  need(s.play_status===b.play_status,'refinement classification drift');
+  const oldN=bt.combinations,oldH=ba.hit,ratio=H/oldH,obj=(k,h)=>Math.log(h/oldH)-.65*Math.log(k/oldN);
+  need(Number.isFinite(e.coverage_retained)&&Number.isFinite(e.objective_improvement)&&Math.abs(e.coverage_retained-ratio)<EPS&&Math.abs(e.objective_improvement-obj(N,H))<EPS&&ratio>=.75-1e-12&&N<=oldN,'coverage retention or cost');
+  const f=frontier(s,mins,coreSingle,maxs),eligible=[...f].filter(([k,h])=>h>=.75*oldH-1e-12);
+  need(eligible.length&&Math.abs((f.get(N)??-1)-H)<EPS&&obj(N,H)>=Math.max(...eligible.map(([k,h])=>obj(k,h)))-EPS,'not approved bounded efficiency optimum');
+  if(N<oldN)refined++;
+ }
+ return {...verified,efficiency_policy:EFFICIENCY_POLICY,refined};
+}
+
 /* Mandatory independent review evidence, separate from protected-core optimizer.
    Numeric comparisons are verified, not used to construct horse selections.
    Signed private packets must contain an explicit completed decision for every
@@ -135,11 +172,11 @@ export function verifyReasonablenessTrack(sequences,audit,date){
  need(Array.isArray(sequences)&&sequences.length>0&&Array.isArray(audit)&&sequences.length===audit.length,'reasonableness review inventory');
  const close=(a,b)=>typeof a==='number'&&Number.isFinite(a)&&Math.abs(a-b)<EPS;
  const justification=v=>typeof v==='string'&&v.trim().length>=20&&!/^(?:review required|not reviewed|all rules pass|rules pass|n\/a|approved)\b/i.test(v.trim());
- const verifyAlternative=(x,expected,s,n,mins)=>{
+ const verifyAlternative=(x,expected,s,n,mins,maxs=null)=>{
   if(!expected){need(x===null,'unexpected alternative');return}
   need(x&&x.combinations===expected[0]&&x.cost_cents===expected[0]*s.tickets[0].unit_cents&&close(x.hit,expected[1])&&Array.isArray(x.programs)&&x.programs.length===n,'alternative arithmetic');
   let N=1,H=1,joint=1;
-  for(let j=0;j<n;j++){const p=s.review_probabilities[String(s.start_race+j)],r=ranked(p),k=x.programs[j].length,o=legOptions(p,n,mins[j],coreSingle).find(y=>y.k===k);need(o&&same(x.programs[j],r.slice(0,k).map(y=>y[0])),'alternative prefix/eligibility');N*=k;H*=o.h;if(k===1)joint*=o.h;}
+  for(let j=0;j<n;j++){const p=s.review_probabilities[String(s.start_race+j)],r=ranked(p),k=x.programs[j].length,o=legOptions(p,n,mins[j],coreSingle).find(y=>y.k===k);need(o&&(!maxs||k<=maxs[j])&&same(x.programs[j],r.slice(0,k).map(y=>y[0])),'alternative prefix/eligibility');N*=k;H*=o.h;if(k===1)joint*=o.h;}
   need(N===expected[0]&&close(H,expected[1])&&(n<5||joint>=.4-EPS),'alternative path mismatch');
  };
  const pickBest=(f,N,strict=false)=>[...f].filter(([k])=>strict?k<N:k<=N).sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0];
@@ -156,9 +193,12 @@ export function verifyReasonablenessTrack(sequences,audit,date){
    const impact=(x,p)=>{if(!p){need(x===null,'unexpected marginal');return}need(x&&x.program===p[0]&&close(x.pwin,p[1]/100)&&x.combinations===step&&x.cost_cents===step*u&&close(x.hit_delta,p[1]/100*other),'marginal arithmetic')};
    impact(w.trim,k>1?r[k-1]:null);impact(w.add,k<r.length?r[k]:null);
   }
-  const mins=a.minimum_depths,wide=Array(n).fill(1),f=frontier(s,mins,coreSingle),g=frontier(s,wide,coreSingle),eff=(n===3?1:.5)*Math.pow(u/100/(n===3?1:.5),.25),obj=([k,h])=>Math.log(h)-k*eff/scale[n];
-  const pAt=pickBest(f,N),pBelow=pickBest(f,N,true),gAt=pickBest(g,N),gBelow=pickBest(g,N,true),gObj=[...g].sort((a,b)=>obj(b)-obj(a)||a[0]-b[0])[0];
-  for(const [x,expected,m] of [[v.protected_at_budget,pAt,mins],[v.protected_cheaper,pBelow,mins],[v.broad_at_budget,gAt,wide],[v.broad_cheaper,gBelow,wide],[v.broad_objective_best,gObj,wide]])verifyAlternative(x,expected,s,n,m);
+  const mins=a.minimum_depths,wide=Array(n).fill(1),e=requiresEfficiency(date)&&n>3?a.efficiency:null,maxs=e?.max_depths??null;
+  need(!requiresEfficiency(date)||n===3||e?.version===EFFICIENCY_POLICY,'missing final efficiency review');
+  const f=frontier(s,mins,coreSingle,maxs),g=frontier(s,wide,coreSingle),eff=(n===3?1:.5)*Math.pow(u/100/(n===3?1:.5),.25),obj=([k,h])=>Math.log(h)-k*eff/scale[n];
+  const protectedF=e?new Map([...f].filter(([k,h])=>h>=.75*e.baseline_audit.hit-1e-12)):f;
+  const pAt=pickBest(protectedF,N),pBelow=pickBest(protectedF,N,true),gAt=pickBest(g,N),gBelow=pickBest(g,N,true),gObj=[...g].sort((a,b)=>obj(b)-obj(a)||a[0]-b[0])[0];
+  for(const [x,expected,m,cap] of [[v.protected_at_budget,pAt,mins,maxs],[v.protected_cheaper,pBelow,mins,maxs],[v.broad_at_budget,gAt,wide,null],[v.broad_cheaper,gBelow,wide,null],[v.broad_objective_best,gObj,wide,null]])verifyAlternative(x,expected,s,n,m,cap);
   // The approved protected policy must never silently issue a dominated result.
   need(!(pAt&&pAt[1]>H+EPS)&&!(pBelow&&pBelow[1]>=H-EPS),'dominated under approved constraints');
   const flags=[];

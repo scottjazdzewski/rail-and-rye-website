@@ -75,7 +75,7 @@ export function validateStagedPickBatch(batch){
   check(raw.model_receipts?.tri_sha256===r.tri_sha256&&raw.model_receipts?.f4_sha256===r.f4_sha256&&raw.source_input_sha256===r.pwin_sha256&&raw.source_receipt?.sha256===r.f4_sha256,"Receipt identity mismatch");
   }
   const card=requireCustomerPickPwin(normalizePickTickets(raw));
-  if(quality)verifyQualityTrack(card.sequences,row.quality_audit,batch.finished_output_authority);
+  if(quality)verifyQualityTrack(card.sequences,row.quality_audit,batch.finished_output_authority,date);
   const races=new Map();
   const approved=approvedPrivateAdditions(row,batch.source_archive_sha256);
   const cardwide=!privateFinished&&usesCSF(date)?constructProductionCard(card.sequences,{date}):null;

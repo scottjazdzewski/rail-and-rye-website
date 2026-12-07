@@ -54,7 +54,7 @@ for(const c of cards){
  seq.sort((a,b)=>a.start_race-b.start_race||a.end_race-b.end_race);
  const card={schema_version:1,product_type:'pick_tickets',date:D,track:c.track_name,revision:1,status:'initial_current',formula_version:isPickQualityPolicy(authority)?authority:PICK_V34_ENGINE,source_input_sha256:t.dashboard_sha256,model_receipts:c.model_receipts,source_receipt:{reference:'CERTIFIED-TRI-F4-'+D+'-'+t.slug,sha256:c.model_receipts.f4_sha256},post_times_by_race:Object.fromEntries(c.races.map(r=>[String(r.race_number),r.post_time_et])),sequences:acceptFinishedPickTrack(finished,{date:D,mode:'morning',track:c.track_name,sourceHash:t.dashboard_sha256,sourceReceipts:c.model_receipts,expected:seq,authority})};
  const qualityAudit=finished.tracks.find(t=>t.track===c.track_name)?.audit;
- if(isPickQualityPolicy(authority))verifyQualityTrack(card.sequences,qualityAudit,authority);
+ if(isPickQualityPolicy(authority))verifyQualityTrack(card.sequences,qualityAudit,authority,D);
  verifyReasonablenessTrack(card.sequences,qualityAudit,D);
  for(const q of card.sequences)assertTicketFloor(q);
  requireParity(idx,auditPick(idx,card,coupled),'Pick '+c.track_name);
