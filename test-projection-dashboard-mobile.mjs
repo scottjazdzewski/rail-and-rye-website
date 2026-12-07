@@ -106,7 +106,7 @@ assert.match(headerCss,/height:48px;min-height:48px/,"Fixed scratch lane keeps r
 assert.match(js,/NO SCRATCHES LISTED/,"Empty scratch row uses neutral fact wording.");
 assert.match(factsCss,/data-fact="pace"/,"Pace watch gets independent optical scale.");
 assert.doesNotMatch(factsCss,/brightness\(|hue-rotate\(/,"Never darken an entire watch image; use the selective green asset.");
-assert.match(js,/fact_pace_strong.*_forest\.svg/,"Strong pace uses selectively tinted artwork.");
+assert.match(js,/fact_pace_strong.*_forest_v3\.png/,"Strong pace uses selectively tinted artwork.");
 assert.match(factsCss,/min-height:59px/,"Genuine fact badges fit in a 59px mobile race-panel footer");
 assert.match(headerCss,/\.rrp-race-head__details\{[^}]*grid-template-columns:/,"Metadata has its own complete row.");
 assert.match(headerCss,/\.rrp-race-head__scratch-chip\{[^}]*background:#fff/,"Original scratch saddlecloths have opaque backing and no dark bleed-through.");
