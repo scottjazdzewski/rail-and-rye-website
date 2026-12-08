@@ -73,12 +73,32 @@ def main():
  need(0<=(now-clock(q['verified_at'])).total_seconds()<=1800,'Official recheck expired')
  if q.get('evidence_policy')=='OWNER_SUPPLIED_NOTICE_AS_OF':
   need(owner_notice_valid(D,n,q,now),'Owner screenshot provenance mismatch')
+ elif q.get('evidence_policy')=='OWNER_SUPPLIED_TEXT_AMENDMENT':
+  # A direct owner amendment is not a new Equibase screenshot. Authenticate
+  # the complete previous published receipt and allow exactly one withdrawal.
+  atext=n.get('owner_text_amendment') or {};added=atext.get('added') or {}
+  need(atext==q.get('owner_text_amendment') and atext.get('origin')=='OWNER_SUPPLIED_TEXT_AMENDMENT' and atext.get('race_date')==D and atext.get('track')==N and atext.get('received_at')==n['latest_notice_received_at']==q['official_snapshot_at']==q['latest_notice_received_at'] and sha(compact(atext))==q['latest_notice_sha256']==n['notice_image_sha256'],'Owner amendment evidence identity')
+  need(clock(atext['received_at'])<=clock(q['verified_at'])<=now and clock(atext['received_at']).astimezone(ZoneInfo('America/New_York')).date().isoformat()==D,'Owner amendment chronology')
+  prevhash=q.get('prior_release_packet_sha256','');need(re.fullmatch('[a-f0-9]{64}',prevhash),'Prior release binding')
+  prev=get(root+'receipts/'+prevhash+'.json');latest=get(root+'latest.json')
+  need(prev and latest and prev['raw']==latest['raw'] and prev['meta'].get('content_sha256')==sha(prev['raw'].encode()) and prev['meta'].get('customer_publish_approved')=='true','Prior approved release receipt absent')
+  pr=json.loads(prev['raw']);need(pr['status']=='VERIFIED_SCRATCH_RELEASE' and pr['date']==D and pr['slug']==T and pr['packet_sha256']==prevhash,'Prior approved release identity')
+  oldkey='projections/qa/'+D+'/final-fields/'+T+'.json';old=get(oldkey);need(old and old['meta'].get('customer_publish_approved')=='true' and sha(old['raw'].encode())==pr['objects'][oldkey],'Prior official field changed')
+  op=json.loads(old['raw']);need(op['track']==N and op['race_date']==D and op['latest_notice_sha256']==atext.get('prior_screenshot_sha256') and clock(op['latest_notice_received_at'])<clock(n['latest_notice_received_at']),'Prior source/notice binding')
+  need(p.get('prior_canonical_sha256')==pr['objects']['projections/dashboard/'+D+'/'+T+'.json'],'Prior canonical binding')
+  def roster(rows):return {(r['race_number'],v['program'],v['horse']):v['status'] for r in rows for v in r['official']}
+  before=roster(op['races']);after=roster(q['races']);ak=(added.get('race'),added.get('program'),added.get('horse'))
+  need(set(before)==set(after) and before.get(ak)=='ACTIVE' and after.get(ak)=='SCRATCHED' and all(after[k]==before[k] for k in before if k!=ak),'Amendment must be exactly one previously active runner withdrawal')
+  need({(x['race'],x['program'],x['horse']) for x in n['scratches']}=={k for k,v in after.items() if v=='SCRATCHED'} and len(n['scratches'])==pr['scratches']+1,'Cumulative scratch ledger mismatch')
+  need(all(r['official_evidence_origin']=='OWNER_SUPPLIED_TEXT_AMENDMENT' and r['official_evidence_sha256']==q['latest_notice_sha256'] and r['official_retrieved_at']==q['official_snapshot_at'] for r in q['races']),'Owner amendment provenance')
+ else:
+  need(q.get('evidence_policy')!='OWNER_SUPPLIED_TEXT_AMENDMENT','Unknown amendment policy')
  # Finished tickets must have been constructed and validated in the private workspace.
  finished=p.get('finished_pick')
  need(isinstance(finished,dict) and finished.get('schema_version')==1 and finished.get('date')==D and finished.get('mode')=='scratch' and finished.get('policy') in ('CSF-1.4','RR-PICK-1.0-2026-12-05','RR-PICK-1.1-QUALITY-2026-12-05','RR-PICK-1.1-CORE-PASS-2026-12-06') and isinstance(finished.get('tracks'),list) and len(finished['tracks'])==1 and finished['tracks'][0].get('track')==N,'Private finished ticket payload required; no constructor fallback')
  # DFS consumes only official withdrawals, never model prices.
  dk='fantasy/scratches/'+D+'.json';prior=get(dk);old=json.loads(prior['raw']) if prior else None
- notices=[{'track':N,'race':x['race'],'program':x['program'],'horse':x['horse'],'observed_at':clock(n['latest_notice_received_at']).astimezone(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z'),'source':'OWNER_SUPPLIED_OFFICIAL_NOTICE' if q.get('evidence_policy')=='OWNER_SUPPLIED_NOTICE_AS_OF' else n['official_url']} for x in n['scratches']]
+ notices=[{'track':N,'race':x['race'],'program':x['program'],'horse':x['horse'],'observed_at':clock(n['latest_notice_received_at']).astimezone(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z'),'source':'OWNER_SUPPLIED_OFFICIAL_NOTICE' if q.get('evidence_policy') in ('OWNER_SUPPLIED_NOTICE_AS_OF','OWNER_SUPPLIED_TEXT_AMENDMENT') else n['official_url']} for x in n['scratches']]
  dfs=node('scripts/publish_fantasy_scratches.mjs',{'notice':{'schema_version':1,'date':D,'notices':notices},'prior':old})
  dv={'raw':dfs['raw'],'meta':{'sha256':dfs['sha256'],'official_scratch_only':'true','revision':str(dfs['revision']),'customer_publish_approved':'true'}}
  if not prior or prior['raw']!=dv['raw'] or any(prior['meta'].get(k)!=v for k,v in dv['meta'].items()):

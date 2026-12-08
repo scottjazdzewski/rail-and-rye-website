@@ -99,7 +99,8 @@ export async function requireFinalPickField(env,card,{publishedAt=null,now=Date.
  const released=publishedAt===null?now:clock(publishedAt);
  // Owner-supplied same-day screenshot provenance is date-independent.
  // Preserve actual official acquisition time; only local receipt verification is fresh.
- const ownerAsOf=proof.race_date===card.date&&proof.evidence_policy==="OWNER_SUPPLIED_NOTICE_AS_OF"&&proof.official_snapshot_at===proof.latest_notice_received_at&&proof.races.length>0&&proof.races.every(r=>r.official_evidence_origin==="OWNER_SUPPLIED_OFFICIAL_SCREENSHOT"&&r.official_evidence_sha256===proof.latest_notice_sha256&&r.official_retrieved_at===proof.official_snapshot_at);
+ const amendment=proof.evidence_policy==="OWNER_SUPPLIED_TEXT_AMENDMENT"&&hash(proof.prior_release_packet_sha256)&&proof.owner_text_amendment?.origin==="OWNER_SUPPLIED_TEXT_AMENDMENT"&&proof.owner_text_amendment?.received_at===proof.latest_notice_received_at;
+ const ownerAsOf=proof.race_date===card.date&&(proof.evidence_policy==="OWNER_SUPPLIED_NOTICE_AS_OF"||amendment)&&proof.official_snapshot_at===proof.latest_notice_received_at&&proof.races.length>0&&proof.races.every(r=>r.official_evidence_origin===(amendment?"OWNER_SUPPLIED_TEXT_AMENDMENT":"OWNER_SUPPLIED_OFFICIAL_SCREENSHOT")&&r.official_evidence_sha256===proof.latest_notice_sha256&&r.official_retrieved_at===proof.official_snapshot_at);
  need(Number.isFinite(released)&&released>=field.verifiedAt&&released-(ownerAsOf?field.verifiedAt:field.oldestOfficialAt)<=30*60*1000&&released<=now+60000,"official field must be rechecked within 30 minutes before publication");
  verifyPickAgainstFinalField(card,field);
  const again=await env.CARDS_BUCKET.get(key);
