@@ -55,7 +55,7 @@ def product(mode,control,m,mb,cards,proofs,e,storage):
   packet=control.get("finished_pick",{});need(packet.get("policy")==("RR-PICK-1.1-CORE-PASS-2026-12-06" if D>="2026-12-07" else "RR-PICK-1.1-QUALITY-2026-12-05" if D>="2026-12-06" else "CSF-1.4") and h64(packet.get("cipher_sha256")) and h64(packet.get("raw_sha256")),"Private finished Pick packet required")
   enc=(Path("private-ingest")/D.replace("-","")/"finished-picks.enc.txt").read_bytes().strip()
   finished=open_sealed(enc,packet["cipher_sha256"],packet["raw_sha256"],4000000)
-  p=subprocess.run(["node","scripts/build_daily_pick_stage.mjs"],input=compact({"manifest":m,"cards":cards,"proofs":proofs,"control":control,"finished":finished}),capture_output=True);need(p.returncode==0,"Finished Pick output validation failed")
+  p=subprocess.run(["node","scripts/build_daily_pick_stage.mjs"],input=compact({"manifest":m,"cards":cards,"proofs":proofs,"control":control,"finished":finished}),capture_output=True);need(p.returncode==0,"Finished Pick output validation failed: "+p.stderr.decode(errors="replace")[-1200:])
   batch=json.loads(p.stdout);need(len(batch["tracks"])==counts["tracks"] and sum(len(t["card"]["sequences"]) for t in batch["tracks"])==counts["sequences"],"Sequence inventory")
   put("pick-tickets/staging/"+D+"/revision-0001.json",p.stdout)
   print("DAILY_PICK_STAGE_PASS",counts["tracks"],counts["sequences"],flush=True)
