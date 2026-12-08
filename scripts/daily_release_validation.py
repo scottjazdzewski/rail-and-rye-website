@@ -40,7 +40,15 @@ def validate(c,f,pending,t,m):
    if e["jockey"]=="Not assigned":actual.append((r["race_number"],e["program_number"],e["horse_name"]))
    check(len(e["metrics"])==5 and {x["label"] for x in e["metrics"]}=={"Speed","Form","Class","Pace Fit","Surface / Distance"} and all(x["value"] in ("green","gray","red") for x in e["metrics"]),"Factor evidence")
  check(set(actual)=={(x["race"],x["program"],x["horse"]) for x in pending},"Unassigned jockey evidence mismatch")
- check(not actual,"Unexpected missing active identity")
+ # A source-confirmed unassigned rider is not an unresolved identity.
+ # Preserve exact runner/official entry/PDF proof and neutral model treatment.
+ check(len(actual)==len(pending),"Duplicate unassigned jockey evidence")
+ if actual:
+  check(re.fullmatch("[A-Z0-9]{2,5}",t.get("track_code","")) is not None and re.fullmatch("[a-f0-9]{64}",t.get("original_pdf_sha256","")) is not None,"Missing unassigned rider source binding")
+  for x in pending:
+   p=x.get("proof") or {}
+   expected_url="https://tvg.equibase.com/static/entry/"+t["track_code"]+date[5:7]+date[8:10]+date[2:4]+"USA"+str(x["race"])+"-EQB.html"
+   check(p.get("status")=="VERIFIED_UNASSIGNED" and p.get("date")==date and p.get("track_code")==t["track_code"] and p.get("race")==x["race"] and p.get("program")==x["program"] and p.get("horse")==x["horse"] and p.get("source_pdf_sha256")==t["original_pdf_sha256"] and p.get("official_entry_url")==expected_url and "official_jockey" in p and p["official_jockey"] in (None,"") and type(p.get("pdf_page")) is int and p["pdf_page"]>0 and bool(p.get("observation")),"Unverified unassigned rider")
  check(c["swd_interim_policy"]["gamma"]==0.925 and c["swd_interim_policy"]["status"]=="PASS" and c["swd_interim_policy"]==f["swd_interim_policy"] and c["swd_interim_policy"]["effective_params_sha256"]=="b1634e0b524e8a80eb274a743f5cc08192ba5546cefbe6002d18c8821d6925b2","SWD lock")
  check({x["first_race_number"] for x in c["daily_double_pools"]}==set(t["dd_starts"]),"Exact DD inventory")
  by={r["race_number"]:r for r in c["races"]}

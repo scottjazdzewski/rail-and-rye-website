@@ -121,7 +121,12 @@ def main():
  cards=[];proofs=[];tracks=[];objects=[];conditional=0;prescratched=0;pool_count=0
  for t in local["tracks"]:
   slug=t["slug"];d=open_sealed(encrypted[slug].encode(),t["cipher_sha256"],t["raw_sha256"],200000)
-  c,f,pending=d["card"],d["model"],d["pending"];validate(c,f,pending,t,local)
+  c,f,pending=d["card"],d["model"],d["pending"]
+  if pending:
+   need(t.get("original_pdf_sha256")==d["original_pdf_sha256"] and t.get("track_code")==f.get("track_code"),"Unassigned rider source identity")
+   nr=json.loads(d["tri_receipt_raw"])["rating_resolution_gate"]
+   need(nr["status"]=="PASS" and nr["unresolved_fields"]==0 and nr["score_input_changes"].get("jockey_availability_neutralized",0)>=len(pending),"Unassigned rider neutral proof")
+  validate(c,f,pending,t,local)
   if recovery:
    first=min(datetime.combine(day,datetime.strptime(r["post_time_et"].replace(" ET",""),"%I:%M %p").time(),tz) for r in c["races"])
    need(first-datetime.now(tz)>=timedelta(seconds=60),"Recovery before first post required "+t["slug"])
