@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {sequenceRaceNumbers,sequenceKey,virtualSequence} from './src/pick-sequence-legs.js';
+import {verifyFinishedSequence} from './src/finished-pick-delivery.js';
+import {assertTicketFloor} from './src/pick-ticket-hard-floor.js';
+const rr=[3,5,8],s={name:'Tropical Turf Pick 3',start_race:3,end_race:8,leg_races:rr,play_status:'PASS',hit_rate_display:'12.5%',race_fields:rr.map(r=>({race_number:r,programs:['1','2']})),review_probabilities:Object.fromEntries(rr.map(r=>[String(r),{'1':50,'2':50}])),tickets:[{role:'BEST_POSSIBLE',title:'Rail & Rye Ticket',unit_cents:300,combinations:1,total_cents:300,hit_rate_display:'12.5%',legs:rr.map(r=>({race_number:r,programs:['1']}))}]};
+assert.deepEqual(sequenceRaceNumbers(s),rr);verifyFinishedSequence(s,s);assertTicketFloor(s);
+assert.deepEqual(virtualSequence(s).tickets[0].legs.map(l=>l.race_number),[1,2,3]);
+assert.notEqual(sequenceKey(s),sequenceKey({...s,leg_races:[3,6,8]}));
+assert.throws(()=>verifyFinishedSequence({...s,leg_races:[3,6,8]},s));
+assert.throws(()=>sequenceRaceNumbers({...s,leg_races:[3,5,5,8]}));
+assert.throws(()=>assertTicketFloor({...s,tickets:[{...s.tickets[0],legs:[{race_number:3,programs:['1']},{race_number:4,programs:['1']},{race_number:8,programs:['1']}]}]}));
+assert.deepEqual(sequenceRaceNumbers({start_race:3,end_race:5}),[3,4,5]);
+console.log('EXPLICIT_PICK_LEGS_PASS');

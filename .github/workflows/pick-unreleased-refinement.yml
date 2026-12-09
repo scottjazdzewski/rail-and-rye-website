@@ -1,0 +1,53 @@
+name: Unreleased Pick-only refinement
+on:
+  push:
+    branches: [main, 'rr/explicit-leg-picks-20261210']
+    paths: ['private-ingest/20261210/pick-refinement-control.json', 'scripts/verify_unreleased_pick_refinement.mjs', 'scripts/refine_unreleased_pick_stage.py', 'src/pick-quality-gate.js', 'src/pick-sequence-legs.js', 'scripts/build_daily_pick_stage.mjs', '.github/workflows/pick-unreleased-refinement.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pick-unreleased-refinement-20261210
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regression and explicit-leg schema checks
+        run: |
+          node --check src/pick-sequence-legs.js
+          node --check src/pick-quality-gate.js
+          node --check scripts/build_daily_pick_stage.mjs
+          node --check scripts/publish_scratch_products.mjs
+          node --check public/assets/pick-tickets-dashboard.js
+          node test-finished-pick-delivery.mjs
+          node test-every-ticket-review.mjs
+          node test-pick-efficiency-20261208.mjs
+          node test-pick-final-field-gate.mjs
+          node test-pick-menu-completeness.mjs
+          node test-pick-stage-reader.mjs
+          node test-pick-tickets-customer-pwin.mjs
+          node test-explicit-pick-legs.mjs
+          python -m py_compile scripts/refine_unreleased_pick_stage.py
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Exact stored parent preflight and authorized pre-rollover delivery
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            python scripts/refine_unreleased_pick_stage.py 2026-12-10 --publish
+          else
+            python scripts/refine_unreleased_pick_stage.py 2026-12-10
+          fi
