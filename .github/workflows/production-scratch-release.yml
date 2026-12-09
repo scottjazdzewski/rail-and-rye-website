@@ -2,7 +2,7 @@ name: Unified scratch production release
 on:
   push:
     branches: [main]
-    paths: ['private-ingest/scratch-release/current.json', 'private-ingest/scratch-release/queue/**']
+    paths: ['private-ingest/scratch-release/current.json', 'private-ingest/scratch-release/queue/**', 'scripts/verify_scratch_release.py']
   workflow_dispatch:
 permissions:
   contents: read

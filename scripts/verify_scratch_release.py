@@ -19,7 +19,12 @@ proof=json.loads(get('projections/qa/'+d+'/final-fields/'+t+'.json')[0])
 expected={(x['race_number'],v['program'],v['horse'].casefold()) for x in proof['races'] for v in x['official'] if v['status']=='SCRATCHED'}
 k='fantasy/scratches/'+d+'.json';b,m=get(k);v=json.loads(b);md=m['Metadata']
 def norm(x):return ''.join(c for c in x.casefold() if c.isalnum())
-found={(x['race'],x['program'],x['horse'].casefold()) for x in v['notices'] if norm(x['track']) in (norm(r['track']),norm(r['track']).removesuffix('downs'))}
+# DFS uses the official source-slate track label. Preserve exact horse/program matching.
+track=norm(r['track'])
+aliases={track,track.removesuffix('downs')}
+if track=='mahoningvalley':aliases.add('mahoningvalleyracecourse')
+if track=='mahoningvalleyracecourse':aliases.add('mahoningvalley')
+found={(x['race'],x['program'],x['horse'].casefold()) for x in v['notices'] if norm(x['track']) in aliases}
 need(expected==found and v['revision']>=r['dfs_revision'],'DFS roster/revision differs')
 # The first unified writer used content_sha256; repair metadata only when
 # the bytes match its known checksum and the canonical official scratch roster.
