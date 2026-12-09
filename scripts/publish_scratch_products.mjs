@@ -1,3 +1,4 @@
+import {sequenceRaceNumbers,sequenceMenu,sequenceKey} from '../src/pick-sequence-legs.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,isPickQualityPolicy,qualityPolicyForDate,requiresPickQuality,verifyQualityTrack,verifyReasonablenessTrack,WHOLE_SEQUENCE_REVISION_POLICY,verifyWholeSequenceRevision} from '../src/pick-quality-gate.js';
 import fs from 'node:fs';
 import {approvedPickStageForTrack} from '../src/pick-stage-sources.js';
@@ -40,9 +41,9 @@ for(const [race,groups] of Object.entries(initial.coupled_interests??{}))for(con
  const r=proof.races.find(x=>x.race_number===Number(race)),w=r?.uncoupled_interests?.find(x=>x.program===g.program),members=g.members.map(x=>x.program);
  need(w&&w.official_url===p.notice.official_url&&w.official_evidence_sha256===proof.latest_notice_sha256&&JSON.stringify([...w.members].sort())===JSON.stringify([...members].sort())&&members.filter(k=>r.official.some(x=>x.program===k&&x.status==='ACTIVE')).length===1&&w.remaining_program===g.program&&r.official.some(x=>x.program===g.program&&x.status==='ACTIVE')&&members.filter(k=>k!==g.program).every(k=>w.withdrawn_members.includes(k)&&r.official.some(x=>x.program===k&&x.status==='SCRATCHED')&&uncouplings.some(u=>u.race===Number(race)&&u.program===g.program&&u.withdrawn_partner===k)),'Original coupling must be explicitly resolved by official withdrawals');
 }
-const menu=c=>c.sequences.map(q=>JSON.stringify([q.name,q.start_race,q.end_race,q.tickets[0].unit_cents])).sort();
+const menu=c=>c.sequences.map(sequenceKey).sort();
 need(JSON.stringify(menu(previous))===JSON.stringify(menu(initial.card)),'Wagering menu changed');
-const seqs=previous.sequences.map(q=>{const legs=Array.from({length:q.end_race-q.start_race+1},(_,i)=>card.races.find(r=>r.race_number===q.start_race+i));return {...q,race_fields:legs.map(l=>({race_number:l.race_number,programs:l.entries.map(e=>e.program_number)})),review_probabilities:Object.fromEntries(legs.map(l=>[String(l.race_number),Object.fromEntries(l.entries.map(e=>[e.program_number,e.win_probability_exact]))]))};});
+const seqs=previous.sequences.map(q=>{const legs=sequenceRaceNumbers(q).map(n=>card.races.find(r=>r.race_number===n));return {...q,race_fields:legs.map(l=>({race_number:l.race_number,programs:l.entries.map(e=>e.program_number)})),review_probabilities:Object.fromEntries(legs.map(l=>[String(l.race_number),Object.fromEntries(l.entries.map(e=>[e.program_number,e.win_probability_exact]))]))};});
 const marker=m.get('pick-tickets/construction-policy/'+D+'/rr-pick-1-0.json');
 const core=previous.formula_version===CORE_PASS_POLICY||D>='2026-12-07'||Boolean(m.get('pick-tickets/construction-policy/'+D+'/rr-pick-core-pass.json'));
 const quality=requiresPickQuality(D)||isPickQualityPolicy(previous.formula_version)||Boolean(m.get('pick-tickets/construction-policy/'+D+'/rr-pick-quality.json'));
@@ -54,7 +55,7 @@ need(p.finished_pick?.policy===authority,'Current Pick policy required');
 // after verifying the complete exact previously issued ticket state.
 if(p.prior_pick_witness){
  const w=p.prior_pick_witness,stable=x=>Array.isArray(x)?x.map(stable):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
- const view=q=>({name:q.name,start_race:q.start_race,end_race:q.end_race,play_status:q.play_status,hit_rate_display:q.hit_rate_display,race_fields:q.race_fields,review_probabilities:q.review_probabilities,tickets:q.tickets.map(t=>({role:t.role,legs:t.legs,unit_cents:t.unit_cents,combinations:t.combinations,total_cents:t.total_cents,hit_rate_display:t.hit_rate_display}))});
+ const view=q=>({name:q.name,start_race:q.start_race,end_race:q.end_race,...(q.leg_races!==undefined?{leg_races:q.leg_races}:{}),play_status:q.play_status,hit_rate_display:q.hit_rate_display,race_fields:q.race_fields,review_probabilities:q.review_probabilities,tickets:q.tickets.map(t=>({role:t.role,legs:t.legs,unit_cents:t.unit_cents,combinations:t.combinations,total_cents:t.total_cents,hit_rate_display:t.hit_rate_display}))});
  need(w.revision===previous.revision&&w.formula_version===previous.formula_version&&w.source_input_sha256===previous.source_input_sha256&&JSON.stringify(stable(w.sequences.map(view)))===JSON.stringify(stable(previous.sequences.map(view))),'Exact previously issued Pick witness differs');
  const row=p.finished_pick.tracks.find(t=>t.track===name);need(row&&row.parent_sha256===null,'Private witness parent mode');row.parent_sha256=sha(m.get(pk).raw);
 }
@@ -80,7 +81,7 @@ if(whole){
  const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-10;
  for(const [i,next] of whole.sequences.entries()){
   const before=built[i],row=whole.review[i],checked=verifyWholeSequenceRevision(before,next);
-  need(eq(row.menu,[next.name,next.start_race,next.end_race,next.tickets[0].unit_cents])&&row.status===before.play_status&&row.old_N===checked.oldN&&row.candidate_N===checked.N&&close(row.old_H,checked.oldH)&&close(row.candidate_H,checked.H)&&close(row.objective_gain,checked.objective_gain)&&eq(row.core_floors,checked.floors)&&eq(row.old_path,before.tickets[0].legs.map(l=>l.programs))&&eq(row.candidate_path,next.tickets[0].legs.map(l=>l.programs)),'Whole-sequence review mismatch');
+  need(eq(row.menu,sequenceMenu(next))&&row.status===before.play_status&&row.old_N===checked.oldN&&row.candidate_N===checked.N&&close(row.old_H,checked.oldH)&&close(row.candidate_H,checked.H)&&close(row.objective_gain,checked.objective_gain)&&eq(row.core_floors,checked.floors)&&eq(row.old_path,before.tickets[0].legs.map(l=>l.programs))&&eq(row.candidate_path,next.tickets[0].legs.map(l=>l.programs)),'Whole-sequence review mismatch');
  }
  built=whole.sequences;
  console.error('WHOLE_SEQUENCE_SCRATCH_REVIEW_PASS',name,built.length);
@@ -92,7 +93,7 @@ const pickRaw=JSON.stringify(pick);
 save(pk,pickRaw,{customer_publish_approved:'true',publication_mode:'owner-approved-gpt',revision:String(pick.revision),source_sha256:proof.dashboard_sha256,content_sha256:sha(pickRaw),published_at:x.now,engine_version:'1.4.1'});
 const readPicks=await readPublishedPickTicketCards(env,D),mvr=readPicks.find(v=>v.track===name);need(mvr&&mvr.sequences.length===previous.sequences.length&&!mvr.last_published_reference,'Actual customer Pick reader');
 const idx=indexCanonical([card],D);requireParity(idx,auditPick(idx,pick),'Scratch track Pick');
-const mk='production/supplements/'+D+'/'+slug+'/pick-menu.json',menuRaw=JSON.stringify({status:'VERIFIED_FINAL_SOURCE_MENU',date:D,track:name,source_sha256:p.source_pdf_sha256,dashboard_sha256:proof.dashboard_sha256,sequence_count:pick.sequences.length,menu:pick.sequences.map(q=>[q.end_race-q.start_race+1,q.start_race,q.tickets[0].unit_cents,q.name]),customer_sha256:sha(pickRaw)});
+const mk='production/supplements/'+D+'/'+slug+'/pick-menu.json',menuRaw=JSON.stringify({status:'VERIFIED_FINAL_SOURCE_MENU',date:D,track:name,source_sha256:p.source_pdf_sha256,dashboard_sha256:proof.dashboard_sha256,sequence_count:pick.sequences.length,menu:pick.sequences.map(q=>[sequenceRaceNumbers(q).length,q.start_race,q.tickets[0].unit_cents,q.name,...(q.leg_races?[q.leg_races]:[])]),customer_sha256:sha(pickRaw)});
 save(mk,menuRaw,{customer_publish_approved:'true',sha256:sha(menuRaw)});
 if(x.mode==='core-pulse'){process.stdout.write(JSON.stringify({objects:out,pick_sequences:pick.sequences.length,pulse_qualified_races:pulseCount,research_edition_policy:'MORNING_ONLY_UNCHANGED'}));}
 else if(x.mode==='base'){process.stdout.write(JSON.stringify({objects:out,tracks:1,races:proof.ssre.races,runners:proof.ssre.active_runners,sequences:pick.sequences.length}));}

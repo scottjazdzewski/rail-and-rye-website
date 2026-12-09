@@ -1,7 +1,8 @@
+import {sequenceRaceNumbers,sequenceKey} from './pick-sequence-legs.js';
 // Generic finished-product delivery contract. This module never constructs or ranks selections.
 const need=(ok,msg)=>{if(!ok)throw Error("Finished Pick output: "+msg);};
 const hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
-const menu=s=>JSON.stringify([s.name,s.start_race,s.end_race,s.tickets?.[0]?.unit_cents]);
+const menu=sequenceKey;
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export const FINISHED_PICK_AUTHORITY="CSF-1.4";
 export const RR_PICK_FINISHED_AUTHORITY="RR-PICK-1.0-2026-12-05";
@@ -10,12 +11,13 @@ export const CORE_PASS_FINISHED_AUTHORITY="RR-PICK-1.1-CORE-PASS-2026-12-06";
 export function verifyFinishedSequence(s,expected){
  need(s&&expected&&menu(s)===menu(expected),"menu identity");
  need(s.tickets?.length===1&&s.tickets[0].role==="BEST_POSSIBLE"&&["PLAY","CONDITIONAL","PASS"].includes(s.play_status),"ticket presentation");
- need(Array.isArray(s.race_fields)&&s.race_fields.length===s.end_race-s.start_race+1&&same(s.race_fields,expected.race_fields)&&same(s.review_probabilities,expected.review_probabilities),"canonical field identity");
+ const rr=sequenceRaceNumbers(s);
+ need(Array.isArray(s.race_fields)&&s.race_fields.length===rr.length&&same(s.race_fields,expected.race_fields)&&same(s.review_probabilities,expected.review_probabilities),"canonical field identity");
  const t=s.tickets[0];need(Array.isArray(t.legs)&&t.legs.length===s.race_fields.length,"leg inventory");
  let n=1,h=1;
  for(const [i,l] of t.legs.entries()){
   const f=s.race_fields[i],v=s.review_probabilities[String(f.race_number)];
-  need(f.race_number===s.start_race+i&&l.race_number===f.race_number&&Array.isArray(l.programs)&&l.programs.length>0&&new Set(l.programs).size===l.programs.length&&v&&Object.keys(v).length===f.programs.length,"field inventory");
+  need(f.race_number===rr[i]&&l.race_number===f.race_number&&Array.isArray(l.programs)&&l.programs.length>0&&new Set(l.programs).size===l.programs.length&&v&&Object.keys(v).length===f.programs.length,"field inventory");
   need(f.programs.every(k=>Object.hasOwn(v,k)&&typeof v[k]==="number"&&Number.isFinite(v[k])&&v[k]>=0&&v[k]<=100)&&Math.abs(Object.values(v).reduce((a,b)=>a+b,0)-100)<1e-5,"field mass");
   need(l.programs.every(k=>f.programs.includes(k)),"unavailable selection");
   n*=l.programs.length;h*=l.programs.reduce((a,k)=>a+v[k],0)/100;

@@ -1,3 +1,4 @@
+import {sequenceRaceNumbers} from './pick-sequence-legs.js';
 // Forward hard gate for scratch revisions and non-staged customer uploads.
 // Verified initial rollover editions use the separate stage-bound reader lane.
 // No model changes. Official evidence is supplied by the private Race Cards run.
@@ -62,10 +63,10 @@ export function verifyPickAgainstFinalField(card,field){
  for(const [n,programs] of field.scratches)need(sameSet(programs,new Set(declared[String(n)]||[])),"ticket scratches differ R"+n);
  need(Object.keys(declared).every(n=>field.scratches.has(Number(n))),"unknown ticket scratch race");
  for(const s of card.sequences){
-  need(Array.isArray(s.race_fields)&&s.race_fields.length===s.end_race-s.start_race+1&&s.review_probabilities,"complete sequence fields required");
+  need(Array.isArray(s.race_fields)&&s.race_fields.length===sequenceRaceNumbers(s).length&&s.review_probabilities,"complete sequence fields required");
   for(let i=0;i<s.race_fields.length;i++){
    const f=s.race_fields[i],p=field.fields.get(f.race_number),v=s.review_probabilities[String(f.race_number)];
-   need(f.race_number===s.start_race+i&&p&&Array.isArray(f.programs)&&f.programs.length===p.size&&sameSet(new Set(f.programs),new Set(p.keys()))&&v&&Object.keys(v).length===p.size&&[...p].every(([k,value])=>typeof v[k]==="number"&&Math.abs(v[k]-value)<1e-7),"ticket field/PWIN differs R"+f.race_number);
+   need(f.race_number===sequenceRaceNumbers(s)[i]&&p&&Array.isArray(f.programs)&&f.programs.length===p.size&&sameSet(new Set(f.programs),new Set(p.keys()))&&v&&Object.keys(v).length===p.size&&[...p].every(([k,value])=>typeof v[k]==="number"&&Math.abs(v[k]-value)<1e-7),"ticket field/PWIN differs R"+f.race_number);
   }
   for(const ticket of s.tickets||[])for(const leg of ticket.legs||[])need(field.fields.has(leg.race_number)&&leg.programs.every(p=>field.fields.get(leg.race_number).has(p)),"ticket includes inactive runner");
  }

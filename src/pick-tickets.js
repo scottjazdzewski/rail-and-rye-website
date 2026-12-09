@@ -1,3 +1,4 @@
+import {sequenceRaceNumbers,sequenceKey} from './pick-sequence-legs.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,qualityPolicyForDate,requiresPickQuality} from './pick-quality-gate.js';
 import {requiresFinishedDelivery,LEGACY_FORWARD_HOLD} from "./production-delivery-policy.js";
 import {verifyCsfPublishedRevision,isCsfRevisionAuthority,RR_PICK_POLICY,RR_PICK_MIGRATION_AUTHORITY} from "./pick-csf-revision.js";
@@ -61,7 +62,7 @@ const unique=(values,label)=>{
  if(new Set(values).size!==values.length)throw Error(label+" contains duplicate entries.");
  return values;
 };
-function normalizeTicket(input,first,last,label){
+function normalizeTicket(input,rr,label){
  if(!obj(input))throw Error(label+" must be a ticket.");
  const role=text(input.role,label+" role",24);
  if(!["LEAN","FULL_COVERAGE","BEST_POSSIBLE"].includes(role))throw Error(label+" has an unknown ticket role.");
@@ -69,10 +70,10 @@ function normalizeTicket(input,first,last,label){
  const unit_cents=integer(input.unit_cents,label+" wager denomination",1,100000);
  const combinations=integer(input.combinations,label+" combinations",1,1000000000);
  const total_cents=integer(input.total_cents,label+" total cost",1,100000000000);
- if(!Array.isArray(input.legs)||input.legs.length!==last-first+1)throw Error(label+" must include every race in this sequence.");
+ if(!Array.isArray(input.legs)||input.legs.length!==rr.length)throw Error(label+" must include every race in this sequence.");
  let computed=1;
  const legs=input.legs.map((leg,i)=>{
-  if(!obj(leg)||leg.race_number!==first+i)throw Error(label+" race legs must be in official consecutive race order.");
+  if(!obj(leg)||leg.race_number!==rr[i])throw Error(label+" race legs must be in official sequence order.");
   if(!Array.isArray(leg.programs)||leg.programs.length<1||leg.programs.length>30)throw Error(label+" race "+leg.race_number+" requires explicit runner numbers.");
   const programs=unique(leg.programs.map((p,j)=>programValue(p,label+" program "+(j+1))),label+" race "+leg.race_number);
   computed*=programs.length;
@@ -122,11 +123,12 @@ function normalizeSequence(s,index){
  if(!obj(s))throw Error(label+" must be an object.");
  const name=text(s.name,label+" name",100);
  const first=integer(s.start_race,label+" start",1,20),last=integer(s.end_race,label+" end",first,20);
- if(last-first+1<3)throw Error(label+" must span at least three consecutive races.");
+ const rr=sequenceRaceNumbers({start_race:first,end_race:last,...(s.leg_races!==undefined?{leg_races:s.leg_races}:{})});
+ if(rr.length<3)throw Error(label+" must have at least three official legs.");
  const play_status=text(s.play_status,label+" status",20);
  if(!["PLAY","CONDITIONAL","PASS"].includes(play_status))throw Error(label+" must be PLAY, CONDITIONAL or PASS.");
  if(!Array.isArray(s.tickets)||s.tickets.length<1||s.tickets.length>6)throw Error(label+" needs source-certified tickets.");
- const tickets=s.tickets.map((t,i)=>normalizeTicket(t,first,last,label+" ticket "+(i+1)));
+ const tickets=s.tickets.map((t,i)=>normalizeTicket(t,rr,label+" ticket "+(i+1)));
  unique(tickets.map(t=>t.role),label+" ticket tiers");
  if(play_status==="PASS"&&!tickets.some(t=>t.role==="BEST_POSSIBLE"))throw Error(label+" is PASS but lacks a source-supplied BEST_POSSIBLE ticket.");
  const hit_rate=validPercent(s.hit_rate_display,label+" hit rate");
@@ -134,9 +136,9 @@ function normalizeSequence(s,index){
  // Without verified race_fields, UI limits choices to submitted ticket runners.
  let race_fields=[];
  if(s.race_fields!==undefined){
-  if(!Array.isArray(s.race_fields)||s.race_fields.length!==last-first+1)throw Error(label+" race_fields must cover every sequence race.");
+  if(!Array.isArray(s.race_fields)||s.race_fields.length!==rr.length)throw Error(label+" race_fields must cover every sequence race.");
   race_fields=s.race_fields.map((field,i)=>{
-   if(!obj(field)||field.race_number!==first+i||!Array.isArray(field.programs)||!field.programs.length||field.programs.length>30)throw Error(label+" race_fields must list real runner numbers in race order.");
+   if(!obj(field)||field.race_number!==rr[i]||!Array.isArray(field.programs)||!field.programs.length||field.programs.length>30)throw Error(label+" race_fields must list real runner numbers in race order.");
    return {race_number:field.race_number,programs:unique(field.programs.map((p,j)=>programValue(p,label+" eligible runner "+j)),label+" eligible field")};
   });
   for(const ticket of tickets)for(const leg of ticket.legs){
@@ -145,7 +147,7 @@ function normalizeSequence(s,index){
   }
  }
  const probabilities=normalizeReviewProbabilities(s.review_probabilities,race_fields,tickets,label);
- return {name,start_race:first,end_race:last,play_status,hit_rate_display:hit_rate,
+ return {name,start_race:first,end_race:last,...(s.leg_races!==undefined?{leg_races:rr}:{}),play_status,hit_rate_display:hit_rate,
   recommendation:s.recommendation==null?"":text(s.recommendation,label+" recommendation",1500,false),
   tickets,...(s.race_fields!==undefined?{race_fields}:{}),
   ...(probabilities?{review_probabilities:probabilities}:{})};
@@ -171,7 +173,7 @@ export function normalizePickTickets(input){
  if(status==="scratch_updated"&&!ownerRelease&&(!scratch_verified_at||!Number.isFinite(Date.parse(scratch_verified_at))))throw Error("Scratch-updated editions require a verified scratch timestamp.");
  if(!Array.isArray(input.sequences)||input.sequences.length<1||input.sequences.length>80)throw Error("Include between 1 and 80 Pick Ticket sequences.");
  const sequences=input.sequences.map(normalizeSequence);
- unique(sequences.map(s=>s.name+"|"+s.start_race+"|"+s.end_race),"Sequence identities");
+ unique(sequences.map(sequenceKey),"Sequence identities");
  const formula_version=input.formula_version==null?"":text(input.formula_version,"Formula version",90,false);
  const source_input_sha256=input.source_input_sha256==null?"":text(input.source_input_sha256,"Source field SHA-256",64,false).toLowerCase();
  if(source_input_sha256&&!/^[a-f0-9]{64}$/.test(source_input_sha256))throw Error("Source input SHA-256 must be 64 hex.");
@@ -339,7 +341,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
      if(!ownerRelease||scratches||!approved||approved.customMetadata?.customer_publish_approved!=="true"||!original||md.initial_stage_sha256!==original.sha)throw Error("Source correction approval missing");
      const atext=await approved.text(),a=JSON.parse(atext),manifest=await env.CARDS_BUCKET.get("projections/qa/"+card.date+"/staged-release.json");
      if(await sha256(atext)!==md.construction_approval_sha256||a.date!==card.date||a.track!==card.track||a.revision!==2||a.kind!=="VERIFIED_SOURCE_PREPARATION_CORRECTION_1202"||a.stage_sha256!==original.sha||a.source_input_sha256!==card.source_input_sha256||a.customer_sha256!==await sha256(rawText)||md.content_sha256!==a.customer_sha256||!manifest||manifest.customMetadata?.customer_publish_approved!=="true"||await sha256(await manifest.text())!==a.manifest_sha256)throw Error("Source correction binding mismatch");
-     const prior=original.batch.tracks.find(x=>x.card?.track===card.track),menu=c=>c.sequences.map(q=>JSON.stringify([q.name,q.start_race,q.end_race,q.tickets[0].unit_cents])).sort();
+     const prior=original.batch.tracks.find(x=>x.card?.track===card.track),menu=c=>c.sequences.map(sequenceKey).sort();
      if(!prior||JSON.stringify(menu(prior.card))!==JSON.stringify(menu(card))||prior.coupled_interests&&Object.keys(prior.coupled_interests).length)throw Error("Correction wagering menu or betting interests differ");
      requireCustomerPickPwin(card);for(const q of card.sequences)assertTicketFloor(q);
      // Require current certified canonical data at the exact revision, not merely
@@ -370,7 +372,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
       const st=approved.raw,batch=approved.batch;
       if(await sha256(st)!==stage.customMetadata.sha256||batch.date!==card.date||batch.revision!==1||batch.prescratch!==true||!Number.isFinite(Date.parse(batch.release_at))||Date.parse(batch.release_at)>Date.now())throw currentError;
       const initial=batch.tracks?.find(x=>x.card?.track===card.track)?.card;
-      const menu=c=>c.sequences.map(q=>JSON.stringify([q.name,q.start_race,q.end_race,q.tickets[0].unit_cents])).sort();
+      const menu=c=>c.sequences.map(sequenceKey).sort();
       if(!initial||JSON.stringify(menu(initial))!==JSON.stringify(menu(card)))throw currentError;
       requireCustomerPickPwin(card);for(const q of card.sequences)assertTicketFloor(q);
       try{await verifyEquivalentPublishedPickField(env,card);}
@@ -428,7 +430,7 @@ export function enrichPublishedPickFromVerified(card,row){
  let repaired=false;
  for(const seq of card.sequences){
   if(seq.review_probabilities)continue;
-  const match=source.sequences?.find(s=>s.name===seq.name&&s.start_race===seq.start_race&&s.end_race===seq.end_race);
+  const match=source.sequences?.find(s=>sequenceKey(s)===sequenceKey(seq));
   if(!match?.review_probabilities||!seq.race_fields||
      JSON.stringify(match.race_fields)!==JSON.stringify(seq.race_fields))continue;
   const identity=t=>JSON.stringify([t.role,t.unit_cents,t.combinations,t.total_cents,t.legs,t.hit_rate_display]);

@@ -1,3 +1,4 @@
+import {sequenceRaceNumbers} from './pick-sequence-legs.js';
 // Permanent production rule. Frozen PWIN and V3.4 research are not changed.
 import {normalizeV32Legs} from "./pick-tickets-v32.js";
 import {sequenceQuality} from "./pick-tickets-sqr.js";
@@ -41,12 +42,12 @@ export function enforceTicketFloor(input,unit,baseline,classification){
 }
 export function assertTicketFloor(s){
  const floor=40;
- if(!Number.isInteger(s.start_race)||!Number.isInteger(s.end_race)||![3,4,5,6].includes(s.end_race-s.start_race+1)||!Array.isArray(s.tickets)||!s.tickets.length)throw Error("PICK_HARD_FLOOR: missing sequence");
+ if(!Number.isInteger(s.start_race)||!Number.isInteger(s.end_race)||![3,4,5,6].includes(sequenceRaceNumbers(s).length)||!Array.isArray(s.tickets)||!s.tickets.length)throw Error("PICK_HARD_FLOOR: missing sequence");
  for(const t of s.tickets){
-  if(!Array.isArray(t.legs)||t.legs.length!==s.end_race-s.start_race+1)throw Error("PICK_HARD_FLOOR: incomplete legs");
+  if(!Array.isArray(t.legs)||t.legs.length!==sequenceRaceNumbers(s).length)throw Error("PICK_HARD_FLOOR: incomplete legs");
   for(const [i,leg] of t.legs.entries()){
    const p=s.review_probabilities?.[String(leg.race_number)],field=s.race_fields?.find(f=>f.race_number===leg.race_number)?.programs;
-   if(leg.race_number!==s.start_race+i||!p||!Array.isArray(leg.programs)||!leg.programs.length||new Set(leg.programs).size!==leg.programs.length||leg.programs.some(k=>!Number.isFinite(p[k])||p[k]<0||p[k]>100||(field&&!field.includes(k)))||leg.programs.reduce((a,k)=>a+p[k],0)<floor-1e-9)throw Error("PICK_HARD_FLOOR: R"+leg.race_number+" below "+floor+"% or invalid");
+   if(leg.race_number!==sequenceRaceNumbers(s)[i]||!p||!Array.isArray(leg.programs)||!leg.programs.length||new Set(leg.programs).size!==leg.programs.length||leg.programs.some(k=>!Number.isFinite(p[k])||p[k]<0||p[k]>100||(field&&!field.includes(k)))||leg.programs.reduce((a,k)=>a+p[k],0)<floor-1e-9)throw Error("PICK_HARD_FLOOR: R"+leg.race_number+" below "+floor+"% or invalid");
   }
  }
 }
@@ -55,11 +56,11 @@ export function assertTicketFloor(s){
 // the published edition. Never fabricate a field or edit its source probabilities.
 export const PICK_REFERENCE_POLICY="EVERY_VERIFIED_SEQUENCE_V1";
 export function buildPassReference(sequence){
- const n=sequence.end_race-sequence.start_race+1;
+ const rr=sequenceRaceNumbers(sequence),n=rr.length;
  if(![3,4,5,6].includes(n)||!Array.isArray(sequence.race_fields)||sequence.race_fields.length!==n)throw Error("PICK_REFERENCE_HOLD: full field required");
  const legs=sequence.race_fields.map((f,i)=>{
   const p=sequence.review_probabilities?.[String(f.race_number)],ps=f.programs;
-  if(f.race_number!==sequence.start_race+i||!p||!Array.isArray(ps)||!ps.length||new Set(ps).size!==ps.length||Object.keys(p).length!==ps.length||ps.some(k=>!Object.prototype.hasOwnProperty.call(p,k)||!Number.isFinite(p[k])||p[k]<0||p[k]>100)||Math.abs(ps.reduce((a,k)=>a+p[k],0)-100)>1e-6)throw Error("PICK_REFERENCE_HOLD: incomplete or invalid PWIN field");
+  if(f.race_number!==rr[i]||!p||!Array.isArray(ps)||!ps.length||new Set(ps).size!==ps.length||Object.keys(p).length!==ps.length||ps.some(k=>!Object.prototype.hasOwnProperty.call(p,k)||!Number.isFinite(p[k])||p[k]<0||p[k]>100)||Math.abs(ps.reduce((a,k)=>a+p[k],0)-100)>1e-6)throw Error("PICK_REFERENCE_HOLD: incomplete or invalid PWIN field");
   return {race_number:f.race_number,entries:ps.map(program_number=>({program_number,pwin:p[program_number]/100}))};
  });
  const old=sequence.tickets?.[0],unit=old?.unit_cents;

@@ -1,3 +1,4 @@
+import {sequenceKey} from './pick-sequence-legs.js';
 import {PICK_QUALITY_POLICY,isPickQualityPolicy} from './pick-quality-gate.js';
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {approvedPickStageForTrack} from "./pick-stage-sources.js";
@@ -5,7 +6,7 @@ import {approvedPickStageForTrack} from "./pick-stage-sources.js";
 // Historical references are never live picks and never fed to the scratch scorer.
 import {normalizePickTickets,requireCustomerPickPwin} from "./pick-tickets.js";
 export const PICK_MENU_POLICY="FULL_DAILY_MENU_RETAIN_ISSUED_V2";
-const key=q=>JSON.stringify([q.name,q.start_race,q.end_race,q.tickets?.[0]?.unit_cents]);
+const key=sequenceKey;
 const slug=x=>String(x).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 const hash=async s=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))].map(x=>x.toString(16).padStart(2,"0")).join("");
 function eastern(now){

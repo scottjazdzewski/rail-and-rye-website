@@ -50,7 +50,7 @@ export function publicPick(item){
   ...(card.post_times_by_race?{post_times_by_race:card.post_times_by_race}:{}),
   ...(card.stakes_by_race?{stakes_by_race:card.stakes_by_race}:{}),
   sequences:safe.map(sequence=>({
-   name:sequence.name,start_race:sequence.start_race,end_race:sequence.end_race,
+   name:sequence.name,start_race:sequence.start_race,end_race:sequence.end_race,...(sequence.leg_races!==undefined?{leg_races:sequence.leg_races}:{}),
    play_status:sequence.play_status,hit_rate_display:sequence.hit_rate_display,...(sequence.reference_rebuilt?{reference_rebuilt:true}:{}),...(sequence.historical_reference?{historical_reference:sequence.historical_reference}:{}),
    recommendation:corePass&&sequence.play_status==='PASS'?'':text(sequence.recommendation,1500),
    ...(Array.isArray(sequence.race_fields)?{race_fields:sequence.race_fields.map(f=>({race_number:f.race_number,programs:f.programs}))}:{}),
