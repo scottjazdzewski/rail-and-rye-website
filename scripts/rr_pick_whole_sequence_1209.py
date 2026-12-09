@@ -88,7 +88,7 @@ for attempt in range(24):
    with urllib.request.urlopen(req,timeout=10) as res:return res.read().decode()
   health=json.loads(fetch('/api/health?qa=whole-1209-'+str(attempt)))
   if health.get('pick_construction_revision')=='RR-PICK-whole-sequence-full-slate-owner-2026-12-09':
-   shell=fetch('/intelligence/pick-tickets/?qa=whole-1209-'+str(attempt))
+   shell=fetch('/intelligence/pick-tickets/?date='+D+'&qa=whole-1209-'+str(attempt))
    if 'always-visible-20261209' in shell:
     asset=fetch('/assets/pick-tickets-dashboard.js?v=always-visible-20261209')
     if 'box.append(meta,ticketRows(chosen),stats(chosen))' in asset and 'const isPassSequence=' not in asset:break

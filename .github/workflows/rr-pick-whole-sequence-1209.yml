@@ -2,7 +2,7 @@ name: December 9 owner-authorized whole-slate Pick refinement
 on:
   push:
     branches: [main]
-    paths: ['private-ingest/20261209/rr-pick-whole-sequence.enc']
+    paths: ['private-ingest/20261209/rr-pick-whole-sequence.enc', 'scripts/rr_pick_whole_sequence_1209.py']
 permissions:
   contents: read
 concurrency:
