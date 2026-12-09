@@ -1,0 +1,31 @@
+name: December 9 scoped editorial staging recovery
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/recover-editorial-20261209.yml']
+permissions:
+  contents: read
+concurrency:
+  group: unified-daily-stage
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Repair only verified December 9 editorial stage
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/recover_editorial_20261209.py
