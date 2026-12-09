@@ -209,3 +209,38 @@ export function verifyReasonablenessTrack(sequences,audit,date){
  }
  return {required:true,sequences:sequences.length};
 }
+
+
+// Dec 9 owner-authorized whole-sequence revision: independently check a private
+// finished rectangle against the exact issued parent and complete ranked field.
+// Existing singles and natural cores remain; no inherited cross-wager tail minima.
+export const WHOLE_SEQUENCE_REVISION_POLICY='RR-PICK-WHOLE-SEQUENCE-2026-12-09';
+export function verifyWholeSequenceRevision(parent,next){
+ verifyFinishedSequence(next,parent);
+ const old=parent.tickets[0],t=next.tickets[0],n=t.legs.length,rank={PASS:0,CONDITIONAL:1,PLAY:2};
+ need(rank[next.play_status]<=rank[parent.play_status]&&t.title===old.title&&t.role===old.role,'whole-sequence status or title changed');
+ const ps=t.legs.map(l=>next.review_probabilities[String(l.race_number)]);
+ const depths=old.legs.map(l=>l.programs.length);
+ const mins=ps.map((p,j)=>{
+  if(depths[j]===1)return 1;
+  const m=Object.keys(p).length,opts=legOptions(p,n,1,coreSingle),scores=opts.map(({k,h})=>({k,v:k<m?(h-k/m)**2/(k*(m-k)):0})),mx=Math.max(...scores.map(x=>x.v));
+  return Math.max(2,scores.find(x=>x.v>=mx-1e-12).k);
+ });
+ const caps=ps.map((p,j)=>depths[j]===1?1:Object.keys(p).length);
+ const hit=x=>x.legs.reduce((h,l,j)=>h*l.programs.reduce((v,p)=>v+ps[j][p]/100,0),1);
+ const H=hit(t),oldH=hit(old),N=t.combinations,oldN=old.combinations,eff=(n===3?1:.5)*Math.pow(t.unit_cents/100/(n===3?1:.5),.25),obj=(k,h)=>Math.log(h)-k*eff/scale[n];
+ let joint=1;
+ for(const [j,l] of t.legs.entries()){
+  const k=l.programs.length,r=ranked(ps[j]),o=legOptions(ps[j],n,1,coreSingle).find(x=>x.k===k);
+  need(o&&same(l.programs,r.slice(0,k).map(x=>x[0])),'whole-sequence ranked field or coverage');
+  need(depths[j]===1?k===1:k>=2,'existing single mask changed');
+  if(k===1)joint*=o.h;
+ }
+ need(n<5||joint>=.4-EPS,'whole-sequence compound single risk');
+ const eligible=[...frontier(next,mins,coreSingle,caps)].filter(([k])=>k<=oldN);
+ const best=Math.max(obj(oldN,oldH),...eligible.map(([k,h])=>obj(k,h)));
+ need(N<=oldN&&obj(N,H)>=best-EPS,'whole-sequence objective not optimal');
+ const unchanged=same(old.legs,t.legs);
+ if(!unchanged)need(t.legs.every((l,j)=>l.programs.length>=mins[j]&&l.programs.length<=caps[j])&&eligible.some(([k,h])=>k===N&&Math.abs(h-H)<EPS)&&obj(N,H)>obj(oldN,oldH)+1e-12,'whole-sequence core or improvement');
+ return {oldN,N,oldH,H,objective_gain:obj(N,H)-obj(oldN,oldH),floors:mins};
+}
