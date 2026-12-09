@@ -24,6 +24,7 @@ track=norm(r['track'])
 aliases={track,track.removesuffix('downs')}
 if track=='mahoningvalley':aliases.add('mahoningvalleyracecourse')
 if track=='mahoningvalleyracecourse':aliases.add('mahoningvalley')
+if track in {'mountaineer','mountaineerpark','mountaineercasinoracetrackresort'}:aliases.update({'mountaineer','mountaineerpark','mountaineercasinoracetrackresort'})
 found={(x['race'],x['program'],x['horse'].casefold()) for x in v['notices'] if norm(x['track']) in aliases}
 need(expected==found and v['revision']>=r['dfs_revision'],'DFS roster/revision differs')
 # The first unified writer used content_sha256; repair metadata only when

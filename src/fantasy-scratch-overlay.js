@@ -1,7 +1,7 @@
 // Official withdrawal overlay: independent of TRI and the frozen daily salary ledger.
 import {validStage} from "./fantasy-calendar.js";
 const norm=s=>String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
-const track=s=>{const t=norm(s);return t==="tampabaydowns"?"tampabay":t==="mountaineerpark"?"mountaineer":t==="mahoningvalleyracecourse"?"mahoningvalley":t;};
+const track=s=>{const t=norm(s);return t==="tampabaydowns"?"tampabay":["mountaineerpark","mountaineercasinoracetrackresort"].includes(t)?"mountaineer":t==="mahoningvalleyracecourse"?"mahoningvalley":t;};
 const identity=(p,n)=>String(p).trim().toUpperCase()+"|"+norm(n);
 const need=(ok,msg)=>{if(!ok)throw Error("DFS scratch overlay: "+msg);};
 const iso=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(s)&&Number.isFinite(Date.parse(s));
