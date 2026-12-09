@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import {verifyFinalPickRelease,verifyQualityTrack,CORE_PASS_POLICY,FINAL_PICK_REVIEW_POLICY} from '../src/pick-quality-gate.js';
+import {validateStagedPickBatch} from '../src/pick-tickets-staging.js';
+const input=fs.readFileSync(0,'utf8'),{batch,old}=JSON.parse(input),D=batch.date;
+assert.equal(D,'2026-12-10');
+const cards=validateStagedPickBatch(batch);assert.equal(cards.length,10);
+let total=0,refined=0,explicit=0;
+for(const t of batch.tracks){const r=verifyFinalPickRelease(t.card.sequences,t.quality_audit,CORE_PASS_POLICY,D);total+=r.sequences;refined+=r.refined;explicit+=t.card.sequences.filter(s=>s.leg_races).length;}
+assert.deepEqual([total,refined,explicit],[102,8,1]);
+let rejected=0;
+function reject(fn,pattern){assert.throws(fn,pattern);rejected++;}
+reject(()=>validateStagedPickBatch(old),/CANON: intermediate baseline prohibited/);
+const t=batch.tracks.find(t=>t.quality_audit.some(a=>a.whole_sequence?.objective_gain>1e-12));
+const idx=t.quality_audit.findIndex(a=>a.whole_sequence?.objective_gain>1e-12);
+const s=t.card.sequences,a=t.quality_audit;
+const fail=(mutate,pattern)=>{const ss=structuredClone(s),aa=structuredClone(a);mutate(ss,aa);reject(()=>verifyFinalPickRelease(ss,aa,CORE_PASS_POLICY,D),pattern);};
+fail((ss,aa)=>{delete aa[idx].whole_sequence;},/intermediate baseline/);
+fail((ss,aa)=>{ss[idx]=aa[idx].whole_sequence.baseline_sequence;},/whole-sequence objective not optimal/);
+fail((ss,aa)=>{aa[idx].reasonableness.decision='RETAIN';},/decision contradicts/);
+fail((ss,aa)=>{aa[idx].reasonableness.decision='REVIEW_REQUIRED';},/decision contradicts/);
+fail((ss,aa)=>{aa[idx].reasonableness.programs[0]=['99'];},/missing or stale/);
+fail((ss,aa)=>{aa[idx].reasonableness.legs.pop();},/review coverage mismatch/);
+fail((ss,aa)=>{aa.pop();},/complete final ticket review/);
+const g=batch.tracks.find(t=>t.card.sequences.some(s=>s.leg_races));const gi=g.card.sequences.findIndex(s=>s.leg_races);
+const gs=structuredClone(g.card.sequences),ga=structuredClone(g.quality_audit);delete ga[gi].explicit_leg_audit;
+reject(()=>verifyFinalPickRelease(gs,ga,CORE_PASS_POLICY,D),/decision contradicts/);
+const g2=structuredClone(g.quality_audit);g2[gi].actual_legs=[3,4,8];
+reject(()=>verifyFinalPickRelease(g.card.sequences,g2,CORE_PASS_POLICY,D),/named pool review identity/);
+const g3=structuredClone(g.quality_audit);g3[gi].explicit_leg_audit.reasonableness.decision='REVIEW_REQUIRED';
+reject(()=>verifyFinalPickRelease(g.card.sequences,g3,CORE_PASS_POLICY,D),/decision contradicts/);
+const g4=structuredClone(g.quality_audit);g4[gi].explicit_leg_audit.reasonableness.legs.pop();
+reject(()=>verifyFinalPickRelease(g.card.sequences,g4,CORE_PASS_POLICY,D),/review coverage mismatch/);
+console.log('PICK_CANON_ACTUAL_STAGE_PASS',JSON.stringify({policy:FINAL_PICK_REVIEW_POLICY,tracks:cards.length,sequences:total,refined,explicit,rejected,archived_baseline_rejected:true}));

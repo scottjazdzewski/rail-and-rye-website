@@ -1,0 +1,42 @@
+name: Mandatory Pick final-review canon
+on:
+  push:
+    branches: [main, 'rr/pick-canon-final-review']
+    paths: ['src/pick-quality-gate.js','src/pick-tickets-staging.js','src/pick-tickets.js','scripts/build_daily_pick_stage.mjs','scripts/publish_scratch_products.mjs','scripts/test_pick_canon_actual.mjs','scripts/test_pick_canon_actual.py','.github/workflows/pick-canon-final-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regression checks
+        run: |
+          node --check scripts/build_daily_pick_stage.mjs
+          node --check scripts/publish_scratch_products.mjs
+          node --check src/pick-tickets-staging.js
+          node test-finished-pick-delivery.mjs
+          node test-every-ticket-review.mjs
+          node test-pick-efficiency-20261208.mjs
+          node test-pick-final-field-gate.mjs
+          node test-pick-menu-completeness.mjs
+          node test-pick-stage-reader.mjs
+          node test-pick-tickets-customer-pwin.mjs
+          node test-explicit-pick-legs.mjs
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Actual 102-ticket stage and negative controls (read-only)
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/test_pick_canon_actual.py
