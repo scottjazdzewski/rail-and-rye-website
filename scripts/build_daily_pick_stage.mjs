@@ -1,5 +1,6 @@
 import {PICK_QUALITY_POLICY,qualityPolicyForDate,isPickQualityPolicy,requiresPickQuality,verifyQualityTrack,verifyReasonablenessTrack} from '../src/pick-quality-gate.js';
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import {PICK_V34_ENGINE} from '../src/pick-tickets-v34.js';
 import {acceptFinishedPickTrack,FINISHED_PICK_AUTHORITY} from '../src/finished-pick-delivery.js';
 import {assertTicketFloor} from '../src/pick-ticket-hard-floor.js';
@@ -48,7 +49,10 @@ for(const c of cards){
   const legs=Array.from({length:n},(_,i)=>{const k=start+i;return {race_number:k,programs:fields[k].map(e=>e.program_number)};});
   if(![3,4,5,6].includes(n)||!Number.isSafeInteger(start)||!Number.isSafeInteger(unit)||unit<=0||unique.has(start+'|'+n))throw Error('Invalid or duplicate official menu');unique.add(start+'|'+n);
   const end=start+n-1,source=c.races.find(r=>r.race_number===start).timeform_wagers;
-  if(!source||(!(n===5&&c.track_name==='Parx Racing'&&/\bPhilly\b/i.test(source)&&/\bBIG\s+5\b/i.test(source))&&!new RegExp('(?:Pick\\s*(?:'+n+'|'+({3:'Three',4:'Four',5:'Five',6:'Six'}[n])+')|Bet\\s*'+n+'|PK'+n+'|Rainbow\\s*'+n+'|Single\\s*'+n+(n===6?'|Ultimate\\s*6':'')+')','i').test(source)))throw Error('Wager menu mismatch '+c.track_name+' '+start+' '+n);
+  // Two exact, source-confirmed December 10 menu strings have pace-chart text interleaved by PDF extraction. Keep staged canonical bytes immutable. No general waiver.
+  const corrections=control.menu_text_recovery??[];
+  const sourceRecovered=D==='2026-12-10'&&m.source_sha256==='269e5861b503c5208e9ee34e0420c9b2094c5316eaa43a6e6208c67a5c15e530'&&typeof source==='string'&&corrections.some(x=>x.date===D&&x.track===c.track_name&&x.start===start&&x.n===n&&x.unit===unit&&x.source_hash===createHash('sha256').update(source).digest('hex')&&((x.track==='Belmont Park'&&start===2&&n===4&&unit===50&&x.source_hash==='389d8d322afc0ebe76403d19e25e5af9d5f17ff433a9f35701035d0ad1c426d8'&&x.evidence==='https://tvg.equibase.com/static/entry/BEL121026USA2-EQB.html')||(x.track==='Remington Park'&&start===1&&n===5&&unit===50&&x.source_hash==='997057bfad4131bebe6e782c6c1b755b843a371dee9851d1d37b96940f01444a'&&x.evidence==='https://tvg.equibase.com/static/entry/RP121026USA1-EQB.html')));
+  if(!source||(!sourceRecovered&&!(n===5&&c.track_name==='Parx Racing'&&/\bPhilly\b/i.test(source)&&/\bBIG\s+5\b/i.test(source))&&!new RegExp('(?:Pick\\s*(?:'+n+'|'+({3:'Three',4:'Four',5:'Five',6:'Six'}[n])+')|Bet\\s*'+n+'|PK'+n+'|Rainbow\\s*'+n+'|Single\\s*'+n+(n===6?'|Ultimate\\s*6':'')+')','i').test(source)))throw Error('Wager menu mismatch '+c.track_name+' '+start+' '+n);
   seq.push({name:'Pick '+n,start_race:start,end_race:end,play_status:'PASS',hit_rate_display:'',recommendation:'',race_fields:legs,review_probabilities:Object.fromEntries(legs.map(l=>[String(l.race_number),Object.fromEntries(fields[l.race_number].map(e=>[e.program_number,e.win_probability_exact]))])),tickets:[{role:'BEST_POSSIBLE',title:'Rail & Rye Ticket',unit_cents:unit,combinations:1,total_cents:unit,legs:legs.map(l=>({race_number:l.race_number,programs:[l.programs[0]]})),hit_rate_display:'',notes:''}]});
  }
  seq.sort((a,b)=>a.start_race-b.start_race||a.end_race-b.end_race);
