@@ -1,5 +1,5 @@
 import {sequenceRaceNumbers,sequenceKey} from './pick-sequence-legs.js';
-import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,qualityPolicyForDate,requiresPickQuality} from './pick-quality-gate.js';
+import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,qualityPolicyForDate,requiresPickQuality,requiresFinalTicketReview,FINAL_PICK_REVIEW_POLICY} from './pick-quality-gate.js';
 import {requiresFinishedDelivery,LEGACY_FORWARD_HOLD} from "./production-delivery-policy.js";
 import {verifyCsfPublishedRevision,isCsfRevisionAuthority,RR_PICK_POLICY,RR_PICK_MIGRATION_AUTHORITY} from "./pick-csf-revision.js";
 import {assertCurrentProductParity} from "./production-parity.js";
@@ -317,6 +317,10 @@ export async function readPublishedPickTicketCards(env,raceDate){
    if(ownerRelease!== (file.customMetadata?.publication_mode==="owner-approved-gpt"))continue;
    const card=normalizePickTickets(raw),scratches=publicScratches(raw?.scratches_by_race);
    const policy=await required(card.date);if(policy&&card.formula_version!==policy&&!(card.date==='2026-12-06'&&card.formula_version===CORE_PASS_POLICY))throw Error("Retired Pick construction cannot replace approved revision");
+   if(requiresFinalTicketReview(card.date)&&card.status==="scratch_updated"){
+    const md=file.customMetadata;
+    if(md.pick_final_review_policy!==FINAL_PICK_REVIEW_POLICY||md.pick_final_review_card_sha256!==await sha256(rawText)||!/^[a-f0-9]{64}$/.test(md.pick_final_review_audit_sha256||""))throw Error("CANON: scratch final review seal missing or stale");
+   }
    if(requiresFinalPickField(card.date)){
     if(isCsfRevisionAuthority(file.customMetadata?.csf_revision_authority)){
      await verifyCsfPublishedRevision(env,card,rawText,file.customMetadata,normalizePickTickets,assertTicketFloor);

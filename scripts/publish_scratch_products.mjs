@@ -1,5 +1,5 @@
 import {sequenceRaceNumbers,sequenceMenu,sequenceKey} from '../src/pick-sequence-legs.js';
-import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,isPickQualityPolicy,qualityPolicyForDate,requiresPickQuality,verifyQualityTrack,verifyReasonablenessTrack,WHOLE_SEQUENCE_REVISION_POLICY,verifyWholeSequenceRevision} from '../src/pick-quality-gate.js';
+import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,isPickQualityPolicy,qualityPolicyForDate,requiresPickQuality,verifyQualityTrack,verifyReasonablenessTrack,WHOLE_SEQUENCE_REVISION_POLICY,verifyWholeSequenceRevision,verifyFinalPickRelease,requiresFinalTicketReview,FINAL_PICK_REVIEW_POLICY} from '../src/pick-quality-gate.js';
 import fs from 'node:fs';
 import {approvedPickStageForTrack} from '../src/pick-stage-sources.js';
 import {certifiedSameState,insightForRace} from '../src/race-day-pulse.js';
@@ -60,7 +60,13 @@ if(p.prior_pick_witness){
  const row=p.finished_pick.tracks.find(t=>t.track===name);need(row&&row.parent_sha256===null,'Private witness parent mode');row.parent_sha256=sha(m.get(pk).raw);
 }
 let built=acceptFinishedPickTrack(p.finished_pick,{date:D,mode:'scratch',track:name,sourceHash:proof.dashboard_sha256,sourceReceipts:card.model_receipts,expected:seqs,parentHash:sha(m.get(pk).raw),authority});
-if(quality){
+const finalAudit=p.finished_pick.tracks.find(t=>t.track===name)?.audit;
+const canon=requiresFinalTicketReview(D);
+if(canon){
+ need(!p.whole_sequence_refinement&&!p.preserve_owner_review,'CANON: submit the final reviewed packet, not an intermediate baseline or late overlay');
+ verifyFinalPickRelease(built,finalAudit,authority,D);
+ const rank={PASS:0,CONDITIONAL:1,PLAY:2};for(const [i,s] of built.entries())need(rank[s.play_status]<=rank[previous.sequences[i].play_status],'Classification promotion');
+}else if(quality){
  let reviewBuilt=built;
  if(p.preserve_owner_review){
   const w=p.preserve_owner_review,i=w.index,a=previous.sequences[i],z=built[i];
@@ -75,7 +81,7 @@ if(migrated&&!quality){const seen=new Map(),rank={PASS:0,CONDITIONAL:1,PLAY:2};f
 // Preserve the verified core-pass/efficiency baseline and independently validate
 // the privately completed whole-sequence revision before constructing customer bytes.
 const whole=p.whole_sequence_refinement;
-if(Date.parse(p.notice.latest_notice_received_at)>=Date.parse('2026-12-09T17:45:04Z'))need(whole,'Mandatory whole-sequence scratch review missing');
+if(!canon&&Date.parse(p.notice.latest_notice_received_at)>=Date.parse('2026-12-09T17:45:04Z'))need(whole,'Mandatory whole-sequence scratch review missing');
 if(whole){
  need(quality&&whole.version===WHOLE_SEQUENCE_REVISION_POLICY&&Array.isArray(whole.sequences)&&whole.sequences.length===built.length&&Array.isArray(whole.review)&&whole.review.length===built.length,'Whole-sequence review inventory');
  const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-10;
@@ -90,7 +96,7 @@ for(const sequence of built)assertTicketFloor(sequence);
 const pick=requireCustomerPickPwin(normalizePickTickets({schema_version:1,product_type:'pick_tickets',date:D,track:name,revision:previous.revision+1,status:'scratch_updated',formula_version:quality?authority:migrated?RR_PICK_FINISHED_AUTHORITY:PICK_V34_ENGINE,source_input_sha256:proof.dashboard_sha256,publication_mode:'owner-approved-gpt',scratch_verified_at:proof.verified_at,scratches_by_race:Object.fromEntries(card.races.filter(r=>r.scratches.length).map(r=>[String(r.race_number),r.scratches.map(s=>s.program_number)])),post_times_by_race:Object.fromEntries(card.races.map(r=>[String(r.race_number),r.post_time_et])),sequences:built}));
 verifyPickAgainstFinalField(pick,field);await requireFinalPickField(env,pick,{publishedAt:x.now});await assertCurrentProductParity({...env,STORE_DB:{}},D,'Pick Tickets',pick);
 const pickRaw=JSON.stringify(pick);
-save(pk,pickRaw,{customer_publish_approved:'true',publication_mode:'owner-approved-gpt',revision:String(pick.revision),source_sha256:proof.dashboard_sha256,content_sha256:sha(pickRaw),published_at:x.now,engine_version:'1.4.1'});
+save(pk,pickRaw,{customer_publish_approved:'true',publication_mode:'owner-approved-gpt',revision:String(pick.revision),source_sha256:proof.dashboard_sha256,content_sha256:sha(pickRaw),published_at:x.now,engine_version:'1.4.1',...(canon?{pick_final_review_policy:FINAL_PICK_REVIEW_POLICY,pick_final_review_card_sha256:sha(pickRaw),pick_final_review_audit_sha256:sha(JSON.stringify(finalAudit))}:{})});
 const readPicks=await readPublishedPickTicketCards(env,D),mvr=readPicks.find(v=>v.track===name);need(mvr&&mvr.sequences.length===previous.sequences.length&&!mvr.last_published_reference,'Actual customer Pick reader');
 const idx=indexCanonical([card],D);requireParity(idx,auditPick(idx,pick),'Scratch track Pick');
 const mk='production/supplements/'+D+'/'+slug+'/pick-menu.json',menuRaw=JSON.stringify({status:'VERIFIED_FINAL_SOURCE_MENU',date:D,track:name,source_sha256:p.source_pdf_sha256,dashboard_sha256:proof.dashboard_sha256,sequence_count:pick.sequences.length,menu:pick.sequences.map(q=>[sequenceRaceNumbers(q).length,q.start_race,q.tickets[0].unit_cents,q.name,...(q.leg_races?[q.leg_races]:[])]),customer_sha256:sha(pickRaw)});

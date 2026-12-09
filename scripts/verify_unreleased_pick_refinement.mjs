@@ -3,13 +3,15 @@ import fs from 'node:fs';import {createHash,webcrypto} from 'node:crypto';
 import {validateStagedPickBatch} from '../src/pick-tickets-staging.js';
 import {publicPick} from '../src/product-tab-content.js';
 import {sequenceKey,sequenceRaceNumbers,sequenceMenu} from '../src/pick-sequence-legs.js';
-import {verifyWholeSequenceRevision,verifyReasonablenessTrack,CORE_PASS_POLICY} from '../src/pick-quality-gate.js';
+import {verifyWholeSequenceRevision,verifyReasonablenessTrack,verifyQualityTrack,CORE_PASS_POLICY} from '../src/pick-quality-gate.js';
 import {completePickMenu} from '../src/pick-ticket-menu-completeness.js';
 import {verifyPickAgainstFinalField} from '../src/pick-final-field-gate.js';
 globalThis.crypto??=webcrypto;
 const {old,next,canonical,control}=JSON.parse(fs.readFileSync(0,'utf8'));
 const need=(x,m)=>{if(!x)throw Error(m)},eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),sha=s=>createHash('sha256').update(s).digest('hex');
-const before=validateStagedPickBatch(old),after=validateStagedPickBatch(next);
+// The superseded parent is immutable archival evidence only, never staged again.
+import {normalizePickTickets,requireCustomerPickPwin} from '../src/pick-tickets.js';
+const before=old.tracks.map(r=>{verifyQualityTrack(r.card.sequences,r.quality_audit,old.finished_output_authority,old.date);verifyReasonablenessTrack(r.card.sequences,r.quality_audit,old.date);return requireCustomerPickPwin(normalizePickTickets(r.card));}),after=validateStagedPickBatch(next);
 need(old.date===next.date&&old.source_archive_sha256===next.source_archive_sha256&&old.release_at===next.release_at&&before.length===after.length&&next.revision===old.revision&&old.finished_output_authority===CORE_PASS_POLICY,'Same source/release authority');
 let priorCost=0,newCost=0,changed=0,total=0,special=0;const customers=[];
 for(const [i,b] of before.entries()){

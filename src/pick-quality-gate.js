@@ -286,3 +286,33 @@ export function verifyWholeSequenceRevision(parent,next){
  if(!unchanged)need(t.legs.every((l,j)=>l.programs.length>=mins[j]&&l.programs.length<=caps[j])&&eligible.some(([k,h])=>k===N&&Math.abs(h-H)<EPS)&&obj(N,H)>obj(oldN,oldH)+1e-12,'whole-sequence core or improvement');
  return {oldN,N,oldH,H,objective_gain:obj(N,H)-obj(oldN,oldH),floors:mins};
 }
+
+// CANON LAW — production-facing gate, never used to certify a diagnostic or
+// intermediate baseline. Historical numeric validators remain available for replay.
+export const FINAL_PICK_REVIEW_POLICY='RR-PICK-CANON-FINAL-2026-12-10';
+export const requiresFinalTicketReview=date=>typeof date==='string'&&date>='2026-12-10';
+export function verifyFinalPickRelease(sequences,audit,policy,date){
+ if(!requiresFinalTicketReview(date)){
+  if(isPickQualityPolicy(policy))verifyQualityTrack(sequences,audit,policy,date);
+  return verifyReasonablenessTrack(sequences,audit,date);
+ }
+ need(policy===CORE_PASS_POLICY&&Array.isArray(sequences)&&sequences.length>0&&Array.isArray(audit)&&audit.length===sequences.length,'CANON: complete final ticket review required');
+ let refined=0;
+ for(const [i,s] of sequences.entries()){
+  const a=audit[i],explicit=s.leg_races!==undefined;
+  const v=explicit?virtualSequence(s):s,record=explicit?a?.explicit_leg_audit:a;
+  if(explicit)need(a?.explicit_leg_policy==='RR-PICK-EXPLICIT-LEGS-V1'&&same(a.actual_legs,sequenceRaceNumbers(s))&&same(a.menu,menu(s))&&typeof a.source_wager_text_sha256==='string'&&/^[a-f0-9]{64}$/.test(a.source_wager_text_sha256),'CANON: named pool review identity');
+  const w=record?.whole_sequence;
+  // A separately constructed named pool may have no refinement witness only
+  // if an independent whole-sequence optimization proves its current ticket
+  // already optimal. This is a numerical proof, not an approval flag.
+  need(w?.version===WHOLE_SEQUENCE_REVISION_POLICY||explicit&&!w,'CANON: intermediate baseline prohibited');
+  const r=verifyWholeSequenceRevision(w?.baseline_sequence??v,v);
+  const changed=r.objective_gain>1e-12;
+  need(record?.reasonableness?.decision===(changed?'REFINE':'RETAIN'),'CANON: final decision contradicts actual improvement');
+  if(changed)refined++;
+ }
+ verifyQualityTrack(sequences,audit,policy,date);
+ verifyReasonablenessTrack(sequences,audit,date);
+ return {required:true,policy:FINAL_PICK_REVIEW_POLICY,sequences:sequences.length,refined};
+}

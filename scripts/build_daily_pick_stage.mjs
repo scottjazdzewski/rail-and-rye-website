@@ -1,5 +1,5 @@
 import {sequenceMenu,sequenceRaceNumbers} from '../src/pick-sequence-legs.js';
-import {PICK_QUALITY_POLICY,qualityPolicyForDate,isPickQualityPolicy,requiresPickQuality,verifyQualityTrack,verifyReasonablenessTrack} from '../src/pick-quality-gate.js';
+import {PICK_QUALITY_POLICY,qualityPolicyForDate,isPickQualityPolicy,requiresPickQuality,verifyFinalPickRelease} from '../src/pick-quality-gate.js';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {PICK_V34_ENGINE} from '../src/pick-tickets-v34.js';
@@ -74,9 +74,7 @@ for(const c of cards){
  seq.sort((a,b)=>a.start_race-b.start_race||a.end_race-b.end_race||a.name.localeCompare(b.name));
  const card={schema_version:1,product_type:'pick_tickets',date:D,track:c.track_name,revision:1,status:'initial_current',formula_version:isPickQualityPolicy(authority)?authority:PICK_V34_ENGINE,source_input_sha256:t.dashboard_sha256,model_receipts:c.model_receipts,source_receipt:{reference:'CERTIFIED-TRI-F4-'+D+'-'+t.slug,sha256:c.model_receipts.f4_sha256},post_times_by_race:Object.fromEntries(c.races.map(r=>[String(r.race_number),r.post_time_et])),sequences:acceptFinishedPickTrack(finished,{date:D,mode:'morning',track:c.track_name,sourceHash:t.dashboard_sha256,sourceReceipts:c.model_receipts,expected:seq,authority})};
  const qualityAudit=finished.tracks.find(t=>t.track===c.track_name)?.audit;
- if(control.pick_construction_policy==='RR-PICK-WHOLE-SEQUENCE-2026-12-09'&&D>='2026-12-10'&&(!Array.isArray(qualityAudit)||qualityAudit.length!==card.sequences.length||qualityAudit.some((a,i)=>card.sequences[i].leg_races?a?.explicit_leg_policy!=='RR-PICK-EXPLICIT-LEGS-V1':a?.whole_sequence?.version!==control.pick_construction_policy)))throw Error('Whole-sequence prospective review required '+c.track_name);
- if(isPickQualityPolicy(authority))verifyQualityTrack(card.sequences,qualityAudit,authority,D);
- verifyReasonablenessTrack(card.sequences,qualityAudit,D);
+ verifyFinalPickRelease(card.sequences,qualityAudit,authority,D);
  for(const q of card.sequences)assertTicketFloor(q);
  requireParity(idx,auditPick(idx,card,coupled),'Pick '+c.track_name);
  batch.tracks.push({...(control.non_participating_races?.[c.track_name]?.length?{non_participating_races:control.non_participating_races[c.track_name]}:{}),...(Object.keys(coupled).length?{coupled_interests:coupled}:{}),...(isPickQualityPolicy(authority)?{quality_audit:qualityAudit}:{}),races:t.races,runners:t.runners,proof:r.permanent_tj_v4_role_proof,receipt:{tri_status:r.status,f4_status:f.status,unresolved_fields:r.rating_resolution_gate.unresolved_fields,scratch_state:f.scratch_state,f4_p1_equals_tri:true,tri_sha256:c.model_receipts.tri_sha256,f4_sha256:c.model_receipts.f4_sha256,pwin_sha256:r.scored_pwin_output_sha256,source_pdf_sha256:pr.scoring_pdf_sha256},canonical_source:{kind:'APPROVED_PROJECTION_SNAPSHOT_V1',key:'projections/dashboard/'+D+'/'+t.slug+'.json',sha256:t.dashboard_sha256,tri_sha256:c.model_receipts.tri_sha256,f4_sha256:c.model_receipts.f4_sha256,source_archive_sha256:m.source_sha256},runner_pwin:Object.fromEntries(c.races.map(r=>[String(r.race_number),r.entries.map(e=>[e.program_number,e.horse_name,e.win_probability_exact/100,e.f4_probabilities.exact_p1])])),card});
