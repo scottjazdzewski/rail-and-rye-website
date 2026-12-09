@@ -125,8 +125,20 @@ try{
   assert.equal(await page.locator(".rr-pt-race-row").count(),3);
   await page.locator(".rr-pt-sequence-tab").nth(2).click();
   assert.match(await page.locator(".rr-pt-ticket-header h2").innerText(),/Races 7–9/);
-  assert.equal(await page.locator(".rr-pt-pass-note").count(),1,"PASS still displays best possible source-shaped mock ticket");
-  assert.equal(await page.locator(".rr-pt-ticket-screen .rr-pt-tier").count(),0,"PASS shows one best possible ticket");
+  assert.equal(await page.locator(".rr-pt-pass-note").count(),1,"PASS shows no recommended ticket");
+  assert.equal(await page.locator(".rr-pt-ticket-screen .rr-pt-tier,.rr-pt-race-row,.rr-pt-wager-name,.rr-pt-ticket-stats").count(),0,"PASS must not show the internal reference ticket or its cost");
+  await page.getByRole("button",{name:"Build My Ticket"}).click();
+  assert.equal(await page.locator(".rr-pt-builder-row").count(),3,"PASS retains the independent builder");
+  assert.equal(await page.locator(".rr-pt-builder-chips .rr-pt-runner-button,.rr-pt-compare-table,.rr-pt-pwin-delta").count(),0,"PASS builder must not prefill or compare against the reference");
+  assert.equal(await page.locator(".rr-pt-ticket-stats strong").last().innerText(),"$0.00");
+  await page.locator(".rr-pt-add-trigger").first().click();
+  await page.locator(".rr-pt-field-grid .rr-pt-runner-button:not(:disabled)").first().click();
+  assert.equal(await page.locator(".rr-pt-builder-chips .rr-pt-runner-button").count(),1);
+  await page.getByRole("button",{name:"Clear My Selections"}).click();
+  assert.equal(await page.locator(".rr-pt-builder-chips .rr-pt-runner-button").count(),0);
+  await page.getByRole("button",{name:"Pass Summary"}).click();
+  assert.equal(await page.locator(".rr-pt-pass-note").count(),1);
+  assert.equal(await page.locator(".rr-pt-race-row,.rr-pt-ticket-stats").count(),0);
 
   // A wager-type change updates available sequence tabs and complete ticket legs.
   await page.getByRole("button",{name:/Pick 4: 2 available sequences/}).click();

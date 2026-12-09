@@ -87,7 +87,7 @@
   const fill=node("span","rr-pt-pwin-fill");
   fill.style.width=(mass===null?0:mass)+"%";
   track.setAttribute("aria-hidden","true");track.append(fill);cell.append(track);
-  if(builder){
+  if(builder&&!isPassSequence()){
    const base=selectedTicket()?.legs.find(x=>x.race_number===leg.race_number);
    const baseMass=base?legPwin(base):null;
    if(mass!==null&&baseMass!==null){
@@ -191,8 +191,13 @@
   return band;
  }
  const selectedTicket=()=>activeSeq?.tickets[activeTier]||activeSeq?.tickets[0]||null;
+ const isPassSequence=()=>activeSeq?.play_status==="PASS";
  function resetBuilder(){
   const ticket=selectedTicket();
+  if(isPassSequence()){
+   builderLegs=Array.from({length:activeSeq.end_race-activeSeq.start_race+1},(_,i)=>({race_number:activeSeq.start_race+i,programs:[]}));
+   return;
+  }
   builderLegs=ticket?ticket.legs.map(l=>({race_number:l.race_number,programs:[...l.programs]})):[];
  }
  function scratchedInRace(race){
@@ -293,6 +298,13 @@
   area.append(rows);
   const computed=builderTotals();
   if(!computed){area.append(node("p","rr-pt-builder-error","Too many combinations to display safely."));return area;}
+  if(isPassSequence()){
+   area.append(stats({...computed,hit_rate_display:computed.combinations?reviewHitRate(computed.legs):"—"}));
+   if(!computed.combinations)area.append(node("p","rr-pt-builder-error","Choose at least one runner in every race."));
+   const clear=node("button","rr-pt-reset-button","Clear My Selections");
+   clear.type="button";clear.addEventListener("click",()=>{resetBuilder();expandedRaceNumbers.clear();renderActive()});
+   area.append(clear);return area;
+  }
   const exact=matchingSourceTicket();
   const comparison=node("div","rr-pt-comparison");
   comparison.append(node("h3","","Ticket Comparison"));
@@ -322,7 +334,7 @@
  function modeControls(){
   const modes=node("div","rr-pt-mode-tabs");
   modes.setAttribute("role","group");modes.setAttribute("aria-label","Ticket mode");
-  [["rail","Rail & Rye Ticket"],["builder","Build My Ticket"]].forEach(([value,name])=>{
+  [["rail",isPassSequence()?"Pass Summary":"Rail & Rye Ticket"],["builder","Build My Ticket"]].forEach(([value,name])=>{
    const b=node("button","rr-pt-mode-button",name);
    b.type="button";b.setAttribute("aria-pressed",String(activeMode===value));
    b.addEventListener("click",()=>{activeMode=value;if(value==="builder"&&!builderLegs.length)resetBuilder();renderActive()});
@@ -372,6 +384,11 @@
   if(historical)activeMode="rail";
   else box.append(modeControls());
   if(activeMode==="builder")box.append(builder());
+  else if(isPassSequence()){
+   const note=node("p","rr-pt-pass-note","PASS — No Rail & Rye ticket recommended for this sequence.");
+   note.setAttribute("role","status");
+   box.append(note);
+  }
   else{
    const chosen=selectedTicket();
    if(activeSeq.tickets.length>1)box.append(tierPicker(activeSeq,activeTier,i=>{
