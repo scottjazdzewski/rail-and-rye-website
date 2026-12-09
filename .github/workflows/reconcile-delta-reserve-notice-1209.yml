@@ -1,0 +1,31 @@
+name: Delta Downs verified reserve-only official change
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/reconcile-delta-reserve-notice-1209.yml']
+permissions:
+  contents: read
+concurrency:
+  group: unified-scratch-release
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Apply official reserve withdrawals, verify unchanged projections and tickets
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/reconcile_delta_reserve_notice_1209.py
