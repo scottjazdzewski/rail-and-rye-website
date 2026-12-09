@@ -554,9 +554,9 @@ export async function handleAdminPickTickets(request,env){
     const review=structuredClone(audit.review_card);
     review.source_input_sha256=currentHash;
     const changed=new Map((audit.sequences||[]).map(x=>
-     [x.name+"|"+x.start_race+"|"+x.end_race,x]));
+     [sequenceKey(x),x]));
     review.sequences=review.sequences.map(seq=>{
-     const update=changed.get(seq.name+"|"+seq.start_race+"|"+seq.end_race);
+     const update=changed.get(sequenceKey(seq));
      return {...seq,upload_change:update?{
       selections_changed:update.selections_changed,
       cost_changed:update.cost_changed,

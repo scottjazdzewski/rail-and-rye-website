@@ -1,3 +1,4 @@
+import {sequenceMenu,sequenceRaceNumbers} from '../src/pick-sequence-legs.js';
 import {PICK_QUALITY_POLICY,qualityPolicyForDate,isPickQualityPolicy,requiresPickQuality,verifyQualityTrack,verifyReasonablenessTrack} from '../src/pick-quality-gate.js';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -55,9 +56,25 @@ for(const c of cards){
   if(!source||(!sourceRecovered&&!(n===5&&c.track_name==='Parx Racing'&&/\bPhilly\b/i.test(source)&&/\bBIG\s+5\b/i.test(source))&&!new RegExp('(?:Pick\\s*(?:'+n+'|'+({3:'Three',4:'Four',5:'Five',6:'Six'}[n])+')|Bet\\s*'+n+'|PK'+n+'|Rainbow\\s*'+n+'|Single\\s*'+n+(n===6?'|Ultimate\\s*6':'')+')','i').test(source)))throw Error('Wager menu mismatch '+c.track_name+' '+start+' '+n);
   seq.push({name:'Pick '+n,start_race:start,end_race:end,play_status:'PASS',hit_rate_display:'',recommendation:'',race_fields:legs,review_probabilities:Object.fromEntries(legs.map(l=>[String(l.race_number),Object.fromEntries(fields[l.race_number].map(e=>[e.program_number,e.win_probability_exact]))])),tickets:[{role:'BEST_POSSIBLE',title:'Rail & Rye Ticket',unit_cents:unit,combinations:1,total_cents:unit,legs:legs.map(l=>({race_number:l.race_number,programs:[l.programs[0]]})),hit_rate_display:'',notes:''}]});
  }
- seq.sort((a,b)=>a.start_race-b.start_race||a.end_race-b.end_race);
+ // A named pool with an explicit nonconsecutive list is a distinct win-based
+ // Pick-N. Exact name, unit and leg list are parsed from the approved source.
+ const explicit=[];
+ for(const r of c.races){
+  for(const x of (r.timeform_wagers??'').matchAll(/\$([0-9]+(?:\.[0-9]+)?|\.[0-9]+)\s+([A-Za-z][A-Za-z ]*?Pick\s*[3-6])\s*\(\s*Races?\s+(\d+(?:\s*,\s*\d+)+)\s*\)/gi)){
+   const rr=x[3].split(',').map(Number),n=Number(x[2].match(/[3-6]$/)[0]),unit=Math.round(Number(x[1])*100),name=x[2].trim();
+   if(rr.every((v,j)=>v===rr[0]+j))continue;
+   if(rr.length!==n||rr[0]!==r.race_number||rr.some((v,j)=>!fields[v]||j&&v<=rr[j-1])||!Number.isSafeInteger(unit)||unit<=0)throw Error('Invalid official named pool '+c.track_name+' '+name);
+   const legs=rr.map(k=>({race_number:k,programs:fields[k].map(e=>e.program_number)}));
+   const spec={name,start_race:rr[0],end_race:rr.at(-1),leg_races:rr,play_status:'PASS',hit_rate_display:'',recommendation:'',race_fields:legs,review_probabilities:Object.fromEntries(legs.map(l=>[String(l.race_number),Object.fromEntries(fields[l.race_number].map(e=>[e.program_number,e.win_probability_exact]))])),tickets:[{role:'BEST_POSSIBLE',title:'Rail & Rye Ticket',unit_cents:unit,combinations:1,total_cents:unit,legs:legs.map(l=>({race_number:l.race_number,programs:[l.programs[0]]})),hit_rate_display:'',notes:''}]};
+   explicit.push(sequenceMenu(spec));seq.push(spec);
+  }
+ }
+ const advertised=control.explicit_pick_specs?.[c.track_name]??[];
+ if(JSON.stringify(explicit)!==JSON.stringify(advertised))throw Error('Official explicit pool inventory differs '+c.track_name);
+ seq.sort((a,b)=>a.start_race-b.start_race||a.end_race-b.end_race||a.name.localeCompare(b.name));
  const card={schema_version:1,product_type:'pick_tickets',date:D,track:c.track_name,revision:1,status:'initial_current',formula_version:isPickQualityPolicy(authority)?authority:PICK_V34_ENGINE,source_input_sha256:t.dashboard_sha256,model_receipts:c.model_receipts,source_receipt:{reference:'CERTIFIED-TRI-F4-'+D+'-'+t.slug,sha256:c.model_receipts.f4_sha256},post_times_by_race:Object.fromEntries(c.races.map(r=>[String(r.race_number),r.post_time_et])),sequences:acceptFinishedPickTrack(finished,{date:D,mode:'morning',track:c.track_name,sourceHash:t.dashboard_sha256,sourceReceipts:c.model_receipts,expected:seq,authority})};
  const qualityAudit=finished.tracks.find(t=>t.track===c.track_name)?.audit;
+ if(control.pick_construction_policy==='RR-PICK-WHOLE-SEQUENCE-2026-12-09'&&D>='2026-12-10'&&(!Array.isArray(qualityAudit)||qualityAudit.length!==card.sequences.length||qualityAudit.some((a,i)=>card.sequences[i].leg_races?a?.explicit_leg_policy!=='RR-PICK-EXPLICIT-LEGS-V1':a?.whole_sequence?.version!==control.pick_construction_policy)))throw Error('Whole-sequence prospective review required '+c.track_name);
  if(isPickQualityPolicy(authority))verifyQualityTrack(card.sequences,qualityAudit,authority,D);
  verifyReasonablenessTrack(card.sequences,qualityAudit,D);
  for(const q of card.sequences)assertTicketFloor(q);

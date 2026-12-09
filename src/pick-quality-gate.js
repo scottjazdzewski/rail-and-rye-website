@@ -1,3 +1,4 @@
+import {sequenceRaceNumbers,sequenceMenu,virtualSequence} from './pick-sequence-legs.js';
 // Independent finished-ticket QA. No TRI scoring or production selection generator.
 import {verifyFinishedSequence} from './finished-pick-delivery.js';
 export const PICK_QUALITY_POLICY='RR-PICK-1.1-QUALITY-2026-12-05';
@@ -11,7 +12,7 @@ const EPS=1e-10,scale={3:15,4:30,5:60,6:120},single={3:[.50,.12],4:[.55,.15],5:[
 const coreSingle={3:[.40,.12],4:[.45,.15],5:[.50,.20],6:[.50,.20]};
 const efficiencyRef={3:9.5192/.2598,4:19.2308/.156,5:37/.0828,6:72/.094};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const menu=s=>[s.name,s.start_race,s.end_race,s.tickets[0].unit_cents];
+const menu=sequenceMenu;
 const ranked=p=>Object.entries(p).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:a[0]>b[0]?1:0));
 function legOptions(p,n,min,rule=single){
  const r=ranked(p),out=[];let mass=0;
@@ -24,7 +25,7 @@ function legOptions(p,n,min,rule=single){
 // Independent numeric frontier: retain highest hit probability for each exact
 // combination count and single mask. Does not generate or return horse selections.
 function frontier(s,mins,rule=single,maxs=null){
- const n=s.end_race-s.start_race+1,opts=mins.map((m,i)=>legOptions(s.review_probabilities[String(s.start_race+i)],n,m,rule).filter(o=>!maxs||o.k<=maxs[i])),best=new Map();
+ const rr=sequenceRaceNumbers(s),n=rr.length,opts=mins.map((m,i)=>legOptions(s.review_probabilities[String(rr[i])],n,m,rule).filter(o=>!maxs||o.k<=maxs[i])),best=new Map();
  for(let mask=0;mask<2**n;mask++){
   let joint=1,ok=true;
   const chosen=opts.map((a,i)=>a.filter(o=>(o.k===1)===Boolean(mask&(1<<i))));
@@ -38,7 +39,38 @@ function frontier(s,mins,rule=single,maxs=null){
 }
 export const EFFICIENCY_POLICY='RR-PICK-EFFICIENCY-2026-12-08';
 export const requiresEfficiency=date=>typeof date==='string'&&date>='2026-12-08';
+// Explicit official legs use a local ordinal coordinate solely for the legacy
+// per-pool numeric QA. No intervening race is included, and actual identities
+// are retained in the canonical source and customer packet.
+function splitExplicit(sequences,audit){
+ need(Array.isArray(audit)&&audit.length===sequences.length,'explicit review inventory');
+ const ordinary=[],ordinaryAudit=[],explicit=[],fields=new Map(),menus=new Set();
+ for(const [i,s] of sequences.entries()){
+  verifyFinishedSequence(s,s);const k=JSON.stringify(menu(s));need(!menus.has(k),'duplicate official menu');menus.add(k);
+  for(const f of s.race_fields){const p=ranked(s.review_probabilities[String(f.race_number)]);need(!fields.has(f.race_number)||same(fields.get(f.race_number),p),'explicit pool field drift');fields.set(f.race_number,p);}
+  if(s.leg_races===undefined){ordinary.push(s);ordinaryAudit.push(audit[i]);continue;}
+  const w=audit[i];need(w?.explicit_leg_policy==='RR-PICK-EXPLICIT-LEGS-V1'&&same(w.actual_legs,sequenceRaceNumbers(s))&&same(w.menu,menu(s))&&w.explicit_leg_audit,'explicit pool receipt');
+  explicit.push({actual:s,virtual:virtualSequence(s),audit:w.explicit_leg_audit});
+ }
+ return {ordinary,ordinaryAudit,explicit};
+}
 export function verifyQualityTrack(sequences,audit,policy=PICK_QUALITY_POLICY,date=null){
+ if(sequences?.some(s=>s.leg_races!==undefined)){
+  need(policy===CORE_PASS_POLICY&&date>='2026-12-10','explicit pools prospective only');
+  const x=splitExplicit(sequences,audit);if(x.ordinary.length)verifyQualityTrack(x.ordinary,x.ordinaryAudit,policy,date);
+  for(const q of x.explicit)verifyQualityTrack([q.virtual],[q.audit],policy,date);
+  return {sequences:sequences.length,explicit_pools:x.explicit.length};
+ }
+ if(audit?.some(a=>a?.whole_sequence)){
+  need(policy===CORE_PASS_POLICY&&date>='2026-12-10'&&audit.length===sequences.length&&audit.every(a=>a.whole_sequence?.version===WHOLE_SEQUENCE_REVISION_POLICY&&a.whole_sequence.baseline_sequence&&a.whole_sequence.baseline_audit&&!a.whole_sequence.baseline_audit.whole_sequence),'whole sequence prospective inventory');
+  const parents=audit.map(a=>a.whole_sequence.baseline_sequence),baselines=audit.map(a=>a.whole_sequence.baseline_audit);
+  verifyQualityTrack(parents,baselines,policy,date);
+  let refined=0;for(const [i,s] of sequences.entries()){
+   const a=audit[i],w=a.whole_sequence,t=s.tickets[0],r=verifyWholeSequenceRevision(parents[i],s),caps=parents[i].tickets[0].legs.map((l,j)=>l.programs.length===1?1:s.race_fields[j].programs.length);
+   need(same(a.menu,menu(s))&&same(a.minimum_depths,r.floors)&&same(w.max_depths,caps)&&same(a.depths,t.legs.map(l=>l.programs.length))&&a.combinations===r.N&&a.cost_cents===t.total_cents&&Math.abs(a.hit-r.H)<EPS&&w.baseline_combinations===r.oldN&&Math.abs(w.baseline_hit-r.oldH)<EPS&&Math.abs(w.objective_gain-r.objective_gain)<EPS,'whole sequence audit binding');
+   refined+=Number(r.objective_gain>1e-12);
+  }return {sequences:sequences.length,whole_sequence_policy:WHOLE_SEQUENCE_REVISION_POLICY,refined};
+ }
  if(policy===CORE_PASS_POLICY){
   const hasModifier=Array.isArray(audit)&&audit.some(a=>a?.efficiency);
   need(!hasModifier||date===null||requiresEfficiency(date),'prospective efficiency only');
@@ -169,6 +201,16 @@ export const EVERY_TICKET_REVIEW='RR-EVERY-TICKET-REVIEW-2026-12-07';
 export const requiresEveryTicketReview=date=>typeof date==='string'&&date>='2026-12-07';
 export function verifyReasonablenessTrack(sequences,audit,date){
  if(!requiresEveryTicketReview(date))return {required:false};
+ if(sequences?.some(s=>s.leg_races!==undefined)){
+  const x=splitExplicit(sequences,audit);if(x.ordinary.length)verifyReasonablenessTrack(x.ordinary,x.ordinaryAudit,date);
+  for(const q of x.explicit)verifyReasonablenessTrack([q.virtual],[q.audit],date);
+  return {required:true,sequences:sequences.length,explicit_pools:x.explicit.length};
+ }
+ if(audit?.some(a=>a?.whole_sequence)){
+  need(date>='2026-12-10'&&audit.every(a=>a.whole_sequence?.version===WHOLE_SEQUENCE_REVISION_POLICY),'whole review scope');
+  verifyQualityTrack(sequences,audit,CORE_PASS_POLICY,date);
+  verifyReasonablenessTrack(audit.map(a=>a.whole_sequence.baseline_sequence),audit.map(a=>a.whole_sequence.baseline_audit),date);
+ }
  need(Array.isArray(sequences)&&sequences.length>0&&Array.isArray(audit)&&sequences.length===audit.length,'reasonableness review inventory');
  const close=(a,b)=>typeof a==='number'&&Number.isFinite(a)&&Math.abs(a-b)<EPS;
  const justification=v=>typeof v==='string'&&v.trim().length>=20&&!/^(?:review required|not reviewed|all rules pass|rules pass|n\/a|approved)\b/i.test(v.trim());
@@ -176,7 +218,7 @@ export function verifyReasonablenessTrack(sequences,audit,date){
   if(!expected){need(x===null,'unexpected alternative');return}
   need(x&&x.combinations===expected[0]&&x.cost_cents===expected[0]*s.tickets[0].unit_cents&&close(x.hit,expected[1])&&Array.isArray(x.programs)&&x.programs.length===n,'alternative arithmetic');
   let N=1,H=1,joint=1;
-  for(let j=0;j<n;j++){const p=s.review_probabilities[String(s.start_race+j)],r=ranked(p),k=x.programs[j].length,o=legOptions(p,n,mins[j],coreSingle).find(y=>y.k===k);need(o&&(!maxs||k<=maxs[j])&&same(x.programs[j],r.slice(0,k).map(y=>y[0])),'alternative prefix/eligibility');N*=k;H*=o.h;if(k===1)joint*=o.h;}
+  for(let j=0;j<n;j++){const p=s.review_probabilities[String(sequenceRaceNumbers(s)[j])],r=ranked(p),k=x.programs[j].length,o=legOptions(p,n,mins[j],coreSingle).find(y=>y.k===k);need(o&&(!maxs||k<=maxs[j])&&same(x.programs[j],r.slice(0,k).map(y=>y[0])),'alternative prefix/eligibility');N*=k;H*=o.h;if(k===1)joint*=o.h;}
   need(N===expected[0]&&close(H,expected[1])&&(n<5||joint>=.4-EPS),'alternative path mismatch');
  };
  const pickBest=(f,N,strict=false)=>[...f].filter(([k])=>strict?k<N:k<=N).sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0];
@@ -193,8 +235,8 @@ export function verifyReasonablenessTrack(sequences,audit,date){
    const impact=(x,p)=>{if(!p){need(x===null,'unexpected marginal');return}need(x&&x.program===p[0]&&close(x.pwin,p[1]/100)&&x.combinations===step&&x.cost_cents===step*u&&close(x.hit_delta,p[1]/100*other),'marginal arithmetic')};
    impact(w.trim,k>1?r[k-1]:null);impact(w.add,k<r.length?r[k]:null);
   }
-  const mins=a.minimum_depths,wide=Array(n).fill(1),e=requiresEfficiency(date)&&n>3?a.efficiency:null,maxs=e?.max_depths??null;
-  need(!requiresEfficiency(date)||n===3||e?.version===EFFICIENCY_POLICY,'missing final efficiency review');
+  const mins=a.minimum_depths,wide=Array(n).fill(1),whole=a.whole_sequence,e=!whole&&requiresEfficiency(date)&&n>3?a.efficiency:null,maxs=whole?.max_depths??e?.max_depths??null;
+  need(whole?.version===WHOLE_SEQUENCE_REVISION_POLICY||!requiresEfficiency(date)||n===3||e?.version===EFFICIENCY_POLICY,'missing final efficiency review');
   const f=frontier(s,mins,coreSingle,maxs),g=frontier(s,wide,coreSingle),eff=(n===3?1:.5)*Math.pow(u/100/(n===3?1:.5),.25),obj=([k,h])=>Math.log(h)-k*eff/scale[n];
   const protectedF=e?new Map([...f].filter(([k,h])=>h>=.75*e.baseline_audit.hit-1e-12)):f;
   const pAt=pickBest(protectedF,N),pBelow=pickBest(protectedF,N,true),gAt=pickBest(g,N),gBelow=pickBest(g,N,true),gObj=[...g].sort((a,b)=>obj(b)-obj(a)||a[0]-b[0])[0];
