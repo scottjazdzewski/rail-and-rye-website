@@ -1,5 +1,6 @@
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,WHOLE_SEQUENCE_REVISION_POLICY,verifyWholeSequenceRevision} from './pick-quality-gate.js';
 import {verifyFinishedSequence} from "./finished-pick-delivery.js";
+import {BALANCE_1209_AUTHORITY,BALANCE_1209_POLICY,BALANCE_1209_PACKET,balance1209Tracks,verifyBalance1209} from './pick-balance-review-1209.js';
 import {constructProductionCard} from "./pick-tickets-v34.js";
 // Construction-only revisions: owner-authorized CSF 1.1 and 1.2, with issued history retained.
 const sha=async x=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(x))),v=>v.toString(16).padStart(2,"0")).join("");
@@ -15,8 +16,8 @@ export const QUALITY_MIGRATION_AUTHORITY="RR-PICK-1.1-full-slate-owner-2026-12-0
 export const CORE_PASS_MIGRATION_AUTHORITY="RR-PICK-1.1-core-pass-full-slate-owner-2026-12-06";
 export const REVIEW_1206_AUTHORITY='RR-PICK-1.1-owner-ticket-review-2026-12-06';
 export const WHOLE_1209_AUTHORITY='RR-PICK-whole-sequence-full-slate-owner-2026-12-09';
-export const isCsfRevisionAuthority=v=>v===WHOLE_1209_AUTHORITY||v===REVIEW_1206_AUTHORITY||v===CORE_PASS_MIGRATION_AUTHORITY||v===QUALITY_MIGRATION_AUTHORITY||v===RR_PICK_MIGRATION_AUTHORITY||v===CSF_REVISION_AUTHORITY||v===CSF_LEGACY_AUTHORITY||v===CSF_PRIVATE_OUTPUT_AUTHORITY;
-export const csfApprovalKey=(c,authority=CSF_REVISION_AUTHORITY)=>"pick-tickets/construction-revisions/"+c.date+"/"+slug(c.track)+"/"+(authority===WHOLE_1209_AUTHORITY?"rrpick-whole-1209":authority===REVIEW_1206_AUTHORITY?"rrpick11-reviewed":authority===CORE_PASS_MIGRATION_AUTHORITY?"rrpick11-core-pass":authority===QUALITY_MIGRATION_AUTHORITY?"rrpick11":authority===RR_PICK_MIGRATION_AUTHORITY?"rrpick10":authority===CSF_LEGACY_AUTHORITY?"csf11":authority===CSF_PRIVATE_OUTPUT_AUTHORITY?"csf14":"csf12")+"-r"+String(c.revision).padStart(5,"0")+".json";
+export const isCsfRevisionAuthority=v=>v===BALANCE_1209_AUTHORITY||v===WHOLE_1209_AUTHORITY||v===REVIEW_1206_AUTHORITY||v===CORE_PASS_MIGRATION_AUTHORITY||v===QUALITY_MIGRATION_AUTHORITY||v===RR_PICK_MIGRATION_AUTHORITY||v===CSF_REVISION_AUTHORITY||v===CSF_LEGACY_AUTHORITY||v===CSF_PRIVATE_OUTPUT_AUTHORITY;
+export const csfApprovalKey=(c,authority=CSF_REVISION_AUTHORITY)=>"pick-tickets/construction-revisions/"+c.date+"/"+slug(c.track)+"/"+(authority===BALANCE_1209_AUTHORITY?"rrpick-balance-1209":authority===WHOLE_1209_AUTHORITY?"rrpick-whole-1209":authority===REVIEW_1206_AUTHORITY?"rrpick11-reviewed":authority===CORE_PASS_MIGRATION_AUTHORITY?"rrpick11-core-pass":authority===QUALITY_MIGRATION_AUTHORITY?"rrpick11":authority===RR_PICK_MIGRATION_AUTHORITY?"rrpick10":authority===CSF_LEGACY_AUTHORITY?"csf11":authority===CSF_PRIVATE_OUTPUT_AUTHORITY?"csf14":"csf12")+"-r"+String(c.revision).padStart(5,"0")+".json";
 export const csfParentKey=(c,h)=>"pick-tickets/customer-revisions/"+c.date+"/"+slug(c.track)+"/csf-parent-r"+String(c.revision-1).padStart(5,"0")+"-"+h+".json";
 export function sequencePost(date,value){
  const m=String(value??"").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?(?:\s*ET)?$/i);
@@ -37,8 +38,9 @@ export function verifyCsfRevisionShape(parent,card,approval){
  const quality=approval.kind===QUALITY_MIGRATION_AUTHORITY;
  const core=approval.kind===CORE_PASS_MIGRATION_AUTHORITY;
  const whole1209=approval.kind===WHOLE_1209_AUTHORITY;
- const whole=whole1209||core||quality||approval.kind===RR_PICK_MIGRATION_AUTHORITY;
- if(whole)need((whole1209?card.date==="2026-12-09"&&card.formula_version===CORE_PASS_POLICY&&parent.formula_version===CORE_PASS_POLICY:core?card.date==="2026-12-06"&&card.formula_version===CORE_PASS_POLICY:card.date==="2026-12-05"&&card.formula_version===(quality?PICK_QUALITY_POLICY:RR_PICK_POLICY))&&approval.scope==="OWNER_AUTHORIZED_FULL_SLATE_REPLACEMENT"&&selected.size===card.sequences.length,"full-slate migration scope");
+ const balance1209=approval.kind===BALANCE_1209_AUTHORITY;
+ const whole=balance1209||whole1209||core||quality||approval.kind===RR_PICK_MIGRATION_AUTHORITY;
+ if(whole)need((balance1209?card.date==="2026-12-09"&&card.formula_version===CORE_PASS_POLICY&&parent.formula_version===CORE_PASS_POLICY&&balance1209Tracks[card.track]===card.sequences.length:whole1209?card.date==="2026-12-09"&&card.formula_version===CORE_PASS_POLICY&&parent.formula_version===CORE_PASS_POLICY:core?card.date==="2026-12-06"&&card.formula_version===CORE_PASS_POLICY:card.date==="2026-12-05"&&card.formula_version===(quality?PICK_QUALITY_POLICY:RR_PICK_POLICY))&&approval.scope===(balance1209?"OWNER_AUTHORIZED_THREE_TRACK_REPLACEMENT":"OWNER_AUTHORIZED_FULL_SLATE_REPLACEMENT")&&selected.size===card.sequences.length,"full-slate migration scope");
  need(Array.isArray(approval.updated_indices)&&selected.size===approval.updated_indices.length&&selected.size>0&&[...selected].every(i=>Number.isSafeInteger(i)&&i>=0&&i<card.sequences.length),"invalid sequence inventory");
  for(const [i,s] of card.sequences.entries()){
   const p=parent.sequences[i];
@@ -90,6 +92,10 @@ export async function verifyCsfPublishedRevision(env,card,raw,md,normalize,asser
   need(md.csf_version===policy&&v.policy===policy&&v.prior_revision===parent.revision&&v.validation_status==="PRIVATE_REPLAY_AND_SOURCE_PARITY_PASS"&&/^[a-f0-9]{64}$/.test(v.private_output_sha256)&&v.private_output_sha256===md.private_output_sha256&&v.quality_audit_status==="PASS"&&/^[a-f0-9]{64}$/.test(v.quality_audit_sha256),"quality revision approval");
   const ranks={PASS:0,CONDITIONAL:1,PLAY:2};
   for(const [i,s] of card.sequences.entries()){verifyFinishedSequence(s,parent.sequences[i]);need(ranks[s.play_status]<=ranks[parent.sequences[i].play_status],"classification promotion");}
+ }
+ if(md.csf_revision_authority===BALANCE_1209_AUTHORITY){
+  need(card.date==="2026-12-09"&&balance1209Tracks[card.track]===card.sequences.length&&card.formula_version===CORE_PASS_POLICY&&parent.formula_version===CORE_PASS_POLICY&&v.policy===BALANCE_1209_POLICY&&v.scope==="OWNER_AUTHORIZED_THREE_TRACK_REPLACEMENT"&&v.prior_revision===parent.revision&&v.validation_status==="PRIVATE_BALANCE_REVIEW_AND_SOURCE_PARITY_PASS"&&v.private_output_sha256===BALANCE_1209_PACKET&&v.private_output_sha256===md.private_output_sha256&&Array.isArray(v.review)&&v.review.length===card.sequences.length,"three-track historical review approval");
+  for(const [j,s] of card.sequences.entries())verifyBalance1209(parent.sequences[j],s,v.review[j]);
  }
  if(md.csf_revision_authority===WHOLE_1209_AUTHORITY){
   need(card.date==="2026-12-09"&&card.formula_version===CORE_PASS_POLICY&&parent.formula_version===CORE_PASS_POLICY&&v.policy===WHOLE_SEQUENCE_REVISION_POLICY&&v.scope==="OWNER_AUTHORIZED_FULL_SLATE_REPLACEMENT"&&v.prior_revision===parent.revision&&v.validation_status==="PRIVATE_REPLAY_AND_SOURCE_PARITY_PASS"&&v.private_output_sha256==="412d98e16305ce55b2da3d1f81c0812a1519d843e066df0b81c91416594036e6"&&v.private_output_sha256===md.private_output_sha256,"whole-slate approval binding");
