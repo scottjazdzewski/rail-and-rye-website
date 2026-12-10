@@ -93,6 +93,14 @@ def main():
   need(all(r['official_evidence_origin']=='OWNER_SUPPLIED_TEXT_AMENDMENT' and r['official_evidence_sha256']==q['latest_notice_sha256'] and r['official_retrieved_at']==q['official_snapshot_at'] for r in q['races']),'Owner amendment provenance')
  else:
   need(q.get('evidence_policy')!='OWNER_SUPPLIED_TEXT_AMENDMENT','Unknown amendment policy')
+ # Complete source roster before any product writes, including DFS.
+ if D>='2026-12-09':
+  from verify_reserve_roster import roster_gate
+  morning=get('race-day-pulse/prescratch/'+D+'/'+T+'.json')
+  conditional=get('projections/qa/'+D+'/conditional-roster/'+T+'.json')
+  need(morning and conditional,'Immutable morning roster authority missing')
+  ae=roster_gate(json.loads(morning['raw']),json.loads(conditional['raw']),q,n,p['races'])
+  print('FULL_SOURCE_RESERVE_ROSTER_PASS',T,ae,flush=True)
  # Finished tickets must have been constructed and validated in the private workspace.
  finished=p.get('finished_pick')
  need(isinstance(finished,dict) and finished.get('schema_version')==1 and finished.get('date')==D and finished.get('mode')=='scratch' and finished.get('policy') in ('CSF-1.4','RR-PICK-1.0-2026-12-05','RR-PICK-1.1-QUALITY-2026-12-05','RR-PICK-1.1-CORE-PASS-2026-12-06') and isinstance(finished.get('tracks'),list) and len(finished['tracks'])==1 and finished['tracks'][0].get('track')==N,'Private finished ticket payload required; no constructor fallback')

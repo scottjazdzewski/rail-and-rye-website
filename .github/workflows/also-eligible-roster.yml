@@ -1,0 +1,26 @@
+name: Also eligible full-field gate
+on:
+  push:
+    branches: [main, 'rr/ae-roster-canon']
+    paths: ['scripts/verify_reserve_roster.py','scripts/test_reserve_roster.py','scripts/publish_scratch_release.py','scripts/audit_reserve_inventory.py','.github/workflows/also-eligible-roster.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m py_compile scripts/publish_scratch_release.py
+          python scripts/test_reserve_roster.py
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Read-only actual reserve inventory
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/audit_reserve_inventory.py
