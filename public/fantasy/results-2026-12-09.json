@@ -4513,6 +4513,690 @@
       "currency": "USD",
       "track": "Turf Paradise",
       "revision": 1
+    },
+    {
+      "track": "Mountaineer Casino Racetrack & Resort",
+      "race": 1,
+      "status": "official",
+      "revision": 1,
+      "sourceSha256": "0e9ddc727e7e851ff283e0f996c88b0914e8fa4c8a20d7c5318f99146d2cb7e5",
+      "sourceRef": "MNR120926USA.pdf#page=1",
+      "currency": "USD",
+      "distributedCents": 850000,
+      "runners": [
+        {
+          "program": "6",
+          "name": "Finn d'Oro",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 493000
+        },
+        {
+          "program": "7",
+          "name": "Driven by Magic",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 170000
+        },
+        {
+          "program": "5",
+          "name": "Springs",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 85000
+        },
+        {
+          "program": "4",
+          "name": "Clare's Cause",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 42500
+        },
+        {
+          "program": "9",
+          "name": "Zettie",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 17000
+        },
+        {
+          "program": "3",
+          "name": "Jobu",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 8500
+        },
+        {
+          "program": "1",
+          "name": "El Halcon",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 8500
+        },
+        {
+          "program": "2",
+          "name": "Not Like Us",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 8500
+        },
+        {
+          "program": "10",
+          "name": "Brody's Art",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 8500
+        },
+        {
+          "program": "8",
+          "name": "Letshaveaday",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 8500
+        },
+        {
+          "program": "12",
+          "name": "Blondieness",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "11",
+          "name": "Tyrus",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer Casino Racetrack & Resort",
+      "race": 2,
+      "status": "official",
+      "revision": 1,
+      "sourceSha256": "0e9ddc727e7e851ff283e0f996c88b0914e8fa4c8a20d7c5318f99146d2cb7e5",
+      "sourceRef": "MNR120926USA.pdf#page=2",
+      "currency": "USD",
+      "distributedCents": 1358000,
+      "runners": [
+        {
+          "program": "11",
+          "name": "Remys Gunsmoke",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 812000
+        },
+        {
+          "program": "6",
+          "name": "Binging",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 280000
+        },
+        {
+          "program": "4",
+          "name": "Bailamos",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 140000
+        },
+        {
+          "program": "5",
+          "name": "Gottagetitback",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 70000
+        },
+        {
+          "program": "10",
+          "name": "Versatile",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 28000
+        },
+        {
+          "program": "7",
+          "name": "Rockible",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 14000
+        },
+        {
+          "program": "2",
+          "name": "Alfie Solomons",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 14000
+        },
+        {
+          "program": "8",
+          "name": "Holy Saint",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Kiltoom",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "1",
+          "name": "Mighty Mo",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "9",
+          "name": "Stepnoski",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer Casino Racetrack & Resort",
+      "race": 3,
+      "status": "official",
+      "revision": 1,
+      "sourceSha256": "0e9ddc727e7e851ff283e0f996c88b0914e8fa4c8a20d7c5318f99146d2cb7e5",
+      "sourceRef": "MNR120926USA.pdf#page=3",
+      "currency": "USD",
+      "distributedCents": 873000,
+      "runners": [
+        {
+          "program": "1",
+          "name": "Rosie Ann Rules",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 522000
+        },
+        {
+          "program": "7",
+          "name": "Estrella Silver",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 180000
+        },
+        {
+          "program": "5",
+          "name": "Wonderfulvenezuela",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 90000
+        },
+        {
+          "program": "9",
+          "name": "Sheshois",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 45000
+        },
+        {
+          "program": "2",
+          "name": "Smiles for David",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 18000
+        },
+        {
+          "program": "6",
+          "name": "Mazarn",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 9000
+        },
+        {
+          "program": "8",
+          "name": "Kim's Money",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 9000
+        },
+        {
+          "program": "3",
+          "name": "Campaign Mischief",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Jacarandosa",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer Casino Racetrack & Resort",
+      "race": 4,
+      "status": "official",
+      "revision": 1,
+      "sourceSha256": "0e9ddc727e7e851ff283e0f996c88b0914e8fa4c8a20d7c5318f99146d2cb7e5",
+      "sourceRef": "MNR120926USA.pdf#page=4",
+      "currency": "USD",
+      "distributedCents": 1176000,
+      "runners": [
+        {
+          "program": "8",
+          "name": "One Violent Affair",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 696000
+        },
+        {
+          "program": "10",
+          "name": "Going Streakin",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 240000
+        },
+        {
+          "program": "9",
+          "name": "Summersattheshore",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 120000
+        },
+        {
+          "program": "4",
+          "name": "Up Her Sleeve",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 60000
+        },
+        {
+          "program": "6",
+          "name": "Lamporghini",
+          "status": "dq",
+          "finish": 5,
+          "earningsCents": 24000
+        },
+        {
+          "program": "12",
+          "name": "Datttsafancyfox",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 12000
+        },
+        {
+          "program": "3",
+          "name": "Legacy Trail",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 12000
+        },
+        {
+          "program": "2",
+          "name": "Cloudy Bay",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 12000
+        },
+        {
+          "program": "7",
+          "name": "Breezy Dance",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "11",
+          "name": "Chica Chula",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "1",
+          "name": "Cole's Valentine",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "5",
+          "name": "Tuenda",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer Casino Racetrack & Resort",
+      "race": 5,
+      "status": "official",
+      "revision": 1,
+      "sourceSha256": "0e9ddc727e7e851ff283e0f996c88b0914e8fa4c8a20d7c5318f99146d2cb7e5",
+      "sourceRef": "MNR120926USA.pdf#page=5",
+      "currency": "USD",
+      "distributedCents": 1176000,
+      "runners": [
+        {
+          "program": "8",
+          "name": "Light My Flame",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 696000
+        },
+        {
+          "program": "5",
+          "name": "Gamay",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 240000
+        },
+        {
+          "program": "10",
+          "name": "Hotter Than Fire",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 120000
+        },
+        {
+          "program": "4",
+          "name": "Quince",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 60000
+        },
+        {
+          "program": "1",
+          "name": "Mitole's Secret",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 24000
+        },
+        {
+          "program": "2",
+          "name": "Safecracker Sue",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 12000
+        },
+        {
+          "program": "3",
+          "name": "Eloper",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 12000
+        },
+        {
+          "program": "7",
+          "name": "Second Best",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 12000
+        },
+        {
+          "program": "6",
+          "name": "Good Enough for Me",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "11",
+          "name": "Jayce and Liam",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "9",
+          "name": "Neutral Cause",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer Casino Racetrack & Resort",
+      "race": 6,
+      "status": "official",
+      "revision": 1,
+      "sourceSha256": "0e9ddc727e7e851ff283e0f996c88b0914e8fa4c8a20d7c5318f99146d2cb7e5",
+      "sourceRef": "MNR120926USA.pdf#page=6",
+      "currency": "USD",
+      "distributedCents": 864000,
+      "runners": [
+        {
+          "program": "7",
+          "name": "Mrazek's Old Dream",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 522000
+        },
+        {
+          "program": "2",
+          "name": "Super Pachi",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 180000
+        },
+        {
+          "program": "3",
+          "name": "Friendly Lucy",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 90000
+        },
+        {
+          "program": "4",
+          "name": "Eyesonthecandy",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 45000
+        },
+        {
+          "program": "9",
+          "name": "Annala",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 18000
+        },
+        {
+          "program": "6",
+          "name": "My Angel Does",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 9000
+        },
+        {
+          "program": "5",
+          "name": "Bailey's Girl",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "8",
+          "name": "Can't Argue That",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "1",
+          "name": "Thirtyninered",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer Casino Racetrack & Resort",
+      "race": 7,
+      "status": "official",
+      "revision": 1,
+      "sourceSha256": "0e9ddc727e7e851ff283e0f996c88b0914e8fa4c8a20d7c5318f99146d2cb7e5",
+      "sourceRef": "MNR120926USA.pdf#page=7",
+      "currency": "USD",
+      "distributedCents": 1728000,
+      "runners": [
+        {
+          "program": "5",
+          "name": "Runningforjoy",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1044000
+        },
+        {
+          "program": "2",
+          "name": "Goose Hunter",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 360000
+        },
+        {
+          "program": "3",
+          "name": "Juba's Notion",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 180000
+        },
+        {
+          "program": "8",
+          "name": "Kakao",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 90000
+        },
+        {
+          "program": "7",
+          "name": "Battuta d'Oro",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 36000
+        },
+        {
+          "program": "4",
+          "name": "General Issue (FR)",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 18000
+        },
+        {
+          "program": "1",
+          "name": "Broadway Sky",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Khozando",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ]
+    },
+    {
+      "track": "Mountaineer Casino Racetrack & Resort",
+      "race": 8,
+      "status": "official",
+      "revision": 1,
+      "sourceSha256": "0e9ddc727e7e851ff283e0f996c88b0914e8fa4c8a20d7c5318f99146d2cb7e5",
+      "sourceRef": "MNR120926USA.pdf#page=8",
+      "currency": "USD",
+      "distributedCents": 1261000,
+      "runners": [
+        {
+          "program": "2",
+          "name": "Forge in Fire",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 754000
+        },
+        {
+          "program": "8",
+          "name": "Penrod",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 260000
+        },
+        {
+          "program": "1",
+          "name": "Unpredictable Bay",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 130000
+        },
+        {
+          "program": "10",
+          "name": "Mr Hoover",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 65000
+        },
+        {
+          "program": "7",
+          "name": "Some R Blessed",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 26000
+        },
+        {
+          "program": "9",
+          "name": "Zippy Gizmo",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 13000
+        },
+        {
+          "program": "4",
+          "name": "Citizen",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 13000
+        },
+        {
+          "program": "5",
+          "name": "Brown Liquor Man",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "11",
+          "name": "Cleveland Power",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "12",
+          "name": "Enjoy Baseball",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Grimes",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "The Thor (CHI)",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ]
     }
   ]
 }
