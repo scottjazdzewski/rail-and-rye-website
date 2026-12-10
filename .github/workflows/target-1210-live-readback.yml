@@ -17,7 +17,7 @@ jobs:
       - run: |
           node --check src/target-list-staging.js
           node --check src/index.js
-          node test-target-list-hub.mjs
+          node test-target-1205-scope.mjs
       - run: pip install --quiet boto3==1.40.36
       - name: Verify only approved Dec10 customer object and catalog
         env:
