@@ -148,6 +148,21 @@ def main():
   oldnames={str(z['program_number']):norm(z['horse_name']) for z in oldr['entries']+oldr.get('scratches',[])}
   need(all(orig.get(k)==v for k,v in oldnames.items()) and set(orig)-set(oldnames)<={k for j,k in exclusions if j==i},'Prior original roster mismatch R'+str(i))
   nr={**oldr,'entries':r['entries'],'scratches':r['scratches'],'scratch_count':len(r['scratches']),'pace':r['pace'],'track_condition':n.get('condition') or oldr.get('track_condition'),'surface':n.get('surface') or oldr.get('surface')}
+  if n.get('surface_by_race'):
+   state=n.get('scoring_final_state',{});digest=n.get('scoring_final_state_sha256')
+   need(digest==sha(compact(state))==tr.get('condition_receipt',{}).get('final_state_json_sha256') and digest in tr.get('full_source_input_hashes',{}).values(),'Race-specific state must match frozen scored input')
+   need(set(n['surface_by_race'])==set(map(str,n['surface_changes'])),'Mixed surface race scope')
+   if str(i) in n['surface_by_race']:
+    v=n['surface_by_race'][str(i)]
+    match=[x for k,x in state.items() if k.split('|')[-1]==str(i)]
+    need(len(match)==1 and v in ('All Weather','Dirt','Turf') and match[0].get('surface_family')=={'All Weather':'synthetic','Dirt':'dirt','Turf':'turf'}[v],'Race-specific surface mismatch')
+    nr['surface']=v
+    nr['track_condition']=None
+    if str(i) in n['distance_changes']:
+     import math
+     dist=n['distance_changes'][str(i)]
+     if dist=='1 MILE 70 YARDS':need(math.isclose(match[0].get('target_dist_f',0),8+70/220,abs_tol=1e-10),'Race-specific distance mismatch')
+     else:raise RuntimeError('Unverified mixed-surface distance format')
   if str(i) in n['distance_changes']:nr['distance']=n['distance_changes'][str(i)]
   if str(i) in n.get('condition_by_race',{}):
    condition=n['condition_by_race'][str(i)]
