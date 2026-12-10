@@ -2,6 +2,10 @@
 const forbidden=/\b(?:timeform(?:us)?|tri|pwin|the model|model[- ]rated|model[- ]ranked|algorithm|field[- ]relative|above[- ]field|below[- ]field|speed evidence|that matters)\b/i;
 // Forward editorial gate is additive; replay of immutable earlier editions stays valid.
 const stock=/\b(?:credible (?:threat|class edge)|(?:a |the )main question|(?:the )surface question|a more encouraging reference|(?:offers?|leaves?) room (?:to|for)|(?:a |the )chance to rebound|(?:a |the )reason to look past|(?:a |the )plausible opportunity|direct evidence at the level|(?:a |the )useful back race|a strong route reference|worth attention|making (?:him|her|the new class assignment) (?:a |worth)|(?:deserves|warrants) respect|not a certainty|no guarantee|cannot be dismissed|draw on|(?:gives?|giving) (?:him|her|them) (?:a |an )?(?:room|chance|opportunity|reason|credible)|in this spot|ticks all the boxes|one to watch|that said|that matters|stands out as|offers compelling value|make no mistake|not just [^.!?]{1,50} but)\b/i;
+// Permanent house style: reject filler regardless of punctuation and case.
+// Long layoffs are approximate in prose, exact in structured source data.
+const bannedFiller=/\b(?:that[\s\p{P}]+matters|that(?:[\s'’‘\x60]*s|\s+is)[\s\p{P}]+the[\s\p{P}]+question)\b/iu;
+const longDayCount=/\b(?:[3-9]\d|[1-9]\d{2,})(?:\s*[-–—]\s*|\s+)days?\b/i;
 const pctComparison=/\d+(?:\.\d+)?\s*%\s*(?:versus|vs\.?|compared (?:with|to)|against)\s*\d+(?:\.\d+)?\s*%/i;
 const normalize=s=>s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,' ').trim();
 const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -23,10 +27,10 @@ export function requireEditorialVoice(edition,mode){
  for(const [i,row] of rows.entries()){
   const copy=radar?row.betting_case:row.analysis;
   if(typeof copy!=='string'||!copy.trim()||!/[.!?]$/.test(copy.trim()))throw Error('Editorial copy incomplete at row '+(i+1));
-  if(forbidden.test(copy)||pctComparison.test(copy))throw Error('Editorial copy uses restricted boilerplate at row '+(i+1));
+  if(forbidden.test(copy)||bannedFiller.test(copy)||pctComparison.test(copy))throw Error('Editorial copy uses restricted boilerplate at row '+(i+1));
   const names=radar?[row.horse_name]:[row.favorite?.horse_name,row.attack?.horse_name,row.also_live?.horse_name];
   const shape=skeleton(copy,names),phrases=shingles(shape);
-  if(strict){if(stock.test(copy))throw Error('Editorial copy uses stock phrasing at row '+(i+1));const t=tokens(shape);for(const [map,key] of [[openings,t.slice(0,5).join(' ')],[endings,t.slice(-5).join(' ')]]){if(t.length>=10&&map.has(key))throw Error('Repeated editorial sentence opening or ending at row '+(i+1));map.set(key,i);}}
+  if(strict){if(longDayCount.test(copy))throw Error('Editorial copy uses an overly precise day count; use approximate weeks or months at row '+(i+1));if(stock.test(copy))throw Error('Editorial copy uses stock phrasing at row '+(i+1));const t=tokens(shape);for(const [map,key] of [[openings,t.slice(0,5).join(' ')],[endings,t.slice(-5).join(' ')]]){if(t.length>=10&&map.has(key))throw Error('Repeated editorial sentence opening or ending at row '+(i+1));map.set(key,i);}}
   for(const p of prior){
    if(shape===p.shape||(phrases.size>=5&&p.phrases.size>=5&&overlap(phrases,p.phrases)>=0.8))
     throw Error('Editorial copy repeats row '+(p.i+1)+' at row '+(i+1));
@@ -34,4 +38,10 @@ export function requireEditorialVoice(edition,mode){
   prior.push({i,shape,phrases});
  }
  return {checked:rows.length};
+}
+
+// Apply only to new publications; historical immutable reader/replay is unaffected.
+export function requireCurrentEditorialPublication(edition,mode){
+ if(edition?.race_date>='2026-12-11'||edition?.race_date==='2026-12-10'&&edition.revision>=2)return requireEditorialVoice(edition,mode);
+ return {historical:true};
 }

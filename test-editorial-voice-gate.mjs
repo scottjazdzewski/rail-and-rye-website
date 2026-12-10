@@ -21,3 +21,8 @@ console.log('PASS editorial voice: distinct copy, model/percentage boilerplate, 
 
 assert.throws(()=>requireEditorialVoice({race_date:'2026-12-11',candidates:[radar('Blue Harbor','Blue Harbor is a credible threat after that run.')]},'radar'),/stock phrasing/);
 assert.throws(()=>requireEditorialVoice({race_date:'2026-12-10',revision:2,targets:[target('Blue Harbor','Silver Gate','The surface question is the main concern.')]},'target'),/stock phrasing/);
+
+for(const phrase of ["That's the question.","Thats the question.","That’s the question.","That is the question.","THAT—MATTERS.","That, matters."]){for(const mode of ['radar','target']){const ed=mode==='radar'?{candidates:[radar('Blue Harbor',phrase)]}:{targets:[target('Blue Harbor','Silver Gate',phrase)]};assert.throws(()=>requireEditorialVoice({...ed,race_date:'2026-12-11'},mode),/boilerplate/);}}
+for(const phrase of ["He hasn't raced in 245 days.","She returns from a 90-day layoff.","He last raced 45 days ago."]){assert.throws(()=>requireEditorialVoice({race_date:'2026-12-11',candidates:[radar('Blue Harbor',phrase)]},'radar'),/day count/);}
+for(const phrase of ["He hasn't raced in about eight months.","She returns after three months off.","He ran two weeks ago.","She raced 8 days ago."]){assert.equal(requireEditorialVoice({race_date:'2026-12-11',candidates:[radar('Blue Harbor',phrase)]},'radar').checked,1);}
+console.log('PASS permanent filler and natural layoff wording');

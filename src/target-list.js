@@ -1,3 +1,4 @@
+import {requireCurrentEditorialPublication} from './editorial-voice-gate.js';
 import {assertCurrentProductParity} from "./production-parity.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
@@ -162,6 +163,7 @@ export function validateGPTReleasedTargetList(input){
 }
 export async function storeGPTReleasedTargetList(env,input){
  const edition=validateGPTReleasedTargetList(input),raceDate=edition.race_date;
+ requireCurrentEditorialPublication(edition,'target');
  await assertCurrentProductParity(env,raceDate,"Target List",edition);
  const certified=await findRevisions(env,raceDate);
  if(certified[0]&&certified[0].revision>=edition.revision)

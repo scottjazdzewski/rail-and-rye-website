@@ -1,3 +1,4 @@
+import {requireCurrentEditorialPublication} from './editorial-voice-gate.js';
 import {assertCurrentProductParity} from "./production-parity.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
@@ -247,6 +248,7 @@ export async function publishLongshotRadarTab(env,raceDate){
   try{edition=validateLongshotEdition(JSON.parse(raw));}
   catch(error){throw Error("Longshot Radar edition is invalid: "+String(error.message||error).slice(0,180));}
   if(edition.race_date!==raceDate)throw Error("Longshot Radar edition date does not match the product date.");
+  requireCurrentEditorialPublication(edition,'radar');
   await verifyRadarAgainstStoredTri(edition,env);
   await assertCurrentProductParity(env,raceDate,"Longshot Radar",edition);
   const destination=PRODUCT_TAB_PREFIX+raceDate+".json";
@@ -272,6 +274,7 @@ export async function publishGPTLongshotRadarTab(env,raceDate){
   try{edition=validateLongshotEdition(JSON.parse(raw));}
   catch(error){throw Error("Longshot Radar edition is invalid: "+String(error.message||error).slice(0,180));}
   if(edition.race_date!==raceDate)throw Error("Longshot Radar edition date does not match the product date.");
+  requireCurrentEditorialPublication(edition,'radar');
   const checksum=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(raw))),
     byte=>byte.toString(16).padStart(2,"0")).join("");
   await assertCurrentProductParity(env,raceDate,"Longshot Radar",edition);
