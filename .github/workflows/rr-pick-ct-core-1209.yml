@@ -1,0 +1,32 @@
+name: December 9 Charles Town owner-authorized core review
+on:
+  push:
+    branches: [main]
+    paths: ['private-ingest/20261209/rr-pick-ct-core.enc', 'scripts/rr_pick_ct_core_1209.py', 'scripts/rr_pick_ct_core_1209.mjs']
+permissions:
+  contents: read
+concurrency:
+  group: unified-scratch-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node --check src/pick-ct-core-review-1209.js && node --check src/pick-csf-revision.js && node --check scripts/rr_pick_ct_core_1209.mjs
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Verify and publish Charles Town reviewed sequences
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/rr_pick_ct_core_1209.py --publish
