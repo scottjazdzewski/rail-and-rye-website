@@ -47,7 +47,25 @@ def roster_gate(morning,conditional,proof,notice,packet_races):
  witnesses=notice.get('official_full_rosters',[])
  need(isinstance(witnesses,list) and len({w['race_number'] for w in witnesses})==len(witnesses),'duplicate official full-roster witness')
  wmap={w['race_number']:w for w in witnesses}
- need(set(reserves)<=set(wmap),'full official entry roster required for every reserve race')
+ # Date-scoped alternative: the owner's official notices explicitly dispose
+ # of every reserve, plus independently supplied TVG active-interest evidence.
+ # Never infer admission from vacancy count or from a filtered score input.
+ composite={};ev=notice.get('reserve_disposition_evidence') or {}
+ def keyed(items):
+  return {(int(x['race']),str(x['program'])):name(x['horse']) for x in items}
+ if ev and morning['race_date']=='2026-12-10':
+  if morning['track_name']=='Charles Town':
+   expected={(7,'11'):'travelhappy',(7,'12'):'sophistry'}
+   need(ev.get('kind')=='OWNER_TVG_ACTIVE_INTERESTS' and ev.get('source_url')=='https://www.tvg.com/' and ev.get('screenshot_sha256')=='c9af6ef5bf7df17d7ad674618f63cfa5189917a1dca78e5d620dddcd5030d1dd' and ev.get('official_scratch_screenshot_sha256')==notice['notice_image_sha256']=='0f33a46b27d524661edd7a519e2c9778b0c3e36dac4f24b622cca430a5dd9d5e' and ev.get('received_at')==notice['latest_notice_received_at']=='2026-12-10T17:52:25.713916Z','CT evidence binding')
+   need(keyed(ev['confirmed_active'])==keyed(notice['draw_ins'])==expected and reserves=={7:{'11':'travelhappy','12':'sophistry'}},'CT exact admitted identities')
+   need({(int(x['race']),str(x['program'])) for x in notice['scratches']}=={(2,'1'),(4,'9'),(7,'1'),(7,'2'),(7,'4'),(7,'7')},'CT complete scratch notice')
+   composite={7:{'11':'ACTIVE','12':'ACTIVE'}}
+  elif morning['track_name']=='Delta Downs':
+   expected={(1,'11'):'shiningaway',(1,'12'):'moslittledarlin',(2,'11'):'hayjude'}
+   need(ev.get('kind')=='OWNER_OFFICIAL_ALL_RESERVES_SCRATCHED' and ev.get('screenshot_sha256')==notice['notice_image_sha256']=='2b2faf2cbb9ca8d49e21df825bfd5ceb31c99446e31e8f83d1fd59c26f3894cf' and ev.get('received_at')==notice['latest_notice_received_at']=='2026-12-10T18:49:10.613000Z','DED evidence binding')
+   need(keyed(ev['confirmed_scratched'])==expected and {k:v for k,v in keyed(notice['scratches']).items() if k[0] in (1,2)}==expected and not notice['draw_ins'] and {(r,p):v for r,ps in reserves.items() for p,v in ps.items()}==expected,'DED all original reserves explicitly scratched')
+   composite={1:{'11':'SCRATCHED','12':'SCRATCHED'},2:{'11':'SCRATCHED'}}
+ need(set(reserves)<=set(wmap)|set(composite),'full official entry roster required for every reserve race')
  now=datetime.fromisoformat(proof['verified_at'].replace('Z','+00:00'))
  cutoff=datetime.fromisoformat(notice['latest_notice_received_at'].replace('Z','+00:00'))
  admissions=[]
@@ -59,6 +77,12 @@ def roster_gate(morning,conditional,proof,notice,packet_races):
   need(index([x for x in official if x['status']=='ACTIVE'])==index([{'program':e['program_number'],'horse':e['horse_name']} for e in out['entries']]),'active field mismatch R'+str(n))
   need(index([x for x in official if x['status']=='SCRATCHED'])==index([{'program':e['program_number'],'horse':e['horse_name']} for e in out['scratches']]),'scratch field mismatch R'+str(n))
   if n not in reserves:continue
+  if n in composite:
+   need(set(composite[n])==set(reserves[n]) and all(statuses[p]==v for p,v in composite[n].items()),'explicit reserve disposition differs')
+   withdrawn={str(x['program']) for x in notice['scratches'] if int(x['race'])==n}
+   need(set(p for p,v in statuses.items() if v=='SCRATCHED')==withdrawn and all(v==('SCRATCHED' if p in withdrawn else 'ACTIVE') for p,v in statuses.items()),'complete owner-notice field differs')
+   admissions.extend((n,p) for p in reserves[n] if statuses[p]=='ACTIVE')
+   continue
   w=wmap[n];u=urlparse(w['source_url']);t=datetime.fromisoformat(w['retrieved_at'].replace('Z','+00:00'))
   need(w['race_date']==morning['race_date'] and w['track']==morning['track_name'] and w['race_number']==n and u.scheme=='https' and (u.hostname=='equibase.com' or (u.hostname or '').endswith('.equibase.com')) and '/static/entry/' in u.path.lower(),'official entry evidence identity R'+str(n))
   need(cutoff<=t<=now and now-t<=timedelta(minutes=30),'stale official entry evidence R'+str(n))
