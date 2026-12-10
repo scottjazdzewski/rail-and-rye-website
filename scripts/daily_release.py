@@ -89,6 +89,11 @@ def product(mode,control,m,mb,cards,proofs,e,storage):
   target=e["target"];target["source_manifest_sha256"]=sha(mb)
   for receipt in target["source_receipts"]:
    pr=next(v for v in proofs if v["track"]["name"]==receipt["track"]);r=pr["receipt"];need(receipt["receipt_sha256"]==next(c for c in cards if c["track_name"]==receipt["track"])["model_receipts"]["tri_sha256"] and receipt["score_sha256"]==r["scored_pwin_output_sha256"] and receipt["effective_79_sha256"]==r["scored_79_feature_matrix_sha256"] and receipt["audit_sha256"]==r["trainer_jockey_model_input_audit_sha256"] and receipt["pdf_sha256"]==pr["original_pdf_sha256"] and receipt["listed_runners"]==r["starters"]+len(pr["excluded"]),"Target actual source receipt")
+   if D>="2026-12-10":
+    mt=pr["track"];receipt.update(track_code=pr["track_code"],races=mt["races"],runners=r["starters"],receipt_status=r["status"],tj_role_receipt=r["permanent_tj_v4_role_proof"],max_mass_error=r["max_race_probability_mass_error"])
+  if D>="2026-12-10":
+   target.update(race_date=D,release_at=DUE,source_zip_sha256=SRC,source_track_count=counts["tracks"],source_race_count=counts["races"],source_active_runners=counts["active"],source_listed_runners=counts["listed"],source_exclusions=[dict(x,track=pr["track"]["name"]) for pr in proofs for x in pr["excluded"]])
+   need(all(x.get("track_code") for x in target["source_receipts"]),"Target track codes")
   for field in target["selected_race_full_fields"]:
    r=next(r for c in cards if c["track_name"]==field["track"] for r in c["races"] if r["race_number"]==field["race"]);need(r["entries"]==field["runners"],"Target field changed")
   put(root+"revision-0001.json",compact(target),{"editorial_sha256":proofhash})
@@ -149,7 +154,7 @@ def main():
   roster=compact({"race_date":D,"track":t["name"],"original_pdf_sha256":d["original_pdf_sha256"],"scoring_pdf_sha256":d["scoring_pdf_sha256"],"conditional_roster":exclusions,"pending_jockeys":pending})
   objects.extend([("projections/dashboard/"+D+"/"+slug+".json",cb,meta),("projections/f4-ordered/"+D+"/"+slug+".json",fb,meta),("projections/qa/"+D+"/conditional-roster/"+slug+".json",roster,meta),("race-day-pulse/prescratch/"+D+"/"+slug+".json",cb,{"stage":"PRESCRATCH_PULSE_BASE","original_source_sha256":sha(cb)})])
   mt={"name":t["name"],"slug":slug,"races":t["races"],"runners":t["runners"],"dashboard_sha256":sha(cb),"ordered_sha256":sha(fb),"unassigned_jockey_count":len(pending)}
-  tracks.append(mt);cards.append(c);proofs.append({"track":mt,"receipt":r,"f4":fr,"scoring_pdf_sha256":d["scoring_pdf_sha256"],"original_pdf_sha256":d["original_pdf_sha256"],"excluded":exclusions})
+  tracks.append(mt);cards.append(c);proofs.append({"track":mt,"track_code":t["track_code"],"receipt":r,"f4":fr,"scoring_pdf_sha256":d["scoring_pdf_sha256"],"original_pdf_sha256":d["original_pdf_sha256"],"excluded":exclusions})
  need(sum(t["races"] for t in tracks)==counts["races"] and sum(t["runners"] for t in tracks)==counts["active"] and conditional==counts["listed"]-counts["active"] and pool_count==counts["dd"],"Slate totals")
  m={"schema_version":1,"status":"VERIFIED_STAGED","scope":"VERIFIED_COMPLETE_SLATE","missing_source_tracks":[],"race_date":D,"release_at":DUE,"source_sha256":SRC,"tracks":tracks}
  if recovery:
