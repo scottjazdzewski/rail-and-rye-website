@@ -1,0 +1,54 @@
+name: December 10 live Target List catalog readback
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/target-1210-live-readback.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check src/target-list-staging.js
+          node --check src/index.js
+          node test-target-list-hub.mjs
+      - run: pip install --quiet boto3==1.40.36
+      - name: Verify only approved Dec10 customer object and catalog
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,hashlib,time,urllib.request,boto3
+          from datetime import datetime,timezone
+          D='2026-12-10';root='intelligence/target-list/staging/'+D+'/'
+          assert datetime.fromisoformat(D+'T08:00:00+00:00')<=datetime.now(timezone.utc)<datetime.fromisoformat('2026-12-11T08:00:00+00:00')
+          assert os.environ['GITHUB_REPOSITORY']=='scottjazdzewski/rail-and-rye-website' and os.environ['GITHUB_REF']=='refs/heads/main'
+          s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          def read(k):
+           o=s.get_object(Bucket='rail-and-rye-private-cards',Key=k);raw=o['Body'].read();return json.loads(raw),o['Metadata'],hashlib.sha256(raw).hexdigest()
+          ed,em,eh=read('racing-intelligence/product-tabs/target-list/'+D+'.json')
+          p,pm,ph=read(root+'revision-0001.json')
+          assert ph==pm['sha256']=='5aab72a37fc4d7b49cf1d4d81c226c64ab18de3e60b797bd2c09a3dc86e5d62d' and eh==em['content_sha256'] and em['customer_publish_approved']=='true' and ed['race_date']==D and ed['revision']==1 and len(ed['targets'])==21 and ed['source']['editorial_sha256']==p['editorial_sha256']
+          print('PROTECTED_TARGET_OBJECT_PASS',eh,21,flush=True)
+          for attempt in range(18):
+           req=urllib.request.Request('https://railandryeracing.com/api/products?qa=target1210-resume',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+           try:
+            with urllib.request.urlopen(req,timeout=12) as resp:products=json.load(resp)['products']
+            live=[x for x in products+[v for x in products for v in x.get('included_products',[])] if x.get('race_date')==D and x.get('category')=='Target List']
+            if live:
+             rec,md,rh=read(root+'prepared-0001.json')
+             assert rh==md['sha256'] and rec['sha256']==ph and rec['targets']==21 and rec['product_id'] in {x['id'] for x in live}
+             print('TARGET_DEC10_LIVE_CUSTOMER_PASS',rec['product_id'],rec['targets'],flush=True);break
+           except Exception as e:
+            print('CATALOG_READBACK_RETRY',attempt,type(e).__name__,flush=True)
+           time.sleep(5)
+          else:raise RuntimeError('Protected edition verified but live catalog unconfirmed')
+          PY
