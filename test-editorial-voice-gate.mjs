@@ -18,3 +18,6 @@ assert.throws(()=>requireEditorialVoice({candidates:[
 assert.equal(requireEditorialVoice({targets:[target('Blue Harbor','Silver Gate','Blue Harbor faded after dueling for the lead in both local starts. Silver Gate won at this distance two back and could get first run on the leaders.')]},'target').checked,1);
 assert.throws(()=>requireEditorialVoice({targets:[target('Favorite','Attack','That matters because Attack ran third.')]},'target'),/boilerplate/);
 console.log('PASS editorial voice: distinct copy, model/percentage boilerplate, name/number-swapped repetition, empty Radar');
+
+assert.throws(()=>requireEditorialVoice({race_date:'2026-12-11',candidates:[radar('Blue Harbor','Blue Harbor is a credible threat after that run.')]},'radar'),/stock phrasing/);
+assert.throws(()=>requireEditorialVoice({race_date:'2026-12-10',revision:2,targets:[target('Blue Harbor','Silver Gate','The surface question is the main concern.')]},'target'),/stock phrasing/);
