@@ -8,7 +8,7 @@ morning={'race_date':D,'track_name':T,'races':[{'race_number':5,'entries':[card(
 conditional={'race_date':D,'track':T,'conditional_roster':[dict(x,race=5,status='NOT_DRAWN') for x in orig[12:]]}
 official=[dict(x,status='SCRATCHED' if x['program'] in ('7','14') else 'ACTIVE') for x in orig]
 proof={'verified_at':D+'T23:55:00Z','races':[{'race_number':5,'original':orig,'official':official}]}
-notice={'latest_notice_received_at':D+'T23:50:00Z','official_full_rosters':[{'race_date':D,'track':T,'race_number':5,'source_url':'https://tvg.equibase.com/static/entry/TP120926USA5-EQB.html','retrieved_at':D+'T23:54:00Z','source_kind':'INDEPENDENT_OFFICIAL_FULL_ENTRY_TABLE','source_sha256':'a'*64,'rows':official}]}
+notice={'latest_notice_received_at':D+'T23:50:00Z','official_full_rosters':[{'race_date':D,'track':T,'race_number':5,'source_url':'https://tvg.equibase.com/static/entry/TP120926USA5-EQB.html','retrieved_at':D+'T23:54:00Z','source_kind':'INDEPENDENT_OFFICIAL_FULL_ENTRY_TABLE','source_sha256':'a'*64,'rows':copy.deepcopy(official)}]}
 out=[{'race_number':5,'entries':[card(x) for x in official if x['status']=='ACTIVE'],'scratches':[card(x) for x in official if x['status']=='SCRATCHED']}]
 assert roster_gate(morning,conditional,proof,notice,out)=={'reserve_races':1,'reserves':2,'admissions':[(5,'13')]}
 def rejected(edit):
