@@ -2,7 +2,7 @@ name: December 10 Target List delivery resume
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/target-1210-customer-delivery-resume.yml']
+    paths: ['.github/workflows/target-1210-customer-publish.yml']
 permissions:
   contents: read
 concurrency:
