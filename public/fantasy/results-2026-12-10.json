@@ -1,0 +1,6049 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-10",
+  "races": [
+    {
+      "race": 1,
+      "sourceSha256": "ead8f616f77c97ccf7ee93c5b539289be0bc8a0d966bfe3ce43ce07747f399a1",
+      "sourceRef": "BEL121026USA.pdf#page=1",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "3",
+          "name": "Zinaida",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2805000
+        },
+        {
+          "program": "1",
+          "name": "Sparks Will Fly",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1020000
+        },
+        {
+          "program": "7",
+          "name": "Amended Dreamer",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 612000
+        },
+        {
+          "program": "6",
+          "name": "Oath",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 306000
+        },
+        {
+          "program": "2",
+          "name": "Charlat River",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 204000
+        },
+        {
+          "program": "10",
+          "name": "Miss Snaffles",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 30600
+        },
+        {
+          "program": "8",
+          "name": "People Pleaser",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 30600
+        },
+        {
+          "program": "9",
+          "name": "Sion's Rose",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 30600
+        },
+        {
+          "program": "5",
+          "name": "Tiz Capitol",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 30600
+        },
+        {
+          "program": "4",
+          "name": "Magnum's Microbrst",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 30600
+        },
+        {
+          "program": "11",
+          "name": "Lil Tipsy",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 5100000,
+      "track": "Belmont Park",
+      "revision": 1
+    },
+    {
+      "race": 2,
+      "sourceSha256": "ead8f616f77c97ccf7ee93c5b539289be0bc8a0d966bfe3ce43ce07747f399a1",
+      "sourceRef": "BEL121026USA.pdf#page=3",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "8",
+          "name": "Smilensaycheese",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 3300000
+        },
+        {
+          "program": "3",
+          "name": "Classic Commander",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1200000
+        },
+        {
+          "program": "5",
+          "name": "Joe West",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 720000
+        },
+        {
+          "program": "7",
+          "name": "Manor Park",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 360000
+        },
+        {
+          "program": "6",
+          "name": "Diliello",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 240000
+        },
+        {
+          "program": "9",
+          "name": "Maximum Heat",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 45000
+        },
+        {
+          "program": "1",
+          "name": "Take a Stance",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 45000
+        },
+        {
+          "program": "2",
+          "name": "Alpha Cat",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 45000
+        },
+        {
+          "program": "4",
+          "name": "Kings Landyn",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 45000
+        }
+      ],
+      "distributedCents": 6000000,
+      "track": "Belmont Park",
+      "revision": 1
+    },
+    {
+      "race": 3,
+      "sourceSha256": "ead8f616f77c97ccf7ee93c5b539289be0bc8a0d966bfe3ce43ce07747f399a1",
+      "sourceRef": "BEL121026USA.pdf#page=5",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "9",
+          "name": "A Little Sexy",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 4675000
+        },
+        {
+          "program": "4",
+          "name": "Watergate",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1700000
+        },
+        {
+          "program": "3",
+          "name": "It'sjamesafternine",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 1020000
+        },
+        {
+          "program": "2",
+          "name": "Danzig Mo",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 510000
+        },
+        {
+          "program": "7",
+          "name": "Spoiled Not Rotten",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 340000
+        },
+        {
+          "program": "6",
+          "name": "Wood B Dancing",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 51000
+        },
+        {
+          "program": "10",
+          "name": "All Star Leigh",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 51000
+        },
+        {
+          "program": "8",
+          "name": "Bellamini",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 51000
+        },
+        {
+          "program": "11",
+          "name": "Unstable Queen",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 51000
+        },
+        {
+          "program": "1",
+          "name": "Firecracker Kreesa",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 51000
+        },
+        {
+          "program": "5",
+          "name": "Fashionable Girl",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 8500000,
+      "track": "Belmont Park",
+      "revision": 1
+    },
+    {
+      "race": 4,
+      "sourceSha256": "ead8f616f77c97ccf7ee93c5b539289be0bc8a0d966bfe3ce43ce07747f399a1",
+      "sourceRef": "BEL121026USA.pdf#page=7",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "8",
+          "name": "Quell",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2805000
+        },
+        {
+          "program": "10",
+          "name": "The Gael",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1020000
+        },
+        {
+          "program": "2",
+          "name": "Raynham Hall",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 612000
+        },
+        {
+          "program": "11",
+          "name": "Valiant Diva",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 306000
+        },
+        {
+          "program": "5",
+          "name": "Force of Mischief",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 204000
+        },
+        {
+          "program": "12",
+          "name": "Suited Connectors",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 38300
+        },
+        {
+          "program": "3",
+          "name": "Rockstar Babe",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 38300
+        },
+        {
+          "program": "7",
+          "name": "All Bright",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 38300
+        },
+        {
+          "program": "9",
+          "name": "Shayaprayer",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 38100
+        },
+        {
+          "program": "6",
+          "name": "Giddyup Dale",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Mighty Miss",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "1",
+          "name": "Whatta Weekend",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 5100000,
+      "track": "Belmont Park",
+      "revision": 1
+    },
+    {
+      "race": 5,
+      "sourceSha256": "ead8f616f77c97ccf7ee93c5b539289be0bc8a0d966bfe3ce43ce07747f399a1",
+      "sourceRef": "BEL121026USA.pdf#page=9",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "6",
+          "name": "Ican",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1980000
+        },
+        {
+          "program": "7",
+          "name": "Blame It On K J",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 720000
+        },
+        {
+          "program": "11",
+          "name": "Sicilian Defense",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 432000
+        },
+        {
+          "program": "8",
+          "name": "E Z Bourbon",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 216000
+        },
+        {
+          "program": "1",
+          "name": "Takahama",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 144000
+        },
+        {
+          "program": "9",
+          "name": "Meritorious",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 15500
+        },
+        {
+          "program": "2",
+          "name": "Bold Love",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 15500
+        },
+        {
+          "program": "5",
+          "name": "Corvus",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 15500
+        },
+        {
+          "program": "10",
+          "name": "Resilient Hero",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 15500
+        },
+        {
+          "program": "12",
+          "name": "Bold Licorice",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 15500
+        },
+        {
+          "program": "4",
+          "name": "The Obliterator",
+          "status": "finished",
+          "finish": 11,
+          "earningsCents": 15500
+        },
+        {
+          "program": "3",
+          "name": "Border Fox",
+          "status": "finished",
+          "finish": 12,
+          "earningsCents": 15000
+        },
+        {
+          "program": "15",
+          "name": "Mo Spice",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "16",
+          "name": "Printer's Alley",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "13",
+          "name": "Rossbeigh",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "14",
+          "name": "Shangrala Road",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3600000,
+      "track": "Belmont Park",
+      "revision": 1
+    },
+    {
+      "race": 6,
+      "sourceSha256": "ead8f616f77c97ccf7ee93c5b539289be0bc8a0d966bfe3ce43ce07747f399a1",
+      "sourceRef": "BEL121026USA.pdf#page=11",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "10",
+          "name": "Capitaine",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1980000
+        },
+        {
+          "program": "9",
+          "name": "Berman",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 720000
+        },
+        {
+          "program": "1",
+          "name": "Good Bali",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 432000
+        },
+        {
+          "program": "13",
+          "name": "Blue Pill",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 216000
+        },
+        {
+          "program": "2",
+          "name": "Solomini's World",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 144000
+        },
+        {
+          "program": "11",
+          "name": "Magnum's Macrobrst",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 18000
+        },
+        {
+          "program": "5",
+          "name": "Noble One",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 18000
+        },
+        {
+          "program": "8",
+          "name": "Private Flight",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 18000
+        },
+        {
+          "program": "6",
+          "name": "Lucky Dragon",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 18000
+        },
+        {
+          "program": "12",
+          "name": "Romeo Void",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 18000
+        },
+        {
+          "program": "3",
+          "name": "Inno Hurry Early",
+          "status": "finished",
+          "finish": 11,
+          "earningsCents": 18000
+        },
+        {
+          "program": "7",
+          "name": "Mo Curls",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "14",
+          "name": "Monte Avi",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Plenty On Tap",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "15",
+          "name": "Sharons Pharoah",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3600000,
+      "track": "Belmont Park",
+      "revision": 1
+    },
+    {
+      "race": 7,
+      "sourceSha256": "ead8f616f77c97ccf7ee93c5b539289be0bc8a0d966bfe3ce43ce07747f399a1",
+      "sourceRef": "BEL121026USA.pdf#page=13",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "7",
+          "name": "Salt Princess",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2475000
+        },
+        {
+          "program": "6",
+          "name": "Starlight Dancer",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 900000
+        },
+        {
+          "program": "11",
+          "name": "Calling an Audible",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 540000
+        },
+        {
+          "program": "5",
+          "name": "Greyjoy",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 270000
+        },
+        {
+          "program": "3",
+          "name": "Admiral Sol",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 180000
+        },
+        {
+          "program": "10",
+          "name": "Minari",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 22500
+        },
+        {
+          "program": "4",
+          "name": "Griselda (FR)",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 22500
+        },
+        {
+          "program": "2",
+          "name": "Rose Lisa",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 22500
+        },
+        {
+          "program": "9",
+          "name": "Hidden Presence",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 22500
+        },
+        {
+          "program": "8",
+          "name": "Hauntress",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 22500
+        },
+        {
+          "program": "12",
+          "name": "Hot Gossip",
+          "status": "finished",
+          "finish": 11,
+          "earningsCents": 22500
+        },
+        {
+          "program": "1",
+          "name": "Thiene (IRE)",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 4500000,
+      "track": "Belmont Park",
+      "revision": 1
+    },
+    {
+      "race": 8,
+      "sourceSha256": "ead8f616f77c97ccf7ee93c5b539289be0bc8a0d966bfe3ce43ce07747f399a1",
+      "sourceRef": "BEL121026USA.pdf#page=15",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "9",
+          "name": "My Munny Talks",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2805000
+        },
+        {
+          "program": "7",
+          "name": "Snickery",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1020000
+        },
+        {
+          "program": "8",
+          "name": "Rocolino",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 612000
+        },
+        {
+          "program": "5",
+          "name": "Tizlawry",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 306000
+        },
+        {
+          "program": "10",
+          "name": "I'm Not Surprised",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 204000
+        },
+        {
+          "program": "14",
+          "name": "Sonofasonofasailor",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 21900
+        },
+        {
+          "program": "6",
+          "name": "Klimt Master",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 21900
+        },
+        {
+          "program": "3",
+          "name": "Baracudabobbi",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 21900
+        },
+        {
+          "program": "11",
+          "name": "Bitter Banker",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 21900
+        },
+        {
+          "program": "2",
+          "name": "War Profiteer",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 21900
+        },
+        {
+          "program": "12",
+          "name": "Philly Guy",
+          "status": "finished",
+          "finish": 11,
+          "earningsCents": 21900
+        },
+        {
+          "program": "4",
+          "name": "Spunsational",
+          "status": "finished",
+          "finish": 12,
+          "earningsCents": 21600
+        },
+        {
+          "program": "13",
+          "name": "Mister Franklin",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "16",
+          "name": "Story of Rory",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "1",
+          "name": "Taqueeto Jones",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "15",
+          "name": "Violent Act",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 5100000,
+      "track": "Belmont Park",
+      "revision": 1
+    },
+    {
+      "race": 1,
+      "sourceSha256": "2d334adf4c90dd612e1f0a70d94afceabe1f2e0243bdf18a54edf4cc4296707d",
+      "sourceRef": "CT121026USA.pdf#page=1",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "2",
+          "name": "Golden Boss Man",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 963600
+        },
+        {
+          "program": "8",
+          "name": "Band Tour",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 321200
+        },
+        {
+          "program": "1",
+          "name": "Jonah's Joyride",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 160600
+        },
+        {
+          "program": "5",
+          "name": "Rudy Golden",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 80300
+        },
+        {
+          "program": "6",
+          "name": "Stockenboi",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 48200
+        },
+        {
+          "program": "4",
+          "name": "Pay Da Baby",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 32100
+        },
+        {
+          "program": "7",
+          "name": "Broadway's Warrior",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 14000
+        },
+        {
+          "program": "3",
+          "name": "Twister City",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1620000,
+      "track": "Charles Town",
+      "revision": 1
+    },
+    {
+      "race": 2,
+      "sourceSha256": "2d334adf4c90dd612e1f0a70d94afceabe1f2e0243bdf18a54edf4cc4296707d",
+      "sourceRef": "CT121026USA.pdf#page=2",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "5",
+          "name": "El Junior",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 781200
+        },
+        {
+          "program": "2",
+          "name": "Bold Statement",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 260400
+        },
+        {
+          "program": "8",
+          "name": "Fungo Fungo",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 130200
+        },
+        {
+          "program": "3",
+          "name": "Good Intentions",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 65100
+        },
+        {
+          "program": "4",
+          "name": "Martin's Mo Tom",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 39100
+        },
+        {
+          "program": "9",
+          "name": "El Rabano",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 26000
+        },
+        {
+          "program": "6",
+          "name": "Magical Surprise",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 14000
+        },
+        {
+          "program": "7",
+          "name": "Intention to Zip",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 14000
+        },
+        {
+          "program": "1",
+          "name": "In the Cloud",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1330000,
+      "track": "Charles Town",
+      "revision": 1
+    },
+    {
+      "race": 3,
+      "sourceSha256": "2d334adf4c90dd612e1f0a70d94afceabe1f2e0243bdf18a54edf4cc4296707d",
+      "sourceRef": "CT121026USA.pdf#page=3",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "6",
+          "name": "Julita Bonita",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2046000
+        },
+        {
+          "program": "2",
+          "name": "Angels Are Bowling",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 682000
+        },
+        {
+          "program": "3",
+          "name": "Hale Bop",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 341000
+        },
+        {
+          "program": "1",
+          "name": "Sunset House",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 170500
+        },
+        {
+          "program": "5",
+          "name": "Creed Calling",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 102300
+        },
+        {
+          "program": "4",
+          "name": "Glory's Wish",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 68200
+        }
+      ],
+      "distributedCents": 3410000,
+      "track": "Charles Town",
+      "revision": 1
+    },
+    {
+      "race": 4,
+      "sourceSha256": "2d334adf4c90dd612e1f0a70d94afceabe1f2e0243bdf18a54edf4cc4296707d",
+      "sourceRef": "CT121026USA.pdf#page=4",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "3",
+          "name": "Golden Ambition",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 859200
+        },
+        {
+          "program": "6",
+          "name": "Blanches Mule",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 286400
+        },
+        {
+          "program": "8",
+          "name": "Awegod",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 143200
+        },
+        {
+          "program": "1",
+          "name": "Sesame Streek",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 71600
+        },
+        {
+          "program": "2",
+          "name": "Go for Bourbon",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 43000
+        },
+        {
+          "program": "4",
+          "name": "Gray Beast",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 28600
+        },
+        {
+          "program": "5",
+          "name": "Speedy Sammy",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 14000
+        },
+        {
+          "program": "7",
+          "name": "Runningthenumbers",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 14000
+        },
+        {
+          "program": "9",
+          "name": "Titanio",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1460000,
+      "track": "Charles Town",
+      "revision": 1
+    },
+    {
+      "race": 5,
+      "sourceSha256": "2d334adf4c90dd612e1f0a70d94afceabe1f2e0243bdf18a54edf4cc4296707d",
+      "sourceRef": "CT121026USA.pdf#page=5",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "7",
+          "name": "Redacted",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 850800
+        },
+        {
+          "program": "8",
+          "name": "Coco No Loco",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 283600
+        },
+        {
+          "program": "6",
+          "name": "Like Tyson",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 141800
+        },
+        {
+          "program": "9",
+          "name": "Monterrey",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 70900
+        },
+        {
+          "program": "3",
+          "name": "Robert Lee",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 42500
+        },
+        {
+          "program": "5",
+          "name": "Goingscents",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 28400
+        },
+        {
+          "program": "1",
+          "name": "Doc Dallas",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 14000
+        },
+        {
+          "program": "2",
+          "name": "Municipal",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 14000
+        },
+        {
+          "program": "4",
+          "name": "Jaker",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 14000
+        }
+      ],
+      "distributedCents": 1460000,
+      "track": "Charles Town",
+      "revision": 1
+    },
+    {
+      "race": 6,
+      "sourceSha256": "2d334adf4c90dd612e1f0a70d94afceabe1f2e0243bdf18a54edf4cc4296707d",
+      "sourceRef": "CT121026USA.pdf#page=6",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "7",
+          "name": "Little Maggie",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 772800
+        },
+        {
+          "program": "6",
+          "name": "Palacio",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 257600
+        },
+        {
+          "program": "3",
+          "name": "Spatula",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 128800
+        },
+        {
+          "program": "5",
+          "name": "Global Empress",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 64400
+        },
+        {
+          "program": "4",
+          "name": "Person of Interest",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 38600
+        },
+        {
+          "program": "2",
+          "name": "Makaan",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 25800
+        },
+        {
+          "program": "1",
+          "name": "Chelsea's Dream",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 14000
+        },
+        {
+          "program": "9",
+          "name": "Breadman's Rosebud",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 14000
+        },
+        {
+          "program": "8",
+          "name": "Echo Vision",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 14000
+        }
+      ],
+      "distributedCents": 1330000,
+      "track": "Charles Town",
+      "revision": 1
+    },
+    {
+      "race": 7,
+      "sourceSha256": "2d334adf4c90dd612e1f0a70d94afceabe1f2e0243bdf18a54edf4cc4296707d",
+      "sourceRef": "CT121026USA.pdf#page=7",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "12",
+          "name": "Sophistry",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2046000
+        },
+        {
+          "program": "5",
+          "name": "Skie's Music",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 682000
+        },
+        {
+          "program": "6",
+          "name": "Full of Charm",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 341000
+        },
+        {
+          "program": "3",
+          "name": "Collecting Angels",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 170500
+        },
+        {
+          "program": "8",
+          "name": "Sister Carlie",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 102300
+        },
+        {
+          "program": "11",
+          "name": "Travel Happy",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 68200
+        },
+        {
+          "program": "10",
+          "name": "Celtic Diva",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "1",
+          "name": "Devastating",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "7",
+          "name": "Knock Knock",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Over the Bull",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "9",
+          "name": "Saichi's Girl",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "2",
+          "name": "Tiza Smokeshow",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3410000,
+      "track": "Charles Town",
+      "revision": 1
+    },
+    {
+      "race": 8,
+      "sourceSha256": "2d334adf4c90dd612e1f0a70d94afceabe1f2e0243bdf18a54edf4cc4296707d",
+      "sourceRef": "CT121026USA.pdf#page=8",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "5",
+          "name": "Shessweetlikecandy",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 764400
+        },
+        {
+          "program": "8",
+          "name": "House Alert",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 254800
+        },
+        {
+          "program": "6",
+          "name": "Fidela",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 127400
+        },
+        {
+          "program": "7",
+          "name": "Runaway Gold",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 63700
+        },
+        {
+          "program": "2",
+          "name": "Sonde Tails",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 38200
+        },
+        {
+          "program": "9",
+          "name": "Saucy Boss",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 25500
+        },
+        {
+          "program": "10",
+          "name": "Modest Kay",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 14000
+        },
+        {
+          "program": "3",
+          "name": "Petra Columba",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 14000
+        },
+        {
+          "program": "1",
+          "name": "Another Fine Juba",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 14000
+        },
+        {
+          "program": "4",
+          "name": "Palpitations",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 14000
+        }
+      ],
+      "distributedCents": 1330000,
+      "track": "Charles Town",
+      "revision": 1
+    },
+    {
+      "race": 1,
+      "sourceSha256": "3c32380f283e9ec50737529a539ba54d90ef4577a5712fd14d27a683d76a8256",
+      "sourceRef": "DED121026USA.pdf#page=1",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "1",
+          "name": "Classic Embrace",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 960000
+        },
+        {
+          "program": "9",
+          "name": "Cheyenne Moon",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 260000
+        },
+        {
+          "program": "7",
+          "name": "My Idea",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 176000
+        },
+        {
+          "program": "2",
+          "name": "Perfect Delight",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 96000
+        },
+        {
+          "program": "4",
+          "name": "My Sweet Angel",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 39000
+        },
+        {
+          "program": "5",
+          "name": "Spun Silk",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "10",
+          "name": "Eskenforave and Ak",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "8",
+          "name": "Boots an Diamonds",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Fern Spirit",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Jailhouse Religion",
+          "status": "dnf",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "12",
+          "name": "Mo's Little Darlin",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "11",
+          "name": "Shining Away",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1531000,
+      "track": "Delta Downs",
+      "revision": 1
+    },
+    {
+      "race": 2,
+      "sourceSha256": "3c32380f283e9ec50737529a539ba54d90ef4577a5712fd14d27a683d76a8256",
+      "sourceRef": "DED121026USA.pdf#page=3",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "1",
+          "name": "Tdzshininluckystar",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 3180000
+        },
+        {
+          "program": "6",
+          "name": "Lee Street",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1060000
+        },
+        {
+          "program": "4",
+          "name": "Cajun Mitole",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 583000
+        },
+        {
+          "program": "5",
+          "name": "Scar Ship",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 318000
+        },
+        {
+          "program": "7",
+          "name": "Misdeal",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 159000
+        },
+        {
+          "program": "2",
+          "name": "Tripple D Ruller",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "9",
+          "name": "Slewssongofthenile",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Randemonium",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 0
+        },
+        {
+          "program": "8",
+          "name": "Mr Mo Money",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 0
+        },
+        {
+          "program": "11",
+          "name": "Hay Jude",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "10",
+          "name": "Skenes Crews",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 5300000,
+      "track": "Delta Downs",
+      "revision": 1
+    },
+    {
+      "race": 3,
+      "sourceSha256": "3c32380f283e9ec50737529a539ba54d90ef4577a5712fd14d27a683d76a8256",
+      "sourceRef": "DED121026USA.pdf#page=4",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "9",
+          "name": "More Wickedly",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1260000
+        },
+        {
+          "program": "10",
+          "name": "Spicy Mustard",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 420000
+        },
+        {
+          "program": "8",
+          "name": "Go North Boss",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 231000
+        },
+        {
+          "program": "3",
+          "name": "Rockaby Baby",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 126000
+        },
+        {
+          "program": "4",
+          "name": "Run Norma Run",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 63000
+        },
+        {
+          "program": "6",
+          "name": "Meaner Than Mean",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "2",
+          "name": "Saucy Diem",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "5",
+          "name": "Blessed Diana",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 0
+        },
+        {
+          "program": "7",
+          "name": "A Bit of Sass",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 0
+        },
+        {
+          "program": "1",
+          "name": "Into Everything",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 2100000,
+      "track": "Delta Downs",
+      "revision": 1
+    },
+    {
+      "race": 4,
+      "sourceSha256": "3c32380f283e9ec50737529a539ba54d90ef4577a5712fd14d27a683d76a8256",
+      "sourceRef": "DED121026USA.pdf#page=5",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "6",
+          "name": "Clearly Majestic",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1140000
+        },
+        {
+          "program": "8",
+          "name": "Ampitup",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 380000
+        },
+        {
+          "program": "2",
+          "name": "Zippy Toga",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 209000
+        },
+        {
+          "program": "5",
+          "name": "Razor Crest",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 114000
+        },
+        {
+          "program": "1",
+          "name": "Robbiesstormangel",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 57000
+        },
+        {
+          "program": "4",
+          "name": "Zestiny",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Kee Jee",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "10",
+          "name": "Aller Vite",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 0
+        },
+        {
+          "program": "9",
+          "name": "My Chulupa",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 0
+        },
+        {
+          "program": "7",
+          "name": "Get Them Justin",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1900000,
+      "track": "Delta Downs",
+      "revision": 1
+    },
+    {
+      "race": 5,
+      "sourceSha256": "3c32380f283e9ec50737529a539ba54d90ef4577a5712fd14d27a683d76a8256",
+      "sourceRef": "DED121026USA.pdf#page=7",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "2",
+          "name": "Charco",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2160000
+        },
+        {
+          "program": "1",
+          "name": "Hap Hot",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 580000
+        },
+        {
+          "program": "8",
+          "name": "Our Favorite Son",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 319000
+        },
+        {
+          "program": "5",
+          "name": "Paynted Blue",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 174000
+        },
+        {
+          "program": "7",
+          "name": "Astrologysprotege",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 108000
+        },
+        {
+          "program": "4",
+          "name": "Loudermilk",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "A Lotta Shance",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Black Candy",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3341000,
+      "track": "Delta Downs",
+      "revision": 1
+    },
+    {
+      "race": 6,
+      "sourceSha256": "3c32380f283e9ec50737529a539ba54d90ef4577a5712fd14d27a683d76a8256",
+      "sourceRef": "DED121026USA.pdf#page=8",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "8",
+          "name": "Moonlight Max",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 3120000
+        },
+        {
+          "program": "2",
+          "name": "Maximus Amar",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1040000
+        },
+        {
+          "program": "5",
+          "name": "Mogumbeaux",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 572000
+        },
+        {
+          "program": "7",
+          "name": "Von Erich",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 312000
+        },
+        {
+          "program": "3",
+          "name": "Charlie Prime",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 156000
+        },
+        {
+          "program": "6",
+          "name": "Party At Jays",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Poppa Magic",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "1",
+          "name": "Gold Thief",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 5200000,
+      "track": "Delta Downs",
+      "revision": 1
+    },
+    {
+      "race": 7,
+      "sourceSha256": "3c32380f283e9ec50737529a539ba54d90ef4577a5712fd14d27a683d76a8256",
+      "sourceRef": "DED121026USA.pdf#page=9",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "5",
+          "name": "Mo Sky",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 3120000
+        },
+        {
+          "program": "3",
+          "name": "Inawinner",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1040000
+        },
+        {
+          "program": "1",
+          "name": "Proton Kitty",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 572000
+        },
+        {
+          "program": "6",
+          "name": "Swamp Queen",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 312000
+        },
+        {
+          "program": "2",
+          "name": "Liteupthenite",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 156000
+        },
+        {
+          "program": "7",
+          "name": "Creole Lady",
+          "status": "dnf",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Tied the Knot",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 5200000,
+      "track": "Delta Downs",
+      "revision": 1
+    },
+    {
+      "race": 8,
+      "sourceSha256": "3c32380f283e9ec50737529a539ba54d90ef4577a5712fd14d27a683d76a8256",
+      "sourceRef": "DED121026USA.pdf#page=10",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "6",
+          "name": "Cain Bridge",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2100000
+        },
+        {
+          "program": "4",
+          "name": "Anchors Away",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 700000
+        },
+        {
+          "program": "8",
+          "name": "Kipster",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 385000
+        },
+        {
+          "program": "5",
+          "name": "Its Billy Baroo",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 210000
+        },
+        {
+          "program": "7",
+          "name": "Mindful Keeper",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 105000
+        },
+        {
+          "program": "2",
+          "name": "Classic Desir",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Heart of a Hero",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "1",
+          "name": "Battle Star",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3500000,
+      "track": "Delta Downs",
+      "revision": 1
+    },
+    {
+      "race": 1,
+      "sourceSha256": "33bf45682308bbd2a682e7000afb2f63f57da676f081e2a0e0cff45aad6b185d",
+      "sourceRef": "FG121026USA.pdf#page=1",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "4",
+          "name": "Backfire",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 900000
+        },
+        {
+          "program": "1",
+          "name": "Peso in My Pocket",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 300000
+        },
+        {
+          "program": "3",
+          "name": "Strange Arrange",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 165000
+        },
+        {
+          "program": "7",
+          "name": "Shriner",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 90000
+        },
+        {
+          "program": "2",
+          "name": "Dreaming Smart",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 45000
+        },
+        {
+          "program": "5",
+          "name": "Clearly Stardom",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Oncoming Train",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1500000,
+      "track": "Fair Grounds",
+      "revision": 1
+    },
+    {
+      "race": 2,
+      "sourceSha256": "33bf45682308bbd2a682e7000afb2f63f57da676f081e2a0e0cff45aad6b185d",
+      "sourceRef": "FG121026USA.pdf#page=2",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "3",
+          "name": "Easter Promise",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1380000
+        },
+        {
+          "program": "8",
+          "name": "Alrosa",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 460000
+        },
+        {
+          "program": "2",
+          "name": "Dagwoods Legacy",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 253000
+        },
+        {
+          "program": "5",
+          "name": "Akkadevi",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 138000
+        },
+        {
+          "program": "6",
+          "name": "Above the World",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 69000
+        },
+        {
+          "program": "7",
+          "name": "Laythatpistoldown",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Princess Buttercup",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "1",
+          "name": "Temple Temptress",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 2300000,
+      "track": "Fair Grounds",
+      "revision": 1
+    },
+    {
+      "race": 3,
+      "sourceSha256": "33bf45682308bbd2a682e7000afb2f63f57da676f081e2a0e0cff45aad6b185d",
+      "sourceRef": "FG121026USA.pdf#page=3",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "1",
+          "name": "Pound of Music",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 3720000
+        },
+        {
+          "program": "2",
+          "name": "Rosie's Getaway",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1240000
+        },
+        {
+          "program": "3",
+          "name": "Persuasion",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 682000
+        },
+        {
+          "program": "6",
+          "name": "Cajun Angel",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 372000
+        },
+        {
+          "program": "5",
+          "name": "Stir Don't Shake",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 186000
+        },
+        {
+          "program": "4",
+          "name": "Mystic Lady",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 6200000,
+      "track": "Fair Grounds",
+      "revision": 1
+    },
+    {
+      "race": 4,
+      "sourceSha256": "33bf45682308bbd2a682e7000afb2f63f57da676f081e2a0e0cff45aad6b185d",
+      "sourceRef": "FG121026USA.pdf#page=4",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "3",
+          "name": "Rock N Roll Bolt",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1080000
+        },
+        {
+          "program": "10",
+          "name": "Company You Keep",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 360000
+        },
+        {
+          "program": "8",
+          "name": "Sponge Bath",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 198000
+        },
+        {
+          "program": "5",
+          "name": "Absolute Chaos",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 108000
+        },
+        {
+          "program": "7",
+          "name": "Castle Island",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 54000
+        },
+        {
+          "program": "1",
+          "name": "Traitour",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "2",
+          "name": "Maasai Warrior",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Publius",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "9",
+          "name": "Sendero",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Z Z's Prince",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1800000,
+      "track": "Fair Grounds",
+      "revision": 1
+    },
+    {
+      "race": 5,
+      "sourceSha256": "33bf45682308bbd2a682e7000afb2f63f57da676f081e2a0e0cff45aad6b185d",
+      "sourceRef": "FG121026USA.pdf#page=5",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "6",
+          "name": "Daddy's Code",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 3840000
+        },
+        {
+          "program": "2",
+          "name": "Wherethehitsare",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1280000
+        },
+        {
+          "program": "1",
+          "name": "Cajun Moviestar",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 704000
+        },
+        {
+          "program": "3",
+          "name": "Reaux Ban Da Man",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 384000
+        },
+        {
+          "program": "5",
+          "name": "Brittany's Dream",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 192000
+        },
+        {
+          "program": "7",
+          "name": "Metairie",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Take Charge J J",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "8",
+          "name": "My Special Star",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 6400000,
+      "track": "Fair Grounds",
+      "revision": 1
+    },
+    {
+      "race": 6,
+      "sourceSha256": "33bf45682308bbd2a682e7000afb2f63f57da676f081e2a0e0cff45aad6b185d",
+      "sourceRef": "FG121026USA.pdf#page=6",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "3",
+          "name": "Never Really Know",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1440000
+        },
+        {
+          "program": "1",
+          "name": "Mo Touring",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 480000
+        },
+        {
+          "program": "6",
+          "name": "My Southern Girl",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 264000
+        },
+        {
+          "program": "2",
+          "name": "La Reynita",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 144000
+        },
+        {
+          "program": "5",
+          "name": "Sugah Down",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 72000
+        },
+        {
+          "program": "7",
+          "name": "Clearly Authentic",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Purring",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "8",
+          "name": "Queen Wilhelmina",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 2400000,
+      "track": "Fair Grounds",
+      "revision": 1
+    },
+    {
+      "race": 8,
+      "sourceSha256": "33bf45682308bbd2a682e7000afb2f63f57da676f081e2a0e0cff45aad6b185d",
+      "sourceRef": "FG121026USA.pdf#page=7",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "3",
+          "name": "Promptly",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 3180000
+        },
+        {
+          "program": "6",
+          "name": "El Joury",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1060000
+        },
+        {
+          "program": "2",
+          "name": "Celebrity Warrior (IRE)",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 583000
+        },
+        {
+          "program": "4",
+          "name": "Blame and Fortune",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "7",
+          "name": "Chat Room",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "1",
+          "name": "Classic Appeal",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "8",
+          "name": "Eenymeanymightymo",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "5",
+          "name": "Toes",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 4823000,
+      "track": "Fair Grounds",
+      "revision": 1
+    },
+    {
+      "race": 9,
+      "sourceSha256": "33bf45682308bbd2a682e7000afb2f63f57da676f081e2a0e0cff45aad6b185d",
+      "sourceRef": "FG121026USA.pdf#page=8",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "1",
+          "name": "Concentration",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 840000
+        },
+        {
+          "program": "2",
+          "name": "Midnight Mischief",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 280000
+        },
+        {
+          "program": "3",
+          "name": "Mo Hair Sam",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 154000
+        },
+        {
+          "program": "6",
+          "name": "Bridge Classic",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 84000
+        },
+        {
+          "program": "8",
+          "name": "Bottle It",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 42000
+        },
+        {
+          "program": "5",
+          "name": "Big Furn",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "7",
+          "name": "Munny Town",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Inaclassofmyown",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1400000,
+      "track": "Fair Grounds",
+      "revision": 1
+    },
+    {
+      "race": 1,
+      "sourceSha256": "82944f3ecd304a71da4f703af7b0272f9b35f3e186c6c2d8c8289b7ccd9d714b",
+      "sourceRef": "GP121026USA.pdf#page=1",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "6",
+          "name": "Gustavia",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1470000
+        },
+        {
+          "program": "7",
+          "name": "Cyber Belle",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 514500
+        },
+        {
+          "program": "3",
+          "name": "Inflame",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 245000
+        },
+        {
+          "program": "9",
+          "name": "Jukebox Jenny",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 155500
+        },
+        {
+          "program": "5",
+          "name": "Rose by a Nose",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 24500
+        },
+        {
+          "program": "1",
+          "name": "Mabie's Tavern",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 24500
+        },
+        {
+          "program": "8",
+          "name": "Penny Cheaper",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 24500
+        },
+        {
+          "program": "2",
+          "name": "Lake Wimico",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 24500
+        },
+        {
+          "program": "10",
+          "name": "Expectations",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "11",
+          "name": "Grand Heiress",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Rubi Cube",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 2483000,
+      "track": "Gulfstream Park",
+      "revision": 1
+    },
+    {
+      "race": 2,
+      "sourceSha256": "82944f3ecd304a71da4f703af7b0272f9b35f3e186c6c2d8c8289b7ccd9d714b",
+      "sourceRef": "GP121026USA.pdf#page=2",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "4",
+          "name": "Step Slow",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1345000
+        },
+        {
+          "program": "6",
+          "name": "Playful Pal",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 514500
+        },
+        {
+          "program": "2",
+          "name": "Bleu Martini",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 214500
+        },
+        {
+          "program": "7",
+          "name": "G Speedy",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 97500
+        },
+        {
+          "program": "3",
+          "name": "Brushfire",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 19500
+        },
+        {
+          "program": "1",
+          "name": "My Mom Forever",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 19500
+        },
+        {
+          "program": "5",
+          "name": "Vinicio",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 19500
+        }
+      ],
+      "distributedCents": 2230000,
+      "track": "Gulfstream Park",
+      "revision": 1
+    },
+    {
+      "race": 3,
+      "sourceSha256": "82944f3ecd304a71da4f703af7b0272f9b35f3e186c6c2d8c8289b7ccd9d714b",
+      "sourceRef": "GP121026USA.pdf#page=3",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "2",
+          "name": "Fluid Situation",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2035000
+        },
+        {
+          "program": "8",
+          "name": "Gabaldon",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 822000
+        },
+        {
+          "program": "1",
+          "name": "Neonate",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 385000
+        },
+        {
+          "program": "4",
+          "name": "Eamonn",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 142500
+        },
+        {
+          "program": "5",
+          "name": "Hottakejake",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 28500
+        },
+        {
+          "program": "3",
+          "name": "Rashid",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 28500
+        },
+        {
+          "program": "7",
+          "name": "Big Louie",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Xy Speed",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3441500,
+      "track": "Gulfstream Park",
+      "revision": 1
+    },
+    {
+      "race": 4,
+      "sourceSha256": "82944f3ecd304a71da4f703af7b0272f9b35f3e186c6c2d8c8289b7ccd9d714b",
+      "sourceRef": "GP121026USA.pdf#page=4",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "1",
+          "name": "Everymomentmatters",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1460000
+        },
+        {
+          "program": "3",
+          "name": "Kim Win Win",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 582000
+        },
+        {
+          "program": "5",
+          "name": "Higher Self",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 296000
+        },
+        {
+          "program": "2",
+          "name": "Cryptic Thunder",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 129000
+        },
+        {
+          "program": "4",
+          "name": "Solitary Passion",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 21000
+        },
+        {
+          "program": "6",
+          "name": "Memory of My Life",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 2488000,
+      "track": "Gulfstream Park",
+      "revision": 1
+    },
+    {
+      "race": 5,
+      "sourceSha256": "82944f3ecd304a71da4f703af7b0272f9b35f3e186c6c2d8c8289b7ccd9d714b",
+      "sourceRef": "GP121026USA.pdf#page=5",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "5",
+          "name": "Bekarov",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1470000
+        },
+        {
+          "program": "8",
+          "name": "Fight and Pray",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 490000
+        },
+        {
+          "program": "7",
+          "name": "Etruscan Warrior",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 305500
+        },
+        {
+          "program": "6",
+          "name": "Colonel Royale",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 155500
+        },
+        {
+          "program": "2",
+          "name": "Lady's Man",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 41000
+        },
+        {
+          "program": "1",
+          "name": "Our Willow",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 24500
+        },
+        {
+          "program": "4",
+          "name": "Hidden Danger",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 24500
+        },
+        {
+          "program": "3",
+          "name": "Chief Lion",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 24500
+        },
+        {
+          "program": "9",
+          "name": "Oro Puro",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 24500
+        }
+      ],
+      "distributedCents": 2560000,
+      "track": "Gulfstream Park",
+      "revision": 1
+    },
+    {
+      "race": 6,
+      "sourceSha256": "82944f3ecd304a71da4f703af7b0272f9b35f3e186c6c2d8c8289b7ccd9d714b",
+      "sourceRef": "GP121026USA.pdf#page=6",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "6",
+          "name": "Guns Loaded",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1710000
+        },
+        {
+          "program": "3",
+          "name": "Forty Love",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 822000
+        },
+        {
+          "program": "1",
+          "name": "He Be Hoppin",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 342000
+        },
+        {
+          "program": "2",
+          "name": "Wistucky",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 142500
+        },
+        {
+          "program": "5",
+          "name": "Consul Dorado (CHI)",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 28500
+        },
+        {
+          "program": "4",
+          "name": "Ez Orb Not",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3045000,
+      "track": "Gulfstream Park",
+      "revision": 1
+    },
+    {
+      "race": 7,
+      "sourceSha256": "82944f3ecd304a71da4f703af7b0272f9b35f3e186c6c2d8c8289b7ccd9d714b",
+      "sourceRef": "GP121026USA.pdf#page=7",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "5",
+          "name": "Ubique",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1590000
+        },
+        {
+          "program": "1",
+          "name": "Bodacious Queen",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 583000
+        },
+        {
+          "program": "6",
+          "name": "Warm Up the Bus",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 291500
+        },
+        {
+          "program": "2",
+          "name": "Brenna",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 132500
+        },
+        {
+          "program": "3",
+          "name": "Miss Magical",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 26500
+        },
+        {
+          "program": "4",
+          "name": "Noon Time Tide",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 26500
+        },
+        {
+          "program": "7",
+          "name": "Fully Entitled",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 2650000,
+      "track": "Gulfstream Park",
+      "revision": 1
+    },
+    {
+      "race": 8,
+      "sourceSha256": "82944f3ecd304a71da4f703af7b0272f9b35f3e186c6c2d8c8289b7ccd9d714b",
+      "sourceRef": "GP121026USA.pdf#page=8",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "7",
+          "name": "Rockon Rockall",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1470000
+        },
+        {
+          "program": "1",
+          "name": "Mary's Memphis",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 539000
+        },
+        {
+          "program": "8",
+          "name": "Thunder Zeus",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 269500
+        },
+        {
+          "program": "2",
+          "name": "Parnassus",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 122500
+        },
+        {
+          "program": "5",
+          "name": "Lex Go Honey",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 24500
+        },
+        {
+          "program": "4",
+          "name": "El de Tocho",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 24500
+        },
+        {
+          "program": "3",
+          "name": "Charcoal Blue",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Souper Power Tapit",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 2450000,
+      "track": "Gulfstream Park",
+      "revision": 1
+    },
+    {
+      "race": 1,
+      "sourceSha256": "1d7ff3de8f7d009dc68f00a9eb4f64c9b67f56b35491e9a08111677a16954f18",
+      "sourceRef": "MVR121026USA.pdf#page=1",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "4",
+          "name": "Lady Midshipman",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 949000
+        },
+        {
+          "program": "5",
+          "name": "Fall in Love",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 292000
+        },
+        {
+          "program": "1",
+          "name": "Higher Wish",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 146000
+        },
+        {
+          "program": "3",
+          "name": "Martinez Mojo",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 73000
+        },
+        {
+          "program": "2",
+          "name": "Cole's Valentine",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1460000,
+      "track": "Mahoning Valley Race Course",
+      "revision": 1
+    },
+    {
+      "race": 2,
+      "sourceSha256": "1d7ff3de8f7d009dc68f00a9eb4f64c9b67f56b35491e9a08111677a16954f18",
+      "sourceRef": "MVR121026USA.pdf#page=2",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "1",
+          "name": "Nacua",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1605800
+        },
+        {
+          "program": "5",
+          "name": "Poetic Words",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 518000
+        },
+        {
+          "program": "4",
+          "name": "Out Flat",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 259000
+        },
+        {
+          "program": "3",
+          "name": "Total Silence",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 129500
+        },
+        {
+          "program": "2",
+          "name": "Tiz Is Ponte",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 77700
+        }
+      ],
+      "distributedCents": 2590000,
+      "track": "Mahoning Valley Race Course",
+      "revision": 1
+    },
+    {
+      "race": 3,
+      "sourceSha256": "1d7ff3de8f7d009dc68f00a9eb4f64c9b67f56b35491e9a08111677a16954f18",
+      "sourceRef": "MVR121026USA.pdf#page=3",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "2",
+          "name": "Canadian Bear",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1056000
+        },
+        {
+          "program": "1",
+          "name": "Breezy Dance",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 352000
+        },
+        {
+          "program": "3",
+          "name": "Khali J",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 176000
+        },
+        {
+          "program": "6",
+          "name": "Shieldmewithprayer",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 88000
+        },
+        {
+          "program": "4",
+          "name": "Candymonium",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 52800
+        },
+        {
+          "program": "5",
+          "name": "Gracie Dance",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 35200
+        }
+      ],
+      "distributedCents": 1760000,
+      "track": "Mahoning Valley Race Course",
+      "revision": 1
+    },
+    {
+      "race": 4,
+      "sourceSha256": "1d7ff3de8f7d009dc68f00a9eb4f64c9b67f56b35491e9a08111677a16954f18",
+      "sourceRef": "MVR121026USA.pdf#page=4",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "6",
+          "name": "Overbore",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 768000
+        },
+        {
+          "program": "1",
+          "name": "Bingo's Grind",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 256000
+        },
+        {
+          "program": "5",
+          "name": "Star Weaver",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 128000
+        },
+        {
+          "program": "3",
+          "name": "Bucket List",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 64000
+        },
+        {
+          "program": "2",
+          "name": "Cacique Abarrio",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 38400
+        },
+        {
+          "program": "7",
+          "name": "Petesoldfashioned",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 25600
+        },
+        {
+          "program": "4",
+          "name": "Boudin",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1280000,
+      "track": "Mahoning Valley Race Course",
+      "revision": 1
+    },
+    {
+      "race": 5,
+      "sourceSha256": "1d7ff3de8f7d009dc68f00a9eb4f64c9b67f56b35491e9a08111677a16954f18",
+      "sourceRef": "MVR121026USA.pdf#page=5",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "3",
+          "name": "Need to Know Basis",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1050000
+        },
+        {
+          "program": "1",
+          "name": "Swing State",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 350000
+        },
+        {
+          "program": "8",
+          "name": "Aint No Bandleader",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 175000
+        },
+        {
+          "program": "2",
+          "name": "Sammy's Smile",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 87500
+        },
+        {
+          "program": "5",
+          "name": "Drill City",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 52500
+        },
+        {
+          "program": "7",
+          "name": "Double Agent",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 17500
+        },
+        {
+          "program": "4",
+          "name": "Quiet Amigo",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 17500
+        },
+        {
+          "program": "6",
+          "name": "Watchoutforweaver",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1750000,
+      "track": "Mahoning Valley Race Course",
+      "revision": 1
+    },
+    {
+      "race": 6,
+      "sourceSha256": "1d7ff3de8f7d009dc68f00a9eb4f64c9b67f56b35491e9a08111677a16954f18",
+      "sourceRef": "MVR121026USA.pdf#page=6",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "3",
+          "name": "Miss Elecktra",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2733500
+        },
+        {
+          "program": "5",
+          "name": "Hot Cocoa",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 518000
+        },
+        {
+          "program": "2",
+          "name": "Pounds in Town",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 259000
+        },
+        {
+          "program": "6",
+          "name": "Illuminate",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 129500
+        },
+        {
+          "program": "4",
+          "name": "Florida Gal",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "1",
+          "name": "Perfect Angel",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3640000,
+      "track": "Mahoning Valley Race Course",
+      "revision": 1
+    },
+    {
+      "race": 7,
+      "sourceSha256": "1d7ff3de8f7d009dc68f00a9eb4f64c9b67f56b35491e9a08111677a16954f18",
+      "sourceRef": "MVR121026USA.pdf#page=7",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "2",
+          "name": "Dr Schuster",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1056000
+        },
+        {
+          "program": "1",
+          "name": "Patriarchal",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 352000
+        },
+        {
+          "program": "4",
+          "name": "Ghost Bike",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 176000
+        },
+        {
+          "program": "5",
+          "name": "Runwithheart",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 88000
+        },
+        {
+          "program": "7",
+          "name": "Tricky Tiger",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 52800
+        },
+        {
+          "program": "6",
+          "name": "Rose's Pepino",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 35200
+        },
+        {
+          "program": "3",
+          "name": "Colonel Poppy",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1760000,
+      "track": "Mahoning Valley Race Course",
+      "revision": 1
+    },
+    {
+      "race": 8,
+      "sourceSha256": "1d7ff3de8f7d009dc68f00a9eb4f64c9b67f56b35491e9a08111677a16954f18",
+      "sourceRef": "MVR121026USA.pdf#page=8",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "1",
+          "name": "Cape Colombard",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1908000
+        },
+        {
+          "program": "5",
+          "name": "Full of Malice",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 636000
+        },
+        {
+          "program": "4",
+          "name": "Hoptown",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 318000
+        },
+        {
+          "program": "2",
+          "name": "Rivers Touch",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 159000
+        },
+        {
+          "program": "7",
+          "name": "Play Some Strait",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 95400
+        },
+        {
+          "program": "3",
+          "name": "Cathy's Favorite",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 63600
+        },
+        {
+          "program": "6",
+          "name": "Lover Don",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3180000,
+      "track": "Mahoning Valley Race Course",
+      "revision": 1
+    },
+    {
+      "race": 1,
+      "sourceSha256": "7a6ddb28e3855e4dd3c9767a6b97504adbde06cee52635d84486801139c5a589",
+      "sourceRef": "PEN121026USA.pdf#page=1",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "8",
+          "name": "Divine Storm",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1020000
+        },
+        {
+          "program": "4",
+          "name": "Modern Scroll",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 340000
+        },
+        {
+          "program": "11",
+          "name": "Tristar Empress",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 187000
+        },
+        {
+          "program": "7",
+          "name": "She's From Boston",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 102000
+        },
+        {
+          "program": "12",
+          "name": "Miss Ky Tap",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 51000
+        },
+        {
+          "program": "1",
+          "name": "Royal Mist",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "10",
+          "name": "Snackin",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Firefly Lane",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 0
+        },
+        {
+          "program": "2",
+          "name": "So Noble",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 0
+        },
+        {
+          "program": "5",
+          "name": "Katiefromthecape",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Lady Cabernet",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "9",
+          "name": "Sonoma's Cause",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1700000,
+      "track": "Penn National",
+      "revision": 1
+    },
+    {
+      "race": 2,
+      "sourceSha256": "7a6ddb28e3855e4dd3c9767a6b97504adbde06cee52635d84486801139c5a589",
+      "sourceRef": "PEN121026USA.pdf#page=3",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "4",
+          "name": "Law School",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1620000
+        },
+        {
+          "program": "5",
+          "name": "Flowers for Me",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 540000
+        },
+        {
+          "program": "1",
+          "name": "Lord's Lady",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 297000
+        },
+        {
+          "program": "3",
+          "name": "Ecliptical Gina",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 162000
+        },
+        {
+          "program": "7",
+          "name": "Disco Rules",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 81000
+        },
+        {
+          "program": "8",
+          "name": "Secret Journey",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "2",
+          "name": "Delray",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Pasoria",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 2700000,
+      "track": "Penn National",
+      "revision": 1
+    },
+    {
+      "race": 3,
+      "sourceSha256": "7a6ddb28e3855e4dd3c9767a6b97504adbde06cee52635d84486801139c5a589",
+      "sourceRef": "PEN121026USA.pdf#page=4",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "5",
+          "name": "What Does It Take",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1500000
+        },
+        {
+          "program": "7",
+          "name": "Uninvited Guest",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 500000
+        },
+        {
+          "program": "8",
+          "name": "Freedom Maker",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 275000
+        },
+        {
+          "program": "1",
+          "name": "Run Happy Pappy",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 150000
+        },
+        {
+          "program": "2",
+          "name": "We Ready",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 75000
+        },
+        {
+          "program": "3",
+          "name": "Vance Scholars",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "10",
+          "name": "Seeking Unity",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "9",
+          "name": "Artist Mark",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Bean Machine",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Calvary Kat",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "11",
+          "name": "Neoking",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 2500000,
+      "track": "Penn National",
+      "revision": 1
+    },
+    {
+      "race": 4,
+      "sourceSha256": "7a6ddb28e3855e4dd3c9767a6b97504adbde06cee52635d84486801139c5a589",
+      "sourceRef": "PEN121026USA.pdf#page=5",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "7",
+          "name": "Macaw",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1080000
+        },
+        {
+          "program": "6",
+          "name": "Great Kisser",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 360000
+        },
+        {
+          "program": "1",
+          "name": "Fire Down Below",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 198000
+        },
+        {
+          "program": "3",
+          "name": "Hey Buddy",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 108000
+        },
+        {
+          "program": "2",
+          "name": "Enforcer",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 54000
+        },
+        {
+          "program": "5",
+          "name": "Cassation",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "8",
+          "name": "Shortsinthewinter",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "For Some Reason",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1800000,
+      "track": "Penn National",
+      "revision": 1
+    },
+    {
+      "race": 5,
+      "sourceSha256": "7a6ddb28e3855e4dd3c9767a6b97504adbde06cee52635d84486801139c5a589",
+      "sourceRef": "PEN121026USA.pdf#page=6",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "2",
+          "name": "Honest Spin",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 960000
+        },
+        {
+          "program": "8",
+          "name": "Princess Cleo",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 320000
+        },
+        {
+          "program": "9",
+          "name": "Opal",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 176000
+        },
+        {
+          "program": "11",
+          "name": "Pozo",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 96000
+        },
+        {
+          "program": "7",
+          "name": "Sassy Sangria",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 48000
+        },
+        {
+          "program": "12",
+          "name": "Tiz Her Law",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "1",
+          "name": "J K Strong",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Broadway Musical",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Daws Dominion",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 0
+        },
+        {
+          "program": "10",
+          "name": "Julies Mandolin",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 0
+        },
+        {
+          "program": "5",
+          "name": "Yo Bekki",
+          "status": "finished",
+          "finish": 11,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Image of Thunder",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1600000,
+      "track": "Penn National",
+      "revision": 1
+    },
+    {
+      "race": 6,
+      "sourceSha256": "7a6ddb28e3855e4dd3c9767a6b97504adbde06cee52635d84486801139c5a589",
+      "sourceRef": "PEN121026USA.pdf#page=8",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "9",
+          "name": "Iracebeth",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 900000
+        },
+        {
+          "program": "7",
+          "name": "Reassess",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 240000
+        },
+        {
+          "program": "6",
+          "name": "Vicountess",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 132000
+        },
+        {
+          "program": "4",
+          "name": "Prussian Blue",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 72000
+        },
+        {
+          "program": "5",
+          "name": "True Sunshine",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 36000
+        },
+        {
+          "program": "1",
+          "name": "Bella Prima",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "10",
+          "name": "Tomarie",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Sassy Maxine",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 0
+        },
+        {
+          "program": "2",
+          "name": "African Angel",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 0
+        },
+        {
+          "program": "8",
+          "name": "La Lima",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1380000,
+      "track": "Penn National",
+      "revision": 1
+    },
+    {
+      "race": 7,
+      "sourceSha256": "7a6ddb28e3855e4dd3c9767a6b97504adbde06cee52635d84486801139c5a589",
+      "sourceRef": "PEN121026USA.pdf#page=9",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "8",
+          "name": "Song to Remember",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2220000
+        },
+        {
+          "program": "6",
+          "name": "Techstar",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 740000
+        },
+        {
+          "program": "11",
+          "name": "Mojo Promise",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 407000
+        },
+        {
+          "program": "4",
+          "name": "Blast of Mischief",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 222000
+        },
+        {
+          "program": "5",
+          "name": "Our Golden Gator",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 111000
+        },
+        {
+          "program": "1",
+          "name": "Eleni",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "The Feisty One",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 0
+        },
+        {
+          "program": "9",
+          "name": "Sparkling Ruby",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 0
+        },
+        {
+          "program": "2",
+          "name": "Kimmy Got Glasses",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 0
+        },
+        {
+          "program": "10",
+          "name": "Vino Amore",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 0
+        },
+        {
+          "program": "7",
+          "name": "Mo Attitude",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3700000,
+      "track": "Penn National",
+      "revision": 1
+    },
+    {
+      "race": 1,
+      "sourceSha256": "9eec05939cdda33bdccc6f048f279b2295f4a5017ad102f5cc5b2e2a1444ce67",
+      "sourceRef": "RP121026USA.pdf#page=1",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "4",
+          "name": "Drama Code",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1043400
+        },
+        {
+          "program": "7",
+          "name": "Backdoor Royalty",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 347800
+        },
+        {
+          "program": "6",
+          "name": "County Judge",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 191300
+        },
+        {
+          "program": "5",
+          "name": "Mash On the Gas",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 104300
+        },
+        {
+          "program": "1",
+          "name": "Our Flat Out",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 52200
+        },
+        {
+          "program": "2",
+          "name": "Oban",
+          "status": "dnf",
+          "finish": null,
+          "earningsCents": 11000
+        },
+        {
+          "program": "3",
+          "name": "Fitzgerald",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1750000,
+      "track": "Remington Park",
+      "revision": 1
+    },
+    {
+      "race": 2,
+      "sourceSha256": "9eec05939cdda33bdccc6f048f279b2295f4a5017ad102f5cc5b2e2a1444ce67",
+      "sourceRef": "RP121026USA.pdf#page=2",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "5",
+          "name": "Code Mandalore",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 676800
+        },
+        {
+          "program": "6",
+          "name": "Uptono Buena",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 225600
+        },
+        {
+          "program": "1",
+          "name": "Photoshopped",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 124100
+        },
+        {
+          "program": "4",
+          "name": "Pass the Roses",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 67700
+        },
+        {
+          "program": "2",
+          "name": "Leavenodoubt",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 33800
+        },
+        {
+          "program": "7",
+          "name": "Red Hot Shot",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 11000
+        },
+        {
+          "program": "3",
+          "name": "Kaluki",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 11000
+        }
+      ],
+      "distributedCents": 1150000,
+      "track": "Remington Park",
+      "revision": 1
+    },
+    {
+      "race": 3,
+      "sourceSha256": "9eec05939cdda33bdccc6f048f279b2295f4a5017ad102f5cc5b2e2a1444ce67",
+      "sourceRef": "RP121026USA.pdf#page=3",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "5",
+          "name": "Bedeviled",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1613400
+        },
+        {
+          "program": "3",
+          "name": "Docket",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 537800
+        },
+        {
+          "program": "1",
+          "name": "Coastal Warrior",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 295800
+        },
+        {
+          "program": "2",
+          "name": "Dokkodo",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 161300
+        },
+        {
+          "program": "6",
+          "name": "Zorritos Dash",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 80700
+        },
+        {
+          "program": "4",
+          "name": "Rusty Sailor",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 11000
+        }
+      ],
+      "distributedCents": 2700000,
+      "track": "Remington Park",
+      "revision": 1
+    },
+    {
+      "race": 4,
+      "sourceSha256": "9eec05939cdda33bdccc6f048f279b2295f4a5017ad102f5cc5b2e2a1444ce67",
+      "sourceRef": "RP121026USA.pdf#page=4",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "4",
+          "name": "Center Cut",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2273400
+        },
+        {
+          "program": "1",
+          "name": "Hillis",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 757800
+        },
+        {
+          "program": "3",
+          "name": "Falconer",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 416800
+        },
+        {
+          "program": "5",
+          "name": "Wiley Operator",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 227300
+        },
+        {
+          "program": "2",
+          "name": "See You Soon",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 113700
+        },
+        {
+          "program": "6",
+          "name": "Shake Til Dawn",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 11000
+        },
+        {
+          "program": "7",
+          "name": "Silent Joker",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3800000,
+      "track": "Remington Park",
+      "revision": 1
+    },
+    {
+      "race": 5,
+      "sourceSha256": "9eec05939cdda33bdccc6f048f279b2295f4a5017ad102f5cc5b2e2a1444ce67",
+      "sourceRef": "RP121026USA.pdf#page=5",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "2",
+          "name": "Gray Diamond",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2260200
+        },
+        {
+          "program": "1",
+          "name": "Revved Up Ruby",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 753400
+        },
+        {
+          "program": "8",
+          "name": "Runaway Ruby",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 414400
+        },
+        {
+          "program": "4",
+          "name": "I Might Be Trouble",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 226000
+        },
+        {
+          "program": "6",
+          "name": "Chitoz Storm Cat",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 113000
+        },
+        {
+          "program": "7",
+          "name": "Black Velvet Rose",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 11000
+        },
+        {
+          "program": "5",
+          "name": "Prairie Pearl",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 11000
+        },
+        {
+          "program": "3",
+          "name": "Nachiko",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 11000
+        }
+      ],
+      "distributedCents": 3800000,
+      "track": "Remington Park",
+      "revision": 1
+    },
+    {
+      "race": 6,
+      "sourceSha256": "9eec05939cdda33bdccc6f048f279b2295f4a5017ad102f5cc5b2e2a1444ce67",
+      "sourceRef": "RP121026USA.pdf#page=6",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "4",
+          "name": "Freebie West",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1313400
+        },
+        {
+          "program": "6",
+          "name": "Red Flat Pumps",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 437800
+        },
+        {
+          "program": "5",
+          "name": "Gift of Grace",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 240800
+        },
+        {
+          "program": "2",
+          "name": "Bailey Sioux",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 131300
+        },
+        {
+          "program": "3",
+          "name": "River Bomber",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 65700
+        },
+        {
+          "program": "1",
+          "name": "Souper Sally",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 11000
+        }
+      ],
+      "distributedCents": 2200000,
+      "track": "Remington Park",
+      "revision": 1
+    },
+    {
+      "race": 7,
+      "sourceSha256": "9eec05939cdda33bdccc6f048f279b2295f4a5017ad102f5cc5b2e2a1444ce67",
+      "sourceRef": "RP121026USA.pdf#page=7",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "7",
+          "name": "Mikel W",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2386800
+        },
+        {
+          "program": "3",
+          "name": "Guapo",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 795600
+        },
+        {
+          "program": "6",
+          "name": "It's All Right",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 437600
+        },
+        {
+          "program": "4",
+          "name": "Wearacap",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 238700
+        },
+        {
+          "program": "5",
+          "name": "Coalcowboy",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 119300
+        },
+        {
+          "program": "1",
+          "name": "Axton",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 11000
+        },
+        {
+          "program": "2",
+          "name": "Papa Ken",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 11000
+        }
+      ],
+      "distributedCents": 4000000,
+      "track": "Remington Park",
+      "revision": 1
+    },
+    {
+      "race": 8,
+      "sourceSha256": "9eec05939cdda33bdccc6f048f279b2295f4a5017ad102f5cc5b2e2a1444ce67",
+      "sourceRef": "RP121026USA.pdf#page=8",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "9",
+          "name": "Doc's Lucky Lady",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 886800
+        },
+        {
+          "program": "3",
+          "name": "Brielle",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 295600
+        },
+        {
+          "program": "8",
+          "name": "Little Sallywalker",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 162600
+        },
+        {
+          "program": "7",
+          "name": "Kristy Lynn",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 88700
+        },
+        {
+          "program": "1",
+          "name": "Jerry's Lady",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 44300
+        },
+        {
+          "program": "4",
+          "name": "Commander Chick",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 11000
+        },
+        {
+          "program": "2",
+          "name": "Get My Shoes",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 11000
+        },
+        {
+          "program": "5",
+          "name": "Advika",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Gospel Share",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 1500000,
+      "track": "Remington Park",
+      "revision": 1
+    },
+    {
+      "race": 1,
+      "sourceSha256": "de942fe8fffe260916b232d589b35c262a0458064c784293ddb3ab11a413cd40",
+      "sourceRef": "TP121026USA.pdf#page=1",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "1",
+          "name": "Mahina Nights",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2202800
+        },
+        {
+          "program": "4",
+          "name": "Callie's Dance",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 715300
+        },
+        {
+          "program": "7",
+          "name": "Arcangela",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 357600
+        },
+        {
+          "program": "9",
+          "name": "Sea Oats",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 178800
+        },
+        {
+          "program": "10",
+          "name": "Cover Story",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 107300
+        },
+        {
+          "program": "2",
+          "name": "Hail d'Etat",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 39600
+        },
+        {
+          "program": "3",
+          "name": "Venetian Bay",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 39600
+        },
+        {
+          "program": "5",
+          "name": "Ardennes",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 39500
+        },
+        {
+          "program": "6",
+          "name": "Hoecakes",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 39500
+        },
+        {
+          "program": "8",
+          "name": "North South Gal",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3720000,
+      "track": "Turfway Park",
+      "revision": 1
+    },
+    {
+      "race": 2,
+      "sourceSha256": "de942fe8fffe260916b232d589b35c262a0458064c784293ddb3ab11a413cd40",
+      "sourceRef": "TP121026USA.pdf#page=3",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "4",
+          "name": "Pet Mat",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1787100
+        },
+        {
+          "program": "7",
+          "name": "Capo Luigi",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 458400
+        },
+        {
+          "program": "2",
+          "name": "Vodka N Gingerale",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 290200
+        },
+        {
+          "program": "9",
+          "name": "Couperin",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 145100
+        },
+        {
+          "program": "5",
+          "name": "For Mama",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 68800
+        },
+        {
+          "program": "6",
+          "name": "Be Here",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 31700
+        },
+        {
+          "program": "1",
+          "name": "All Jokes Aside",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 29600
+        },
+        {
+          "program": "11",
+          "name": "One Cool Dude",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 31700
+        },
+        {
+          "program": "12",
+          "name": "Blue Coast",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 31700
+        },
+        {
+          "program": "10",
+          "name": "Flyin Ryan",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 31700
+        },
+        {
+          "program": "8",
+          "name": "Stormin Sammy",
+          "status": "finished",
+          "finish": 11,
+          "earningsCents": 29600
+        },
+        {
+          "program": "14",
+          "name": "American Cause",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "13",
+          "name": "Henry the Hank",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Upturned Brim",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 2935600,
+      "track": "Turfway Park",
+      "revision": 1
+    },
+    {
+      "race": 3,
+      "sourceSha256": "de942fe8fffe260916b232d589b35c262a0458064c784293ddb3ab11a413cd40",
+      "sourceRef": "TP121026USA.pdf#page=5",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "6",
+          "name": "Sonic Sass",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2084200
+        },
+        {
+          "program": "7",
+          "name": "Tap Bonnet",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 542700
+        },
+        {
+          "program": "4",
+          "name": "Honor Azteca",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 338300
+        },
+        {
+          "program": "8",
+          "name": "Freak City",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 169200
+        },
+        {
+          "program": "5",
+          "name": "Sassy Allie",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 101500
+        },
+        {
+          "program": "3",
+          "name": "Tiz Salty",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 40100
+        },
+        {
+          "program": "2",
+          "name": "Skippinjustice",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 33300
+        },
+        {
+          "program": "1",
+          "name": "Wella",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3309300,
+      "track": "Turfway Park",
+      "revision": 1
+    },
+    {
+      "race": 4,
+      "sourceSha256": "de942fe8fffe260916b232d589b35c262a0458064c784293ddb3ab11a413cd40",
+      "sourceRef": "TP121026USA.pdf#page=6",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "9",
+          "name": "Pink Moon",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2344600
+        },
+        {
+          "program": "10",
+          "name": "Moon Law",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 761400
+        },
+        {
+          "program": "3",
+          "name": "Love Her Lots",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 380700
+        },
+        {
+          "program": "7",
+          "name": "Bijou Baby",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 151300
+        },
+        {
+          "program": "11",
+          "name": "Surprenant Cocca",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 114200
+        },
+        {
+          "program": "2",
+          "name": "Coquito",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 41800
+        },
+        {
+          "program": "6",
+          "name": "Razzle Red",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 41800
+        },
+        {
+          "program": "5",
+          "name": "Nonstop Vino",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 41800
+        },
+        {
+          "program": "4",
+          "name": "Sassy Katie",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 38600
+        },
+        {
+          "program": "1",
+          "name": "Cavatelli",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 41700
+        },
+        {
+          "program": "12",
+          "name": "Calathea",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "8",
+          "name": "Let's Dance Again",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3957900,
+      "track": "Turfway Park",
+      "revision": 1
+    },
+    {
+      "race": 5,
+      "sourceSha256": "de942fe8fffe260916b232d589b35c262a0458064c784293ddb3ab11a413cd40",
+      "sourceRef": "TP121026USA.pdf#page=8",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "7",
+          "name": "Terre Haute",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2136100
+        },
+        {
+          "program": "10",
+          "name": "Turbo Launch",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 693800
+        },
+        {
+          "program": "8",
+          "name": "In America",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 346900
+        },
+        {
+          "program": "2",
+          "name": "Money Man",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 173400
+        },
+        {
+          "program": "5",
+          "name": "Magic Moose",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 104100
+        },
+        {
+          "program": "1",
+          "name": "Why Not Fly",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 38000
+        },
+        {
+          "program": "13",
+          "name": "Most Probable",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 38000
+        },
+        {
+          "program": "4",
+          "name": "Buckley Gold Water",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 38000
+        },
+        {
+          "program": "9",
+          "name": "Private Show",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 38000
+        },
+        {
+          "program": "3",
+          "name": "Gentleman Jim",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 37900
+        },
+        {
+          "program": "6",
+          "name": "Upside Collateral",
+          "status": "finished",
+          "finish": 11,
+          "earningsCents": 37900
+        },
+        {
+          "program": "11",
+          "name": "Fancy Gentleman",
+          "status": "finished",
+          "finish": 12,
+          "earningsCents": 37900
+        },
+        {
+          "program": "14",
+          "name": "Cerberus",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "12",
+          "name": "Just Munny",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3720000,
+      "track": "Turfway Park",
+      "revision": 1
+    },
+    {
+      "race": 6,
+      "sourceSha256": "de942fe8fffe260916b232d589b35c262a0458064c784293ddb3ab11a413cd40",
+      "sourceRef": "TP121026USA.pdf#page=10",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "3",
+          "name": "Reclamation",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2344900
+        },
+        {
+          "program": "6",
+          "name": "Classic Tap",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 761400
+        },
+        {
+          "program": "7",
+          "name": "Antrax",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 380700
+        },
+        {
+          "program": "8",
+          "name": "Obelisk",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 190300
+        },
+        {
+          "program": "5",
+          "name": "Love in Lights (GB)",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 91100
+        },
+        {
+          "program": "11",
+          "name": "City of Life",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 42200
+        },
+        {
+          "program": "1",
+          "name": "Lannister",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 42100
+        },
+        {
+          "program": "9",
+          "name": "Countthecarats",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 42100
+        },
+        {
+          "program": "10",
+          "name": "Pampered Prince",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 42100
+        },
+        {
+          "program": "2",
+          "name": "Channel the Music",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Chartered",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3936900,
+      "track": "Turfway Park",
+      "revision": 1
+    },
+    {
+      "race": 7,
+      "sourceSha256": "de942fe8fffe260916b232d589b35c262a0458064c784293ddb3ab11a413cd40",
+      "sourceRef": "TP121026USA.pdf#page=12",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "4",
+          "name": "Mapping",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 6024100
+        },
+        {
+          "program": "1",
+          "name": "My Blue Heaven",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1977400
+        },
+        {
+          "program": "8",
+          "name": "Smash the Tote",
+          "status": "dq",
+          "finish": 3,
+          "earningsCents": 988700
+        },
+        {
+          "program": "7",
+          "name": "Diva",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 494400
+        },
+        {
+          "program": "6",
+          "name": "Speightful Moon",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 296600
+        },
+        {
+          "program": "2",
+          "name": "Nagano",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 109400
+        },
+        {
+          "program": "3",
+          "name": "Jordan's Wish",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 109400
+        },
+        {
+          "program": "5",
+          "name": "Enchanted Life",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 10000000,
+      "track": "Turfway Park",
+      "revision": 1
+    },
+    {
+      "race": 8,
+      "sourceSha256": "de942fe8fffe260916b232d589b35c262a0458064c784293ddb3ab11a413cd40",
+      "sourceRef": "TP121026USA.pdf#page=13",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "5",
+          "name": "Jutland",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2575800
+        },
+        {
+          "program": "1",
+          "name": "Stackin Sats",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 836400
+        },
+        {
+          "program": "11",
+          "name": "Dawn Dragon",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 418200
+        },
+        {
+          "program": "4",
+          "name": "Password",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 209100
+        },
+        {
+          "program": "9",
+          "name": "Sixtyseven Mustang",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 125500
+        },
+        {
+          "program": "3",
+          "name": "Swirling Eights",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 46300
+        },
+        {
+          "program": "6",
+          "name": "Pnutbutter Whiskey",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 46300
+        },
+        {
+          "program": "2",
+          "name": "Happy Prince",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 46200
+        },
+        {
+          "program": "12",
+          "name": "Muir Woods",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 46200
+        },
+        {
+          "program": "14",
+          "name": "Celtic Flame",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "13",
+          "name": "Irish Law",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "8",
+          "name": "Mom's Spaghetti",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "10",
+          "name": "Prove",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "7",
+          "name": "Two Jack",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 4350000,
+      "track": "Turfway Park",
+      "revision": 1
+    },
+    {
+      "race": 9,
+      "sourceSha256": "de942fe8fffe260916b232d589b35c262a0458064c784293ddb3ab11a413cd40",
+      "sourceRef": "TP121026USA.pdf#page=15",
+      "currency": "USD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "9",
+          "name": "Dice Shot",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1787100
+        },
+        {
+          "program": "6",
+          "name": "She's Willin",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 580400
+        },
+        {
+          "program": "11",
+          "name": "Scalding Hot",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 290200
+        },
+        {
+          "program": "7",
+          "name": "Divine Sunshine",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 114600
+        },
+        {
+          "program": "5",
+          "name": "Zarzuela",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 87100
+        },
+        {
+          "program": "14",
+          "name": "Nietas",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 29600
+        },
+        {
+          "program": "2",
+          "name": "Maker Run",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 31700
+        },
+        {
+          "program": "10",
+          "name": "Silenciosa",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 31700
+        },
+        {
+          "program": "12",
+          "name": "Modern Option",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 29600
+        },
+        {
+          "program": "1",
+          "name": "Right Again Amy",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 31700
+        },
+        {
+          "program": "3",
+          "name": "Man Charmer",
+          "status": "finished",
+          "finish": 11,
+          "earningsCents": 31700
+        },
+        {
+          "program": "4",
+          "name": "Phil E Fayebaby",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "8",
+          "name": "State of Audacity",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "13",
+          "name": "Whacky Witch",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3045400,
+      "track": "Turfway Park",
+      "revision": 1
+    },
+    {
+      "race": 1,
+      "sourceSha256": "77f98161dec634bbfda53368f88a625eb3a68170a00139e822f7543245b296a7",
+      "sourceRef": "WO121026CAN.pdf#page=1",
+      "currency": "CAD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "1",
+          "name": "Peace Mission",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2934000
+        },
+        {
+          "program": "3",
+          "name": "Matoaka",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1390000
+        },
+        {
+          "program": "6",
+          "name": "Tweeternity",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 764500
+        },
+        {
+          "program": "2",
+          "name": "Chinook",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 293400
+        },
+        {
+          "program": "5",
+          "name": "Illuminara",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 208500
+        },
+        {
+          "program": "4",
+          "name": "Champagne Sunday",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 50000
+        }
+      ],
+      "distributedCents": 5640400,
+      "track": "Woodbine",
+      "revision": 1,
+      "fxUsdPerCad": 0.7014590347923682
+    },
+    {
+      "race": 2,
+      "sourceSha256": "77f98161dec634bbfda53368f88a625eb3a68170a00139e822f7543245b296a7",
+      "sourceRef": "WO121026CAN.pdf#page=2",
+      "currency": "CAD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "8",
+          "name": "Prima",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1590000
+        },
+        {
+          "program": "5",
+          "name": "Souper Sunday",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 530000
+        },
+        {
+          "program": "1",
+          "name": "Rocket Riley",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 413600
+        },
+        {
+          "program": "9",
+          "name": "Quiet Maddelena",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 159000
+        },
+        {
+          "program": "3",
+          "name": "Zippy Gamble",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 112800
+        },
+        {
+          "program": "2",
+          "name": "Wild Red",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 50000
+        },
+        {
+          "program": "7",
+          "name": "Sloans Sky",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 50000
+        },
+        {
+          "program": "10",
+          "name": "Society's Kat",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 50000
+        },
+        {
+          "program": "4",
+          "name": "Rosieposie",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 50000
+        },
+        {
+          "program": "6",
+          "name": "Misty Eyed",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3005400,
+      "track": "Woodbine",
+      "revision": 1,
+      "fxUsdPerCad": 0.7014590347923682
+    },
+    {
+      "race": 3,
+      "sourceSha256": "77f98161dec634bbfda53368f88a625eb3a68170a00139e822f7543245b296a7",
+      "sourceRef": "WO121026CAN.pdf#page=4",
+      "currency": "CAD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "3",
+          "name": "Noyzee Girl",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1620000
+        },
+        {
+          "program": "10",
+          "name": "My Cash Factor",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 380000
+        },
+        {
+          "program": "7",
+          "name": "Reload Baba",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 229500
+        },
+        {
+          "program": "9",
+          "name": "Worry Less",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 161500
+        },
+        {
+          "program": "4",
+          "name": "That Girl Artemus",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 57000
+        },
+        {
+          "program": "6",
+          "name": "Speedy Lady",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 50000
+        },
+        {
+          "program": "2",
+          "name": "Pickford Sweet",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 50000
+        },
+        {
+          "program": "5",
+          "name": "Chargethatmountain",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 50000
+        },
+        {
+          "program": "1",
+          "name": "Happy Valentine",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 50000
+        },
+        {
+          "program": "8",
+          "name": "Anita Margarita",
+          "status": "finished",
+          "finish": 10,
+          "earningsCents": 50000
+        }
+      ],
+      "distributedCents": 2698000,
+      "track": "Woodbine",
+      "revision": 1,
+      "fxUsdPerCad": 0.7014590347923682
+    },
+    {
+      "race": 4,
+      "sourceSha256": "77f98161dec634bbfda53368f88a625eb3a68170a00139e822f7543245b296a7",
+      "sourceRef": "WO121026CAN.pdf#page=6",
+      "currency": "CAD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "6",
+          "name": "Money Heist",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 4170000
+        },
+        {
+          "program": "2",
+          "name": "Princess Jade",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 1174000
+        },
+        {
+          "program": "4",
+          "name": "Tracy Arm",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 537900
+        },
+        {
+          "program": "8",
+          "name": "Clearwater Beach",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 293400
+        },
+        {
+          "program": "7",
+          "name": "Noche de Damas",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 146700
+        },
+        {
+          "program": "5",
+          "name": "Going Platinum",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 50000
+        },
+        {
+          "program": "3",
+          "name": "Prophetic Debby (IRE)",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 50000
+        },
+        {
+          "program": "1",
+          "name": "Perfect Ring",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 6422000,
+      "track": "Woodbine",
+      "revision": 1,
+      "fxUsdPerCad": 0.7014590347923682
+    },
+    {
+      "race": 5,
+      "sourceSha256": "77f98161dec634bbfda53368f88a625eb3a68170a00139e822f7543245b296a7",
+      "sourceRef": "WO121026CAN.pdf#page=8",
+      "currency": "CAD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "2",
+          "name": "Spirit Bear",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2586000
+        },
+        {
+          "program": "4",
+          "name": "Mia Mitole",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 862000
+        },
+        {
+          "program": "7",
+          "name": "Holiday With Amy",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 673200
+        },
+        {
+          "program": "3",
+          "name": "Voice From Above",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 258600
+        },
+        {
+          "program": "5",
+          "name": "Periwinkle",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 129300
+        },
+        {
+          "program": "1",
+          "name": "Purrfect Girl",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 50000
+        },
+        {
+          "program": "8",
+          "name": "Vrana (IRE)",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 50000
+        },
+        {
+          "program": "6",
+          "name": "Aussie Hyper",
+          "status": "dnf",
+          "finish": null,
+          "earningsCents": 50000
+        }
+      ],
+      "distributedCents": 4659100,
+      "track": "Woodbine",
+      "revision": 1,
+      "fxUsdPerCad": 0.7014590347923682
+    },
+    {
+      "race": 6,
+      "sourceSha256": "77f98161dec634bbfda53368f88a625eb3a68170a00139e822f7543245b296a7",
+      "sourceRef": "WO121026CAN.pdf#page=10",
+      "currency": "CAD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "2",
+          "name": "English Jubilee",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1746000
+        },
+        {
+          "program": "5",
+          "name": "Nile Passage",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 826000
+        },
+        {
+          "program": "6",
+          "name": "Stratospheric",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 320100
+        },
+        {
+          "program": "3",
+          "name": "Chocolatecroissant",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 174600
+        },
+        {
+          "program": "1",
+          "name": "Ratings Upgrade (IRE)",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 87300
+        },
+        {
+          "program": "7",
+          "name": "Remarkably Human",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 50000
+        },
+        {
+          "program": "4",
+          "name": "Maxine Magic",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 50000
+        }
+      ],
+      "distributedCents": 3254000,
+      "track": "Woodbine",
+      "revision": 1,
+      "fxUsdPerCad": 0.7014590347923682
+    },
+    {
+      "race": 7,
+      "sourceSha256": "77f98161dec634bbfda53368f88a625eb3a68170a00139e822f7543245b296a7",
+      "sourceRef": "WO121026CAN.pdf#page=12",
+      "currency": "CAD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "3",
+          "name": "Surfside Beach",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 1494000
+        },
+        {
+          "program": "1",
+          "name": "Sobiech",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 498000
+        },
+        {
+          "program": "7",
+          "name": "Arya's Quest",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 389400
+        },
+        {
+          "program": "6",
+          "name": "Skydigger",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 149400
+        },
+        {
+          "program": "4",
+          "name": "Serious Green",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 74700
+        },
+        {
+          "program": "5",
+          "name": "Tanzanite Lily",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 50000
+        },
+        {
+          "program": "2",
+          "name": "Unheard",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 2655500,
+      "track": "Woodbine",
+      "revision": 1,
+      "fxUsdPerCad": 0.7014590347923682
+    },
+    {
+      "race": 8,
+      "sourceSha256": "77f98161dec634bbfda53368f88a625eb3a68170a00139e822f7543245b296a7",
+      "sourceRef": "WO121026CAN.pdf#page=13",
+      "currency": "CAD",
+      "status": "official",
+      "runners": [
+        {
+          "program": "6",
+          "name": "Ballet Beauty",
+          "status": "finished",
+          "finish": 1,
+          "earningsCents": 2022000
+        },
+        {
+          "program": "8",
+          "name": "Watercolour",
+          "status": "finished",
+          "finish": 2,
+          "earningsCents": 474000
+        },
+        {
+          "program": "3",
+          "name": "I Love Presents",
+          "status": "finished",
+          "finish": 3,
+          "earningsCents": 260700
+        },
+        {
+          "program": "9",
+          "name": "Tallawah",
+          "status": "finished",
+          "finish": 4,
+          "earningsCents": 202200
+        },
+        {
+          "program": "1",
+          "name": "Silver Gal",
+          "status": "finished",
+          "finish": 5,
+          "earningsCents": 71100
+        },
+        {
+          "program": "10",
+          "name": "Call Me Misslucky",
+          "status": "finished",
+          "finish": 6,
+          "earningsCents": 50000
+        },
+        {
+          "program": "11",
+          "name": "Holiday Tempo",
+          "status": "finished",
+          "finish": 7,
+          "earningsCents": 50000
+        },
+        {
+          "program": "7",
+          "name": "Danish Cookie",
+          "status": "finished",
+          "finish": 8,
+          "earningsCents": 50000
+        },
+        {
+          "program": "4",
+          "name": "C and J On Holiday",
+          "status": "finished",
+          "finish": 9,
+          "earningsCents": 50000
+        },
+        {
+          "program": "5",
+          "name": "Flightmare",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "2",
+          "name": "Red High Heels",
+          "status": "scratched",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ],
+      "distributedCents": 3230000,
+      "track": "Woodbine",
+      "revision": 1,
+      "fxUsdPerCad": 0.7014590347923682
+    }
+  ]
+}
