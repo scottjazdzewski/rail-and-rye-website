@@ -1,3 +1,4 @@
+import {verifyFamilyReview} from './pick-family-review.js';
 import {sequenceRaceNumbers,sequenceMenu,virtualSequence} from './pick-sequence-legs.js';
 // Independent finished-ticket QA. No TRI scoring or production selection generator.
 import {verifyFinishedSequence} from './finished-pick-delivery.js';
@@ -291,7 +292,7 @@ export function verifyWholeSequenceRevision(parent,next){
 // intermediate baseline. Historical numeric validators remain available for replay.
 export const FINAL_PICK_REVIEW_POLICY='RR-PICK-CANON-FINAL-2026-12-10';
 export const requiresFinalTicketReview=date=>typeof date==='string'&&date>='2026-12-10';
-export function verifyFinalPickRelease(sequences,audit,policy,date){
+function verifyLegacyFinalPickRelease(sequences,audit,policy,date){
  if(!requiresFinalTicketReview(date)){
   if(isPickQualityPolicy(policy))verifyQualityTrack(sequences,audit,policy,date);
   return verifyReasonablenessTrack(sequences,audit,date);
@@ -315,4 +316,14 @@ export function verifyFinalPickRelease(sequences,audit,policy,date){
  verifyQualityTrack(sequences,audit,policy,date);
  verifyReasonablenessTrack(sequences,audit,date);
  return {required:true,policy:FINAL_PICK_REVIEW_POLICY,sequences:sequences.length,refined};
+}
+
+// Existing issued editions remain readable. New productions must include a completed family witness.
+export function verifyFinalPickRelease(sequences,audit,policy,date,options={}){
+ const family=audit?.[0]?.family_review;
+ if(!family){need(!options.requireFamily&&date<'2026-12-12','FAMILY: complete final overlapping-ticket review required');return verifyLegacyFinalPickRelease(sequences,audit,policy,date);}
+ need(Array.isArray(family.baseline_sequences)&&family.baseline_sequences.length===sequences.length&&audit.slice(1).every(a=>!a.family_review),'FAMILY: exact reviewed baseline required');
+ const legacy=verifyLegacyFinalPickRelease(family.baseline_sequences,audit,policy,date);
+ const verified=verifyFamilyReview(sequences,family,{baseline:family.baseline_sequences,previous:options.previous??null});
+ return {...legacy,family:verified};
 }

@@ -1,0 +1,75 @@
+// Independent verification of finished Pick products. No model inputs or selection constructor.
+import {sequenceRaceNumbers,sequenceKey} from './pick-sequence-legs.js';
+import {verifyFinishedSequence} from './finished-pick-delivery.js';
+export const FAMILY_POLICY='RR-PICK-FAMILY-REVIEW-V1';
+export const FAMILY_REVISION_AUTHORITY='RR-PICK-FAMILY-OWNER-REVIEW-V1';
+export const FAMILY_SCOPE='OWNER_AUTHORIZED_UNSTARTED_PICK_ONLY';
+const EPS=1e-9,rank={PASS:0,CONDITIONAL:1,PLAY:2},ref={3:9.5192/.2598,4:19.2308/.156,5:37/.0828,6:72/.094},singles={3:[.4,.12],4:[.45,.15],5:[.5,.20],6:[.5,.20]},scales={3:15,4:30,5:60,6:120};
+const need=(ok,m)=>{if(!ok)throw Error('PICK_FAMILY: '+m);},sum=a=>a.reduce((x,y)=>x+y,0),prod=a=>a.reduce((x,y)=>x*y,1),clamp=x=>Math.max(0,Math.min(100,x)),mean=a=>sum(a)/a.length;
+const same=(a,b)=>{if(typeof a==='number'&&typeof b==='number')return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=EPS*Math.max(1,Math.abs(a),Math.abs(b));if(a===b)return true;if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;const ak=Object.keys(a).sort(),bk=Object.keys(b).sort();return ak.length===bk.length&&ak.every((k,i)=>k===bk[i]&&same(a[k],b[k]));};
+const text=x=>typeof x==='string'&&x.trim().length>=24&&!/^(?:review required|not reviewed|approved|all rules pass)\b/i.test(x.trim());
+const ranked=p=>Object.entries(p).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:a[0]>b[0]?1:0)).map(([k,v])=>[k,v/100]);
+function analyze(s){
+ verifyFinishedSequence(s,s);const t=s.tickets[0],rr=sequenceRaceNumbers(s),n=rr.length;need(ref[n]&&Object.hasOwn(rank,s.play_status),'wager type/status');
+ const ps=rr.map(r=>ranked(s.review_probabilities[String(r)])),mass=ps.map(q=>[0,...q.map((_,j)=>sum(q.slice(0,j+1).map(x=>x[1])))]),d=t.legs.map(l=>l.programs.length);
+ const legal=(i,k)=>k>=1&&k<=ps[i].length&&mass[i][k]>=.4-EPS&&(k!==1||(mass[i][1]>=singles[n][0]-EPS&&ps[i][0][1]-(ps[i][1]?.[1]??0)>=singles[n][1]-EPS));
+ need(d.every((k,i)=>legal(i,k)&&same(t.legs[i].programs,ps[i].slice(0,k).map(x=>x[0])))&&(n<5||prod(d.map((k,i)=>k===1?mass[i][k]:1))>=.4-EPS),'illegal depth or single');
+ const core=ps.map((q,i)=>{let best=-Infinity,depth=1;for(let k=1;k<=q.length;k++)if(legal(i,k)){const v=k<q.length?(mass[i][k]-k/q.length)**2/(k*(q.length-k)):0;if(v>best+1e-12){best=v;depth=k;}}return Math.max(2,depth);});
+ const pred=mean(ps.map(q=>clamp(100*(q[0][1]-(q[1]?.[1]??0))/.25))),diff=clamp(100*Math.exp(mean(ps.map(q=>Math.log(sum(q.slice(0,3).map(x=>x[1]))))))),anchor=clamp(100*Math.max(...ps.map(q=>q[0][1]))/.55),u=t.unit_cents;
+ function option(ds){const combinations=prod(ds),hit=prod(ds.map((k,i)=>mass[i][k])),cost_cents=combinations*u,quality_score=(25*pred+25*100*ref[n]/(ref[n]+cost_cents/100/hit)+20*diff+15*anchor)/85;return {depths:[...ds],combinations,cost_cents,hit,quality_score,quality_ceiling:quality_score>=65?'PLAY':quality_score>=50?'CONDITIONAL':'PASS'};}
+ const current=option(d),unit=n===3?1:.5,effective=unit*Math.pow(u/100/unit,.25),objective=o=>Math.log(o.hit)-o.combinations*effective/scales[n];
+ return {s,t,rr,n,ps,mass,d,core,legal,option,current,objective,key:sequenceKey(s)};
+}
+// The highest modeled hit at the same/lower cost, keeping existing singles
+// unless the disputed leg explicitly needs covering. No new singles.
+function matched(a,required,protectedCore){
+ let dp=new Map([[1,{h:1,d:[]}]]);
+ for(let i=0;i<a.rr.length;i++){
+  const old=a.d[i],q=required.get(a.rr[i])||0,lo=old===1&&q<=1?1:Math.max(2,q,protectedCore?Math.min(old,a.core[i]):2),hi=old===1&&q<=1?1:a.ps[i].length,next=new Map();
+  for(let k=lo;k<=hi;k++)if(a.legal(i,k))for(const [N,v] of dp){const m=N*k;if(m>a.current.combinations)continue;const h=v.h*a.mass[i][k],p=next.get(m);if(!p||h>p.h+EPS)next.set(m,{h,d:[...v.d,k]});}
+  dp=next;
+ }
+ let best=null;for(const [N,v] of dp)if(!best||v.h>best.h+EPS||Math.abs(v.h-best.h)<=EPS&&N<best.N)best={...v,N};return best?a.option(best.d):null;
+}
+export function familyEvidence(sequences){
+ need(Array.isArray(sequences)&&sequences.length,'missing family');const aa=sequences.map(analyze),seen=new Map();need(new Set(aa.map(x=>x.key)).size===aa.length,'duplicate sequence');
+ for(const x of aa)for(const [i,r] of x.rr.entries()){if(seen.has(r))need(same(seen.get(r),x.ps[i]),'inconsistent shared field');else seen.set(r,x.ps[i]);}
+ const comparisons=[];
+ for(let i=0;i<aa.length;i++)for(let j=0;j<aa.length;j++)if(i!==j){const a=aa[i],b=aa[j],required=new Map(),gaps=[];
+  for(const [k,r] of a.rr.entries()){const z=b.rr.indexOf(r);if(z<0||b.d[z]<=a.d[k])continue;const q=b.d[z];required.set(r,q);gaps.push({race:r,programs:a.ps[k].slice(a.d[k],q).map(x=>x[0]),omitted_mass:a.mass[k][q]-a.mass[k][a.d[k]]});}
+  if(!gaps.length)continue;const expanded=a.option(a.rr.map((r,k)=>Math.max(a.d[k],required.get(r)||0))),p=matched(a,required,true),f=matched(a,required,false);
+  const displaced=[];if(p&&p.hit>=a.current.hit-EPS)for(const [k,r] of a.rr.entries())for(const [program] of a.ps[k].slice(p.depths[k],a.d[k]))if(aa.some((x,z)=>z!==i&&x.rr.includes(r)&&x.s.tickets[0].legs[x.rr.indexOf(r)].programs.includes(program)))displaced.push({race:r,program});
+  comparisons.push({index:i,other:j,gaps,current:a.current,expanded,protected:p,flexible:f,displaced});
+ }
+ return {labels:aa.map(a=>({key:a.key,...a.current,efficiency_reference:ref[a.n],dollars_per_hit:a.current.cost_cents/100/a.current.hit})),comparisons};
+}
+export function verifyFamilyReview(sequences,review,{baseline=sequences,previous=null,changedIndices=null}={}){
+ need(review?.policy===FAMILY_POLICY&&Array.isArray(review.decisions)&&review.decisions.length===sequences.length&&baseline.length===sequences.length,'missing complete family decision inventory');
+ const expected=familyEvidence(sequences);need(same(review.evidence,expected),'family numerical evidence differs');
+ need(Array.isArray(review.resolutions)&&review.resolutions.length===expected.comparisons.length,'missing overlapping comparisons');
+ for(const [i,e] of expected.comparisons.entries()){
+  const r=review.resolutions[i];need(r?.index===e.index&&r.other===e.other&&text(r.rationale),'missing specific overlap disposition');
+  const p=e.protected,f=e.flexible;const code=p&&p.hit>=e.current.hit-EPS?'COMPETING_COVERAGE':f&&f.hit>=e.current.hit-EPS?'CORE_TRADEOFF':'COST_COVERAGE_TRADEOFF';
+  need(r.resolution===code,'overlap disposition not supported');
+  if(code==='COMPETING_COVERAGE')need(e.displaced.length>0&&same(r.displaced,e.displaced),'same-budget improvement left unresolved');
+ }
+ const checked=changedIndices===null?new Set(sequences.map((_,i)=>i)):new Set(changedIndices);
+ const prev=new Map((previous||[]).map(s=>[sequenceKey(s),s]));
+ if(previous)need(prev.size===previous.length&&previous.length===sequences.length&&sequences.every(s=>prev.has(sequenceKey(s))),'issued menu changed');
+ if(changedIndices!==null)need(checked.size===changedIndices.length&&[...checked].every(i=>Number.isInteger(i)&&i>=0&&i<sequences.length),'invalid changed indices');
+ for(const [i,s] of sequences.entries()){
+  const b=baseline[i],a=analyze(s),old=analyze(b),d=review.decisions[i],label=expected.labels[i];verifyFinishedSequence(s,b);
+  need(s.tickets[0].title===b.tickets[0].title&&s.tickets[0].role===b.tickets[0].role,'ticket identity changed');
+  need(d?.key===a.key&&d.baseline_status===b.play_status&&d.prior_status===(previous?prev.get(a.key)?.play_status:null)&&d.final_status===s.play_status&&text(d.rationale),'missing fresh classification review');
+  if(!checked.has(i)){need(same(s,b),'unselected sequence changed');continue;}
+  need(rank[s.play_status]<=rank[label.quality_ceiling],'fresh quality ceiling exceeded');
+  const promotion=rank[s.play_status]>rank[b.play_status]||previous&&rank[s.play_status]>rank[prev.get(a.key)?.play_status];
+  if(promotion)need(label.dollars_per_hit<=label.efficiency_reference+EPS,'promotion fails current efficiency');
+  if(!same(a.d,old.d)){
+   need(a.d.every((k,j)=>old.d[j]===1?k>=1:k>=Math.min(old.d[j],old.core[j])&&k>=2),'existing core or single mask weakened');
+   need(a.current.combinations<=old.current.combinations&&a.current.hit>old.current.hit+EPS||a.objective(a.current)>old.objective(old.current)+EPS,'changed shape lacks modeled improvement');
+   need(text(d.construction_rationale),'missing construction tradeoff');
+  }
+ }
+ return {policy:FAMILY_POLICY,sequences:sequences.length,comparisons:expected.comparisons.length};
+}

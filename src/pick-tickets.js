@@ -320,6 +320,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
    if(requiresFinalTicketReview(card.date)&&card.status==="scratch_updated"){
     const md=file.customMetadata;
     if(md.pick_final_review_policy!==FINAL_PICK_REVIEW_POLICY||md.pick_final_review_card_sha256!==await sha256(rawText)||!/^[a-f0-9]{64}$/.test(md.pick_final_review_audit_sha256||""))throw Error("CANON: scratch final review seal missing or stale");
+    if(card.date>='2026-12-11'&&md.pick_family_review_policy!=='RR-PICK-FAMILY-REVIEW-V1')throw Error('FAMILY: final scratch review seal missing');
    }
    if(requiresFinalPickField(card.date)){
     if(isCsfRevisionAuthority(file.customMetadata?.csf_revision_authority)){

@@ -2,7 +2,7 @@ name: Mandatory Pick final-review canon
 on:
   push:
     branches: [main, 'rr/pick-canon-final-review']
-    paths: ['src/pick-quality-gate.js','src/pick-tickets-staging.js','src/pick-tickets.js','scripts/build_daily_pick_stage.mjs','scripts/publish_scratch_products.mjs','scripts/test_pick_canon_actual.mjs','scripts/test_pick_canon_actual.py','.github/workflows/pick-canon-final-review.yml']
+    paths: ['src/pick-family-review.js','test-pick-family-review.mjs','src/pick-quality-gate.js','src/pick-tickets-staging.js','src/pick-tickets.js','scripts/build_daily_pick_stage.mjs','scripts/publish_scratch_products.mjs','scripts/test_pick_canon_actual.mjs','scripts/test_pick_canon_actual.py','.github/workflows/pick-canon-final-review.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +33,7 @@ jobs:
           node test-pick-stage-reader.mjs
           node test-pick-tickets-customer-pwin.mjs
           node test-explicit-pick-legs.mjs
+          node test-pick-family-review.mjs
       - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
       - name: Actual 102-ticket stage and negative controls (read-only)
         env:

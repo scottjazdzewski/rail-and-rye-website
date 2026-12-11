@@ -61,11 +61,11 @@ if(p.prior_pick_witness){
 }
 let built=acceptFinishedPickTrack(p.finished_pick,{date:D,mode:'scratch',track:name,sourceHash:proof.dashboard_sha256,sourceReceipts:card.model_receipts,expected:seqs,parentHash:sha(m.get(pk).raw),authority});
 const finalAudit=p.finished_pick.tracks.find(t=>t.track===name)?.audit;
-const canon=requiresFinalTicketReview(D);
+const canon=requiresFinalTicketReview(D);let familyResult=null;
 if(canon){
  need(!p.whole_sequence_refinement&&!p.preserve_owner_review,'CANON: submit the final reviewed packet, not an intermediate baseline or late overlay');
- verifyFinalPickRelease(built,finalAudit,authority,D);
- const rank={PASS:0,CONDITIONAL:1,PLAY:2};for(const [i,s] of built.entries())need(rank[s.play_status]<=rank[previous.sequences[i].play_status],'Classification promotion');
+ familyResult=verifyFinalPickRelease(built,finalAudit,authority,D,{requireFamily:D>='2026-12-10',previous:previous.sequences});
+ if(!familyResult.family){const rank={PASS:0,CONDITIONAL:1,PLAY:2};for(const [i,s] of built.entries())need(rank[s.play_status]<=rank[previous.sequences[i].play_status],'Classification promotion');}
 }else if(quality){
  let reviewBuilt=built;
  if(p.preserve_owner_review){
@@ -96,7 +96,7 @@ for(const sequence of built)assertTicketFloor(sequence);
 const pick=requireCustomerPickPwin(normalizePickTickets({schema_version:1,product_type:'pick_tickets',date:D,track:name,revision:previous.revision+1,status:'scratch_updated',formula_version:quality?authority:migrated?RR_PICK_FINISHED_AUTHORITY:PICK_V34_ENGINE,source_input_sha256:proof.dashboard_sha256,publication_mode:'owner-approved-gpt',scratch_verified_at:proof.verified_at,scratches_by_race:Object.fromEntries(card.races.filter(r=>r.scratches.length).map(r=>[String(r.race_number),r.scratches.map(s=>s.program_number)])),post_times_by_race:Object.fromEntries(card.races.map(r=>[String(r.race_number),r.post_time_et])),sequences:built}));
 verifyPickAgainstFinalField(pick,field);await requireFinalPickField(env,pick,{publishedAt:x.now});await assertCurrentProductParity({...env,STORE_DB:{}},D,'Pick Tickets',pick);
 const pickRaw=JSON.stringify(pick);
-save(pk,pickRaw,{customer_publish_approved:'true',publication_mode:'owner-approved-gpt',revision:String(pick.revision),source_sha256:proof.dashboard_sha256,content_sha256:sha(pickRaw),published_at:x.now,engine_version:'1.4.1',...(canon?{pick_final_review_policy:FINAL_PICK_REVIEW_POLICY,pick_final_review_card_sha256:sha(pickRaw),pick_final_review_audit_sha256:sha(JSON.stringify(finalAudit))}:{})});
+save(pk,pickRaw,{customer_publish_approved:'true',publication_mode:'owner-approved-gpt',revision:String(pick.revision),source_sha256:proof.dashboard_sha256,content_sha256:sha(pickRaw),published_at:x.now,engine_version:'1.4.1',...(canon?{pick_final_review_policy:FINAL_PICK_REVIEW_POLICY,pick_final_review_card_sha256:sha(pickRaw),pick_final_review_audit_sha256:sha(JSON.stringify(finalAudit)),...(familyResult?.family?{pick_family_review_policy:familyResult.family.policy}:{})}:{})});
 const readPicks=await readPublishedPickTicketCards(env,D),mvr=readPicks.find(v=>v.track===name);need(mvr&&mvr.sequences.length===previous.sequences.length&&!mvr.last_published_reference,'Actual customer Pick reader');
 const idx=indexCanonical([card],D);requireParity(idx,auditPick(idx,pick),'Scratch track Pick');
 const mk='production/supplements/'+D+'/'+slug+'/pick-menu.json',menuRaw=JSON.stringify({status:'VERIFIED_FINAL_SOURCE_MENU',date:D,track:name,source_sha256:p.source_pdf_sha256,dashboard_sha256:proof.dashboard_sha256,sequence_count:pick.sequences.length,menu:pick.sequences.map(q=>[sequenceRaceNumbers(q).length,q.start_race,q.tickets[0].unit_cents,q.name,...(q.leg_races?[q.leg_races]:[])]),customer_sha256:sha(pickRaw)});

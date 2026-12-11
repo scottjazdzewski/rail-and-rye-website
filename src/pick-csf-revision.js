@@ -1,3 +1,4 @@
+import {FAMILY_POLICY,FAMILY_REVISION_AUTHORITY,FAMILY_SCOPE,verifyFamilyReview} from './pick-family-review.js';
 import {CT_AUTH,CT_POLICY,CT_SCOPE,CT_PIN,verifyCT} from './pick-ct-core-review-1209.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,WHOLE_SEQUENCE_REVISION_POLICY,verifyWholeSequenceRevision} from './pick-quality-gate.js';
 import {verifyFinishedSequence} from "./finished-pick-delivery.js";
@@ -17,8 +18,8 @@ export const QUALITY_MIGRATION_AUTHORITY="RR-PICK-1.1-full-slate-owner-2026-12-0
 export const CORE_PASS_MIGRATION_AUTHORITY="RR-PICK-1.1-core-pass-full-slate-owner-2026-12-06";
 export const REVIEW_1206_AUTHORITY='RR-PICK-1.1-owner-ticket-review-2026-12-06';
 export const WHOLE_1209_AUTHORITY='RR-PICK-whole-sequence-full-slate-owner-2026-12-09';
-export const isCsfRevisionAuthority=v=>v===CT_AUTH||v===BALANCE_1209_AUTHORITY||v===WHOLE_1209_AUTHORITY||v===REVIEW_1206_AUTHORITY||v===CORE_PASS_MIGRATION_AUTHORITY||v===QUALITY_MIGRATION_AUTHORITY||v===RR_PICK_MIGRATION_AUTHORITY||v===CSF_REVISION_AUTHORITY||v===CSF_LEGACY_AUTHORITY||v===CSF_PRIVATE_OUTPUT_AUTHORITY;
-export const csfApprovalKey=(c,authority=CSF_REVISION_AUTHORITY)=>"pick-tickets/construction-revisions/"+c.date+"/"+slug(c.track)+"/"+(authority===CT_AUTH?"rrpick-ct-core-1209":authority===BALANCE_1209_AUTHORITY?"rrpick-balance-1209":authority===WHOLE_1209_AUTHORITY?"rrpick-whole-1209":authority===REVIEW_1206_AUTHORITY?"rrpick11-reviewed":authority===CORE_PASS_MIGRATION_AUTHORITY?"rrpick11-core-pass":authority===QUALITY_MIGRATION_AUTHORITY?"rrpick11":authority===RR_PICK_MIGRATION_AUTHORITY?"rrpick10":authority===CSF_LEGACY_AUTHORITY?"csf11":authority===CSF_PRIVATE_OUTPUT_AUTHORITY?"csf14":"csf12")+"-r"+String(c.revision).padStart(5,"0")+".json";
+export const isCsfRevisionAuthority=v=>v===FAMILY_REVISION_AUTHORITY||v===CT_AUTH||v===BALANCE_1209_AUTHORITY||v===WHOLE_1209_AUTHORITY||v===REVIEW_1206_AUTHORITY||v===CORE_PASS_MIGRATION_AUTHORITY||v===QUALITY_MIGRATION_AUTHORITY||v===RR_PICK_MIGRATION_AUTHORITY||v===CSF_REVISION_AUTHORITY||v===CSF_LEGACY_AUTHORITY||v===CSF_PRIVATE_OUTPUT_AUTHORITY;
+export const csfApprovalKey=(c,authority=CSF_REVISION_AUTHORITY)=>"pick-tickets/construction-revisions/"+c.date+"/"+slug(c.track)+"/"+(authority===FAMILY_REVISION_AUTHORITY?"rrpick-family-v1":authority===CT_AUTH?"rrpick-ct-core-1209":authority===BALANCE_1209_AUTHORITY?"rrpick-balance-1209":authority===WHOLE_1209_AUTHORITY?"rrpick-whole-1209":authority===REVIEW_1206_AUTHORITY?"rrpick11-reviewed":authority===CORE_PASS_MIGRATION_AUTHORITY?"rrpick11-core-pass":authority===QUALITY_MIGRATION_AUTHORITY?"rrpick11":authority===RR_PICK_MIGRATION_AUTHORITY?"rrpick10":authority===CSF_LEGACY_AUTHORITY?"csf11":authority===CSF_PRIVATE_OUTPUT_AUTHORITY?"csf14":"csf12")+"-r"+String(c.revision).padStart(5,"0")+".json";
 export const csfParentKey=(c,h)=>"pick-tickets/customer-revisions/"+c.date+"/"+slug(c.track)+"/csf-parent-r"+String(c.revision-1).padStart(5,"0")+"-"+h+".json";
 export function sequencePost(date,value){
  const m=String(value??"").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?(?:\s*ET)?$/i);
@@ -59,6 +60,10 @@ export async function verifyCsfPublishedRevision(env,card,raw,md,normalize,asser
  const p=await env.CARDS_BUCKET.get(csfParentKey(card,v.parent_sha256));need(p?.customMetadata?.customer_publish_approved==="true","issued parent missing");
  const pr=await p.text();need(await sha(pr)===v.parent_sha256,"parent hash differs");
  const parent=normalize(JSON.parse(pr));verifyCsfRevisionShape(parent,card,v);
+ if(md.csf_revision_authority===FAMILY_REVISION_AUTHORITY){
+  need(v.scope===FAMILY_SCOPE&&v.policy===FAMILY_POLICY&&md.csf_version===FAMILY_POLICY&&md.pick_family_review_policy===FAMILY_POLICY&&card.formula_version===CORE_PASS_POLICY&&parent.formula_version===CORE_PASS_POLICY&&v.prior_revision===parent.revision&&v.validation_status==='PRIVATE_FAMILY_REVIEW_AND_SOURCE_PARITY_PASS'&&/^[a-f0-9]{64}$/.test(v.private_output_sha256)&&v.private_output_sha256===md.private_output_sha256&&await sha(JSON.stringify(v.review))===md.pick_final_review_audit_sha256,'family approval binding');
+  verifyFamilyReview(card.sequences,v.review,{baseline:parent.sequences,previous:parent.sequences,changedIndices:v.updated_indices});
+ }
  if(md.csf_revision_authority===CSF_REVISION_AUTHORITY){
   need(md.csf_version==="CSF-1.2"&&v.policy==="CSF-1.2"&&v.engineering_commit==="9b3be9b01963818f19776ece15b6bc1280af2774"&&v.prior_revision===parent.revision,"version or authority binding");
   need(Array.isArray(v.audit)&&v.audit.length===v.updated_indices.length,"audit coverage");

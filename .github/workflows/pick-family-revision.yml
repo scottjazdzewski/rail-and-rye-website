@@ -1,0 +1,32 @@
+name: Verified current-day Pick family revision
+on:
+  push:
+    branches: [main]
+    paths: ['private-ingest/pick-family/revision-request.json']
+permissions:
+  contents: read
+concurrency:
+  group: unified-scratch-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node test-pick-family-review.mjs
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Validate exact source, protect closed sequences and publish Pick-only changes
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/publish_pick_family_revision.py
