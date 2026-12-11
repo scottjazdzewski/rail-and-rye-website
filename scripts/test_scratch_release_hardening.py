@@ -1,5 +1,5 @@
 import unittest,copy
-from scratch_release_inventory import certified_scratch_inventory,live_catalog_has_track
+from scratch_release_inventory import certified_scratch_inventory,live_catalog_has_track,prior_excluded_dfs_withdrawals
 class HardeningTest(unittest.TestCase):
  def setUp(self):
   self.card={"races":[{"race_number":1,"entries":[{"program_number":"1A","horse_name":"Survivor"},{"program_number":"2","horse_name":"Other"}],"scratches":[{"program_number":"1","horse_name":"Withdrawn"}]}]}
@@ -22,4 +22,8 @@ class HardeningTest(unittest.TestCase):
   d="2026-12-11";t="Oaklawn Park";c={"race_date":d,"track":t,"category":"Race Cards"};p=dict(c,category="Pick Tickets")
   self.assertFalse(live_catalog_has_track([c],d,t));self.assertFalse(live_catalog_has_track([c,dict(p,race_date="2026-12-10")],d,t))
   self.assertTrue(live_catalog_has_track([c,{"included_products":[p]}],d,t))
+ def test_preexisting_exclusion_only_if_absent_from_frozen_dfs(self):
+  slate={"races":[{"track":"Test Track","num":1,"horses":[{"program":"1","name":"Previously scratched but priced"},{"program":"2","name":"Still active"}]}]}
+  conditional={"conditional_roster":[{"race":1,"program":"1","horse":"Previously scratched but priced","status":"SCRATCHED"},{"race":1,"program":"3","horse":"Absent prior","status":"SCRATCHED"},{"race":1,"program":"4","horse":"Reserve","status":"NOT_DRAWN"}]}
+  self.assertEqual(prior_excluded_dfs_withdrawals("Test Track",conditional,slate),{(1,"3","absent prior")})
 if __name__=="__main__":unittest.main()

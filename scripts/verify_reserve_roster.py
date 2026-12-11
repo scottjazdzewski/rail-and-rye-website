@@ -74,6 +74,7 @@ def roster_gate(morning,conditional,proof,notice,packet_races):
   need(index(pr['original'])==orig and index(official)==orig,'original/official source inventory incomplete R'+str(n))
   statuses={str(x['program']):x['status'] for x in official}
   need(set(statuses.values())<={'ACTIVE','SCRATCHED','NOT_DRAWN'},'unresolved field R'+str(n))
+  need(all(statuses.get(str(z['program']))=='SCRATCHED' for z in conditional['conditional_roster'] if z['race']==n and z['status']=='SCRATCHED'),'previously withdrawn source runner must remain scratched')
   need(index([x for x in official if x['status']=='ACTIVE'])==index([{'program':e['program_number'],'horse':e['horse_name']} for e in out['entries']]),'active field mismatch R'+str(n))
   need(index([x for x in official if x['status']=='SCRATCHED'])==index([{'program':e['program_number'],'horse':e['horse_name']} for e in out['scratches']]),'scratch field mismatch R'+str(n))
   if n not in reserves:continue

@@ -1,6 +1,6 @@
 """One delivery check for the retained release; no racing-data searches."""
 import os,json,hashlib,urllib.request,argparse,time
-from scratch_release_inventory import live_catalog_has_track
+from scratch_release_inventory import live_catalog_has_track,prior_excluded_dfs_withdrawals
 from pathlib import Path
 import boto3
 from pick_private_score_bridge import BUCKET
@@ -18,6 +18,8 @@ for k in ('projections/dashboard/'+d+'/'+t+'.json','projections/f4-ordered/'+d+'
  b,m=get(k);need(sha(b)==r['objects'][k] and m['Metadata'].get('customer_publish_approved')=='true','Current revision changed '+k)
 proof=json.loads(get('projections/qa/'+d+'/final-fields/'+t+'.json')[0])
 expected={(x['race_number'],v['program'],v['horse'].casefold()) for x in proof['races'] for v in x['official'] if v['status']=='SCRATCHED'}
+conditional=json.loads(get('projections/qa/'+d+'/conditional-roster/'+t+'.json')[0]) if d>='2026-12-09' else {}
+expected-=prior_excluded_dfs_withdrawals(r['track'],conditional,json.loads(Path('public/fantasy/slate-'+d+'.json').read_text()))
 k='fantasy/scratches/'+d+'.json';b,m=get(k);v=json.loads(b);md=m['Metadata']
 def norm(x):return ''.join(c for c in x.casefold() if c.isalnum())
 # DFS uses the official source-slate track label. Preserve exact horse/program matching.

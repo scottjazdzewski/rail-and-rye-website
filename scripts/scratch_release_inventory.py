@@ -105,3 +105,23 @@ def certified_scratch_inventory(card,proof,notice):
 def live_catalog_has_track(items,date,track):
     products=items+[v for x in items for v in x.get("included_products",[])]
     return all(any(v.get("race_date")==date and v.get("category")==cat and v.get("track")==track for v in products) for cat in ("Race Cards","Pick Tickets"))
+
+def prior_excluded_dfs_withdrawals(track,conditional,slate):
+    """Only exact, already-scratched morning exclusions absent from frozen DFS.
+    Never omit a newly scratched runner or an undrawn reserve merely because
+    a current score lacks that horse. The caller separately validates the full
+    official roster and the original conditional ledger.
+    """
+    import unicodedata
+    def norm(x):
+        return "".join(c for c in unicodedata.normalize("NFKD",x.casefold()) if c.isalnum())
+    expected=norm(track)
+    races={r["num"]:r for r in slate["races"] if norm(r["track"])==expected}
+    result=set()
+    for z in (conditional or {}).get("conditional_roster",[]):
+        if z.get("status")!="SCRATCHED":continue
+        r=z["race"];p=str(z["program"]);h=z["horse"]
+        if r not in races:continue
+        if not any(str(e["program"])==p for e in races[r]["horses"]):
+            result.add((r,p,h.casefold()))
+    return result
