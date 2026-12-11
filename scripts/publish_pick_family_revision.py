@@ -23,12 +23,13 @@ morning=p.get('stage_sha256') is not None
 if morning:
     need(re.fullmatch(r'[a-f0-9]{64}',p['stage_sha256']) and p['stage_sha256']==a.get('stage_sha256'),'Exact morning stage authority')
 else:need('stage_sha256' not in a,'Unexpected morning authority')
+balance=any(t.get('review',{}).get('balance_review') for t in p['tracks'])
 # Wait only for the actual deployed reader to recognize this version. No writes before confirmation.
 for attempt in range(18):
     try:
         req=urllib.request.Request('https://railandryeracing.com/api/health?qa=family-'+str(attempt),headers={'Cache-Control':'no-cache','User-Agent':'RailRyeFamilyQA/1'})
         with urllib.request.urlopen(req,timeout=8) as res:health=json.load(res)
-        if health.get('pick_family_review')=='RR-PICK-FAMILY-REVIEW-V1':break
+        if health.get('pick_family_review')=='RR-PICK-FAMILY-REVIEW-V1' and (not balance or health.get('pick_long_balance')=='RR-PICK-LONG-BALANCE-V1'):break
     except Exception:pass
     time.sleep(5)
 else:raise RuntimeError('Deployed family receiver not confirmed; no product writes')

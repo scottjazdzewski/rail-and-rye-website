@@ -47,8 +47,12 @@ need(t.updated_indices.length>0&&t.updated_indices.every(i=>Number.isInteger(i)&
 for(const i of t.updated_indices)need(sequencePost(D,old.post_times_by_race[String(old.sequences[i].start_race)])>now+120000,'started or imminent sequence');
 const next=requireCustomerPickPwin(normalizePickTickets({...old,revision:old.revision+1,sequences:t.sequences,...(morning?{publication_mode:'owner-approved-gpt'}:{})}));
 if(morning){
- const changed=new Set(t.updated_indices);
- need(next.sequences.every((s,i)=>eq(s,{...old.sequences[i],play_status:changed.has(i)?s.play_status:old.sequences[i].play_status})&&changed.has(i)===(s.play_status!==old.sequences[i].play_status)),'morning revision may change labels only');
+ const changed=new Set(t.updated_indices),balance=t.review.balance_review;
+ if(balance){
+  const selected=new Set(balance.candidates.filter(r=>r.decision==='REALLOCATE').map(r=>r.evidence.index));
+  need(selected.size===changed.size&&[...changed].every(i=>selected.has(i)),'exact reviewed balance revision inventory');
+  need(next.sequences.every((s,i)=>{const b=old.sequences[i];if(!changed.has(i))return eq(s,b);const q=s.tickets[0],p=b.tickets[0];return eq(s,{...b,hit_rate_display:s.hit_rate_display,tickets:[{...p,combinations:q.combinations,total_cents:q.total_cents,legs:q.legs,hit_rate_display:q.hit_rate_display}]})&&!eq(q.legs,p.legs);}), 'balance revision changed non-construction content');
+ }else need(next.sequences.every((s,i)=>eq(s,{...old.sequences[i],play_status:changed.has(i)?s.play_status:old.sequences[i].play_status})&&changed.has(i)===(s.play_status!==old.sequences[i].play_status)),'morning revision may change labels only');
 }
 verifyFamilyReview(next.sequences,t.review,{baseline:old.sequences,previous:old.sequences,changedIndices:t.updated_indices});
 for(const s of next.sequences)assertTicketFloor(s);if(field)verifyPickAgainstFinalField(next,field);

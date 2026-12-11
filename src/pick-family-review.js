@@ -89,6 +89,36 @@ export function verifyBorderlineSingles(sequences,baseline,review,{requireSingle
  }
  need(approved.size===actual.size,'unreviewed borderline single');return approved;
 }
+// Preferred balance is a reviewed tradeoff, not a compulsory spend target.
+export const BALANCE_POLICY='RR-PICK-LONG-BALANCE-V1';
+export function longBalanceCandidates(baseline){
+ return baseline.map(analyze).flatMap((a,index)=>{
+  if(a.n<5)return [];
+  const coverage=a.d.map((k,j)=>a.mass[j][k]);
+  const weak=a.d.flatMap((k,j)=>k>1&&coverage[j]<.50-EPS?[a.rr[j]]:[]);
+  if(!weak.length)return [];
+  const depths=a.d.map((old,j)=>old===1?1:a.mass[j].findIndex((h,k)=>k>=Math.max(2,Math.min(old,a.core[j]))&&h>=.50-EPS&&a.legal(j,k)));
+  need(depths.every(k=>k>0),'balance candidate missing');
+  const candidate=a.option(depths),newCoverage=depths.map((k,j)=>a.mass[j][k]);
+  const trims=a.d.flatMap((k,j)=>depths[j]<k?[a.rr[j]]:[]);
+  const eligible=trims.length>0&&candidate.hit>a.current.hit+EPS&&Math.min(...newCoverage)>Math.min(...coverage)+EPS;
+  return [{index,key:a.key,weak_races:weak,old_coverage:coverage,new_coverage:newCoverage,old:a.current,candidate,trim_races:trims,eligible}];
+ });
+}
+function verifyLongBalance(sequences,baseline,review,checked){
+ const approved=new Set();if(!review.balance_review)return approved;
+ const b=review.balance_review,evidence=longBalanceCandidates(baseline);
+ need(b.policy===BALANCE_POLICY&&Array.isArray(b.candidates)&&b.candidates.length===evidence.length,'balance review inventory');
+ for(const [j,e] of evidence.entries()){
+  const r=b.candidates[j],a=analyze(sequences[e.index]),old=analyze(baseline[e.index]);
+  need(r&&same(r.evidence,e)&&['RETAIN','REALLOCATE'].includes(r.decision)&&text(r.rationale),'balance review evidence or rationale');
+  if(r.decision==='RETAIN')continue;
+  need(checked.has(e.index)&&e.eligible&&same(a.d,e.candidate.depths)&&a.d.every((k,i)=>(k===1)===(old.d[i]===1)),'balance reallocation is not exact minimum-cost protected candidate');
+  need(rank[a.s.play_status]<=rank[old.s.play_status],'balance exception cannot itself promote label');
+  approved.add(e.index);
+ }
+ return approved;
+}
 export function verifyFamilyReview(sequences,review,{baseline=sequences,previous=null,changedIndices=null,requireSingleReview=false,confidenceByRunner=null,requireConfidence=false,allowNewSingleExceptions=false}={}){
  need(review?.policy===FAMILY_POLICY&&Array.isArray(review.decisions)&&review.decisions.length===sequences.length&&baseline.length===sequences.length,'missing complete family decision inventory');
  const expected=familyEvidence(sequences);need(same(review.evidence,expected),'family numerical evidence differs');
@@ -104,6 +134,7 @@ export function verifyFamilyReview(sequences,review,{baseline=sequences,previous
  if(previous)need(prev.size===previous.length&&previous.length===sequences.length&&sequences.every(s=>prev.has(sequenceKey(s))),'issued menu changed');
  if(changedIndices!==null)need(checked.size===changedIndices.length&&[...checked].every(i=>Number.isInteger(i)&&i>=0&&i<sequences.length),'invalid changed indices');
  const exceptions=verifyBorderlineSingles(sequences,baseline,review,{requireSingleReview,confidenceByRunner,requireConfidence,allowNewSingleExceptions,checked});
+ const balance=verifyLongBalance(sequences,baseline,review,checked);
  for(const [i,s] of sequences.entries()){
   const b=baseline[i],a=analyze(s),old=analyze(b),d=review.decisions[i],label=expected.labels[i];verifyFinishedSequence(s,b);
   need(s.tickets[0].title===b.tickets[0].title&&s.tickets[0].role===b.tickets[0].role,'ticket identity changed');
@@ -114,7 +145,7 @@ export function verifyFamilyReview(sequences,review,{baseline=sequences,previous
   if(promotion)need(label.dollars_per_hit<=label.efficiency_reference+EPS,'promotion fails current efficiency');
   if(!same(a.d,old.d)){
    need(a.d.every((k,j)=>exceptions.get(i)===j?k===1:old.d[j]===1?k>=1:k>=Math.min(old.d[j],old.core[j])&&k>=2),'existing core or single mask weakened');
-   need(a.current.combinations<=old.current.combinations&&a.current.hit>old.current.hit+EPS||a.objective(a.current)>old.objective(old.current)+EPS,'changed shape lacks modeled improvement');
+   need(a.current.combinations<=old.current.combinations&&a.current.hit>old.current.hit+EPS||a.objective(a.current)>old.objective(old.current)+EPS||balance.has(i),'changed shape lacks modeled improvement or reviewed balance tradeoff');
    need(text(d.construction_rationale),'missing construction tradeoff');
   }
  }
