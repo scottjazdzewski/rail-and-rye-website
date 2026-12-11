@@ -19,6 +19,10 @@ a=json.loads(Path('private-ingest/pick-family/revision-request.json').read_text(
 need(datetime.now(tz).date().isoformat()==D and re.fullmatch(r'private-ingest/pick-family/[a-f0-9]{12}\.enc',a['path']),'Current date and path')
 p=open_sealed(Path(a['path']).read_bytes().strip(),a['cipher_sha256'],a['raw_sha256'],2000000)
 need(p['schema_version']==1 and p['date']==D and p['policy']=='RR-PICK-FAMILY-REVIEW-V1' and p['scope']=='OWNER_AUTHORIZED_UNSTARTED_PICK_ONLY' and [x['slug'] for x in p['tracks']]==a['tracks'] and len(set(a['tracks']))==len(a['tracks']) and sum(len(x['updated_indices']) for x in p['tracks'])==a['changes'],'Private packet authority')
+morning=p.get('stage_sha256') is not None
+if morning:
+    need(re.fullmatch(r'[a-f0-9]{64}',p['stage_sha256']) and p['stage_sha256']==a.get('stage_sha256'),'Exact morning stage authority')
+else:need('stage_sha256' not in a,'Unexpected morning authority')
 # Wait only for the actual deployed reader to recognize this version. No writes before confirmation.
 for attempt in range(18):
     try:
@@ -63,24 +67,36 @@ for t in p['tracks']:
         objects={k:v for k,v in load_track_inventory(get,D,T).items() if v};objects[mk]=get(mk);old=objects[pk];oldpick=json.loads(old['raw'])
         if old['meta'].get('private_output_sha256')==a['raw_sha256'] and old['meta'].get('csf_revision_authority')=='RR-PICK-FAMILY-OWNER-REVIEW-V1':
             print('FAMILY_ALREADY_RELEASED',T,flush=True);continue
+        if morning:
+            sk='pick-tickets/staging/'+D+'/revision-0001.json'
+            st=objects.get(sk)
+            need(st and st['meta'].get('stage_only')=='true' and st['meta'].get('sha256')==p['stage_sha256']==sha(st['raw'].encode()),'Approved immutable morning stage differs')
+            need(oldpick['status']=='initial_current' and oldpick['revision']==1 and old['meta'].get('initial_stage_sha256')==p['stage_sha256'] and qk not in objects,'Morning parent changed; use current scratch-family review instead')
+            t={**t,'stage_sha256':p['stage_sha256'],'parent_sha256':sha(old['raw'].encode())}
         need(sha(old['raw'].encode())==t['parent_sha256'],'Issued Pick changed')
         def open_window():
             now=datetime.now(tz)+timedelta(minutes=2)
             return all(datetime.strptime(D+' '+oldpick['post_times_by_race'][str(oldpick['sequences'][i]['start_race'])],'%Y-%m-%d %I:%M %p ET').replace(tzinfo=tz)>now for i in t['updated_indices'])
         if not open_window():print('FAMILY_STARTED_OR_IMMINENT_PRESERVED',T,flush=True);closed+=1;continue
-        stamp=datetime.now(timezone.utc).isoformat().replace('+00:00','Z');r=node(t,objects,stamp);u=r['updates'];need(set(k for k in u if k in (pk,mk))=={pk,mk} and len(u)==4 and r['changed']==len(t['updated_indices']),'Exact Pick-only write scope')
-        for k in (ck,fk,qk,pk,mk):need(get(k)['etag']==objects[k]['etag'],'Concurrent source or ticket change')
+        stamp=datetime.now(timezone.utc).isoformat().replace('+00:00','Z');r=node(t,objects,stamp);u=r['updates']
+        mutable={pk,mk} if not morning or objects.get(mk) else {pk}
+        need(set(k for k in u if k in (pk,mk))==mutable and len(u)==len(mutable)+2 and r['changed']==len(t['updated_indices']),'Exact Pick-only write scope')
+        def etag(v):return v['etag'] if v else None
+        protected=(ck,fk,qk,pk,mk)+((sk,'projections/qa/'+D+'/staged-release.json') if morning else ())
+        for k in protected:need(etag(get(k))==etag(objects.get(k)),'Concurrent source or ticket change')
+        print('FAMILY_EXACT_PARENT_AND_LABEL_PREFLIGHT_PASS',T,r['changed'],flush=True)
         if not open_window():print('FAMILY_STARTED_OR_IMMINENT_PRESERVED',T,flush=True);closed+=1;continue
         for k,v in u.items():
-            if k not in (pk,mk):immutable(k,v)
+            if k not in mutable:immutable(k,v)
         if not open_window():print('FAMILY_STARTED_OR_IMMINENT_PRESERVED',T,flush=True);closed+=1;continue
         # Both mutable objects are conditional writes with verified rollback on failure.
         owned={}
         def tracked_write(k,v,prior):
             revision=write(k,v,prior);owned[k]=revision;return revision
-        publish_verified_updates({pk:u[pk],mk:u[mk]},objects,tracked_write,verify,rollback)
+        publish_verified_updates({k:u[k] for k in (pk,mk) if k in mutable},objects,tracked_write,verify,rollback)
         try:
-            for k in (ck,fk,qk):need(get(k)['raw']==objects[k]['raw'],'Canonical source changed during publication')
+            for k in protected:
+                if k not in mutable:need(etag(get(k))==etag(objects.get(k)),'Canonical source changed during publication')
             for k,v in u.items():verify(k,v)
         except Exception:
             for k in (mk,pk):
