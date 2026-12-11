@@ -189,3 +189,26 @@ async function syncDecember5CardSupplements(env,now){
  }
  return count;
 }
+
+/* Date-bound late source supplement, no changes to the original daily stage. */
+export async function syncDecember11OaklawnSupplement(env,now=Date.now()){
+ const date="2026-12-11",name="Oaklawn Park",slug="oaklawn-park",b=env.CARDS_BUCKET;
+ if(!env.STORE_DB||!b||now<Date.parse(date+"T08:00:00Z")||now>=Date.parse(date+"T18:30:00Z"))return {registered:0};
+ const root="production/supplements/"+date+"/"+slug+"/",o=await b.get(root+"catalog-intake.json");if(!o)return {registered:0};
+ const bytes=await o.arrayBuffer(),hash=await digest(bytes),r=JSON.parse(new TextDecoder().decode(bytes)),need=(v,m)=>{if(!v)throw Error("Oaklawn supplement: "+m)};
+ need(o.customMetadata?.customer_publish_approved==="true"&&o.customMetadata?.sha256===hash&&r.schema_version===1&&r.status==="VERIFIED_SUPPLEMENT_STORAGE"&&r.race_date===date&&r.track===name&&r.races===10&&r.runners===88&&r.scratches===8&&r.sequences===15,"intake");
+ const done=await b.get(root+"catalog-receipt.json");if(done){const d=await done.json();if(d.intake_sha256===hash&&d.products?.length===2)return {registered:0};}
+ const ck="projections/dashboard/"+date+"/"+slug+".json",fk="projections/f4-ordered/"+date+"/"+slug+".json",qk="projections/qa/"+date+"/final-fields/"+slug+".json",pk="racing-intelligence/product-tabs/pick-tickets/"+date+"/"+slug+".json";
+ const keys=[ck,fk,qk,pk,root+"pick-menu.json","race-day-pulse/same-state/"+date+"/"+slug+".json"],data={};
+ for(const k of keys){const z=await b.get(k);need(z&&z.customMetadata?.customer_publish_approved==="true","approval "+k);const raw=await z.arrayBuffer();need(hashPattern.test(r.objects?.[k])&&await digest(raw)===r.objects[k],"object hash "+k);data[k]=JSON.parse(new TextDecoder().decode(raw));}
+ const c=data[ck],f=data[fk],q=data[qk],p=data[pk],m=data[keys[4]];
+ need(c.race_date===date&&c.track_name===name&&c.races.length===10&&c.races.reduce((n,v)=>n+v.entries.length,0)===88&&c.races.reduce((n,v)=>n+v.scratches.length,0)===8&&q.dashboard_sha256===r.objects[ck]&&q.ordered_sha256===r.objects[fk],"field identity");
+ verifyFinalFieldReceipt(q,c,f,now);requireSSRERelease(q,c,f);
+ need(m.status==="VERIFIED_FINAL_SOURCE_MENU"&&m.sequence_count===15&&m.dashboard_sha256===r.objects[ck]&&m.customer_sha256===r.objects[pk]&&p.sequences.length===15,"menu");
+ const member=await readMemberProjectionCards(env,[{id:"oaklawn-qa",category:"Race Cards",race_date:date,track:name}]);need(member.some(v=>v.card.track_name===name&&v.card.races.length===10),"card reader");
+ const picks=(await readPublishedPickTicketCards(env,date)).filter(v=>v.track===name);need(picks.length===1&&picks[0].sequences.length===15&&!picks[0].last_published_reference,"pick reader");
+ await requireFinalPickField(env,p,{publishedAt:r.published_at,now});await assertCurrentProductParity(env,date,"Pick Tickets",p);
+ const products=[];for(const category of ["Race Cards","Pick Tickets"]){const v=await publishGPTProductCatalogEntry(env,{category,race_date:date,track:name});need(v.published&&v.id&&!v.release_at,"catalog "+category);products.push({id:v.id,category});}
+ await b.put(root+"catalog-receipt.json",JSON.stringify({status:"VERIFIED_CATALOG_REGISTERED",race_date:date,track:name,intake_sha256:hash,products,registered_at:new Date(now).toISOString()}),{httpMetadata:{contentType:"application/json",cacheControl:"private,no-store"},customMetadata:{customer_publish_approved:"true"}});
+ return {registered:2};
+}

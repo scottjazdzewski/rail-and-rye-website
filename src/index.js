@@ -17,7 +17,7 @@ import { handleCommerce, sendQueuedEmails, checkoutReadiness, replacePdfAndNotif
 import {handleAdminBundles,BUNDLE_KEY} from './bundles.js';
 import {syncDailyBundles,ensureUpcomingProductReleaseSchedules} from './daily-bundles.js';
 import {repairNovember30Universal} from './nov30-universal-repair.js';
-import {syncStagedRaceCardCatalog,releaseNovember30CardsEarly,syncDecember1MvrSupplement,syncDecember2MvrSupplement} from './staged-race-card-catalog.js';
+import {syncStagedRaceCardCatalog,releaseNovember30CardsEarly,syncDecember1MvrSupplement,syncDecember2MvrSupplement,syncDecember11OaklawnSupplement} from './staged-race-card-catalog.js';
 import {prepareScheduledRadarStages} from './longshot-radar-staging.js';
 import {prepareScheduledTargetStages,registerVerifiedNovember30Target,registerVerifiedDecember4Target,registerVerifiedDecember10Target} from './target-list-staging.js';
 import {handleAdminGPTProductCatalog,applySingleTrackPriceChange} from './gpt-product-catalog.js';
@@ -479,6 +479,7 @@ export default {
        if(path==="/api/products"||path==="/api/checkout")await ensureUpcomingProductReleaseSchedules(env);
        // Temporary date-bound recovery for a previously approved immutable edition.
        // No caller-provided product data or pricing; no ordinary browse trigger.
+       if(path==="/api/products"&&request.method==="GET"&&url.searchParams.get("qa")==="oaklawn1211-release")await syncDecember11OaklawnSupplement(env).catch(e=>console.warn("Oaklawn supplemental catalog held",String(e.message||e).slice(0,150)));
        if(path==="/api/products"&&request.method==="GET"&&url.searchParams.get("qa")==="target1210-resume")await registerVerifiedDecember10Target(env).catch(e=>console.warn("Verified Dec10 Target catalog recovery held",String(e.message||e).slice(0,150)));
        if(path==="/api/products"&&request.method==="GET"&&url.searchParams.get("qa")==="target1204-resume")await registerVerifiedDecember4Target(env).catch(e=>console.warn("Verified Target catalog recovery held",String(e.message||e).slice(0,150)));
       if(path.startsWith("/api/free-download/")||path==="/api/products"||path==="/api/checkout"||path==="/api/stripe/webhook"||path==="/api/stripe/live-webhook"||path.startsWith("/api/orders/")||path==="/api/delivery/download"||path==="/api/delivery/download-all"||path==="/api/delivery/items"||path==="/api/recovery/request")return handleCommerce(request,env,url,ctx);
