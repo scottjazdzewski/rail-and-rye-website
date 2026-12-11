@@ -324,7 +324,8 @@ export async function readPublishedPickTicketCards(env,raceDate){
    }
    if(requiresFinalPickField(card.date)){
     if(isCsfRevisionAuthority(file.customMetadata?.csf_revision_authority)){
-     await verifyCsfPublishedRevision(env,card,rawText,file.customMetadata,normalizePickTickets,assertTicketFloor);
+     const revisionApproval=await verifyCsfPublishedRevision(env,card,rawText,file.customMetadata,normalizePickTickets,assertTicketFloor);
+     if(file.customMetadata.csf_revision_authority==="RR-PICK-CHALLENGE-FULL-SLATE-V1"){card.construction_reviewed_at=revisionApproval.published_at;card.construction_revised_indices=revisionApproval.updated_indices;}
      requireCustomerPickPwin(card);
      // Exact canonical source and field validation remain mandatory.
      const canonical=await env.CARDS_BUCKET.get("projections/dashboard/"+card.date+"/"+slug(card.track)+".json");

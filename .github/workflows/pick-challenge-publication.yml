@@ -1,0 +1,36 @@
+name: Full-slate certified Pick construction correction
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-challenge-publication.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: unified-scratch-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          echo '012134480946cc3ce51006c0358b85cdce7d849ffebc958c1ec7a53647f718c1  scripts/rr_pick_construction_challenge.py' | sha256sum -c -
+          python scripts/rr_pick_construction_challenge.py --self-test
+          node test-pick-construction-challenge.mjs
+          pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Publish verified full-slate ticket-only corrections
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/publish_pick_challenge_revision.py 2026-12-11
