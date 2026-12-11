@@ -161,7 +161,7 @@ def main():
     if str(i) in n['distance_changes']:
      import math
      dist=n['distance_changes'][str(i)]
-     if dist=='1 MILE 70 YARDS':need(math.isclose(match[0].get('target_dist_f',0),8+70/220,abs_tol=1e-10),'Race-specific distance mismatch')
+     if dist in ('1 MILE 40 YARDS','1 MILE 70 YARDS'):need(math.isclose(match[0].get('target_dist_f',0),8+int(dist.split()[2])/220,abs_tol=1e-10),'Race-specific distance mismatch')
      else:raise RuntimeError('Unverified mixed-surface distance format')
   if str(i) in n['distance_changes']:nr['distance']=n['distance_changes'][str(i)]
   if str(i) in n.get('condition_by_race',{}):
