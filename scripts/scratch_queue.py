@@ -110,6 +110,11 @@ def main():
             state=receipt_state(m,get_receipt,minimum.get(m['slug'],0))
             if state=='DELIVERED':
                 print('DELIVERY_ALREADY_VERIFIED',m['slug'],flush=True);continue
+            if m.get('release_lane')=='OAKLAWN_20261211_SUPPLEMENT_DELTA_V1':
+                if (m['date'],m['slug'])!=('2026-12-11','oaklawn-park'):raise ValueError('Invalid supplemental delta authority')
+                r=subprocess.run([sys.executable,'scripts/oaklawn_1211_delta.py','--manifest',str(p)])
+                if r.returncode or receipt_state(m,get_receipt,minimum.get(m['slug'],0))!='DELIVERED':failed.append(m['slug'])
+                continue
             if state=='PUBLISHED':
                 print('PUBLICATION_ALREADY_VERIFIED_RESUME_DELIVERY_ONLY',m['slug'],flush=True)
             else:
