@@ -17,7 +17,7 @@ def main():
  need(os.environ['GITHUB_REPOSITORY']==REPO and os.environ['GITHUB_REF']=='refs/heads/main','Authority')
  need(datetime.fromisoformat(D+'T08:00:00+00:00')<=now<datetime.fromisoformat(D+'T18:30:00+00:00'),'Initial supplement must publish before first post')
  a=json.loads(Path('private-ingest/20261211/oaklawn-supplement.json').read_text());enc=Path(a['path']).read_bytes().strip()
- need(a['raw_sha256']=='99ffdc1ebddc52c8a2787a8d15ca5dc50b98d02f951ea0cda94489e2561ea11c' and sha(enc)==a['cipher_sha256'],'Sealed identity')
+ need(a['raw_sha256']=='1e1633f22b0cb59c3bf81988ee5311b8b3f9d33e5bb80fc7a386b58dcb658e7f' and sha(enc)==a['cipher_sha256'],'Sealed identity')
  dz=zlib.decompressobj();raw=dz.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),500001)
  need(dz.eof and not dz.unused_data and len(raw)==a['size'] and sha(raw)==a['raw_sha256'],'Payload integrity')
  p=json.loads(raw);c=json.loads(p['card_raw']);f=json.loads(p['model_raw']);q=json.loads(p['proof_raw']);s=q['ssre'];tr=json.loads(p['tri_receipt_raw']);fr=json.loads(p['f4_receipt_raw'])
