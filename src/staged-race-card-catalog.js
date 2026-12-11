@@ -193,7 +193,7 @@ async function syncDecember5CardSupplements(env,now){
 /* Date-bound late source supplement, no changes to the original daily stage. */
 export async function syncDecember11OaklawnSupplement(env,now=Date.now()){
  const date="2026-12-11",name="Oaklawn Park",slug="oaklawn-park",b=env.CARDS_BUCKET;
- if(!env.STORE_DB||!b||now<Date.parse(date+"T08:00:00Z")||now>=Date.parse(date+"T18:30:00Z"))return {registered:0};
+ if(!env.STORE_DB||!b||now<Date.parse(date+"T08:00:00Z")||now>=Date.parse("2026-12-12T08:00:00Z"))return {registered:0};
  const root="production/supplements/"+date+"/"+slug+"/",o=await b.get(root+"catalog-intake.json");if(!o)return {registered:0};
  const bytes=await o.arrayBuffer(),hash=await digest(bytes),r=JSON.parse(new TextDecoder().decode(bytes)),need=(v,m)=>{if(!v)throw Error("Oaklawn supplement: "+m)};
  need(o.customMetadata?.customer_publish_approved==="true"&&o.customMetadata?.sha256===hash&&r.schema_version===1&&r.status==="VERIFIED_SUPPLEMENT_STORAGE"&&r.race_date===date&&r.track===name&&r.races===10&&r.runners===88&&r.scratches===8&&r.sequences===15,"intake");
