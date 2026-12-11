@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-11",
+  "tracks": {
+    "oaklawn-park": {
+      "notice_at": "2026-12-11T12:49:00-05:00",
+      "minimum_scratches": 9,
+      "source_url": "https://mobile.equibase.com/html/scratchesOP.html",
+      "pending_change": {
+        "race": 1,
+        "program": "1",
+        "horse": "Ce La Vi Charli",
+        "status": "SCRATCHED",
+        "uncoupled_survivor": "1A"
+      }
+    }
+  }
+}
