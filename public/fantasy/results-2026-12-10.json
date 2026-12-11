@@ -6044,6 +6044,71 @@
       "track": "Woodbine",
       "revision": 1,
       "fxUsdPerCad": 0.7014590347923682
+    },
+    {
+      "track": "Fair Grounds",
+      "race": 7,
+      "status": "canceled",
+      "revision": 1,
+      "sourceSha256": "295fedd80ac40346c4b1380bcf76882dc1c8b8b99a26e730bac08292b209bc77",
+      "sourceRef": "Owner-confirmed cancellation receipt, December 11, 2026 (not a separate Equibase chart)",
+      "sourceType": "owner_confirmation",
+      "sourceReceipt": "2026-12-10 | Fair Grounds | Race 7 | Owner confirmation: THAT RACE WAS CANCELLED",
+      "corroboratingChartSha256": "33bf45682308bbd2a682e7000afb2f63f57da676f081e2a0e0cff45aad6b185d",
+      "cancellationReason": "Cancellation confirmed by owner; specific cause not supplied.",
+      "currency": "USD",
+      "distributedCents": 0,
+      "runners": [
+        {
+          "program": "1",
+          "name": "Veles",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "2",
+          "name": "Keep a Secret",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "3",
+          "name": "Poulin",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "4",
+          "name": "Goddess of Speed",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "5",
+          "name": "Changing Values",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "6",
+          "name": "Stars in My Eyes",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        },
+        {
+          "program": "7",
+          "name": "Honor Is Mine",
+          "status": "canceled",
+          "finish": null,
+          "earningsCents": 0
+        }
+      ]
     }
   ]
 }
