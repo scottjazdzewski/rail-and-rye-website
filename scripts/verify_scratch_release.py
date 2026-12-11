@@ -56,3 +56,5 @@ except ClientError as e:
  got,meta=get(key);prior=json.loads(got);need(meta['Metadata'].get('sha256')==sha(got) and prior['packet_sha256']==a['raw_sha256'] and prior['status']=='VERIFIED_CUSTOMER_DELIVERY','Existing delivery checkpoint differs')
 got,meta=get(key);need(meta['Metadata'].get('sha256')==sha(got),'Delivery checkpoint readback')
 print('DELIVERY_CHECKPOINT_SAVED',t,flush=True)
+
+# Retry Oaklawn's verified ninth-scratch packet after correcting new-inventory assertions.

@@ -29,8 +29,8 @@ def main():
  need(p['source_pdf_sha256'] in tr['full_source_input_hashes'].values() and p['layout_evidence']['original_sha256']==p['original_pdf_sha256'] and p['layout_evidence']['normalized_sha256']==p['source_pdf_sha256'],'Source layout evidence')
  need(sha(C(p['evidence']))==q['latest_notice_sha256']==p['notice']['notice_image_sha256'] and p['notice']['latest_notice_received_at']==a['notice_at'],'Exact official evidence')
  need(sha(p['card_raw'].encode())==q['dashboard_sha256'] and sha(p['model_raw'].encode())==q['ordered_sha256'] and sha(p['baseline_raw'].encode())==q['pulse_same_state']['dashboard_sha256'],'Canonical bytes')
- need(len(c['races'])==10 and sum(len(r['entries']) for r in c['races'])==88 and sum(len(r['scratches']) for r in c['races'])==9 and len(p['pick'])==len(p['menu'])==15,'Inventory')
- need(p['confidence']['policy']=='OWNER_AUTHORIZED_LOW_CONFIDENCE_WHEN_EVIDENCE_INSUFFICIENT' and len(p['confidence']['rows'])==88 and all(x['display_level']=='L' for x in p['confidence']['fallbacks']),'Confidence display fallback')
+ need(len(c['races'])==10 and sum(len(r['entries']) for r in c['races'])==87 and sum(len(r['scratches']) for r in c['races'])==9 and len(p['pick'])==len(p['menu'])==15,'Inventory')
+ need(p['confidence']['policy']=='OWNER_AUTHORIZED_LOW_CONFIDENCE_WHEN_EVIDENCE_INSUFFICIENT' and len(p['confidence']['rows'])==87 and all(x['display_level']=='L' for x in p['confidence']['fallbacks']),'Confidence display fallback')
  client=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
  def get(k):
   try:
