@@ -34,7 +34,7 @@ function buildBettingInterestFields(c,coupled){
  need(Object.keys(coupled).every(n=>Object.hasOwn(out,n)),"foreign race evidence");
  return out;
 }
-const {manifest:m,cards,proofs,control,finished}=JSON.parse(fs.readFileSync(0,'utf8'));
+const {manifest:m,cards,proofs,control,finished,pci}=JSON.parse(fs.readFileSync(0,'utf8'));
 const D=m.race_date;const specs=control.pick_specs;
 if(Object.keys(specs).length!==cards.length||cards.some(c=>!Array.isArray(specs[c.track_name])))throw Error('Missing independently verified complete wager menu');
 const authority=requiresPickQuality(D)?qualityPolicyForDate(D):FINISHED_PICK_AUTHORITY;
@@ -74,7 +74,17 @@ for(const c of cards){
  seq.sort((a,b)=>a.start_race-b.start_race||a.end_race-b.end_race||a.name.localeCompare(b.name));
  const card={schema_version:1,product_type:'pick_tickets',date:D,track:c.track_name,revision:1,status:'initial_current',formula_version:isPickQualityPolicy(authority)?authority:PICK_V34_ENGINE,source_input_sha256:t.dashboard_sha256,model_receipts:c.model_receipts,source_receipt:{reference:'CERTIFIED-TRI-F4-'+D+'-'+t.slug,sha256:c.model_receipts.f4_sha256},post_times_by_race:Object.fromEntries(c.races.map(r=>[String(r.race_number),r.post_time_et])),sequences:acceptFinishedPickTrack(finished,{date:D,mode:'morning',track:c.track_name,sourceHash:t.dashboard_sha256,sourceReceipts:c.model_receipts,expected:seq,authority})};
  const qualityAudit=finished.tracks.find(t=>t.track===c.track_name)?.audit;
- verifyFinalPickRelease(card.sequences,qualityAudit,authority,D,{requireFamily:D>='2026-12-11'});
+ const confidenceByRunner={};
+ if(D>='2026-12-11'){
+  const ledger=pci?.tracks?.[t.slug];
+  if(!ledger||ledger.morning_card_sha256!==t.dashboard_sha256||ledger.tri_sha256!==c.model_receipts.tri_sha256||ledger.f4_sha256!==c.model_receipts.f4_sha256)throw Error('Borderline single PCI source binding '+c.track_name);
+  for(const [race,program,horse,level] of ledger.rows){
+   const r=c.races.find(x=>x.race_number===race);
+   if(!r?.entries.some(e=>e.program_number===program&&e.horse_name===horse)||!['H','M','L'].includes(level))throw Error('Borderline single PCI identity');
+   if(!Object.keys(coupled).length)confidenceByRunner[race+'/'+program]=level;
+  }
+ }
+ verifyFinalPickRelease(card.sequences,qualityAudit,authority,D,{requireFamily:D>='2026-12-11',requireSingleReview:D>='2026-12-11',confidenceByRunner,requireConfidence:D>='2026-12-11'});
  for(const q of card.sequences)assertTicketFloor(q);
  requireParity(idx,auditPick(idx,card,coupled),'Pick '+c.track_name);
  batch.tracks.push({...(control.non_participating_races?.[c.track_name]?.length?{non_participating_races:control.non_participating_races[c.track_name]}:{}),...(Object.keys(coupled).length?{coupled_interests:coupled}:{}),...(isPickQualityPolicy(authority)?{quality_audit:qualityAudit}:{}),races:t.races,runners:t.runners,proof:r.permanent_tj_v4_role_proof,receipt:{tri_status:r.status,f4_status:f.status,unresolved_fields:r.rating_resolution_gate.unresolved_fields,scratch_state:f.scratch_state,f4_p1_equals_tri:true,tri_sha256:c.model_receipts.tri_sha256,f4_sha256:c.model_receipts.f4_sha256,pwin_sha256:r.scored_pwin_output_sha256,source_pdf_sha256:pr.scoring_pdf_sha256},canonical_source:{kind:'APPROVED_PROJECTION_SNAPSHOT_V1',key:'projections/dashboard/'+D+'/'+t.slug+'.json',sha256:t.dashboard_sha256,tri_sha256:c.model_receipts.tri_sha256,f4_sha256:c.model_receipts.f4_sha256,source_archive_sha256:m.source_sha256},runner_pwin:Object.fromEntries(c.races.map(r=>[String(r.race_number),r.entries.map(e=>[e.program_number,e.horse_name,e.win_probability_exact/100,e.f4_probabilities.exact_p1])])),card});

@@ -44,7 +44,7 @@ class Storage:
   self.writes+=1
   rb,rm=self.get(k);need(rb==b and all(rm.get(a)==v for a,v in md.items()),"Readback failure "+k)
   print("VERIFIED_STAGE",k,sha(b),flush=True)
-def product(mode,control,m,mb,cards,proofs,e,storage):
+def product(mode,control,m,mb,cards,proofs,e,storage,pci=None):
  D=control["date"];DUE=control["release_at"];SRC=control["source_sha256"];counts=control["counts"]
  def put(k,b,extra=None):
   md={"stage_only":"true","sha256":sha(b),"release_at":DUE,"source_sha256":SRC,"customer_publish_approved":"false",**(extra or {})}
@@ -55,7 +55,8 @@ def product(mode,control,m,mb,cards,proofs,e,storage):
   packet=control.get("finished_pick",{});need(packet.get("policy")==("RR-PICK-1.1-CORE-PASS-2026-12-06" if D>="2026-12-07" else "RR-PICK-1.1-QUALITY-2026-12-05" if D>="2026-12-06" else "CSF-1.4") and h64(packet.get("cipher_sha256")) and h64(packet.get("raw_sha256")),"Private finished Pick packet required")
   enc=(Path("private-ingest")/D.replace("-","")/"finished-picks.enc.txt").read_bytes().strip()
   finished=open_sealed(enc,packet["cipher_sha256"],packet["raw_sha256"],4000000)
-  p=subprocess.run(["node","scripts/build_daily_pick_stage.mjs"],input=compact({"manifest":m,"cards":cards,"proofs":proofs,"control":control,"finished":finished}),capture_output=True);need(p.returncode==0,"Finished Pick output validation failed: "+p.stderr.decode(errors="replace")[-1200:])
+  if D>='2026-12-11' and pci is None: pci,_=load_bundle(D,open_sealed)
+  p=subprocess.run(["node","scripts/build_daily_pick_stage.mjs"],input=compact({"manifest":m,"cards":cards,"proofs":proofs,"control":control,"finished":finished,"pci":pci}),capture_output=True);need(p.returncode==0,"Finished Pick output validation failed: "+p.stderr.decode(errors="replace")[-1200:])
   batch=json.loads(p.stdout);need(len(batch["tracks"])==counts["tracks"] and sum(len(t["card"]["sequences"]) for t in batch["tracks"])==counts["sequences"],"Sequence inventory")
   put("pick-tickets/staging/"+D+"/revision-0001.json",p.stdout)
   print("DAILY_PICK_STAGE_PASS",counts["tracks"],counts["sequences"],flush=True)
@@ -206,7 +207,7 @@ def main():
   need(fixed["target"]["targets"]==fixed["target"]["customer_edition"]["targets"] and all(copy_by[(row["track"],row["race_number"],row["attack"]["program_number"])]==row["analysis"] for row in fixed["target"]["targets"]),"Target recovery editorial decision mismatch")
   target_editorial=fixed
  for mode in ("pick","radar","target"):
-  try:product(mode,control,m,mb,cards,proofs,target_editorial if mode=="target" else e,storage)
+  try:product(mode,control,m,mb,cards,proofs,target_editorial if mode=="target" else e,storage,pci)
   except Exception as exc:fail.append(mode);print("DAILY_PRODUCT_HELD",mode,type(exc).__name__,str(exc)[:250],flush=True)
  print("DAILY_RELEASE_SUMMARY",json.dumps({"date":D,"mode":"dry_replay" if a.verify_only else "private_stage","tracks":counts["tracks"],"races":counts["races"],"active":counts["active"],"storage_reads":0 if a.verify_only else storage.reads,"storage_writes":0 if a.verify_only else storage.writes,"held":fail}),flush=True)
  if fail:raise SystemExit("Held: "+", ".join(fail))

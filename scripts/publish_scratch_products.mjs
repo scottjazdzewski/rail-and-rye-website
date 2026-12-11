@@ -64,7 +64,16 @@ const finalAudit=p.finished_pick.tracks.find(t=>t.track===name)?.audit;
 const canon=requiresFinalTicketReview(D);let familyResult=null;
 if(canon){
  need(!p.whole_sequence_refinement&&!p.preserve_owner_review,'CANON: submit the final reviewed packet, not an intermediate baseline or late overlay');
- familyResult=verifyFinalPickRelease(built,finalAudit,authority,D,{requireFamily:D>='2026-12-10',previous:previous.sequences});
+ const confidenceByRunner={};
+ const pci=m.get(ck).meta;
+ if(typeof pci.pci_levels==='string'&&pci.pci_levels_sha256===sha(pci.pci_levels)&&pci.pci_parent_sha256===proof.dashboard_sha256){
+  for(const token of pci.pci_levels.split(',').filter(Boolean)){
+   const match=/^(\d+)\/([0-9]+[A-Za-z]*)=([HML])$/.exec(token);
+   need(match&&card.races.some(r=>r.race_number===Number(match[1])&&r.entries.some(e=>e.program_number===match[2])),'Borderline single PCI identity');
+   const key=match[1]+'/'+match[2];need(!Object.hasOwn(confidenceByRunner,key),'Duplicate PCI identity');confidenceByRunner[key]=match[3];
+  }
+ }
+ familyResult=verifyFinalPickRelease(built,finalAudit,authority,D,{requireFamily:D>='2026-12-10',previous:previous.sequences,requireSingleReview:D>='2026-12-10',confidenceByRunner,requireConfidence:D>='2026-12-10'});
  if(!familyResult.family){const rank={PASS:0,CONDITIONAL:1,PLAY:2};for(const [i,s] of built.entries())need(rank[s.play_status]<=rank[previous.sequences[i].play_status],'Classification promotion');}
 }else if(quality){
  let reviewBuilt=built;

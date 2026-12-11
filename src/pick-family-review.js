@@ -2,6 +2,7 @@
 import {sequenceRaceNumbers,sequenceKey} from './pick-sequence-legs.js';
 import {verifyFinishedSequence} from './finished-pick-delivery.js';
 export const FAMILY_POLICY='RR-PICK-FAMILY-REVIEW-V1';
+export const SINGLE_EXCEPTION_POLICY='RR-PICK-BORDERLINE-SINGLE-V1';
 export const FAMILY_REVISION_AUTHORITY='RR-PICK-FAMILY-OWNER-REVIEW-V1';
 export const FAMILY_SCOPE='OWNER_AUTHORIZED_UNSTARTED_PICK_ONLY';
 const EPS=1e-9,rank={PASS:0,CONDITIONAL:1,PLAY:2},ref={3:9.5192/.2598,4:19.2308/.156,5:37/.0828,6:72/.094},singles={3:[.4,.12],4:[.45,.15],5:[.5,.20],6:[.5,.20]},scales={3:15,4:30,5:60,6:120};
@@ -12,9 +13,9 @@ const ranked=p=>Object.entries(p).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:a[0]>b[0]
 function analyze(s){
  verifyFinishedSequence(s,s);const t=s.tickets[0],rr=sequenceRaceNumbers(s),n=rr.length;need(ref[n]&&Object.hasOwn(rank,s.play_status),'wager type/status');
  const ps=rr.map(r=>ranked(s.review_probabilities[String(r)])),mass=ps.map(q=>[0,...q.map((_,j)=>sum(q.slice(0,j+1).map(x=>x[1])))]),d=t.legs.map(l=>l.programs.length);
- const legal=(i,k)=>k>=1&&k<=ps[i].length&&mass[i][k]>=.4-EPS&&(k!==1||(mass[i][1]>=singles[n][0]-EPS&&ps[i][0][1]-(ps[i][1]?.[1]??0)>=singles[n][1]-EPS));
+ const legal=(i,k)=>k>=1&&k<=ps[i].length&&mass[i][k]>=.4-EPS&&(k!==1||(mass[i][1]>=(n>=5?.48:singles[n][0])-EPS&&ps[i][0][1]-(ps[i][1]?.[1]??0)>=singles[n][1]-EPS));
  need(d.every((k,i)=>legal(i,k)&&same(t.legs[i].programs,ps[i].slice(0,k).map(x=>x[0])))&&(n<5||prod(d.map((k,i)=>k===1?mass[i][k]:1))>=.4-EPS),'illegal depth or single');
- const core=ps.map((q,i)=>{let best=-Infinity,depth=1;for(let k=1;k<=q.length;k++)if(legal(i,k)){const v=k<q.length?(mass[i][k]-k/q.length)**2/(k*(q.length-k)):0;if(v>best+1e-12){best=v;depth=k;}}return Math.max(2,depth);});
+ const core=ps.map((q,i)=>{let best=-Infinity,depth=1;for(let k=1;k<=q.length;k++)if(legal(i,k)&&(k!==1||mass[i][1]>=singles[n][0]-EPS)){const v=k<q.length?(mass[i][k]-k/q.length)**2/(k*(q.length-k)):0;if(v>best+1e-12){best=v;depth=k;}}return Math.max(2,depth);});
  const pred=mean(ps.map(q=>clamp(100*(q[0][1]-(q[1]?.[1]??0))/.25))),diff=clamp(100*Math.exp(mean(ps.map(q=>Math.log(sum(q.slice(0,3).map(x=>x[1]))))))),anchor=clamp(100*Math.max(...ps.map(q=>q[0][1]))/.55),u=t.unit_cents;
  function option(ds){const combinations=prod(ds),hit=prod(ds.map((k,i)=>mass[i][k])),cost_cents=combinations*u,quality_score=(25*pred+25*100*ref[n]/(ref[n]+cost_cents/100/hit)+20*diff+15*anchor)/85;return {depths:[...ds],combinations,cost_cents,hit,quality_score,quality_ceiling:quality_score>=65?'PLAY':quality_score>=50?'CONDITIONAL':'PASS'};}
  const current=option(d),unit=n===3?1:.5,effective=unit*Math.pow(u/100/unit,.25),objective=o=>Math.log(o.hit)-o.combinations*effective/scales[n];
@@ -43,7 +44,52 @@ export function familyEvidence(sequences){
  }
  return {labels:aa.map(a=>({key:a.key,...a.current,efficiency_reference:ref[a.n],dollars_per_hit:a.current.cost_cents/100/a.current.hit})),comparisons};
 }
-export function verifyFamilyReview(sequences,review,{baseline=sequences,previous=null,changedIndices=null}={}){
+// Independent review of a narrow, optional near-50% single. The legacy
+// constructor and protected-core baseline remain unchanged. A candidate is
+// evaluated on the exact family and original selections, never rounded PWIN.
+export function borderlineSingleCandidates(baseline){
+ const aa=baseline.map(analyze),rows=[];
+ for(const [index,a] of aa.entries()){
+  if(a.n<5)continue;
+  for(const [j,race] of a.rr.entries()){
+   const [program,pwin]=a.ps[j][0],lead=pwin-(a.ps[j][1]?.[1]??0);
+   if(a.d[j]<2||pwin<.48-EPS||pwin>=.50-EPS||lead<.20-EPS)continue;
+   const reference=aa.findIndex(b=>b.n<=4&&b.s.play_status!=='PASS'&&b.rr.includes(race)&&b.d[b.rr.indexOf(race)]===1&&b.t.legs[b.rr.indexOf(race)].programs[0]===program&&same(a.ps[j],b.ps[b.rr.indexOf(race)]));
+   const d=[...a.d];d[j]=1;const next=a.option(d),joint=prod(d.map((k,i)=>k===1?a.mass[i][1]:1));
+   const eligible=reference>=0&&joint>=.40-EPS&&next.cost_cents<=a.current.cost_cents*.75+EPS&&next.hit>=a.current.hit*.75-EPS&&next.cost_cents/next.hit<a.current.cost_cents/a.current.hit-EPS&&a.objective(next)>a.objective(a.current)+EPS;
+   rows.push({index,race,program,pwin,lead,reference_index:reference,old_cost_cents:a.current.cost_cents,new_cost_cents:next.cost_cents,old_hit:a.current.hit,new_hit:next.hit,joint_single_probability:joint,objective_gain:a.objective(next)-a.objective(a.current),eligible});
+  }
+ }
+ return rows;
+}
+export function verifyBorderlineSingles(sequences,baseline,review,{requireSingleReview=false,confidenceByRunner=null,requireConfidence=false,allowNewSingleExceptions=false,checked=null}={}){
+ const candidates=borderlineSingleCandidates(baseline),rows=review?.single_review?.candidates;
+ const approved=new Map(),actual=new Map();
+ for(const [i,s] of sequences.entries()){
+  const a=analyze(s),b=analyze(baseline[i]);
+  if(checked&&!checked.has(i))continue;
+  for(const [j,k] of a.d.entries())if(a.n>=5&&k===1&&a.mass[j][1]<.50-EPS&&b.d[j]!==1){
+   need(!actual.has(i),'multiple new borderline singles in one sequence');actual.set(i,a.rr[j]);
+  }
+ }
+ if(!review?.single_review){need(!requireSingleReview&&!actual.size,'borderline single review missing');return approved;}
+ need(review.single_review.policy===SINGLE_EXCEPTION_POLICY&&Array.isArray(rows)&&rows.length===candidates.length,'borderline single candidate inventory');
+ for(const [k,e] of candidates.entries()){
+  const r=rows[k];need(r&&same(r.evidence,e)&&['H','M','L','UNAVAILABLE'].includes(r.confidence)&&['RETAIN','EXCEPTION'].includes(r.decision)&&text(r.rationale),'borderline single evidence or decision');
+  const key=e.race+'/'+e.program;
+  if(confidenceByRunner!==null)need(r.confidence===(confidenceByRunner[key]??'UNAVAILABLE'),'borderline confidence differs from verified ledger');
+  if(requireConfidence)need(confidenceByRunner!==null,'verified confidence ledger required');
+  if(r.decision==='RETAIN'){need(actual.get(e.index)!==e.race,'selected borderline single marked retain');continue;}
+  need(allowNewSingleExceptions&&e.eligible&&['H','M'].includes(r.confidence)&&actual.get(e.index)===e.race&&!approved.has(e.index),'borderline single exception not qualified');
+  const a=analyze(sequences[e.index]),b=analyze(baseline[e.index]),j=a.rr.indexOf(e.race);
+  need(a.d[j]===1&&a.d.every((d,k)=>k===j||d===b.d[k])&&a.t.legs.every((l,k)=>k===j||same(l.programs,b.t.legs[k].programs)),'borderline exception changed another leg');
+  const short=sequences[e.reference_index],sl=short?.tickets[0].legs.find(l=>l.race_number===e.race);
+  need(short&&short.play_status!=='PASS'&&sl&&same(sl.programs,[e.program]),'borderline shorter single no longer supported');
+  approved.set(e.index,j);
+ }
+ need(approved.size===actual.size,'unreviewed borderline single');return approved;
+}
+export function verifyFamilyReview(sequences,review,{baseline=sequences,previous=null,changedIndices=null,requireSingleReview=false,confidenceByRunner=null,requireConfidence=false,allowNewSingleExceptions=false}={}){
  need(review?.policy===FAMILY_POLICY&&Array.isArray(review.decisions)&&review.decisions.length===sequences.length&&baseline.length===sequences.length,'missing complete family decision inventory');
  const expected=familyEvidence(sequences);need(same(review.evidence,expected),'family numerical evidence differs');
  need(Array.isArray(review.resolutions)&&review.resolutions.length===expected.comparisons.length,'missing overlapping comparisons');
@@ -57,6 +103,7 @@ export function verifyFamilyReview(sequences,review,{baseline=sequences,previous
  const prev=new Map((previous||[]).map(s=>[sequenceKey(s),s]));
  if(previous)need(prev.size===previous.length&&previous.length===sequences.length&&sequences.every(s=>prev.has(sequenceKey(s))),'issued menu changed');
  if(changedIndices!==null)need(checked.size===changedIndices.length&&[...checked].every(i=>Number.isInteger(i)&&i>=0&&i<sequences.length),'invalid changed indices');
+ const exceptions=verifyBorderlineSingles(sequences,baseline,review,{requireSingleReview,confidenceByRunner,requireConfidence,allowNewSingleExceptions,checked});
  for(const [i,s] of sequences.entries()){
   const b=baseline[i],a=analyze(s),old=analyze(b),d=review.decisions[i],label=expected.labels[i];verifyFinishedSequence(s,b);
   need(s.tickets[0].title===b.tickets[0].title&&s.tickets[0].role===b.tickets[0].role,'ticket identity changed');
@@ -66,7 +113,7 @@ export function verifyFamilyReview(sequences,review,{baseline=sequences,previous
   const promotion=rank[s.play_status]>rank[b.play_status]||previous&&rank[s.play_status]>rank[prev.get(a.key)?.play_status];
   if(promotion)need(label.dollars_per_hit<=label.efficiency_reference+EPS,'promotion fails current efficiency');
   if(!same(a.d,old.d)){
-   need(a.d.every((k,j)=>old.d[j]===1?k>=1:k>=Math.min(old.d[j],old.core[j])&&k>=2),'existing core or single mask weakened');
+   need(a.d.every((k,j)=>exceptions.get(i)===j?k===1:old.d[j]===1?k>=1:k>=Math.min(old.d[j],old.core[j])&&k>=2),'existing core or single mask weakened');
    need(a.current.combinations<=old.current.combinations&&a.current.hit>old.current.hit+EPS||a.objective(a.current)>old.objective(old.current)+EPS,'changed shape lacks modeled improvement');
    need(text(d.construction_rationale),'missing construction tradeoff');
   }

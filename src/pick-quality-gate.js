@@ -324,6 +324,6 @@ export function verifyFinalPickRelease(sequences,audit,policy,date,options={}){
  if(!family){need(!options.requireFamily&&date<'2026-12-12','FAMILY: complete final overlapping-ticket review required');return verifyLegacyFinalPickRelease(sequences,audit,policy,date);}
  need(Array.isArray(family.baseline_sequences)&&family.baseline_sequences.length===sequences.length&&audit.slice(1).every(a=>!a.family_review),'FAMILY: exact reviewed baseline required');
  const legacy=verifyLegacyFinalPickRelease(family.baseline_sequences,audit,policy,date);
- const verified=verifyFamilyReview(sequences,family,{baseline:family.baseline_sequences,previous:options.previous??null});
+ const verified=verifyFamilyReview(sequences,family,{baseline:family.baseline_sequences,previous:options.previous??null,requireSingleReview:options.requireSingleReview??date>='2026-12-12',confidenceByRunner:options.confidenceByRunner??null,requireConfidence:options.requireConfidence===true,allowNewSingleExceptions:date>='2026-12-10'});
  return {...legacy,family:verified};
 }
