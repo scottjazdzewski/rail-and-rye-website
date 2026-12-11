@@ -13,6 +13,23 @@
         "status": "SCRATCHED",
         "uncoupled_survivor": "1A"
       }
+    },
+    "turfway-park": {
+      "notice_at": "2026-12-11T15:36:00-05:00",
+      "minimum_scratches": 12,
+      "source_url": "https://www.equibase.com/static/latechanges/TP-USA.html",
+      "draw_ins": [
+        {
+          "race": 6,
+          "program": "13",
+          "horse": "Bizzee Channel"
+        },
+        {
+          "race": 6,
+          "program": "14",
+          "horse": "Trusty Rusty"
+        }
+      ]
     }
   }
 }
