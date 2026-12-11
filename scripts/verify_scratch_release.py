@@ -1,5 +1,6 @@
 """One delivery check for the retained release; no racing-data searches."""
-import os,json,hashlib,urllib.request,argparse
+import os,json,hashlib,urllib.request,argparse,time
+from scratch_release_inventory import live_catalog_has_track
 from pathlib import Path
 import boto3
 from pick_private_score_bridge import BUCKET
@@ -13,7 +14,7 @@ def get(k):
  o=s.get_object(Bucket=BUCKET,Key=k);return o['Body'].read(),o
 raw,o=get('production/scratch-release/'+d+'/'+t+'/receipts/'+a['raw_sha256']+'.json');r=json.loads(raw)
 need(o['Metadata'].get('content_sha256')==sha(raw) and r['status']=='VERIFIED_SCRATCH_RELEASE' and r['packet_sha256']==a['raw_sha256'],'Release receipt integrity')
-for k in ('projections/dashboard/'+d+'/'+t+'.json','projections/f4-ordered/'+d+'/'+t+'.json','projections/qa/'+d+'/final-fields/'+t+'.json','racing-intelligence/product-tabs/pick-tickets/'+d+'/'+t+'.json'):
+for k in ('projections/dashboard/'+d+'/'+t+'.json','projections/f4-ordered/'+d+'/'+t+'.json','projections/qa/'+d+'/final-fields/'+t+'.json','racing-intelligence/product-tabs/pick-tickets/'+d+'/'+t+'.json','race-day-pulse/same-state/'+d+'/'+t+'.json','production/supplements/'+d+'/'+t+'/pick-menu.json'):
  b,m=get(k);need(sha(b)==r['objects'][k] and m['Metadata'].get('customer_publish_approved')=='true','Current revision changed '+k)
 proof=json.loads(get('projections/qa/'+d+'/final-fields/'+t+'.json')[0])
 expected={(x['race_number'],v['program'],v['horse'].casefold()) for x in proof['races'] for v in x['official'] if v['status']=='SCRATCHED'}
@@ -36,11 +37,21 @@ if md.get('official_scratch_only')!='true' or md.get('sha256')!=sha(b):
  print('DFS_METADATA_REPAIRED_WITHOUT_CHANGING_BYTES',flush=True)
 def api(path):
  with urllib.request.urlopen(urllib.request.Request('https://railandryeracing.com'+path,headers={'User-Agent':'RailRyeReleaseQA/1','Cache-Control':'no-cache'}),timeout=20) as x:return json.load(x)
-f=api('/api/fantasy-preview')
-need(f.get('date')==d and f.get('complete') and f.get('scratchRevision',0)>=r['dfs_revision'],'Live DFS preview not current')
+def verified_api(path,check):
+ for i in range(3):
+  try:
+   result=api(path)
+   if check(result):return result
+   raise RuntimeError("Customer response not current")
+  except Exception as e:
+   print("DELIVERY_RETRY",path,i+1,type(e).__name__,flush=True)
+   if i==2:raise
+   time.sleep(3*(i+1))
+f=verified_api('/api/fantasy-preview',lambda f:f.get('date')==d and f.get('complete') and f.get('scratchRevision',0)>=r['dfs_revision'])
 print('LIVE_DFS_PREVIEW_PASS',flush=True)
-p=api('/api/race-day-pulse')
-need(p.get('date')==d and p.get('status')=='ok','Pulse feed unavailable')
+p=verified_api('/api/race-day-pulse',lambda p:p.get('date')==d and p.get('status')=='ok')
+verified_api('/api/products',lambda v:live_catalog_has_track(v.get('products',[]),d,r['track']))
+print('LIVE_RACE_CARD_AND_PICK_CATALOG_PASS',t,flush=True)
 print('LIVE_PULSE_TRACK_INSIGHTS',sum(x.get('track')==r['track'] for x in p.get('items',[])),flush=True)
 print('CURRENT_TRACK_STORAGE_AND_PUBLIC_DELIVERY_VERIFIED',flush=True)
 

@@ -11,7 +11,7 @@ from pick_private_score_bridge import private_key,BUCKET,REPO
 from pci_card_overlay import load_bundle,overlay
 from pci_scratch_guard import verified_scratch_overlay
 from daily_release import open_sealed
-from scratch_release_inventory import load_track_inventory,publish_verified_updates,same_object,owner_notice_valid
+from scratch_release_inventory import load_track_inventory,publish_verified_updates,same_object,owner_notice_valid,certified_scratch_inventory
 def sha(b):return hashlib.sha256(b).hexdigest()
 def compact(x):return json.dumps(x,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
 def need(v,m):
@@ -181,6 +181,7 @@ def main():
   b=next(v for v in p['same_state'] if v['race_number']==i)
   base.append({k:nr.get(k) for k in ('race_number','surface','distance','track_condition','temporary_rail_feet','pace','post_time_et')}|{'entries':b['entries']})
  lineage={'tri_sha256':s['tri_receipt_sha256'],'f4_sha256':s['f4_receipt_sha256'],'prescratch_parent_sha256':fr['parent_prescratch_receipt_sha256'],'official_changes_sha256':q['official_changes_sha256']}
+ certified_scratch_inventory({'races':newr},q,n)
  c.update(races=newr,projection_status='scratch_final',factor_basis='verified_scratch_final',ssre_version='1.4.1',track_condition=n.get('condition') or c.get('track_condition'),model_receipts=lineage,swd_interim_policy=s['swd_interim_policy'])
  f.update(races=[r['model'] for r in p['races']],scratch_state='SCRATCH_FINAL',f4_receipt_sha256=s['f4_receipt_sha256'],prefix_file_sha256=p['prefix_file_sha256'],badge_sha256=p['badge_sha256'],source_sha256=p['source_pdf_sha256'],dashboard_receipts=lineage,swd_interim_policy=s['swd_interim_policy'])
  meta={'customer_publish_approved':'true','source_sha256':p['source_pdf_sha256'],'badge_sha256':p['badge_sha256'],'f4_receipt_sha256':s['f4_receipt_sha256'],'uploaded_at':stamp,'stage':'SCRATCH_FINAL','engine_version':'1.4.1','official_changes_sha256':q['official_changes_sha256']}
@@ -208,9 +209,7 @@ def main():
  result=node('scripts/publish_scratch_products.mjs',{'package':p,'objects':objects,'now':stamp,'mode':'core-pulse'})
  for k,v in result.pop('objects').items():load(k);updates[k]=v
  print('ALL_CUSTOMER_READER_GATES_PASS',result,flush=True)
- with urllib.request.urlopen(urllib.request.Request('https://railandryeracing.com/api/products',headers={'User-Agent':'RailRyeReleaseQA/1','Cache-Control':'no-cache'}),timeout=20) as resp:items=json.load(resp)['products']
- live=items+[v for x in items for v in x.get('included_products',[])]
- need(all(any(v.get('race_date')==D and v.get('category')==cat and v.get('track')==N for v in live) for cat in ('Race Cards','Pick Tickets')),'Live catalog missing track')
+ # Public catalog network verification belongs to resumable delivery, not storage writes.
  allowed={ck,fk,qk,bk,'racing-intelligence/product-tabs/pick-tickets/'+D+'/'+T+'.json','production/supplements/'+D+'/'+T+'/pick-menu.json'}
  need(set(updates)==allowed,'Scratch write scope must be Race Cards, Pick Tickets and Pulse only')
  for k,v in updates.items():

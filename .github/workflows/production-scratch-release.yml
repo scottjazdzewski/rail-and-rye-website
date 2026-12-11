@@ -2,7 +2,7 @@ name: Unified scratch production release
 on:
   push:
     branches: [main]
-    paths: ['private-ingest/scratch-release/current.json', 'private-ingest/scratch-release/queue/**', 'scripts/verify_scratch_release.py']
+    paths: ['private-ingest/scratch-release/current.json', 'private-ingest/scratch-release/queue/**', 'private-ingest/scratch-release/expected/**', 'scripts/verify_scratch_release.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: python scripts/test_scratch_queue.py && python scripts/test_scratch_queue_resume.py && python scripts/test_scratch_release_inventory.py && python scripts/test_scratch_release_hardening.py
       - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
       - name: Process every queued track and verify delivery
         env:

@@ -74,3 +74,34 @@ def publish_verified_updates(updates, original, write, verify, rollback):
         if rollback_failures:
             raise RuntimeError("Scratch rollback incomplete: " + repr(rollback_failures)) from failure
         raise
+
+def certified_scratch_inventory(card,proof,notice):
+    """Derive counts and exact starter/withdrawal identity from certified evidence.
+    Never use manually copied totals or treat an undrawn reserve as an active horse.
+    """
+    def need(v,m):
+        if not v:raise ValueError("Scratch inventory: "+m)
+    def identity(r,p,h):
+        need(isinstance(r,int) and not isinstance(r,bool) and r>0 and isinstance(p,str) and bool(p) and isinstance(h,str) and bool(h),"invalid runner")
+        return (r,p," ".join(h.casefold().split()))
+    def index(rows):
+        result=list(rows)
+        need(len(result)==len(set(result)),"duplicate runner")
+        need(len({(r,p) for r,p,h in result})==len(result),"duplicate race/program")
+        return set(result)
+    races=card["races"];pr=proof["races"]
+    rn=[r["race_number"] for r in races];pn=[r["race_number"] for r in pr]
+    need(bool(rn) and len(set(rn))==len(rn) and sorted(rn)==sorted(pn),"race identity")
+    active=index(identity(r["race_number"],v["program_number"],v["horse_name"]) for r in races for v in r["entries"])
+    scratched=index(identity(r["race_number"],v["program_number"],v["horse_name"]) for r in races for v in r.get("scratches",[]))
+    official_active=index(identity(r["race_number"],v["program"],v["horse"]) for r in pr for v in r["official"] if v["status"]=="ACTIVE")
+    official_scratch=index(identity(r["race_number"],v["program"],v["horse"]) for r in pr for v in r["official"] if v["status"]=="SCRATCHED")
+    observed=index(identity(v["race"],v["program"],v["horse"]) for v in notice["scratches"])
+    need(not active&scratched and active==official_active,"active roster mismatch")
+    need(scratched==official_scratch==observed,"cumulative withdrawal identity")
+    need(proof["ssre"]["active_runners"]==len(active) and proof["ssre"]["races"]==len(races),"frozen receipt counts")
+    return {"races":len(races),"runners":len(active),"scratches":len(scratched)}
+
+def live_catalog_has_track(items,date,track):
+    products=items+[v for x in items for v in x.get("included_products",[])]
+    return all(any(v.get("race_date")==date and v.get("category")==cat and v.get("track")==track for v in products) for cat in ("Race Cards","Pick Tickets"))

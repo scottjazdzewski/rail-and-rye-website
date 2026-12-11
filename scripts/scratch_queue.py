@@ -56,28 +56,28 @@ def receipt_state(m,get_receipt,minimum_scratches=0):
             or r.get('schema_version')!=1 or r.get('status')!=status
             or (r.get('date'),r.get('slug'),r.get('packet_sha256'))!=(m['date'],m['slug'],h)):
             raise ValueError('Invalid '+kind+' checkpoint')
-        return r
+        return r,hashlib.sha256(raw).hexdigest()
     delivered=verified('delivery-receipts','VERIFIED_CUSTOMER_DELIVERY','sha256')
-    if delivered is not None:
-        if not re.fullmatch(r'[a-f0-9]{64}',delivered.get('release_receipt_sha256','')):
-            raise ValueError('Delivery checkpoint missing publication binding')
-        if minimum_scratches:
-            release=verified('receipts','VERIFIED_SCRATCH_RELEASE','content_sha256')
-            if release is None or not isinstance(release.get('scratches'),int) or release['scratches']<minimum_scratches:
-                raise ValueError('Delivery does not cover expected withdrawal count')
-        return 'DELIVERED'
     released=verified('receipts','VERIFIED_SCRATCH_RELEASE','content_sha256')
     if released is not None:
+        release,digest=released
         expected={ 'projections/dashboard/'+m['date']+'/'+m['slug']+'.json',
                    'projections/f4-ordered/'+m['date']+'/'+m['slug']+'.json',
                    'projections/qa/'+m['date']+'/final-fields/'+m['slug']+'.json',
                    'race-day-pulse/same-state/'+m['date']+'/'+m['slug']+'.json',
                    'racing-intelligence/product-tabs/pick-tickets/'+m['date']+'/'+m['slug']+'.json',
                    'production/supplements/'+m['date']+'/'+m['slug']+'/pick-menu.json' }
-        objects=released.get('objects',{})
+        objects=release.get('objects',{})
         if set(objects)!=expected or not all(isinstance(v,str) and re.fullmatch(r'[a-f0-9]{64}',v) for v in objects.values()):
             raise ValueError('Publication checkpoint incomplete')
+        if minimum_scratches and (not isinstance(release.get('scratches'),int) or release['scratches']<minimum_scratches):
+            raise ValueError('Publication does not cover expected withdrawal count')
+        if delivered is not None:
+            if delivered[0].get('release_receipt_sha256')!=digest:
+                raise ValueError('Delivery checkpoint publication hash mismatch')
+            return 'DELIVERED'
         return 'PUBLISHED'
+    if delivered is not None:raise ValueError('Delivery checkpoint without publication')
     return 'PENDING'
 def main():
     now=datetime.now(ZoneInfo('America/New_York'))
@@ -122,11 +122,11 @@ def main():
                 if r.returncode:failed.append(m['slug']);continue
             r=subprocess.run([sys.executable,'scripts/verify_scratch_release.py','--manifest',str(p)])
             if r.returncode:failed.append(m['slug'])
-            elif minimum.get(m['slug'],0) and receipt_state(m,get_receipt,minimum[m['slug']])!='DELIVERED':
+            elif receipt_state(m,get_receipt,minimum.get(m['slug'],0))!='DELIVERED':
                 failed.append(m['slug'])
         except Exception as exc:
             failed.append(m['slug'])
-            print('SCRATCH_QUEUE_TRACK_HELD',m['slug'],type(exc).__name__,flush=True)
+            print('SCRATCH_QUEUE_TRACK_HELD',m['slug'],type(exc).__name__,str(exc)[:200],flush=True)
     print('SCRATCH_QUEUE_COMPLETE',len(jobs)-len(failed),'of',len(jobs),'tracks',flush=True)
     outstanding=sorted(set(failed+gaps))
     print('SCRATCH_INTAKE_OUTSTANDING',len(outstanding),','.join(outstanding),flush=True)

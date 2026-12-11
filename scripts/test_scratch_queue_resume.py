@@ -25,10 +25,21 @@ class ResumeTest(unittest.TestCase):
         self.release()
         self.assertEqual(receipt_state(self.m,self.get),'PUBLISHED')
         self.assertEqual(len(self.reads),2)
-    def test_delivery_skip_one_read(self):
-        self.save('delivery-receipts',status='VERIFIED_CUSTOMER_DELIVERY',release_receipt_sha256='d'*64)
+    def test_delivery_skips_work_after_exact_receipt_pair(self):
+        key=self.release()
+        self.save('delivery-receipts',status='VERIFIED_CUSTOMER_DELIVERY',release_receipt_sha256=hashlib.sha256(self.objects[key][0]).hexdigest())
         self.assertEqual(receipt_state(self.m,self.get),'DELIVERED')
-        self.assertEqual(len(self.reads),1)
+        self.assertEqual(len(self.reads),2)
+    def test_orphan_delivery_held(self):
+        self.save('delivery-receipts',status='VERIFIED_CUSTOMER_DELIVERY',release_receipt_sha256='d'*64)
+        with self.assertRaisesRegex(ValueError,'without publication'):receipt_state(self.m,self.get)
+    def test_wrong_publication_hash_held(self):
+        self.release()
+        self.save('delivery-receipts',status='VERIFIED_CUSTOMER_DELIVERY',release_receipt_sha256='d'*64)
+        with self.assertRaisesRegex(ValueError,'hash mismatch'):receipt_state(self.m,self.get)
+    def test_expected_count_not_satisfied_by_old_publication(self):
+        self.release()
+        with self.assertRaisesRegex(ValueError,'withdrawal count'):receipt_state(self.m,self.get,9)
     def test_missing_objects_held(self):
         self.save('receipts',status='VERIFIED_SCRATCH_RELEASE',objects={})
         with self.assertRaises(ValueError):receipt_state(self.m,self.get)

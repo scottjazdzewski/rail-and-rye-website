@@ -12,3 +12,11 @@ Effective 2026-12-04. This is an operating constraint, not a dated recovery inst
 - Measure per-stage elapsed time, cache hits, writes and holds. The target of five minutes per track is not certified until measured end to end. Lock proven optimizations into code, tests and the central handoff before moving on. No automatic browser searches for owner-supplied scratch intake.
 - The merged fast publication path and request-local stage reuse are baseline behavior, not optional experiments. Keep their tests. Private morning retention must be exercised during next actual intake; affected-race-only equivalence, complete batching integration and live turnaround remain unverified.
 
+
+## December 11 — scratch release hardening
+
+- The certified active roster, cumulative withdrawal ledger and SSRE receipt determine inventory. A manually copied starter count cannot be the source of truth. Exact race/program/horse identity is mandatory; coupled entry suffixes remain distinct.
+- The queue authenticates both publication and delivery receipts and their exact hash relationship. A delivery receipt alone cannot mark a notice complete. Missing or insufficient expected withdrawals remain open. Previously verified receipts are reused without model or product writes.
+- Catalog/network verification is a delivery phase after successful conditional publication. Retry network readback independently, checking both current Race Cards and Pick Tickets, DFS and Pulse. Retain the validated product if the network is temporarily unavailable.
+- Execute storage-free queue, receipt, rollback and roster regression tests before processing live intake. Owner-supplied notices remain incremental; unchanged scores are not reconstructed for a delivery retry.
+- These protections do not prove affected-race-only scoring equivalence, general late-track automation, or permanent ticket construction integration. Those require separate executable verification.

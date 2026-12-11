@@ -1,10 +1,10 @@
 name: Production receipt resume regression
 on:
   push:
-    branches: ['production/receipt-resume-lock']
-    paths: ['scripts/scratch_queue.py','scripts/test_scratch_queue_resume.py','.github/workflows/receipt-resume-regression.yml']
+    branches: ['main','production/receipt-resume-lock']
+    paths: ['scripts/scratch_queue.py','scripts/test_scratch_queue_resume.py','scripts/scratch_release_inventory.py','scripts/test_scratch_release_hardening.py','scripts/publish_scratch_release.py','scripts/verify_scratch_release.py','.github/workflows/receipt-resume-regression.yml']
   pull_request:
-    paths: ['scripts/scratch_queue.py','scripts/test_scratch_queue_resume.py']
+    paths: ['scripts/scratch_queue.py','scripts/test_scratch_queue_resume.py','scripts/scratch_release_inventory.py','scripts/test_scratch_release_hardening.py','scripts/publish_scratch_release.py','scripts/verify_scratch_release.py']
 permissions:
   contents: read
 jobs:
@@ -15,4 +15,4 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m py_compile scripts/scratch_queue.py && python scripts/test_scratch_queue_resume.py && python scripts/test_scratch_release_inventory.py
+      - run: python -m py_compile scripts/scratch_queue.py && python scripts/test_scratch_queue_resume.py && python scripts/test_scratch_release_inventory.py && python scripts/test_scratch_release_hardening.py
