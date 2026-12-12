@@ -28,7 +28,11 @@ jobs:
           s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
           result={}
           for k in ['projections/dashboard/'+suffix,'projections/f4-ordered/'+suffix,'racing-intelligence/product-tabs/pick-tickets/'+suffix,'projections/qa/'+D+'/conditional-roster/'+T+'.json','race-day-pulse/prescratch/'+suffix]:
-              o=s.get_object(Bucket='rail-and-rye-private-cards',Key=k); raw=o['Body'].read(); md=o['Metadata']; assert md.get('customer_publish_approved')=='true'
+              o=s.get_object(Bucket='rail-and-rye-private-cards',Key=k); raw=o['Body'].read(); md=o['Metadata']
+              if k.startswith('race-day-pulse/prescratch/'):
+                  assert md.get('stage')=='PRESCRATCH_PULSE_BASE' and md.get('original_source_sha256')==hashlib.sha256(raw).hexdigest()
+              else:
+                  assert md.get('customer_publish_approved')=='true'
               result[k]={'raw':raw.decode(),'meta':md,'sha256':hashlib.sha256(raw).hexdigest()}
           raw=json.dumps(result,separators=(',',':')).encode()
           Path('lrc-parent.enc').write_bytes(SealedBox(PublicKey(base64.b64decode('VcWl8ja8ygVD7Uo63iT1GiD5p6amo8YRzXyHBfZE/Wo='))).encrypt(raw))
