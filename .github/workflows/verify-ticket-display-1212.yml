@@ -1,0 +1,32 @@
+name: Verify restored ticket display on live website
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-ticket-display-1212.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify deployed dashboard asset
+        run: |
+          python - <<'PY'
+          import urllib.request,time,hashlib,pathlib
+          local=pathlib.Path('public/assets/pick-tickets-dashboard.js').read_bytes()
+          for i in range(18):
+              try:
+                  req=urllib.request.Request('https://railandryeracing.com/assets/pick-tickets-dashboard.js?qa='+str(time.time_ns()),headers={'User-Agent':'RailRyeReleaseQA/1','Cache-Control':'no-cache'})
+                  with urllib.request.urlopen(req,timeout=8) as r: raw=r.read()
+                  if raw==local:
+                      assert b'Original issued ticket retained in archive.' not in raw and b'No Rail & Rye ticket recommended.' not in raw
+                      assert b'box.append(meta,ticketRows(chosen),stats(chosen))' in raw
+                      print('LIVE_RESTORED_TICKET_DISPLAY_PASS',hashlib.sha256(raw).hexdigest(),flush=True);break
+              except Exception as e:print('RETRY',type(e).__name__,flush=True)
+              time.sleep(5)
+          else:raise SystemExit('Live asset not verified')
+          PY
