@@ -125,7 +125,34 @@ export function challengeOpenCard(sequences,openIndices){
  }
  return {policy:OPEN_CHALLENGE_POLICY,reports,sequences:output};
 }
+// Owner-authorized full-day display correction. Original issued bytes remain immutable.
+export const DISPLAY_CHALLENGE_POLICY='RR-PICK-CONSTRUCTION-CHALLENGE-V3-DISPLAY';
+export function challengeDisplayCard(sequences){
+ const v=challengeOpenCard(sequences,sequences.map((_,i)=>i)),aa=sequences.map(prep);
+ for(const [i,a] of aa.entries()){
+  const r=v.reports[i];
+  if(r.coverage_floor_review.disposition!=='HOLD_NO_DEFENSIBLE_COMPLIANT_REFERENCE')continue;
+  const q=r.coverage_floor_review.minimum,s=structuredClone(a.s),t=s.tickets[0];
+  need(q&&q.depths.every((k,j)=>k===1||q.coverage[j]>=.5-EPS),'no compliant internal reference');
+  t.legs=t.legs.map((l,j)=>({...l,programs:a.ranked[j].slice(0,q.depths[j]).map(x=>x[0])}));
+  t.combinations=q.combinations;t.total_cents=q.cost_cents;t.hit_rate_display=(q.hit*100).toFixed(1)+'%';s.hit_rate_display=t.hit_rate_display;s.play_status='PASS';
+  r.after=q;r.after_status='PASS';r.decision='PASS_NO_DEFENSIBLE_BUDGET_REFERENCE';
+  r.coverage_floor_review.disposition='PASS_NO_DEFENSIBLE_BUDGET_REFERENCE';
+  r.marginals=q.depths.map((k,j)=>({race:a.rr[j],old_depth:a.d[j],new_depth:k,core_depth:a.core[j],old_coverage:a.base.coverage[j],new_coverage:q.coverage[j],removed:a.ranked[j].slice(k,a.d[j]).map(([program,pwin])=>({program,pwin})),added:a.ranked[j].slice(a.d[j],k).map(([program,pwin])=>({program,pwin}))}));
+  verifyFinishedSequence(s,a.s);assertTicketFloor(s);v.sequences[i]=s;
+ }
+ for(const [i,a] of aa.entries()){const s=v.sequences[i],t=s.tickets[0];need(a.n<5||t.legs.every(l=>l.programs.length===1||sum(l.programs.map(k=>s.review_probabilities[String(l.race_number)][k]))>=50-EPS),'display coverage');}
+ return {...v,policy:DISPLAY_CHALLENGE_POLICY};
+}
 export function verifyChallengeRevision(parent,card,approval){
+ if(approval.policy===DISPLAY_CHALLENGE_POLICY){
+  need(approval.scope===CHALLENGE_SCOPE&&parent.formula_version===card.formula_version,'display authority');
+  const expected=challengeDisplayCard(parent.sequences);
+  need(eq(expected.reports,approval.review)&&eq(expected.sequences,card.sequences),'display replay differs');
+  const changed=parent.sequences.flatMap((q,i)=>eq(q,card.sequences[i])?[]:[i]);
+  need(eq(changed,approval.updated_indices),'display changed inventory');
+  return true;
+ }
  if(approval.policy===OPEN_CHALLENGE_POLICY){
   need(approval.scope===OPEN_CHALLENGE_SCOPE&&parent.formula_version===card.formula_version,'open revision authority');
   const expected=challengeOpenCard(parent.sequences,approval.open_indices);

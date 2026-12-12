@@ -33,3 +33,7 @@ for(const label of ['PLAY','CONDITIONAL','PASS'])for(const n of [5,6]){
  assert.throws(()=>verifyChallengeRevision(parent,card,{...approval,review:[]}));
 }
 console.log('OPEN_CHALLENGE_REGRESSION_PASS all labels, closed snapshot, exact coverage, no arbitrary increase, replay tamper rejection');
+
+import {challengeDisplayCard,DISPLAY_CHALLENGE_POLICY} from './src/pick-construction-challenge.js';
+for(const n of [5,6]){const x=make(n,[2,2,...Array(n-2).fill(2)],'CONDITIONAL',[[25,17,16,15,14,13],...Array.from({length:n-1},()=>[30,25,20,15,10])]);const y=challengeDisplayCard([x]);const r=y.reports[0];assert(r.after.coverage.every((v,j)=>r.after.depths[j]===1||v>=.5-1e-9));assert.equal(y.sequences[0].play_status,'PASS');assert(verifyChallengeRevision({formula_version:'core',sequences:[x]},{formula_version:'core',sequences:y.sequences},{policy:DISPLAY_CHALLENGE_POLICY,scope:CHALLENGE_SCOPE,review:y.reports,updated_indices:[0]}));}
+console.log('DISPLAY_CHALLENGE_REGRESSION_PASS');
