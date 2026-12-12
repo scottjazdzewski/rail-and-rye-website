@@ -39,8 +39,16 @@
       "minimum_scratches": 8
     },
     "turfway-park": {
-      "notice_at": "2026-12-12T20:17:00Z",
+      "notice_at": "2026-12-12T22:05:00Z",
       "minimum_scratches": 11
+    },
+    "delta-downs": {
+      "notice_at": "2026-12-12T22:21:00Z",
+      "minimum_scratches": 6
+    },
+    "remington-park": {
+      "notice_at": "2026-12-12T21:30:00Z",
+      "minimum_scratches": 4
     }
   }
 }
