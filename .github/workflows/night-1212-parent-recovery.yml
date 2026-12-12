@@ -1,0 +1,50 @@
+name: Recover exact night release parents for private packet assembly
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/night-1212-parent-recovery.yml']
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Encrypt exact approved source objects to private working key
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,base64,hashlib
+          from nacl.public import PublicKey,SealedBox
+          from pathlib import Path
+          D='2026-12-12';s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          keys=['pick-tickets/staging/'+D+'/revision-0001.json']
+          for t in ('delta-downs','remington-park','turfway-park'):
+              suffix=D+'/'+t+'.json';keys+=['projections/dashboard/'+suffix,'projections/f4-ordered/'+suffix,'racing-intelligence/product-tabs/pick-tickets/'+suffix,'projections/qa/'+D+'/conditional-roster/'+t+'.json','race-day-pulse/prescratch/'+suffix]
+          keys+=['projections/qa/'+D+'/final-fields/turfway-park.json']
+          result={}
+          for k in keys:
+              o=s.get_object(Bucket='rail-and-rye-private-cards',Key=k); raw=o['Body'].read(); md=o['Metadata']
+              if k.startswith('race-day-pulse/prescratch/'): assert md.get('stage')=='PRESCRATCH_PULSE_BASE' and md.get('original_source_sha256')==hashlib.sha256(raw).hexdigest()
+              elif k.startswith('pick-tickets/staging/'): assert md.get('stage_only')=='true' and md.get('sha256')==hashlib.sha256(raw).hexdigest()
+              else: assert md.get('customer_publish_approved')=='true'
+              result[k]={'raw':raw.decode(),'meta':md,'sha256':hashlib.sha256(raw).hexdigest()}
+          raw=json.dumps(result,separators=(',',':')).encode()
+          Path('night-parent.enc').write_bytes(SealedBox(PublicKey(base64.b64decode('hdOZMMmiLl8kP2vJI6fR0opznIgwXGNM/reMrvUM4TI='))).encrypt(raw))
+          print('APPROVED_TRACK_PARENT_ENCRYPTED',len(result))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: night-parent-sealed
+          path: night-parent.enc
+          retention-days: 1
