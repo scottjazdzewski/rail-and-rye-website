@@ -37,6 +37,10 @@
     "los-alamitos-race-course": {
       "notice_at": "2026-12-12T18:36:00Z",
       "minimum_scratches": 8
+    },
+    "turfway-park": {
+      "notice_at": "2026-12-12T20:17:00Z",
+      "minimum_scratches": 11
     }
   }
 }
