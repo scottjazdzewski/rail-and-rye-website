@@ -29,6 +29,7 @@ jobs:
           node test-pick-construction-challenge.mjs
           pip install --quiet boto3==1.40.36 pynacl==1.5.0
       # Retry on the corrected deployment commit; the publisher still requires live reader parity.
+      # Existing verified customer QA user-agent; no new deployment or credentials.
       - name: Publish independently reviewed ticket-only corrections through existing reader
         env:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}

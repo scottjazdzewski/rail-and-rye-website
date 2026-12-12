@@ -54,10 +54,11 @@ def verify_independent(old,review):
 # Do not write a new customer format until the website reports the exact deployed reader.
 for i in range(20):
  try:
-  req=urllib.request.Request('https://railandryeracing.com/api/health?qa=challenge-'+str(i),headers={'Cache-Control':'no-cache'})
+  req=urllib.request.Request('https://railandryeracing.com/api/health?qa=challenge-'+str(time.time_ns()),headers={'Cache-Control':'no-cache','User-Agent':'RailRyeFamilyQA/1'})
   with urllib.request.urlopen(req,timeout=8) as res:h=json.load(res)
+  if i==0:print('CHALLENGE_LIVE_READER_MARKERS',{k:h.get(k) for k in ('status','pick_family_review','pick_open_construction_challenge','storage','database')},flush=True)
   if h.get('pick_family_review')=='RR-PICK-FAMILY-REVIEW-V1' and h.get('storage')=='connected' and h.get('database')=='bound':break
- except Exception:pass
+ except Exception as e:print('CHALLENGE_HEALTH_RETRY',i,type(e).__name__,str(e)[:140],flush=True)
  time.sleep(5)
 else:raise RuntimeError('Existing compatible customer reader unavailable; no ticket writes')
 print('CHALLENGE_DEPLOYED_READER_PASS',flush=True)
@@ -126,7 +127,7 @@ print('CHALLENGE_PUBLICATION_SUMMARY',json.dumps({'tracks':len(results),'reviewe
 # Verify public customer product catalog after the actual stored revisions.
 for i in range(8):
  try:
-  with urllib.request.urlopen('https://railandryeracing.com/api/products',timeout=15) as res:data=json.load(res)
+  with urllib.request.urlopen(urllib.request.Request('https://railandryeracing.com/api/products',headers={'User-Agent':'RailRyeFamilyQA/1','Cache-Control':'no-cache'}),timeout=15) as res:data=json.load(res)
   items=data.get('products',[]);items=items+[v for x in items for v in x.get('included_products',[])]
   tracks={re.sub('[^a-z0-9]+','-',v.get('track','').lower()).strip('-') for v in items if v.get('category')=='Pick Tickets' and v.get('race_date')==D}
   if set(live)<=tracks:print('CHALLENGE_LIVE_CATALOG_PASS',len(live),flush=True);break
