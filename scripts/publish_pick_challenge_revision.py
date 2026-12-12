@@ -1,6 +1,6 @@
 """Owner-authorized same-day full-menu construction correction. No model or other product writes."""
 import os,sys,json,hashlib,subprocess,time,urllib.request,re,copy
-from datetime import datetime,timezone
+from datetime import datetime,timezone,timedelta
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor
 from daily_release import Storage
@@ -56,7 +56,7 @@ for i in range(20):
  try:
   req=urllib.request.Request('https://railandryeracing.com/api/health?qa=challenge-'+str(i),headers={'Cache-Control':'no-cache'})
   with urllib.request.urlopen(req,timeout=8) as res:h=json.load(res)
-  if h.get('pick_construction_challenge')=='RR-PICK-CONSTRUCTION-CHALLENGE-V1':break
+  if h.get('pick_open_construction_challenge')=='RR-PICK-CONSTRUCTION-CHALLENGE-V2-OPEN':break
  except Exception:pass
  time.sleep(5)
 else:raise RuntimeError('New reader not deployed; no ticket writes')
@@ -75,7 +75,7 @@ def run(item):
  with ThreadPoolExecutor(max_workers=5) as pool:objects=dict(zip(keys,pool.map(get,keys)))
  objects[sk]=stage;objects[man]=manifest
  old=objects[key];need(old,'Issued parent');oldcard=json.loads(old['raw'])
- if old['meta'].get('csf_revision_authority')=='RR-PICK-CHALLENGE-FULL-SLATE-V1':
+ if old['meta'].get('csf_version')=='RR-PICK-CONSTRUCTION-CHALLENGE-V2-OPEN':
   print('CHALLENGE_ALREADY_RELEASED',T,len(oldcard['sequences']),flush=True);return {'track':T,'sequences':len(oldcard['sequences']),'changed':0,'already':True}
  stamp=datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z')
  p=subprocess.run(['node','scripts/publish_pick_challenge_revision.mjs'],input=C({'date':D,'slug':T,'objects':{k:v for k,v in objects.items() if v},'stamp':stamp}),capture_output=True)
@@ -86,10 +86,15 @@ def run(item):
  auditkey='pick-tickets/construction-audits/'+D+'/challenge-'+os.environ['GITHUB_RUN_ID']+'/'+T+'.json'
  ar=C(receipt);immutable(auditkey,{'raw':ar.decode(),'meta':{'sha256':sha(ar),'audit_only':'true'}})
  if r['changed']:
+  def open_window():
+   tz=ZoneInfo('America/New_York');now=datetime.now(tz)+timedelta(minutes=2)
+   return all(datetime.strptime(D+' '+oldcard['post_times_by_race'][str(oldcard['sequences'][i]['start_race'])],'%Y-%m-%d %I:%M %p ET').replace(tzinfo=tz)>now for i in r['updated_indices'])
+  need(open_window(),'A revised sequence started or became imminent; rebuild from unchanged parent')
   def etag(o):return o['etag'] if o else None
   for k in [*keys,sk,man]:need(etag(get(k))==etag(objects.get(k)),'Concurrent source/issued revision '+k)
   for k,v in u.items():
    if k not in mutable:immutable(k,v)
+  need(open_window(),'A revised sequence started or became imminent before write')
   owned={}
   def tracked(k,v,prior):
    e=write(k,v,prior);owned[k]=e;return e
@@ -103,9 +108,11 @@ def run(item):
     if k in owned:rollback(k,objects.get(k),owned[k])
    raise
  changes=[v for v in r['metrics'] if v['before']!=v['after'] or v['status_before']!=v['status_after']]
+ floor_holds=[v for v in r['metrics'] if v['open'] and v['coverage_floor_review']['disposition']=='HOLD_NO_DEFENSIBLE_COMPLIANT_REFERENCE']
+ if floor_holds:print('OPEN_LONG_COVERAGE_HOLDS',T,len(floor_holds),flush=True)
  print('CHALLENGE_CUSTOMER_READBACK_PASS',T,r['sequences'],r['changed'],'revision',r['revision'],flush=True)
  for m in changes:print('CHALLENGE_CHANGE',T,json.dumps(m,separators=(',',':')),flush=True)
- return {'track':T,'sequences':r['sequences'],'changed':r['changed'],'retained':r['sequences']-r['changed'],'label_changes':sum(m['status_before']!=m['status_after'] for m in changes),'retrospective_changed':sum(m['retrospective'] for m in changes),'audit_sha256':sha(ar)}
+ return {'track':T,'sequences':r['sequences'],'changed':r['changed'],'retained':r['sequences']-r['changed'],'label_changes':sum(m['status_before']!=m['status_after'] for m in changes),'retrospective_changed':sum(m['retrospective'] for m in changes),'audit_sha256':sha(ar),'floor_holds':len(floor_holds),'started_preserved':sum(not v['open'] for v in r['metrics'])}
 results=[];holds=[]
 # Bounded parallelism, per-track CAS and isolated rollback; no slate-wide rewrite.
 with ThreadPoolExecutor(max_workers=3) as pool:
@@ -115,7 +122,7 @@ with ThreadPoolExecutor(max_workers=3) as pool:
   T=futures[future]
   try:results.append(future.result())
   except Exception as e:holds.append(T);print('CHALLENGE_TRACK_HOLD',T,str(e)[:600],flush=True)
-print('CHALLENGE_PUBLICATION_SUMMARY',json.dumps({'tracks':len(results),'reviewed':sum(r['sequences'] for r in results),'corrected':sum(r['changed'] for r in results),'retained':sum(r.get('retained',0) for r in results),'classification_changes':sum(r.get('label_changes',0) for r in results),'retrospective_changed':sum(r.get('retrospective_changed',0) for r in results),'holds':holds}),flush=True)
+print('CHALLENGE_PUBLICATION_SUMMARY',json.dumps({'tracks':len(results),'reviewed':sum(r['sequences'] for r in results),'corrected':sum(r['changed'] for r in results),'retained':sum(r.get('retained',0) for r in results),'classification_changes':sum(r.get('label_changes',0) for r in results),'retrospective_changed':sum(r.get('retrospective_changed',0) for r in results),'holds':holds,'floor_holds':sum(r.get('floor_holds',0) for r in results),'started_preserved':sum(r.get('started_preserved',0) for r in results)}),flush=True)
 # Verify public customer product catalog after the actual stored revisions.
 for i in range(8):
  try:

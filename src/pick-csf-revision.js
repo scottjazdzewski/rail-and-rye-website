@@ -1,4 +1,4 @@
-import {CHALLENGE_AUTHORITY,verifyChallengeRevision} from './pick-construction-challenge.js';
+import {CHALLENGE_AUTHORITY,OPEN_CHALLENGE_POLICY,verifyChallengeRevision} from './pick-construction-challenge.js';
 import {FAMILY_POLICY,FAMILY_REVISION_AUTHORITY,FAMILY_SCOPE,verifyFamilyReview} from './pick-family-review.js';
 import {CT_AUTH,CT_POLICY,CT_SCOPE,CT_PIN,verifyCT} from './pick-ct-core-review-1209.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,WHOLE_SEQUENCE_REVISION_POLICY,verifyWholeSequenceRevision} from './pick-quality-gate.js';
@@ -38,6 +38,10 @@ export function verifyCsfRevisionShape(parent,card,approval){
  const when=Date.parse(approval.published_at);
  need(Number.isFinite(when)&&parent.sequences.length===card.sequences.length,"invalid time or menu");
  const selected=new Set(approval.updated_indices);
+ if(approval.kind===CHALLENGE_AUTHORITY&&approval.policy===OPEN_CHALLENGE_POLICY){
+  const open=parent.sequences.flatMap((s,i)=>sequencePost(card.date,parent.post_times_by_race?.[String(s.start_race)])>when+120000?[i]:[]);
+  need(eq(open,approval.open_indices),'exact unstarted sequence inventory');
+ }
  const quality=approval.kind===QUALITY_MIGRATION_AUTHORITY;
  const core=approval.kind===CORE_PASS_MIGRATION_AUTHORITY;
  const whole1209=approval.kind===WHOLE_1209_AUTHORITY;
@@ -49,7 +53,7 @@ export function verifyCsfRevisionShape(parent,card,approval){
  for(const [i,s] of card.sequences.entries()){
   const p=parent.sequences[i];
   need(p.name===s.name&&p.start_race===s.start_race&&p.end_race===s.end_race&&p.tickets[0].unit_cents===s.tickets[0].unit_cents&&eq(p.race_fields,s.race_fields)&&eq(p.review_probabilities,s.review_probabilities),"menu or field changed");
-  if(selected.has(i)&&!whole&&approval.kind!==CHALLENGE_AUTHORITY){need(sequencePost(card.date,card.post_times_by_race?.[String(s.start_race)])>when+120000,"started or imminent sequence revised");}
+  if(selected.has(i)&&!whole&&(approval.kind!==CHALLENGE_AUTHORITY||approval.policy===OPEN_CHALLENGE_POLICY)){need(sequencePost(card.date,card.post_times_by_race?.[String(s.start_race)])>when+120000,"started or imminent sequence revised");}
   else if(!selected.has(i))need(eq(p,s),"unselected sequence changed");
  }
  return true;

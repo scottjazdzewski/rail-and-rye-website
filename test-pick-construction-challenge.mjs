@@ -19,3 +19,17 @@ const parent={formula_version:'core',sequences:[s]},card={...parent,sequences:r.
 assert(verifyChallengeRevision(parent,card,approval));assert.throws(()=>verifyChallengeRevision(parent,card,{...approval,review:[]}));
 const tamper=structuredClone(s);tamper.tickets[0].combinations++;assert.throws(()=>challengeCard([tamper]));
 console.log('CHALLENGE_REGRESSION_PASS 3/4/5/6 all labels, above-50 imbalance, single preservation, overlap, arithmetic and tamper rejection');
+
+import {challengeOpenCard,OPEN_CHALLENGE_POLICY,OPEN_CHALLENGE_SCOPE} from './src/pick-construction-challenge.js';
+for(const label of ['PLAY','CONDITIONAL','PASS'])for(const n of [5,6]){
+ const p=[[25,17,16,15,14,13],...Array.from({length:n-1},()=>[30,25,20,15,10])];
+ const x=make(n,[2,5,...Array(n-2).fill(2)],label,p);
+ const open=challengeOpenCard([x],[0]),closed=challengeOpenCard([x],[]);
+ assert.deepEqual(closed.sequences[0],x);assert.equal(closed.reports[0].decision,'PRESERVE_STARTED_OR_IMMINENT');
+ const z=open.reports[0];assert(z.coverage_floor_review.required);
+ if(z.decision!=='HOLD_NO_DEFENSIBLE_COMPLIANT_REFERENCE')assert(z.after.coverage.every((v,j)=>z.after.depths[j]===1||v>=.5-1e-9));
+ const parent={formula_version:'core',sequences:[x]},card={...parent,sequences:open.sequences},approval={policy:OPEN_CHALLENGE_POLICY,scope:OPEN_CHALLENGE_SCOPE,open_indices:[0],review:open.reports,updated_indices:JSON.stringify(x)===JSON.stringify(open.sequences[0])?[]:[0]};
+ assert(verifyChallengeRevision(parent,card,approval));
+ assert.throws(()=>verifyChallengeRevision(parent,card,{...approval,review:[]}));
+}
+console.log('OPEN_CHALLENGE_REGRESSION_PASS all labels, closed snapshot, exact coverage, no arbitrary increase, replay tamper rejection');

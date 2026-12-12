@@ -75,7 +75,65 @@ export function challengeCard(sequences){
  });
  return {policy:CHALLENGE_POLICY,reports,sequences:output};
 }
+// Prospective review scope: legacy V1 receipts continue to replay exactly.
+export const OPEN_CHALLENGE_POLICY='RR-PICK-CONSTRUCTION-CHALLENGE-V2-OPEN';
+export const OPEN_CHALLENGE_SCOPE='OWNER_AUTHORIZED_UNSTARTED_PICK_ONLY';
+export function challengeOpenCard(sequences,openIndices){
+ const opened=new Set(openIndices);
+ need(Array.isArray(openIndices)&&opened.size===openIndices.length&&[...opened].every(i=>Number.isInteger(i)&&i>=0&&i<sequences.length),'open index inventory');
+ const legacy=challengeCard(sequences),aa=sequences.map(prep),reports=legacy.reports,output=legacy.sequences;
+ for(const [i,a] of aa.entries()){
+  const r=reports[i],base=a.base,old=a.s;
+  const below=a.n>=5&&base.depths.some((d,j)=>d>1&&base.coverage[j]<.5-EPS);
+  const floorOK=q=>a.n<5||q.depths.every((d,j)=>d===1||q.coverage[j]>=.5-EPS);
+  const floorOptions={required:below,minimum:null,bestWithinBudget:null,bestHigherCost:null,disposition:'NOT_REQUIRED',tested:0};
+  let chosen=r.after;
+  if(below||!floorOK(chosen)){
+   const lo=a.d.map((d,j)=>d===1?1:Math.max(a.core[j],2,a.mass[j].findIndex(v=>v>=.5-EPS)));
+   need(lo.every((d,j)=>a.legal(j,d)),'minimum compliant core not legal');
+   const min=a.metrics(lo);floorOptions.minimum=min;
+   let best=null;
+   // All same/lower-cost rectangles with the already approved single mask and core.
+   function visit(j,ds,count){
+    if(j===a.n){const q=a.metrics(ds);floorOptions.tested++;if(!best||q.objective>best.objective+EPS||Math.abs(q.objective-best.objective)<=EPS&&betterHit(q,best))best=q;return}
+    for(let d=lo[j];d<=(a.d[j]===1?1:a.ranked[j].length);d++)if(count*d<=base.combinations&&a.legal(j,d))visit(j+1,[...ds,d],count*d);
+   }visit(0,[],1);
+   floorOptions.bestWithinBudget=best;
+   // At higher cost only the minimum feasible rectangle is automatically considered.
+   // A cost increase requires a genuine gain in the existing approved objective,
+   // not a claim that coverage alone establishes profitability.
+   if(best){chosen=best;floorOptions.disposition='COMPLIANT_SAME_OR_LOWER_BUDGET';}
+   else if(min.objective>base.objective+EPS&&min.dollars_per_hit<=base.dollars_per_hit+EPS){chosen=min;floorOptions.bestHigherCost=min;floorOptions.disposition='MINIMUM_COMPLIANT_COST_OBJECTIVE_GAIN';}
+   else{chosen=base;floorOptions.bestHigherCost=min;floorOptions.disposition='HOLD_NO_DEFENSIBLE_COMPLIANT_REFERENCE';}
+  }
+  r.open=opened.has(i);r.coverage_floor_review=floorOptions;
+  if(!r.open){r.after=base;r.after_status=old.play_status;r.decision='PRESERVE_STARTED_OR_IMMINENT';output[i]=old;continue;}
+  if(floorOptions.disposition==='HOLD_NO_DEFENSIBLE_COMPLIANT_REFERENCE'){
+   r.after=base;r.after_status=old.play_status;r.decision='HOLD_NO_DEFENSIBLE_COMPLIANT_REFERENCE';output[i]=old;continue;
+  }
+  const s=structuredClone(old),t=s.tickets[0];
+  if(!eq(chosen.depths,a.d)){
+   t.legs=t.legs.map((l,j)=>({...l,programs:a.ranked[j].slice(0,chosen.depths[j]).map(x=>x[0])}));
+   t.combinations=chosen.combinations;t.total_cents=chosen.cost_cents;t.hit_rate_display=(chosen.hit*100).toFixed(1)+'%';s.hit_rate_display=t.hit_rate_display;
+   const q=sequenceQuality(a.rr.map((race_number,j)=>({race_number,entries:a.ranked[j].map(([program_number,p])=>({program_number,pwin:p/100}))})),{total_cents:chosen.cost_cents,hit_probability:chosen.hit});
+   s.play_status=rank[q.classification]<rank[old.play_status]?q.classification:old.play_status;
+   r.sqr_score=q.score;r.decision=below?floorOptions.disposition:r.decision;
+  }else{s.play_status=old.play_status;}
+  r.after=chosen;r.after_status=s.play_status;
+  r.marginals=chosen.depths.map((d,j)=>({race:a.rr[j],old_depth:a.d[j],new_depth:d,core_depth:a.core[j],old_coverage:base.coverage[j],new_coverage:chosen.coverage[j],removed:a.ranked[j].slice(d,a.d[j]).map(([program,pwin])=>({program,pwin})),added:a.ranked[j].slice(a.d[j],d).map(([program,pwin])=>({program,pwin}))}));
+  verifyFinishedSequence(s,old);assertTicketFloor(s);need(floorOK(chosen),'new ticket failed long sequence release coverage');output[i]=s;
+ }
+ return {policy:OPEN_CHALLENGE_POLICY,reports,sequences:output};
+}
 export function verifyChallengeRevision(parent,card,approval){
+ if(approval.policy===OPEN_CHALLENGE_POLICY){
+  need(approval.scope===OPEN_CHALLENGE_SCOPE&&parent.formula_version===card.formula_version,'open revision authority');
+  const expected=challengeOpenCard(parent.sequences,approval.open_indices);
+  need(eq(expected.reports,approval.review)&&eq(expected.sequences,card.sequences),'open challenge replay differs');
+  const changed=parent.sequences.flatMap((q,i)=>eq(q,card.sequences[i])?[]:[i]);
+  need(eq(changed,approval.updated_indices)&&changed.every(i=>approval.open_indices.includes(i)),'open changed inventory');
+  return true;
+ }
  need(approval.policy===CHALLENGE_POLICY&&approval.scope===CHALLENGE_SCOPE,'review authority');
  need(parent.formula_version===card.formula_version,'formula authority');
  need(Array.isArray(approval.review)&&approval.review.length===parent.sequences.length,'complete numerical review');

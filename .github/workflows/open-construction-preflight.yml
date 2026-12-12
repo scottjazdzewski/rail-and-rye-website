@@ -1,0 +1,24 @@
+name: Open construction challenge regression preflight
+on:
+  push:
+    branches: ['production/open-construction-challenge-v2-20261212']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          echo '012134480946cc3ce51006c0358b85cdce7d849ffebc958c1ec7a53647f718c1  scripts/rr_pick_construction_challenge.py' | sha256sum -c -
+          python scripts/rr_pick_construction_challenge.py --self-test
+          python -m py_compile scripts/publish_pick_challenge_revision.py
+          node --check scripts/publish_pick_challenge_revision.mjs
+          node test-pick-construction-challenge.mjs
+          node test-pick-family-review.mjs
