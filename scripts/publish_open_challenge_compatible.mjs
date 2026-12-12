@@ -29,7 +29,21 @@ let field=null;
 if(c.projection_status==='scratch_final'){need(qo?.meta?.customer_publish_approved==='true','official proof approval');const proof=JSON.parse(qo.raw);need(proof.dashboard_sha256===canonical&&proof.ordered_sha256===sha(fo.raw),'exact official field hashes');field=verifyFinalFieldReceipt(proof,c,f);requireSSRERelease(proof,c,f);verifyPickAgainstFinalField(old,field);}
 await assertCurrentProductParity(env,D,'Pick Tickets',old,coupled);
 const open_indices=old.sequences.flatMap((s,i)=>sequencePost(D,old.post_times_by_race?.[String(s.start_race)])>Date.parse(x.stamp)+120000?[i]:[]);
-const reviewed=challengeOpenCard(old.sequences,open_indices),updated_indices=old.sequences.flatMap((s,i)=>eq(s,reviewed.sequences[i])?[]:[i]);
+const reviewed=challengeOpenCard(old.sequences,open_indices);
+if(process.env.RR_CLOSE_COVERAGE_HOLDS==='1'){
+ // No cost increase, no change to selections, no historical rewrite. An open
+ // long-sequence construction hold cannot remain a PLAY or CONDITIONAL.
+ for(let i=0;i<old.sequences.length;i++){
+  const r=reviewed.reports[i],s=old.sequences[i];
+  reviewed.sequences[i]=s;
+  r.after=r.before;r.after_status=s.play_status;
+  if(r.open&&r.coverage_floor_review.disposition==='HOLD_NO_DEFENSIBLE_COMPLIANT_REFERENCE'&&s.play_status!=='PASS'){
+   reviewed.sequences[i]={...s,play_status:'PASS'};
+   r.after_status='PASS';r.decision='CLOSE_COVERAGE_HOLD_AS_PASS_NO_COMPLIANT_REFERENCE';
+  }
+ }
+}
+const updated_indices=old.sequences.flatMap((s,i)=>eq(s,reviewed.sequences[i])?[]:[i]);
 const reports=reviewed.reports,metrics=reports.map((r,i)=>({name:old.sequences[i].name,start:old.sequences[i].start_race,end:old.sequences[i].end_race,before:r.before.depths,after:r.after.depths,cost_before:r.before.cost_cents,cost_after:r.after.cost_cents,hit_before:r.before.hit,hit_after:r.after.hit,coverage_before:r.before.coverage,coverage_after:r.after.coverage,status_before:r.before_status,status_after:r.after_status,decision:r.decision,coverage_floor_review:r.coverage_floor_review,open:r.open,retrospective:sequencePost(D,old.post_times_by_race?.[String(old.sequences[i].start_race)])<=Date.parse(x.stamp)}));
 if(!updated_indices.length){process.stdout.write(JSON.stringify({updates:out,review:reports,metrics,updated_indices,changed:0,revision:old.revision,sequences:old.sequences.length}));process.exit(0);}
 const next=requireCustomerPickPwin(normalizePickTickets({...old,revision:old.revision+1,publication_mode:'owner-approved-gpt',sequences:reviewed.sequences}));

@@ -118,7 +118,7 @@ results=[];holds=[]
 # Bounded parallelism, per-track CAS and isolated rollback; no slate-wide rewrite.
 with ThreadPoolExecutor(max_workers=3) as pool:
  from concurrent.futures import as_completed
- futures={pool.submit(run,it):it[0] for it in sorted(live.items())}
+ futures={pool.submit(run,it):it[0] for it in sorted(live.items()) if os.environ.get('RR_CLOSE_COVERAGE_HOLDS')!='1' or it[0] in ('remington-park','turfway-park')}
  for future in as_completed(futures):
   T=futures[future]
   try:results.append(future.result())
