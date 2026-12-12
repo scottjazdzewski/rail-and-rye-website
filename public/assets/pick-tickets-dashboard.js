@@ -364,26 +364,6 @@
   const historical=activeSeq.historical_reference||pending;
    head.append(left,state(activeSeq.play_status));
   box.append(head);
-  if(activeSeq.construction_revised_at){
-   const d=new Date(activeSeq.construction_revised_at);
-   const stamp=Number.isFinite(d.getTime())?d.toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}):"";
-   box.append(node("p","rr-pt-wager-meta","Revised construction"+(stamp?" · "+stamp:"")+". Original issued ticket retained in archive."));
-  }
-  if(activeSeq.play_status==="PASS"){
-   box.append(node("p","rr-pt-wager-meta","PASS — No Rail & Rye ticket recommended."));
-   if(!historical){
-    const b=node("button","rr-pt-mode-button","Build My Ticket");b.type="button";
-    b.addEventListener("click",()=>{if(activeMode!=="builder"){activeMode="builder";builderLegs=activeSeq.race_fields.map(f=>({race_number:f.race_number,programs:[]}));renderActive();}});
-    if(activeMode==="builder")box.append(builder());else box.append(b);
-   }
-   E.current.append(box);return;
-  }
-  if(pending){const notice=node("p","rr-pt-wager-meta","Last published ticket — update pending. Selections and percentages may not reflect the latest scratches.");notice.setAttribute("role","status");box.append(notice);}
-  if(activeSeq.historical_reference&&!pending){
-   const ref=activeSeq.historical_reference;
-   const notice=node("p","rr-pt-wager-meta",ref.reason==="update_pending"?"Previously issued ticket · update pending":"Issued ticket · retained for the racing day");
-   box.append(notice);
-  }
   if(historical)activeMode="rail";
   else box.append(modeControls());
   if(activeMode==="builder")box.append(builder());
