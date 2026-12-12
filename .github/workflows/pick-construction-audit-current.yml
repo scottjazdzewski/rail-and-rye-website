@@ -1,0 +1,33 @@
+name: Independent current issued Pick construction audit (read only)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pick-construction-audit-current.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.actor == 'scottjazdzewski'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          echo '012134480946cc3ce51006c0358b85cdce7d849ffebc958c1ec7a53647f718c1  scripts/rr_pick_construction_challenge.py' | sha256sum -c -
+          python scripts/rr_pick_construction_challenge.py --self-test
+          node test-pick-construction-challenge.mjs
+          pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Verify live approved sources and compare all legal alternatives, no writes
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/audit_pick_challenge_current.py 2026-12-12 2026-12-11
