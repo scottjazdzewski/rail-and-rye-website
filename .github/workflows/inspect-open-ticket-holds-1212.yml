@@ -1,0 +1,35 @@
+name: Verify exact outstanding construction dispositions
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/inspect-open-ticket-holds-1212.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Read existing review receipts only
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,os,json,hashlib
+          s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
+          b='rail-and-rye-private-cards'; d='2026-12-12'; total=0
+          for t in ('oaklawn-park','remington-park','turfway-park'):
+              o=s.get_object(Bucket=b,Key='pick-tickets/construction-audits/'+d+'/challenge-49018721245/'+t+'.json');raw=o['Body'].read();assert o['Metadata']['sha256']==hashlib.sha256(raw).hexdigest() and o['Metadata']['audit_only']=='true';v=json.loads(raw);assert v['date']==d and v['track']==t
+              for m in v['result']['metrics']:
+                  f=m['coverage_floor_review']
+                  if m['open'] and f['disposition']=='HOLD_NO_DEFENSIBLE_COMPLIANT_REFERENCE':
+                      total+=1;print('EXACT_OPEN_HOLD',t,json.dumps({k:m[k] for k in ('name','start','end','status_before','before','cost_before','hit_before','coverage_before','coverage_floor_review')},separators=(',',':')))
+          assert total==6
+          print('EXACT_HOLD_AUDIT_PASS',total)
+          PY
