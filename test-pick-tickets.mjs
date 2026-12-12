@@ -30,7 +30,7 @@ invalidChange(c=>{c.sequences[0].tickets[0].total_cents=150},/audit failed/);
 invalidChange(c=>{c.sequences[0].tickets[0].combinations=8},/audit failed/);
 invalidChange(c=>{c.sequences[0].tickets[0].legs[0].programs=["ALL"]},/explicit saddle number/);
 invalidChange(c=>{c.sequences[0].tickets[0].legs[0].programs=["1","1"]},/duplicate/);
-invalidChange(c=>{c.sequences[0].tickets[0].legs[2].race_number=5},/consecutive race order/);
+invalidChange(c=>{c.sequences[0].tickets[0].legs[2].race_number=5},/official sequence order/);
 invalidChange(c=>{c.sequences[0].tickets[0].role="LEAN"},/BEST_POSSIBLE/);
 invalidChange(c=>{c.sequences[0].play_status="MAYBE"},/PLAY, CONDITIONAL or PASS/);
 invalidChange(c=>{c.source_receipt.sha256="not-a-hash"},/64 hex/);

@@ -28,6 +28,7 @@ jobs:
           python scripts/rr_pick_construction_challenge.py --self-test
           node test-pick-construction-challenge.mjs
           pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      # Retry on the corrected deployment commit; the publisher still requires live reader parity.
       - name: Publish verified full-slate ticket-only corrections
         env:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
