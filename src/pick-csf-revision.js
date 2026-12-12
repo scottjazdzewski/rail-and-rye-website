@@ -1,4 +1,4 @@
-import {CHALLENGE_AUTHORITY,OPEN_CHALLENGE_POLICY,verifyChallengeRevision} from './pick-construction-challenge.js';
+import {CHALLENGE_AUTHORITY,OPEN_CHALLENGE_POLICY,DISPLAY_CHALLENGE_POLICY,verifyDisplayDelivery,verifyChallengeRevision} from './pick-construction-challenge.js';
 import {FAMILY_POLICY,FAMILY_REVISION_AUTHORITY,FAMILY_SCOPE,verifyFamilyReview} from './pick-family-review.js';
 import {CT_AUTH,CT_POLICY,CT_SCOPE,CT_PIN,verifyCT} from './pick-ct-core-review-1209.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,WHOLE_SEQUENCE_REVISION_POLICY,verifyWholeSequenceRevision} from './pick-quality-gate.js';
@@ -67,7 +67,7 @@ export async function verifyCsfPublishedRevision(env,card,raw,md,normalize,asser
  const parent=normalize(JSON.parse(pr));verifyCsfRevisionShape(parent,card,v);
  if(md.csf_revision_authority===CHALLENGE_AUTHORITY){
   need(v.prior_revision===parent.revision&&md.csf_version===v.policy&&md.pick_final_review_audit_sha256===await sha(JSON.stringify(v.review))&&v.validation_status==='PRIVATE_CHALLENGE_AND_SOURCE_PARITY_PASS',"challenge approval binding");
-  verifyChallengeRevision(parent,card,v);
+  if(v.policy===DISPLAY_CHALLENGE_POLICY)verifyDisplayDelivery(parent,card,v);else verifyChallengeRevision(parent,card,v);
  }
  if(md.csf_revision_authority===FAMILY_REVISION_AUTHORITY){
   need(v.scope===FAMILY_SCOPE&&v.policy===FAMILY_POLICY&&md.csf_version===FAMILY_POLICY&&md.pick_family_review_policy===FAMILY_POLICY&&card.formula_version===CORE_PASS_POLICY&&parent.formula_version===CORE_PASS_POLICY&&v.prior_revision===parent.revision&&v.validation_status==='PRIVATE_FAMILY_REVIEW_AND_SOURCE_PARITY_PASS'&&/^[a-f0-9]{64}$/.test(v.private_output_sha256)&&v.private_output_sha256===md.private_output_sha256&&await sha(JSON.stringify(v.review))===md.pick_final_review_audit_sha256,'family approval binding');

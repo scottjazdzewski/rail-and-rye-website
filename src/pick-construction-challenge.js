@@ -144,6 +144,31 @@ export function challengeDisplayCard(sequences){
  for(const [i,a] of aa.entries()){const s=v.sequences[i],t=s.tickets[0];need(a.n<5||t.legs.every(l=>l.programs.length===1||sum(l.programs.map(k=>s.review_probabilities[String(l.race_number)][k]))>=50-EPS),'display coverage');}
  return {...v,policy:DISPLAY_CHALLENGE_POLICY};
 }
+// Customer delivery validates approved immutable output without enumerating
+// ticket rectangles on every request. Full exhaustive replay remains required
+// in the private publisher and archive re-release verifier.
+export function verifyDisplayDelivery(parent,card,approval){
+ need(approval.policy===DISPLAY_CHALLENGE_POLICY&&approval.scope===CHALLENGE_SCOPE&&parent.formula_version===card.formula_version,'display delivery authority');
+ need(Array.isArray(approval.review)&&approval.review.length===parent.sequences.length&&card.sequences.length===parent.sequences.length,'display delivery review inventory');
+ need(eq(approval.open_indices,parent.sequences.map((_,i)=>i)),'full-day inventory');
+ const changed=[];
+ for(let i=0;i<parent.sequences.length;i++){
+  const p=parent.sequences[i],s=card.sequences[i],r=approval.review[i];
+  verifyFinishedSequence(s,p);assertTicketFloor(s);
+  const a=prep(p),t=s.tickets[0],q=a.metrics(t.legs.map(l=>l.programs.length));
+  need(r.key===sequenceKey(p)&&eq(r.before,a.base)&&eq(r.after,q)&&r.before_status===p.play_status&&r.after_status===s.play_status,'approved metrics mismatch');
+  need(t.role===a.t.role&&t.title===a.t.title&&t.unit_cents===a.t.unit_cents&&rank[s.play_status]<=rank[p.play_status],'display presentation or promotion');
+  need(q.depths.every((k,j)=>k>=a.core[j]&&(k===1)===(a.d[j]===1)&&eq(t.legs[j].programs,a.ranked[j].slice(0,k).map(x=>x[0]))),'display core or selection');
+  need(a.n<5||q.depths.every((k,j)=>k===1||q.coverage[j]>=.5-EPS),'display minimum coverage');
+  if(q.combinations>a.base.combinations){
+   if(r.decision==='PASS_NO_DEFENSIBLE_BUDGET_REFERENCE')need(s.play_status==='PASS'&&eq(q,r.coverage_floor_review.minimum),'rejected cost reference');
+   else need(q.objective>a.base.objective+EPS&&q.dollars_per_hit<=a.base.dollars_per_hit+EPS,'cost increase not supported');
+  }
+  if(!eq(p,s))changed.push(i);
+ }
+ need(eq(changed,approval.updated_indices),'display changed inventory');
+ return true;
+}
 export function verifyChallengeRevision(parent,card,approval){
  if(approval.policy===DISPLAY_CHALLENGE_POLICY){
   need(approval.scope===CHALLENGE_SCOPE&&parent.formula_version===card.formula_version,'display authority');
