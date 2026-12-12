@@ -33,3 +33,13 @@ assert.equal(loaded.objects.get("test-park").sha256,await sha256(raw));
 assert.equal((await handleProductionStatus(new Request("https://example.com/api/admin/production-status",{method:"POST"}),{})).status,405);
 assert.equal((await handleProductionStatus(new Request("https://example.com/api/admin/production-status"),{})).status,503);
 console.log("PASS canonical parity: score, field mass, F4, odds, roster, coupled interests, historical reference and endpoint safety");
+
+import {assertCurrentProductParity} from "./src/production-parity.js";
+const canon=JSON.stringify(card),canonHash=await sha256(canon),fr=JSON.stringify({fixture:true}),frHash=await sha256(fr);
+const manifestKey="projections/qa/"+d+"/staged-release.json",fkey="projections/f4-ordered/"+d+"/test-park.json";
+const fixtureObjects=new Map([[key,{raw:canon,version:"a",customMetadata:{customer_publish_approved:"true",source_sha256:h}}],[fkey,{raw:fr,version:"b",customMetadata:{customer_publish_approved:"true"}}],[manifestKey,{raw:JSON.stringify({race_date:d,status:"VERIFIED_STAGED",source_sha256:h,tracks:[{slug:"test-park",dashboard_sha256:canonHash,races:1,runners:2,ordered_sha256:frHash}]}),version:"c",customMetadata:{customer_publish_approved:"true"}}]]);
+let reads=0,heads=0;const versioned={get:async k=>{reads++;const o=fixtureObjects.get(k);return o?{...o,text:async()=>o.raw}:null;},head:async k=>{heads++;return fixtureObjects.get(k)||null;}};
+await assertCurrentProductParity({CARDS_BUCKET:versioned,STORE_DB:{}},d,"Pick Tickets",pick,{}, {expectedSourceHash:canonHash});assert.equal(reads,3);assert.equal(heads,3);
+await assert.rejects(assertCurrentProductParity({CARDS_BUCKET:versioned,STORE_DB:{}},d,"Pick Tickets",pick,{}, {expectedSourceHash:h}),/source changed/);
+await assert.rejects(assertCurrentProductParity({CARDS_BUCKET:{...versioned,head:async k=>({...fixtureObjects.get(k),version:"changed"})},STORE_DB:{}},d,"Pick Tickets",pick,{}, {expectedSourceHash:canonHash}),/revision changed/);
+console.log("VERSION_BOUND_PARITY_PASS");

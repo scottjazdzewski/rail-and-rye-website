@@ -124,7 +124,7 @@ export function requireParity(idx,result,label){
 // This is an additional release gate, never a replacement for the frozen scorer,
 // wagering-menu, SSRE, editorial, or official-source gates already in place.
 // Only load affected tracks. Other tracks and products can continue independently.
-export async function assertCurrentProductParity(env,date,kind,edition,coupled={}){
+export async function assertCurrentProductParity(env,date,kind,edition,coupled={},options={}){
  if(date<PARITY_EFFECTIVE_DATE||!env?.STORE_DB)return null;
  if(!env.CARDS_BUCKET)throw Error("Canonical field storage unavailable");
  const b=env.CARDS_BUCKET;
@@ -137,32 +137,33 @@ export async function assertCurrentProductParity(env,date,kind,edition,coupled={
   const o=await b.get("projections/dashboard/"+date+"/"+t+".json");
   if(!o||o.customMetadata?.customer_publish_approved!=="true")throw Error(PARITY_POLICY+" unapproved or missing canonical track "+t);
   const raw=await o.text(),digest=await sha256(raw),c=JSON.parse(raw);
-  bound.push(["projections/dashboard/"+date+"/"+t+".json",digest]);
+  if(options.expectedSourceHash!==undefined&&digest!==options.expectedSourceHash)throw Error("CSF construction source changed");
+  bound.push(["projections/dashboard/"+date+"/"+t+".json",digest,o.version]);
   if(c.race_date!==date||trackKey(c.track_name)!==t)throw Error(PARITY_POLICY+" wrong canonical field "+t);
   if(c.projection_status==="prescratch"){
    if(!manifest){
     const m=await b.get("projections/qa/"+date+"/staged-release.json");
     if(!m||m.customMetadata?.customer_publish_approved!=="true")throw Error("Approved initial release manifest missing");
-    const mr=await m.text();manifest={data:JSON.parse(mr),digest:await sha256(mr)};bound.push(["projections/qa/"+date+"/staged-release.json",manifest.digest]);
+    const mr=await m.text();manifest={data:JSON.parse(mr),digest:await sha256(mr)};bound.push(["projections/qa/"+date+"/staged-release.json",manifest.digest,m.version]);
     if(manifest.data.race_date!==date||manifest.data.status!=="VERIFIED_STAGED"||!HASH.test(manifest.data.source_sha256??""))throw Error("Initial release manifest invalid");
    }
    let track=manifest.data.tracks?.find(v=>v.slug===t),source=manifest.data.source_sha256;
    if(!track){
     const supplement=await b.get("projections/qa/"+date+"/supplemental-release/"+t+".json");
     if(!supplement||supplement.customMetadata?.customer_publish_approved!=="true")throw Error("Approved supplemental field missing "+t);
-    const sr=await supplement.text(),sm=JSON.parse(sr);bound.push(["projections/qa/"+date+"/supplemental-release/"+t+".json",await sha256(sr)]);
+    const sr=await supplement.text(),sm=JSON.parse(sr);bound.push(["projections/qa/"+date+"/supplemental-release/"+t+".json",await sha256(sr),supplement.version]);
     if(sm.race_date!==date||sm.status!=="VERIFIED_SUPPLEMENT"||sm.original_manifest_sha256!==manifest.digest||sm.track?.slug!==t)throw Error("Supplemental manifest differs "+t);
     track=sm.track;source=sm.source_sha256;
    }
    if(track.dashboard_sha256!==digest||track.races!==c.races?.length||track.runners!==c.races?.reduce((n,r)=>n+r.entries.length,0)||o.customMetadata?.source_sha256!==source)throw Error("Initial canonical field checksum/source mismatch "+t);
    const f=await b.get("projections/f4-ordered/"+date+"/"+t+".json");
    if(!f||f.customMetadata?.customer_publish_approved!=="true"||await sha256(await f.text())!==track.ordered_sha256)throw Error("Approved canonical F4 missing or differs "+t);
-   bound.push(["projections/f4-ordered/"+date+"/"+t+".json",track.ordered_sha256]);
+   bound.push(["projections/f4-ordered/"+date+"/"+t+".json",track.ordered_sha256,f.version]);
   }else if(c.projection_status==="scratch_final"){
    const q=await b.get("projections/qa/"+date+"/final-fields/"+t+".json");
    if(!q||q.customMetadata?.customer_publish_approved!=="true")throw Error("Approved scratch field receipt missing "+t);
    const qr=await q.text(),proof=JSON.parse(qr);
-   bound.push(["projections/qa/"+date+"/final-fields/"+t+".json",await sha256(qr)]);
+   bound.push(["projections/qa/"+date+"/final-fields/"+t+".json",await sha256(qr),q.version]);
    if(proof.status!=="VERIFIED_FINAL_FIELD"||proof.race_date!==date||proof.unresolved_fields!==0||proof.dashboard_sha256!==digest||proof.official_changes_sha256!==c.model_receipts?.official_changes_sha256)throw Error("Current scratch field receipt mismatch "+t);
    const fk="projections/f4-ordered/"+date+"/"+t+".json",f=await b.get(fk);
    if(!f)throw Error("Current scratch F4 missing "+t);
@@ -170,7 +171,7 @@ export async function assertCurrentProductParity(env,date,kind,edition,coupled={
    if(await sha256(fr)!==proof.ordered_sha256)throw Error("Current scratch F4 checksum mismatch "+t);
    const ordered=JSON.parse(fr),field=verifyFinalFieldReceipt(proof,c,ordered);
    requireSSRERelease(proof,c,ordered);
-   bound.push([fk,proof.ordered_sha256]);
+   bound.push([fk,proof.ordered_sha256,f.version]);
    if(kind==="Pick Tickets"){
     canonicalCoupled={};
     for(const r of proof.races??[]){
@@ -184,6 +185,16 @@ export async function assertCurrentProductParity(env,date,kind,edition,coupled={
  const idx=indexCanonical(cards,date);
  const result=kind==="Pick Tickets"?auditPick(idx,edition,canonicalCoupled):kind==="Target List"?auditTarget(idx,edition):auditRadar(idx,edition);
  requireParity(idx,result,kind);
- for(const [key,digest] of bound){const obj=await b.get(key);if(!obj||await sha256(await obj.text())!==digest)throw Error(PARITY_POLICY+" canonical revision changed during release: "+key);}
+ for(const [key,digest,version] of bound){
+  // A version is unique to an R2 write, including metadata-only updates.
+  // Recheck the exact verified version without fetching and hashing a second body.
+  if(typeof version==="string"&&version&&typeof b.head==="function"){
+   const obj=await b.head(key);
+   if(!obj||obj.version!==version)throw Error(PARITY_POLICY+" canonical revision changed during release: "+key);
+  }else{
+   const obj=await b.get(key);
+   if(!obj||await sha256(await obj.text())!==digest)throw Error(PARITY_POLICY+" canonical revision changed during release: "+key);
+  }
+ }
  return idx;
 }
