@@ -90,3 +90,21 @@ export function buildPassReference(sequence){
  assertTicketFloor(reference);
  return reference;
 }
+
+// Final release only: no new long-sequence multi-horse ticket below 50%.
+// Historical/diagnostic baseline checks retain the existing 40% rule.
+export const LONG_SEQUENCE_RELEASE_FLOOR_DATE='2026-12-12';
+export function assertLongSequenceReleaseFloor(sequences,date){
+ if(typeof date!=='string'||date<LONG_SEQUENCE_RELEASE_FLOOR_DATE)return;
+ if(!Array.isArray(sequences)||!sequences.length)throw Error('PICK_LONG_RELEASE_FLOOR: missing menu');
+ for(const s of sequences){
+  assertTicketFloor(s);
+  if(sequenceRaceNumbers(s).length<5)continue;
+  for(const t of s.tickets)for(const l of t.legs){
+   if(l.programs.length===1)continue; // existing independent single rules remain mandatory
+   const p=s.review_probabilities[String(l.race_number)];
+   const coverage=l.programs.reduce((v,k)=>v+p[k],0);
+   if(coverage<50-1e-9)throw Error('PICK_LONG_RELEASE_FLOOR: R'+l.race_number+' multi-horse coverage below 50% ('+s.play_status+')');
+  }
+ }
+}

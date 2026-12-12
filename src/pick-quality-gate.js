@@ -1,3 +1,4 @@
+import {assertLongSequenceReleaseFloor} from './pick-ticket-hard-floor.js';
 import {verifyFamilyReview} from './pick-family-review.js';
 import {sequenceRaceNumbers,sequenceMenu,virtualSequence} from './pick-sequence-legs.js';
 // Independent finished-ticket QA. No TRI scoring or production selection generator.
@@ -320,6 +321,7 @@ function verifyLegacyFinalPickRelease(sequences,audit,policy,date){
 
 // Existing issued editions remain readable. New productions must include a completed family witness.
 export function verifyFinalPickRelease(sequences,audit,policy,date,options={}){
+ assertLongSequenceReleaseFloor(sequences,date);
  const family=audit?.[0]?.family_review;
  if(!family){need(!options.requireFamily&&date<'2026-12-12','FAMILY: complete final overlapping-ticket review required');return verifyLegacyFinalPickRelease(sequences,audit,policy,date);}
  need(Array.isArray(family.baseline_sequences)&&family.baseline_sequences.length===sequences.length&&audit.slice(1).every(a=>!a.family_review),'FAMILY: exact reviewed baseline required');

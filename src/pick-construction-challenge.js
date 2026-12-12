@@ -1,7 +1,7 @@
 // Private numerical construction challenge; exact certified field, no scoring or payout model.
 import {sequenceRaceNumbers,sequenceKey} from './pick-sequence-legs.js';
 import {verifyFinishedSequence} from './finished-pick-delivery.js';
-import {assertTicketFloor} from './pick-ticket-hard-floor.js';
+import {assertTicketFloor,assertLongSequenceReleaseFloor} from './pick-ticket-hard-floor.js';
 import {sequenceQuality} from './pick-tickets-sqr.js';
 export const CHALLENGE_POLICY='RR-PICK-CONSTRUCTION-CHALLENGE-V1';
 export const CHALLENGE_AUTHORITY='RR-PICK-CHALLENGE-FULL-SLATE-V1';
@@ -82,6 +82,7 @@ export function verifyChallengeRevision(parent,card,approval){
  const expected=challengeCard(parent.sequences);
  need(eq(expected.reports,approval.review),'independent numerical replay differs');
  need(eq(expected.sequences,card.sequences),'customer selections differ from reviewed output');
+ assertLongSequenceReleaseFloor(card.sequences,card.date??parent.date);
  const changed=parent.sequences.flatMap((q,i)=>eq(q,card.sequences[i])?[]:[i]);
  need(eq(changed,approval.updated_indices),'changed inventory');
  return true;
