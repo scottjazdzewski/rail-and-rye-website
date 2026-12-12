@@ -42,6 +42,15 @@ def intake_gaps(date, records, expected):
             gaps.append(slug)
     return sorted(gaps)
 
+def completion_gaps(date, records, expected):
+    """A production intake is mandatory before a packet is sealed or published."""
+    gaps=intake_gaps(date,records,expected)
+    if date>='2026-12-12':
+        if expected is None or not expected.get('tracks'):
+            return sorted(set(gaps+['EXPECTED_INTAKE_LEDGER']))
+        gaps.extend(m['slug'] for m in records if m['slug'] not in expected['tracks'])
+    return sorted(set(gaps))
+
 def receipt_state(m,get_receipt,minimum_scratches=0):
     """Only authenticated immutable receipts may suppress completed work."""
     root='production/scratch-release/'+m['date']+'/'+m['slug']+'/'
@@ -90,7 +99,7 @@ def main():
     jobs=select(records,date)
     ledger=ROOT/'expected'/ (date+'.json')
     expected=json.loads(ledger.read_text()) if ledger.is_file() else None
-    gaps=intake_gaps(date,[json.loads(p.read_text()) for p in jobs],expected)
+    gaps=completion_gaps(date,[json.loads(p.read_text()) for p in jobs],expected)
     for slug in gaps:print('SCRATCH_INTAKE_MISSING_OR_STALE_PACKET',slug,flush=True)
     minimum={k:v['minimum_scratches'] for k,v in (expected or {}).get('tracks',{}).items()}
     import boto3
@@ -127,8 +136,10 @@ def main():
         except Exception as exc:
             failed.append(m['slug'])
             print('SCRATCH_QUEUE_TRACK_HELD',m['slug'],type(exc).__name__,str(exc)[:200],flush=True)
-    print('SCRATCH_QUEUE_COMPLETE',len(jobs)-len(failed),'of',len(jobs),'tracks',flush=True)
     outstanding=sorted(set(failed+gaps))
     print('SCRATCH_INTAKE_OUTSTANDING',len(outstanding),','.join(outstanding),flush=True)
-    if outstanding:raise SystemExit('Held or missing tracks: '+', '.join(outstanding))
+    if outstanding:
+        print('SCRATCH_QUEUE_INCOMPLETE',','.join(outstanding),flush=True)
+        raise SystemExit('Held or missing tracks: '+', '.join(outstanding))
+    print('SCRATCH_QUEUE_COMPLETE',len(jobs),'of',len(jobs),'tracks; expected intake reconciled',flush=True)
 if __name__=='__main__':main()

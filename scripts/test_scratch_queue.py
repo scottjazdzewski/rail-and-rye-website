@@ -1,6 +1,6 @@
 import unittest
 from pathlib import Path
-from scratch_queue import select, intake_gaps
+from scratch_queue import select, intake_gaps, completion_gaps
 D='2026-12-02'
 def row(slug,stamp,h):
  return Path(slug+'-'+h+'.json'),{'date':D,'slug':slug,'path':'private-ingest/20261202/'+slug+'.enc','notice_at':stamp,'raw_sha256':h*64,'cipher_sha256':'f'*64}
@@ -24,4 +24,12 @@ class Queue(unittest.TestCase):
   self.assertEqual(intake_gaps(D,[m],expected),['ct','lrl'])
   _,m2=row('ct',D+'T15:00:00Z','b')
   self.assertEqual(intake_gaps(D,[m2],expected),['lrl'])
+ def test_current_intake_ledger_mandatory(self):
+  d='2026-12-12';m={'slug':'ct','notice_at':d+'T15:00:00Z'}
+  self.assertEqual(completion_gaps(d,[m],None),['EXPECTED_INTAKE_LEDGER'])
+  self.assertEqual(completion_gaps(d,[m],{'schema_version':1,'date':d,'tracks':{}}),['EXPECTED_INTAKE_LEDGER'])
+  e={'schema_version':1,'date':d,'tracks':{'ct':{'notice_at':d+'T15:00:00Z','minimum_scratches':1},'lrc':{'notice_at':d+'T16:00:00Z','minimum_scratches':8}}}
+  self.assertEqual(completion_gaps(d,[m],e),['lrc'])
+  self.assertEqual(completion_gaps(d,[m,{'slug':'lrc','notice_at':d+'T16:00:00Z'}],e),[])
+  self.assertEqual(completion_gaps(d,[m,{'slug':'lrc','notice_at':d+'T16:00:00Z'},{'slug':'extra','notice_at':d+'T16:00:00Z'}],e),['extra'])
 if __name__=='__main__':unittest.main()
