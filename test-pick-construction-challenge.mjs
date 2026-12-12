@@ -19,3 +19,19 @@ const parent={formula_version:'core',sequences:[s]},card={...parent,sequences:r.
 assert(verifyChallengeRevision(parent,card,approval));assert.throws(()=>verifyChallengeRevision(parent,card,{...approval,review:[]}));
 const tamper=structuredClone(s);tamper.tickets[0].combinations++;assert.throws(()=>challengeCard([tamper]));
 console.log('CHALLENGE_REGRESSION_PASS 3/4/5/6 all labels, above-50 imbalance, single preservation, overlap, arithmetic and tamper rejection');
+
+// Synthetic regression: a PASS flag cannot waive a sub-50% multi-horse leg.
+import {assertLongSequenceReleaseFloor} from './src/pick-ticket-hard-floor.js';
+for(const label of ['PLAY','CONDITIONAL','PASS'])for(const n of [5,6]){
+ const p=Array.from({length:n},()=>[25,17,16,15,14,13]);
+ const bad=make(n,Array(n).fill(2),label,p);
+ assert.throws(()=>assertLongSequenceReleaseFloor([bad],'2026-12-12'),/PICK_LONG_RELEASE_FLOOR/);
+ assert.doesNotThrow(()=>assertLongSequenceReleaseFloor([bad],'2026-12-11'));
+ const good=make(n,Array(n).fill(3),label,p);
+ assert.doesNotThrow(()=>assertLongSequenceReleaseFloor([good],'2026-12-12'));
+}
+const short=make(3,[2,2,2],'PASS',Array.from({length:3},()=>[25,17,16,15,14,13]));
+assert.doesNotThrow(()=>assertLongSequenceReleaseFloor([short],'2026-12-12'));
+const single=make(5,[1,2,2,2,2],'PLAY',[[52,23,15,10],...Array.from({length:4},()=>[30,25,20,15,10])]);
+assert.doesNotThrow(()=>assertLongSequenceReleaseFloor([single],'2026-12-12'));
+console.log('LONG_SEQUENCE_RELEASE_FLOOR_REGRESSION_PASS');
