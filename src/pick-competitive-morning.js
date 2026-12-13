@@ -1,0 +1,86 @@
+// Initial staging compatibility for reviewed V0.9.4 references. No constructor.
+// The protected daily release supplies separately approved pins and actual card bytes.
+import {COMPETITIVE_REVISION_AUTHORITY,COMPETITIVE_WIRE_POLICY,COMPETITIVE_POLICY_SHA256,verifyCompetitiveAudit} from './pick-competitive-revision.js';
+import {preflightReferenceControllerShadow} from './pick-reference-preflight.js';
+import {verifyFinishedSequence} from './finished-pick-delivery.js';
+import {sequenceRaceNumbers} from './pick-sequence-legs.js';
+import {assertTicketFloor} from './pick-ticket-hard-floor.js';
+export const COMPETITIVE_MORNING_SCOPE='OWNER_AUTHORIZED_INITIAL_MORNING_V1';
+export const COMPETITIVE_MORNING_AUTHORITY=COMPETITIVE_REVISION_AUTHORITY;
+const CAD_POLICY='7102c4d95e7db0845813f3e121e41fcd420bc54de4e302b862bcbfa1d7475332';
+const currencyFor=track=>track==='Woodbine'?'CAD':'USD';
+const policyFor=track=>currencyFor(track)==='CAD'?CAD_POLICY:COMPETITIVE_POLICY_SHA256;
+const need=(x,m)=>{if(!x)throw Error('Competitive morning: '+m)};
+const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const sha=async raw=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),v=>v.toString(16).padStart(2,'0')).join('');
+const stable=x=>Array.isArray(x)?x.map(stable):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
+const same=(a,b)=>JSON.stringify(stable(a))===JSON.stringify(stable(b));
+const key=s=>JSON.stringify([s.name,sequenceRaceNumbers(s),s.tickets?.[0]?.unit_cents??s.unit_cents]);
+const sorted=x=>[...x].sort();
+const utc=x=>typeof x==='string'&&x.endsWith('Z')&&Number.isFinite(Date.parse(x));
+export async function acceptCompetitiveMorning({review,approvedPins,cardRaw,expected,ledger,coupled={},stagingAt,releaseAt}){
+ const currency=currencyFor(JSON.parse(cardRaw).track_name),policy=policyFor(JSON.parse(cardRaw).track_name);
+ need(review?.kind===COMPETITIVE_MORNING_AUTHORITY&&review.scope===COMPETITIVE_MORNING_SCOPE&&review.policy_sha256===policy,'explicit reviewed initial authority');
+ need(approvedPins?.scope===COMPETITIVE_MORNING_SCOPE&&approvedPins.policy_sha256===policy&&approvedPins.parent_sha256===null,'independent initial approval');
+ const [card,wire,source]=[cardRaw,review.wire_raw,review.source_raw].map(JSON.parse);
+ const cardHash=await sha(cardRaw);
+ need(wire.mode==='morning'&&wire.revision===1&&wire.parent_sha256===null&&wire.formula_version===COMPETITIVE_WIRE_POLICY&&wire.policy_sha256===policy&&source.mode==='morning'&&source.policy_sha256===policy,'initial-only wire and source');
+ need(card.projection_status==='prescratch'&&wire.date===card.race_date&&wire.track===card.track_name&&source.date===wire.date&&source.track===wire.track&&cardHash===wire.source_sha256&&approvedPins.source_card_sha256===cardHash,'exact prescratch canonical identity');
+ need(['tri_sha256','f4_sha256'].every(k=>hash(card.model_receipts?.[k])&&wire[k]===card.model_receipts[k]&&approvedPins[k]===wire[k]&&source.source?.[k]===wire[k]),'frozen receipt pair');
+ need(utc(stagingAt)&&utc(releaseAt)&&utc(review.clock?.now)&&Date.parse(review.clock.now)<=Date.parse(stagingAt)&&Date.parse(stagingAt)-Date.parse(review.clock.now)<=60000&&Date.parse(stagingAt)<Date.parse(releaseAt)&&Date.parse(stagingAt)<Date.parse(review.clock.valid_until),'current pre-rollover qualification clock');
+ for(const [rawKey,pinKey] of [['official_menu_raw','menu_sha256'],['official_notice_raw','notice_sha256'],['confidence_raw','pci_sha256']]){
+  need(typeof review[rawKey]==='string'&&hash(approvedPins[pinKey])&&await sha(review[rawKey])===approvedPins[pinKey]&&approvedPins[pinKey]===source.source?.[pinKey],'independent '+rawKey);
+ }
+ const [menu,notice,confidence]=[review.official_menu_raw,review.official_notice_raw,review.confidence_raw].map(JSON.parse);
+ need(currency==='USD'||menu.cost_basis==='NATIVE_CAD_CENTS_SAME_NOMINAL_THRESHOLDS_NO_FX','explicit native CAD cost basis');
+ need([menu,notice,confidence].every(x=>x.date===card.race_date&&x.track===card.track_name&&x.source_card_sha256===cardHash),'artifact scope');
+ need(menu.status==='VERIFIED_MENU'&&notice.status==='VERIFIED_ROSTER'&&confidence.status==='VERIFIED_CONFIDENCE'&&wire.notice_sha256===approvedPins.notice_sha256&&same(confidence.model_receipts,card.model_receipts),'source status/lineage');
+ // Same exact runner-level identities as the frozen PCI overlay; a held field
+ // is never assigned an invented rating for compatibility with the selector.
+ need(ledger?.morning_card_sha256===cardHash&&ledger.tri_sha256===wire.tri_sha256&&ledger.f4_sha256===wire.f4_sha256&&!(ledger.held_fields?.length),'full frozen PCI source required');
+ const byRunner=new Map(),ratingRows=new Map();
+ for(const r of card.races){
+  const k=String(r.race_number),programs=r.entries.map(e=>e.program_number),values=confidence.ratings?.[k];
+  need(programs.length&&new Set(programs).size===programs.length&&same(sorted(programs),sorted(notice.active_programs?.[k]??[]))&&values&&same(sorted(programs),sorted(Object.keys(values)))&&Object.values(values).every(v=>['H','M','L'].includes(v)),'official full roster/confidence');
+  for(const e of r.entries){const id=k+'/'+e.program_number;need(!byRunner.has(id),'duplicate runner');byRunner.set(id,e.horse_name);ratingRows.set(id,values[e.program_number]);}
+ }
+ need(Object.keys(notice.active_programs).length===card.races.length&&Object.keys(confidence.ratings).length===card.races.length,'complete track scope');
+ const seen=new Set();
+ for(const [r,p,h,l] of ledger.rows){const k=r+'/'+p;need(!seen.has(k)&&byRunner.get(k)===h&&ratingRows.get(k)===l,'exact frozen PCI runner');seen.add(k);}
+ need(seen.size===byRunner.size,'PCI coverage');
+ const groups=menu.coupled_interests??{};
+ const members=g=>Object.fromEntries(Object.entries(g).map(([r,a])=>[r,a.map(v=>({program:v.program,members:sorted(v.members.map(m=>typeof m==='string'?m:m.program))}))]));
+ need(same(members(groups),members(coupled)),'independent coupled interest identity');
+ const menus=new Map(menu.pools.map(m=>[m.id,m]));
+ need(menus.size===menu.pools.length&&menus.size===wire.sequences.length&&menus.size===expected.length,'complete independent wagering menu');
+ for(const s of wire.sequences){const m=menus.get(s.pool_id);need(m&&m.name===s.name&&same(m.races,sequenceRaceNumbers(s))&&m.unit_cents===s.unit_cents&&m.minimum_total_cents===s.minimum_total_cents&&m.currency===s.currency&&m.currency===currency&&m.post_time_utc===s.post_time_utc&&m.minimum_evidence&&m.currency_evidence,'official wagering metadata');}
+ await verifyCompetitiveAudit(review,review.audit_raw,approvedPins,policy);
+ const proof=await preflightReferenceControllerShadow(review.wire_raw,review.source_raw,review.pins,review.clock);
+ need(proof.publication_eligible===false&&proof.menu_count===expected.length&&proof.reference_count===expected.length,'complete mathematical references; legacy customer schema cannot represent a missing reference');
+ const refs=new Map(wire.sequences.map(s=>[key(s),s]));need(refs.size===expected.length,'unique finished menu');
+ const sequences=expected.map(e=>{
+  const s=refs.get(key(e));need(s&&s.reference_state==='RECTANGLE'&&s.tickets?.length===1,'complete reference');
+  const rr=sequenceRaceNumbers(e);need(s.race_fields.length===rr.length&&Object.keys(s.review_probabilities).length===rr.length,'canonical fields');
+  for(const [i,r] of rr.entries()){
+   const f=e.race_fields[i],g=s.race_fields[i],p=e.review_probabilities[String(r)],q=s.review_probabilities[String(r)];
+   need(f.race_number===r&&g.race_number===r&&same(sorted(f.programs),sorted(g.programs))&&Object.keys(p).length===Object.keys(q).length&&f.programs.every(k=>typeof q[k]==='number'&&Math.abs(q[k]-p[k])<1e-9),'exact canonical PWIN field');
+  }
+  const t=s.tickets[0],hit=t.hit_rate_display;
+  const out={...e,minimum_total_cents:s.minimum_total_cents,currency:s.currency,play_status:s.play_status,hit_rate_display:hit,recommendation:s.play_status==='PASS'?'Pass. Reference only.':s.play_status==='CONDITIONAL'?'Conditional.':'Play.',tickets:[{...e.tickets[0],legs:t.legs,combinations:t.combinations,total_cents:t.total_cents,hit_rate_display:hit,notes:t.combinations+' combinations; '+hit+' modeled hit.'}]};
+  need(t.total_cents>=s.minimum_total_cents,'official minimum');verifyFinishedSequence(out,e);assertTicketFloor(out);return out;
+ });
+ // This witness contains no private selection audit. It is generated only
+ // after exact independent review of the sealed artifacts by this receiver.
+ return {sequences,witness:{kind:COMPETITIVE_MORNING_SCOPE,policy_sha256:policy,source_card_sha256:cardHash,tri_sha256:wire.tri_sha256,f4_sha256:wire.f4_sha256,candidate_sha256:approvedPins.candidate_sha256,source_expectation_sha256:approvedPins.source_expectation_sha256,audit_file_sha256:approvedPins.audit_file_sha256,menu_sha256:approvedPins.menu_sha256,notice_sha256:approvedPins.notice_sha256,pci_sha256:approvedPins.pci_sha256,sequence_count:sequences.length,verified_at:review.clock.now}};
+}
+
+// The immutable private stage is authenticated by the existing stage checksum.
+// Recheck witness structure and projected source/menu bindings on every stage read.
+export function verifyCompetitiveMorningWitness(row,batch){
+ const w=row.competitive_morning_witness,c=row.card,policy=policyFor(c.track);
+ need(batch.finished_output_authority===COMPETITIVE_MORNING_AUTHORITY&&c.formula_version===COMPETITIVE_MORNING_AUTHORITY&&c.status==='initial_current'&&c.revision===1&&w?.kind===COMPETITIVE_MORNING_SCOPE&&w.policy_sha256===policy,'verified initial stage witness');
+ need(row.canonical_source&&w.source_card_sha256===row.canonical_source.sha256&&w.source_card_sha256===c.source_input_sha256&&w.tri_sha256===row.canonical_source.tri_sha256&&w.f4_sha256===row.canonical_source.f4_sha256,'witness canonical lineage');
+ need(['candidate_sha256','source_expectation_sha256','audit_file_sha256','menu_sha256','notice_sha256','pci_sha256'].every(k=>hash(w[k]))&&w.sequence_count===c.sequences.length&&utc(w.verified_at)&&Date.parse(w.verified_at)<Date.parse(batch.release_at),'complete initial review witness');
+ for(const s of c.sequences){need(s.currency===currencyFor(c.track)&&Number.isSafeInteger(s.minimum_total_cents)&&s.minimum_total_cents>=s.tickets[0].unit_cents&&s.minimum_total_cents%s.tickets[0].unit_cents===0&&s.tickets.every(t=>t.total_cents>=s.minimum_total_cents),'verified official minimum');verifyFinishedSequence(s,s);assertTicketFloor(s);}
+ return true;
+}
