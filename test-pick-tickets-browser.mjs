@@ -292,7 +292,7 @@ try{
   assert.equal(await rows.nth(3).locator("td").last().innerText(),"$0.50");
   assert.equal(await rows.nth(3).locator("td").first().innerText(),"—");
   assert.match(await page.locator(".rr-pt-builder-error").innerText(),/Below the official ticket minimum/);
-  assert.equal(await page.getByRole("button",{name:/Race 3 horse 4 not selected/}).isDisabled(),true);
+  assert.equal(await page.getByRole("button",{name:/Race 3 horse 4 scratched.*unavailable/}).isDisabled(),true);
   await page.getByRole("button",{name:/Race 3 horse 2 not selected/}).click();
   assert.equal(await rows.nth(3).locator("td").last().innerText(),"$1.00");
   assert.equal(await page.locator(".rr-pt-builder-error").count(),0);
