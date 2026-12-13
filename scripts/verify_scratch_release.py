@@ -7,8 +7,8 @@ from pick_private_score_bridge import BUCKET
 def need(v,m):
  if not v:raise RuntimeError(m)
 def sha(b):return hashlib.sha256(b).hexdigest()
-ap=argparse.ArgumentParser();ap.add_argument('--manifest',type=Path,default=Path('private-ingest/scratch-release/current.json'));args=ap.parse_args()
-a=json.loads(args.manifest.read_text());d,t=a['date'],a['slug'];core=a.get('release_lane')=='SCRATCH_CORE_ONLY_V1'
+ap=argparse.ArgumentParser();ap.add_argument('--manifest',type=Path,default=Path('private-ingest/scratch-release/current.json'));ap.add_argument('--core-only',action='store_true');args=ap.parse_args()
+a=json.loads(args.manifest.read_text());d,t=a['date'],a['slug'];core=args.core_only or a.get('release_lane')=='SCRATCH_CORE_ONLY_V1'
 s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
 def get(k):
  o=s.get_object(Bucket=BUCKET,Key=k);return o['Body'].read(),o
