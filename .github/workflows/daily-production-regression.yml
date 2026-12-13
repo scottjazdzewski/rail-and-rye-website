@@ -25,6 +25,8 @@ jobs:
           node test-pick-reference-preflight.mjs
           node test-pick-controller-shadow.mjs
           node test-pick-controller-handoff.mjs
+          node --check scripts/publish_pick_family_revision.mjs
+          node test-pick-competitive-release.mjs
           node test-explicit-pick-legs.mjs
           node test-pick-tickets-customer-pwin.mjs
           node test-finished-pick-delivery.mjs
@@ -32,4 +34,4 @@ jobs:
           node test-pick-efficiency-20261208.mjs
           node test-production-delivery-policy.mjs
           node test-pick-stage-reader.mjs
-          python -m py_compile scripts/daily_release.py scripts/publish_scratch_release.py
+          python -m py_compile scripts/daily_release.py scripts/publish_scratch_release.py scripts/publish_pick_family_revision.py
