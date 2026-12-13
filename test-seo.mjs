@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import worker from './src/index.js';
 import {handleSitemap,serveJournalDocument} from './src/seo.js';
 
@@ -96,8 +96,11 @@ for(const [file,route] of Object.entries(staticRoutes)){
 }
 assert.match(read('public/publications/stable-notes/index.html'),/<meta name="robots" content="noindex,follow">/,'Retired Stable Notes stays excluded from indexing');
 assert.ok(!read('public/store/index.html').includes('noindex,nofollow'),'The public catalog should be indexable');
-for(const privatePage of ['public/store/access.html','public/store/recover.html','public/store/success.html','public/admin/index.html','public/preview/racing-wire-5333548f0ffee31ba519b2470ffb/index.html']){
+for(const privatePage of ['public/store/access.html','public/store/recover.html','public/store/success.html','public/admin/index.html']){
  assert.ok(read(privatePage).includes('noindex'),'Private or transactional page missing noindex: '+privatePage);
 }
+// The obsolete Racing Wire preview was removed. Do not resurrect it for SEO.
+assert.equal(existsSync('public/preview/racing-wire-5333548f0ffee31ba519b2470ffb/index.html'),false);
+assert.ok(!xml.includes('/preview/'));
 assert.ok(read('public/index.html').includes('Rail & Rye Racing | Thoroughbred Racing Intelligence'),'Locked homepage metadata stays intact');
 console.log('PASS SEO: public canonical pages, valid publication-only sitemap, robots rules, article SSR, JSON-LD, escape security, private content exclusion, and locked homepage.');
