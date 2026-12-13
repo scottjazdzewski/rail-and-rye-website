@@ -194,7 +194,13 @@
  }
  const selectedTicket=()=>activeSeq?.tickets?.[activeTier]||activeSeq?.tickets?.[0]||null;
  const referenceFree=()=>activeSeq?.reference_state==="NO_REFERENCE"&&activeSeq.play_status==="PASS"&&Array.isArray(activeSeq.tickets)&&activeSeq.tickets.length===0;
+ function issuedHistory(){
+  if(activeSeq?.reference_state===undefined)return false;
+  const card=entries.find(x=>x.card.track===E.track.value&&x.card.date===E.date.value)?.card;
+  return Array.isArray(card?.locked_history_keys)&&card.locked_history_keys.includes(sequenceKey(activeSeq));
+ }
  function builderAllowed(){
+  if(issuedHistory())return false;
   if(activeSeq?.reference_state===undefined)return !!selectedTicket();
   const b=activeSeq.builder,u=activeSeq.unit_cents,m=activeSeq.minimum_total_cents;
   return (referenceFree()||activeSeq.reference_state==="RECTANGLE"&&!!selectedTicket())&&b?.enabled===true&&b.minimum_verified===true&&b.preview_only===false&&["USD","CAD"].includes(activeSeq.currency)&&Number.isSafeInteger(u)&&u>0&&Number.isSafeInteger(m)&&m>=u&&m%u===0&&Array.isArray(activeSeq.race_fields)&&activeSeq.race_fields.length===numberFrom(activeSeq)&&activeSeq.race_fields.every(f=>!!racePwin(f.race_number));
@@ -371,15 +377,17 @@
   const post=item.post_times_by_race?.[String(activeSeq.start_race)];
   if(post)left.append(node("span","rr-pt-sequence-post","POST TIME · "+post));
   const pending=card.last_published_reference?.status==="UPDATE_PENDING";
-  const historical=activeSeq.historical_reference||pending;
+  const locked=issuedHistory();
+  const historical=activeSeq.historical_reference||pending||locked;
    head.append(left,state(activeSeq.play_status));
   box.append(head);
+  if(locked)box.append(node("p","rr-pt-intake-warning","Previously issued sequence — historical selections, not current recommendations."));
   if(historical||!builderAllowed())activeMode="rail";
   else box.append(modeControls());
   if(activeMode==="builder")box.append(builder());
   else{
    const chosen=selectedTicket();
-   if(!chosen){box.append(node("p","rr-pt-intake-warning",historical?"Selections are being updated.":referenceFree()?"PASS — No Rail & Rye ticket recommended for this sequence.":"Suggested ticket unavailable."));E.current.append(box);return;}
+   if(!chosen){box.append(node("p","rr-pt-intake-warning",locked?"No Rail & Rye reference was issued.":historical?"Selections are being updated.":referenceFree()?"PASS — No Rail & Rye ticket recommended for this sequence.":"Suggested ticket unavailable."));E.current.append(box);return;}
    if(activeSeq.tickets.length>1)box.append(tierPicker(activeSeq,activeTier,i=>{
     activeTier=i;resetBuilder();renderActive();
    }));
