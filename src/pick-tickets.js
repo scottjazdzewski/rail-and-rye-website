@@ -1,3 +1,4 @@
+import {verifyCompetitiveMorningWitness} from './pick-competitive-morning.js';
 import {COMPETITIVE_SCRATCH_POLICY,verifyCompetitiveScratchSeal} from './pick-competitive-scratch.js';
 import {forbidOfflineQualification} from './pick-reference-contract.js';
 import {sequenceRaceNumbers,sequenceKey} from './pick-sequence-legs.js';
@@ -150,7 +151,8 @@ function normalizeSequence(s,index){
  }
  const probabilities=normalizeReviewProbabilities(s.review_probabilities,race_fields,tickets,label);
  if(s.currency!==undefined&&!['USD','CAD'].includes(s.currency))throw Error(label+' unknown wager currency.');
- return {name,start_race:first,end_race:last,...(s.currency!==undefined?{currency:s.currency}:{}),...(s.leg_races!==undefined?{leg_races:rr}:{}),play_status,hit_rate_display:hit_rate,
+ if(s.minimum_total_cents!==undefined&&(!Number.isSafeInteger(s.minimum_total_cents)||tickets.some(t=>s.minimum_total_cents<t.unit_cents||s.minimum_total_cents%t.unit_cents!==0||t.total_cents<s.minimum_total_cents)))throw Error(label+' invalid official minimum');
+ return {name,start_race:first,end_race:last,...(s.currency!==undefined?{currency:s.currency}:{}),...(s.minimum_total_cents!==undefined?{minimum_total_cents:s.minimum_total_cents}:{}),...(s.leg_races!==undefined?{leg_races:rr}:{}),play_status,hit_rate_display:hit_rate,
   recommendation:s.recommendation==null?"":text(s.recommendation,label+" recommendation",1500,false),
   tickets,...(s.race_fields!==undefined?{race_fields}:{}),
   ...(probabilities?{review_probabilities:probabilities}:{})};
@@ -323,7 +325,8 @@ export async function readPublishedPickTicketCards(env,raceDate){
    if(ownerRelease!== (file.customMetadata?.publication_mode==="owner-approved-gpt"))continue;
    const card=normalizePickTickets(raw),scratches=publicScratches(raw?.scratches_by_race);
    const competitive=card.formula_version===COMPETITIVE_SCRATCH_POLICY;
-   if(competitive){await verifyCompetitiveScratchSeal(card,rawText,file.customMetadata);card.construction_reviewed_at=file.customMetadata.published_at;card.construction_revised_indices=card.sequences.map((_,i)=>i);}
+   const competitiveInitial=competitive&&card.status==='initial_current';
+   if(competitive&&!competitiveInitial){await verifyCompetitiveScratchSeal(card,rawText,file.customMetadata);card.construction_reviewed_at=file.customMetadata.published_at;card.construction_revised_indices=card.sequences.map((_,i)=>i);}
    const policy=await required(card.date);if(!competitive&&policy&&card.formula_version!==policy&&!(card.date==='2026-12-06'&&card.formula_version===CORE_PASS_POLICY))throw Error("Retired Pick construction cannot replace approved revision");
    if(!competitive&&requiresFinalTicketReview(card.date)&&card.status==="scratch_updated"){
     const md=file.customMetadata;
@@ -331,7 +334,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
     if(card.date>='2026-12-11'&&md.pick_family_review_policy!=='RR-PICK-FAMILY-REVIEW-V1')throw Error('FAMILY: final scratch review seal missing');
    }
    if(requiresFinalPickField(card.date)){
-    if(competitive){
+    if(competitive&&!competitiveInitial){
      await requireFinalPickField(env,card,{publishedAt:file.customMetadata.published_at});
      await assertCurrentProductParity({...env,STORE_DB:env.STORE_DB||{}},card.date,'Pick Tickets',card,{}, {expectedSourceHash:card.source_input_sha256});
     }else if(isCsfRevisionAuthority(file.customMetadata?.csf_revision_authority)){
@@ -373,6 +376,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
      const stagedText=approved.raw;
      if(await sha256(stagedText)!==md.initial_stage_sha256)throw Error("Initial stage checksum mismatch");
      const staged=JSON.parse(stagedText),row=staged.tracks?.find(r=>r.card?.track===card.track);
+     if(competitiveInitial)verifyCompetitiveMorningWitness(row,staged);
      if(staged.date!==card.date||staged.prescratch!==true||staged.revision!==1||!row||JSON.stringify(requireCustomerPickPwin(normalizePickTickets(row.card)))!==JSON.stringify(card)||md.staged_release_at!==staged.release_at||Date.now()<Date.parse(staged.release_at))throw Error("Initial edition differs from verified stage or is not yet released");
     }else{
      const md=file.customMetadata||{};
