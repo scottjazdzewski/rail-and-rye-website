@@ -109,6 +109,14 @@ def main():
   need(finished is None and isinstance(competitive,dict) and competitive.get('kind')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and competitive.get('scope')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and isinstance(a.get('competitive_pins'),dict) and a['competitive_pins'].get('scope')==competitive['scope'],'Separate sealed competitive scratch approval required')
  else:
   need(isinstance(finished,dict) and finished.get('schema_version')==1 and finished.get('date')==D and finished.get('mode')=='scratch' and finished.get('policy') in ('CSF-1.4','RR-PICK-1.0-2026-12-05','RR-PICK-1.1-QUALITY-2026-12-05','RR-PICK-1.1-CORE-PASS-2026-12-06') and isinstance(finished.get('tracks'),list) and len(finished['tracks'])==1 and finished['tracks'][0].get('track')==N,'Private finished ticket payload required; no constructor fallback')
+ # Verify the actual deployed reader before any competitive scratch write.
+ # Do not confuse the earlier pre-off competitive marker with full-day support.
+ if competitive is not None:
+  req=urllib.request.Request('https://railandryeracing.com/api/health?qa=competitive-scratch-'+str(int(now.timestamp())),headers={'Cache-Control':'no-cache'})
+  with urllib.request.urlopen(req,timeout=15) as resp:
+   health=json.loads(resp.read(65537))
+  need(health.get('pick_competitive_scratch')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and health.get('pick_competitive_review')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and health.get('storage')=='connected' and health.get('database')=='bound','Competitive scratch reader not deployed; no product writes')
+  print('LIVE_COMPETITIVE_SCRATCH_READER_PASS',T,flush=True)
  # DFS consumes only official withdrawals, never model prices.
  dk='fantasy/scratches/'+D+'.json';prior=get(dk);old=json.loads(prior['raw']) if prior else None
  excluded=prior_excluded_dfs_withdrawals(N,json.loads(conditional['raw']) if conditional else {},json.loads(Path('public/fantasy/slate-'+D+'.json').read_text()))
