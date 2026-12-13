@@ -125,12 +125,14 @@ export async function readReferencePreflightControl(env,{controlKey,expectedCont
 // A second, independent revision check against actual issued parent bytes.
 // All arguments except candidateRaw must come from protected release authority.
 // This remains a non-writing preflight, not a live approval or a legacy migration.
-export async function preflightReferenceRevision(candidateRaw,control,context,parentRaw){
- const result=await preflightReferenceEdition(candidateRaw,control,context);
+async function preflightRevisionCore(candidateRaw,control,context,parentRaw,shadow){
+ const result=await preflightCore(candidateRaw,control,context,shadow);
  const c=JSON.parse(candidateRaw);
  need(['scratch','correction'].includes(c.mode),'revision mode');
  need(typeof parentRaw==='string'&&await sha(parentRaw)===control.parent_sha256,'actual issued parent bytes');
- const parent=forbidOfflineQualification(JSON.parse(parentRaw));
+ const rawParent=JSON.parse(parentRaw);
+ const parent=shadow?rawParent:forbidOfflineQualification(rawParent);
+ if(shadow)need(parent.qualification_only===true&&parent.release_eligible===false,'explicit nonpublishable shadow parent');
  need(parent.schema_version===2&&parent.product_type==='pick_tickets'&&parent.date===c.date&&parent.track===c.track&&parent.revision===c.revision-1,'actual issued parent identity');
  need(parent.formula_version===c.formula_version&&parent.policy_sha256===c.policy_sha256,'revision policy continuity');
  need(Array.isArray(parent.sequences)&&parent.sequences.length===c.sequences.length&&Array.isArray(parent.locked_history_keys),'parent menu/history');
@@ -170,3 +172,7 @@ export async function preflightReferenceRevision(candidateRaw,control,context,pa
  }
  return {...result,actual_parent_verified:true,changed_sequence_count:changed.length};
 }
+
+// Shadow parent verification shares the strict revision checks but cannot grant release authority.
+export function preflightReferenceRevision(candidateRaw,control,context,parentRaw){return preflightRevisionCore(candidateRaw,control,context,parentRaw,false);}
+export function preflightReferenceShadowRevision(candidateRaw,control,context,parentRaw){return preflightRevisionCore(candidateRaw,control,context,parentRaw,true);}
