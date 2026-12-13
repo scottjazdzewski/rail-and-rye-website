@@ -22,6 +22,7 @@ jobs:
           node --check scripts/publish_scratch_products.mjs
           node --check public/assets/pick-tickets-dashboard.js
           node test-pick-reference-contract.mjs
+          node test-pick-reference-preflight.mjs
           node test-explicit-pick-legs.mjs
           node test-pick-tickets-customer-pwin.mjs
           node test-finished-pick-delivery.mjs
