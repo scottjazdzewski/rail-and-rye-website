@@ -40,7 +40,7 @@ function checkFields(s,rr){
  }
  return exact;
 }
-function checkSequence(s,e){
+function checkSequence(s,e,{shadow=false}={}){
  const rr=sequenceRaceNumbers(s);
  need(key(s)===key(e)&&same(s.race_fields,e.race_fields)&&same(s.review_probabilities,e.review_probabilities)&&same(s.exact_review_probabilities,e.exact_review_probabilities),'independent menu/field mismatch');
  need(s.currency===e.currency&&['USD','CAD'].includes(s.currency)&&s.minimum_total_cents===e.minimum_total_cents&&Number.isSafeInteger(s.minimum_total_cents)&&s.minimum_total_cents>=s.unit_cents&&s.minimum_total_cents%s.unit_cents===0,'denomination/minimum/currency');
@@ -48,8 +48,8 @@ function checkSequence(s,e){
  need(Object.hasOwn(ranks,s.play_status)&&Object.hasOwn(ranks,e.maximum_status)&&ranks[s.play_status]<=ranks[e.maximum_status],'status ceiling');
  need(!s.reference_rebuilt&&!s.historical_reference,'unauthorized reference fallback');
  const exact=checkFields(s,rr);
- need(s.builder?.enabled===true&&s.builder?.minimum_verified===true&&s.builder?.preview_only===false,'builder authority');
- if(s.reference_state==='NO_REFERENCE'){verifyReferenceFreeShape(s,rr);return;}
+ need(s.builder?.enabled===true&&s.builder?.minimum_verified===true&&s.builder?.preview_only===shadow,'builder authority');
+ if(s.reference_state==='NO_REFERENCE'){verifyReferenceFreeShape(s,rr,{preview:shadow});return;}
  need(s.reference_state==='RECTANGLE'&&s.play_status!=='PASS'&&Array.isArray(s.tickets)&&s.tickets.length===1,'reference state');
  const t=s.tickets[0];need(t.role==='BEST_POSSIBLE'&&t.unit_cents===s.unit_cents&&Array.isArray(t.legs)&&t.legs.length===rr.length,'rectangle');
  let n=1,h=1n,joint=1n,jointDen=1n,all=true;
@@ -70,11 +70,13 @@ function checkSequence(s,e){
 }
 // Only an independently supplied source/control object may specify expected fields, pool menu,
 // policy version, notice and parent. This generic validator is not independent construction replay.
-export async function preflightReferenceEdition(raw,control,{date,track,revision,now=Date.now()}){
+async function preflightCore(raw,control,{date,track,revision,now=Date.now()},shadow){
  need(typeof raw==='string'&&control&&validDate(date)&&typeof track==='string'&&track.length&&Number.isSafeInteger(revision)&&revision>0,'context');
- const c=forbidOfflineQualification(JSON.parse(raw));
+ const parsed=JSON.parse(raw);
+ const c=shadow?parsed:forbidOfflineQualification(parsed);
+ if(shadow)need(c.qualification_only===true&&c.release_eligible===false,'explicit nonpublishable shadow packet');
  need(c.schema_version===2&&c.product_type==='pick_tickets'&&scope(c,{date,track,revision})&&scope(control,c),'edition scope');
- need(control.kind==='RR_PICK_V2_PREFLIGHT_CONTROL'&&control.publication_qualified===true&&control.private_replay_verified===true&&control.policy===c.formula_version&&isHash(control.policy_sha256)&&control.policy_sha256===c.policy_sha256,'policy/replay');
+ need(control.kind===(shadow?'RR_PICK_V2_SHADOW_CONTROL':'RR_PICK_V2_PREFLIGHT_CONTROL')&&control.publication_qualified===!shadow&&control.private_replay_verified===true&&control.policy===c.formula_version&&isHash(control.policy_sha256)&&control.policy_sha256===c.policy_sha256,'policy/replay');
  for(const k of ['source_sha256','notice_sha256','tri_sha256','f4_sha256','private_audit_sha256'])need(isHash(control[k])&&c[k]===control[k],'binding '+k);
  need(isHash(control.candidate_sha256)&&await sha(raw)===control.candidate_sha256,'candidate bytes');
  need(instant(control.checked_at)&&instant(control.valid_until)&&Date.parse(control.checked_at)<=now&&now-Date.parse(control.checked_at)<=60000&&now<Date.parse(control.valid_until),'fresh external control');
@@ -87,7 +89,7 @@ export async function preflightReferenceEdition(raw,control,{date,track,revision
  need(Array.isArray(c.locked_history_keys)&&new Set(c.locked_history_keys).size===c.locked_history_keys.length,'explicit history inventory');
  for(const s of c.sequences){
   const k=key(s),e=expected.get(k);need(e&&!seen.has(k),'duplicate or unknown pool');seen.add(k);
-  checkSequence(s,e);need(easternDate(s.post_time_utc)===date,'post date');
+  checkSequence(s,e,{shadow});need(easternDate(s.post_time_utc)===date,'post date');
   need(['CURRENT','ISSUED_HISTORY'].includes(e.field_state),'independent field state');
   if(c.mode==='morning')need(e.field_state==='CURRENT'&&Date.parse(s.post_time_utc)-now>=60000,'morning post guard');
   else if(e.change_allowed!==true)need(isHash(e.prior_sequence_sha256)&&await sha(stable(s))===e.prior_sequence_sha256,'locked sequence changed');
@@ -103,8 +105,12 @@ export async function preflightReferenceEdition(raw,control,{date,track,revision
   for(const f of s.race_fields){const p=[s.review_probabilities[String(f.race_number)],s.exact_review_probabilities[String(f.race_number)]];if(shared.has(f.race_number))need(same(shared.get(f.race_number),p),'shared field drift');else shared.set(f.race_number,p);}
  }
  need(same([...history].sort(),[...c.locked_history_keys].sort()),'history inventory differs from control');
- return {preflight_only:true,publication_eligible:false,date,track,revision,menu_count:seen.size,history_count:history.length,reference_count:c.sequences.filter(s=>s.reference_state==='RECTANGLE'&&!history.includes(sequenceKey(s))).length,candidate_sha256:control.candidate_sha256};
+ return {preflight_only:true,publication_eligible:false,...(shadow?{qualification_only:true}:{}),date,track,revision,menu_count:seen.size,history_count:history.length,reference_count:c.sequences.filter(s=>s.reference_state==='RECTANGLE'&&!history.includes(sequenceKey(s))).length,candidate_sha256:control.candidate_sha256};
 }
+// Separate explicit entrypoints: the live-path preflight can never accept a
+// qualification packet. The shadow entrypoint has no storage or write authority.
+export function preflightReferenceEdition(raw,control,context){return preflightCore(raw,control,context,false);}
+export function preflightReferenceShadow(raw,control,context){return preflightCore(raw,control,context,true);}
 // Existing protected storage only; the trusted pin is not derived from this request's packet.
 // Do not call from a customer endpoint. No writes, no key generation, no activation.
 export async function readReferencePreflightControl(env,{controlKey,expectedControlSha256,date,track,revision}){
