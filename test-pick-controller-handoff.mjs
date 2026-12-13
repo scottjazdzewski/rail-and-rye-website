@@ -61,3 +61,23 @@ assert.equal((await run({...phase,wire:passRaw,pins:{...phase.pins,candidate_sha
 const hidden=structuredClone(pass);hidden.sequences[0].reference_state='NO_REFERENCE';hidden.sequences[0].reference_reason='NO_LEGAL_NONTRIVIAL_RECTANGLE';hidden.sequences[0].tickets=[];delete hidden.sequences[0].hit_rate_display;
 const hiddenRaw=JSON.stringify(hidden);await assert.rejects(()=>run({...phase,wire:hiddenRaw,pins:{...phase.pins,candidate_sha256:sha(hiddenRaw)}}),/competitive reference omitted/);
 console.log('ADAPTIVE_COMPETITIVE_WIRE_AND_PASS_REFERENCE_PASS');
+
+// Exact bytes from the new Python legacy-correction qualification producer.
+const migration=JSON.parse(inflateSync(Buffer.from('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','base64')).toString('utf8'));
+const migrationResult=await run(migration,migration.parent);
+assert.equal(migrationResult.legacy_parent_verified,true);assert.equal(migrationResult.actual_parent_verified,true);assert.equal(migrationResult.reference_count,2);assert.equal(migrationResult.publication_eligible,false);
+let migrationFaults=0;
+async function badMigration(phase,parent){await assert.rejects(()=>run(phase,parent));migrationFaults++;}
+await badMigration(migration,migration.parent+' ');
+for(const mutate of [
+ x=>x.legacy_parent_authority.started_pool_ids=['p1'],
+ x=>x.legacy_parent_authority.parent_sha256='0'.repeat(64),
+ x=>x.legacy_parent_authority.tri_sha256='0'.repeat(64),
+ x=>x.expected_sequences[0].maximum_status='PLAY',
+ x=>x.legacy_parent_authority.checked_at_utc='2026-11-30T16:00:00Z',
+ x=>x.parent_schema_version=2
+]){
+ const source=JSON.parse(migration.source);mutate(source);const raw=JSON.stringify(source);
+ await badMigration({...migration,source:raw,pins:{...migration.pins,source_expectation_sha256:sha(raw)}},migration.parent);
+}
+console.log('ADAPTIVE_LEGACY_PARENT_HANDOFF_PASS',migrationFaults,'faults rejected; shadow only');
