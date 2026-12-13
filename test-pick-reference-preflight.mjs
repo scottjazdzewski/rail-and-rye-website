@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import {preflightReferenceEdition,readReferencePreflightControl} from './src/pick-reference-preflight.js';
+import {preflightReferenceEdition,preflightReferenceRevision,readReferencePreflightControl} from './src/pick-reference-preflight.js';
 import {sequenceKey} from './src/pick-sequence-legs.js';
 const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
 const stable=x=>x===null||typeof x!=='object'?JSON.stringify(x):Array.isArray(x)?'['+x.map(stable).join(',')+']':'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}';
@@ -87,3 +87,40 @@ for(const opts of [{...ctx,controlKey,expectedControlSha256:'0'.repeat(64)},{...
  await assert.rejects(()=>readReferencePreflightControl(env,opts));rejected++;
 }
 console.log('V2_REFERENCE_SOURCE_PREFLIGHT_PASS',rejected,'faults rejected; no publish authority');
+
+// Actual-parent controls must be checked against the original raw bytes,
+// not just mutually consistent candidate and control hashes.
+const parent=structuredClone(candidate);
+parent.sequences[0].post_time_utc='2026-12-13T16:00:00Z';
+const parentRaw=JSON.stringify(parent),parentDigest=hash(parentRaw);
+const revised=structuredClone(mixed);
+revised.parent_sha256=parentDigest;
+revised.source_sha256='1'.repeat(64);revised.notice_sha256='2'.repeat(64);
+revised.tri_sha256='3'.repeat(64);revised.f4_sha256='4'.repeat(64);
+const rc=controlFor(revised);rc.parent_revision=1;rc.affected_races=[3];
+rc.expected_sequences[0].field_state='ISSUED_HISTORY';
+rc.expected_sequences[0].official_started=true;rc.expected_sequences[0].change_allowed=false;
+rc.expected_sequences[0].prior_sequence_sha256=hash(stable(parent.sequences[0]));
+rc.expected_sequences[1].change_allowed=true;
+const rctx={...ctx,revision:2};
+const revisionResult=await preflightReferenceRevision(JSON.stringify(revised),rc,rctx,parentRaw);
+assert.equal(revisionResult.actual_parent_verified,true);
+assert.equal(revisionResult.changed_sequence_count,1);
+let revisionFaults=0;
+for(const mutate of [
+ (c,a)=>{a.affected_races=[];},
+ (c,a)=>{a.affected_races=[1];},
+ (c,a)=>{a.affected_races=[99];},
+ (c,a)=>{c.tri_sha256=parent.tri_sha256;a.tri_sha256=c.tri_sha256;},
+ (c,a)=>{c.notice_sha256=parent.notice_sha256;a.notice_sha256=c.notice_sha256;},
+ (c,a)=>{c.sequences[1].play_status='PLAY';a.expected_sequences[1].maximum_status='PLAY';},
+ (c,a)=>{c.sequences[1].name='Different pool';},
+ (c,a)=>{c.sequences[1].minimum_total_cents=50;a.expected_sequences[1].minimum_total_cents=50;},
+ (c,a)=>{c.sequences[0].name='False original';a.expected_sequences[0].prior_sequence_sha256=hash(stable(c.sequences[0]));},
+ (c,a)=>{c.sequences[1].review_probabilities['5']={'1':60,'2':24,'3':16};c.sequences[1].exact_review_probabilities['5']={'1':'60','2':'24','3':'16'};a.expected_sequences[1].review_probabilities=c.sequences[1].review_probabilities;a.expected_sequences[1].exact_review_probabilities=c.sequences[1].exact_review_probabilities;},
+]){
+ const c=structuredClone(revised),a=structuredClone(rc);mutate(c,a);a.candidate_sha256=hash(JSON.stringify(c));
+ await assert.rejects(()=>preflightReferenceRevision(JSON.stringify(c),a,rctx,parentRaw));revisionFaults++;
+}
+await assert.rejects(()=>preflightReferenceRevision(JSON.stringify(revised),rc,rctx,parentRaw+' '));revisionFaults++;
+console.log('V2_ACTUAL_PARENT_REVISION_PREFLIGHT_PASS',revisionFaults,'faults rejected');
