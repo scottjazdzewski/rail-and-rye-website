@@ -1,3 +1,4 @@
+import {forbidOfflineQualification} from './pick-reference-contract.js';
 import {sequenceRaceNumbers,sequenceKey} from './pick-sequence-legs.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,qualityPolicyForDate,requiresPickQuality,requiresFinalTicketReview,FINAL_PICK_REVIEW_POLICY} from './pick-quality-gate.js';
 import {requiresFinishedDelivery,LEGACY_FORWARD_HOLD} from "./production-delivery-policy.js";
@@ -153,6 +154,9 @@ function normalizeSequence(s,index){
   ...(probabilities?{review_probabilities:probabilities}:{})};
 }
 export function normalizePickTickets(input){
+ forbidOfflineQualification(input);
+ // The v2 production receiver is not activated. Reject versioned records rather than silently stripping their state.
+ if(input?.sequences?.some?.(s=>s.reference_state!==undefined||s.pool_id!==undefined))throw Error('Versioned Pick reference requires the approved v2 receiver.');
  if(!obj(input)||input.schema_version!==1||input.product_type!=="pick_tickets")throw Error("Expected Pick Tickets schema version 1.");
  if(!validDate(input.date))throw Error("A real YYYY-MM-DD race date is required.");
  const track=text(input.track,"Track",100);
