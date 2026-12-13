@@ -1,6 +1,6 @@
 import unittest
 from pathlib import Path
-from scratch_queue import select, intake_gaps, completion_gaps
+from scratch_queue import select, intake_gaps, completion_gaps, plan_queue
 D='2026-12-02'
 def row(slug,stamp,h):
  return Path(slug+'-'+h+'.json'),{'date':D,'slug':slug,'path':'private-ingest/20261202/'+slug+'.enc','notice_at':stamp,'raw_sha256':h*64,'cipher_sha256':'f'*64}
@@ -32,4 +32,24 @@ class Queue(unittest.TestCase):
   self.assertEqual(completion_gaps(d,[m],e),['lrc'])
   self.assertEqual(completion_gaps(d,[m,{'slug':'lrc','notice_at':d+'T16:00:00Z'}],e),[])
   self.assertEqual(completion_gaps(d,[m,{'slug':'lrc','notice_at':d+'T16:00:00Z'},{'slug':'extra','notice_at':d+'T16:00:00Z'}],e),['extra'])
+ def test_plan_quarantines_conflict_and_keeps_other_track(self):
+  a=row('ct',D+'T15:00:00Z','a');b=row('ct',D+'T15:00:00Z','b');c=row('lrl',D+'T15:00:00Z','c')
+  jobs,issues=plan_queue([a,b,c],D,None)
+  self.assertEqual(jobs,[c[0]]);self.assertIn('ct',issues)
+ def test_plan_never_dispatches_stale_or_unregistered(self):
+  d='2026-12-13'
+  def item(slug,t,h):
+   p,m=row(slug,d+'T'+t+'Z',h);return p,dict(m,date=d)
+  a=item('ct','15:00:00','a');b=item('lrl','16:00:00','b');c=item('extra','16:00:00','c')
+  e={'schema_version':1,'date':d,'tracks':{'ct':{'notice_at':d+'T16:00:00Z','minimum_scratches':2},'lrl':{'notice_at':d+'T16:00:00Z','minimum_scratches':1}}}
+  jobs,issues=plan_queue([a,b,c],d,e)
+  self.assertEqual(jobs,[b[0]]);self.assertEqual(set(issues),{'ct','extra'})
+  self.assertEqual(plan_queue([a,b,c],d,None)[0],[])
+ def test_invalid_packet_path_quarantines_only_own_track(self):
+  a=row('ct',D+'T15:00:00Z','a');a[1]['path']='../../bad.enc';b=row('lrl',D+'T15:00:00Z','b')
+  jobs,issues=plan_queue([a,b],D,None)
+  self.assertEqual(jobs,[b[0]]);self.assertIn('ct',issues)
+ def test_invalid_global_authority_blocks_every_track(self):
+  a=row('ct',D+'T15:00:00Z','a');jobs,issues=plan_queue([a],D,{'schema_version':1,'date':'wrong','tracks':{}})
+  self.assertEqual(jobs,[]);self.assertIn('EXPECTED_INTAKE_LEDGER',issues)
 if __name__=='__main__':unittest.main()
