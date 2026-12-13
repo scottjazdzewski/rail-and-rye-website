@@ -24,12 +24,12 @@ const sitemap=await handleSitemap(env,'GET');
 assert.equal(sitemap.status,200,'Published index sitemap is available');
 assert.match(sitemap.headers.get('Content-Type'),/application\/xml/);
 const xml=await sitemap.text();
-for(const route of ['/','/race-cards/','/publications/longshot-radar/','/publications/stable-notes/','/publications/target-list/','/store/','/our-approach/','/journal/','/journal/archive/','/policies/privacy.html','/policies/refunds.html','/policies/terms.html']){
+for(const route of ['/','/race-cards/','/publications/longshot-radar/','/publications/pick-tickets/','/publications/target-list/','/store/','/membership/','/samples/','/our-approach/','/journal/','/journal/archive/','/policies/privacy.html','/policies/refunds.html','/policies/terms.html']){
  assert.ok(xml.includes('<loc>'+origin+route+'</loc>'),'Public canonical URL absent from sitemap: '+route);
 }
 assert.ok(xml.includes('<loc>'+origin+'/journal/a-day-at-the-track-11111111/</loc>'),'Published Journal story is discoverable');
 assert.ok(xml.includes('<lastmod>2026-11-01</lastmod>'),'Actual article update date is included');
-for(const secret of ['future-draft-22222222','retired-story-33333333','/admin/','/api/','/preview/','/store/success.html','/store/access.html','/store/recover.html']){
+for(const secret of ['/publications/stable-notes/','future-draft-22222222','retired-story-33333333','/admin/','/api/','/preview/','/store/success.html','/store/access.html','/store/recover.html']){
  assert.ok(!xml.includes(secret),'Private or sensitive page exposed in sitemap: '+secret);
 }
 assert.equal((await handleSitemap(env,'HEAD')).status,200);
@@ -83,7 +83,8 @@ assert.ok(wrangler.includes('"/sitemap.xml"'),'Route Worker before static asset 
 const staticRoutes={
  'public/race-cards/index.html':'/race-cards/',
  'public/publications/longshot-radar/index.html':'/publications/longshot-radar/',
- 'public/publications/stable-notes/index.html':'/publications/stable-notes/',
+ 'public/publications/pick-tickets/index.html':'/publications/pick-tickets/',
+ 'public/membership/index.html':'/membership/',
  'public/publications/target-list/index.html':'/publications/target-list/',
  'public/journal/index.html':'/journal/',
  'public/store/index.html':'/store/',
@@ -93,6 +94,7 @@ for(const [file,route] of Object.entries(staticRoutes)){
  const html=read(file);
  assert.ok(html.includes('<link rel="canonical" href="'+origin+route+'">'),'Canonical not present: '+file);
 }
+assert.match(read('public/publications/stable-notes/index.html'),/<meta name="robots" content="noindex,follow">/,'Retired Stable Notes stays excluded from indexing');
 assert.ok(!read('public/store/index.html').includes('noindex,nofollow'),'The public catalog should be indexable');
 for(const privatePage of ['public/store/access.html','public/store/recover.html','public/store/success.html','public/admin/index.html','public/preview/racing-wire-5333548f0ffee31ba519b2470ffb/index.html']){
  assert.ok(read(privatePage).includes('noindex'),'Private or transactional page missing noindex: '+privatePage);
