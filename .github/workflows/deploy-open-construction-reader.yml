@@ -1,4 +1,4 @@
-name: Deploy verified competitive scratch reader
+name: Verify existing Worker automatic deployment
 on:
   push:
     branches: [main]
@@ -32,18 +32,11 @@ jobs:
           node --check scripts/publish_scratch_products.mjs
           node --check src/index.js
           npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc --outdir /tmp/rr-worker-build
-      - name: Deploy authorized existing production Worker
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+      # Cloudflare Workers Builds owns deployment from main to the existing Worker.
+      # Do not introduce a second deploy path, new Worker or additional credentials.
+      # A successful local build is not evidence of production activation.
+      - name: Verify automatic deployment and live reader
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Cloudflare Worker deployment credentials unavailable. No deployment attempted."
-            exit 1
-          fi
-          npx --yes wrangler@4 deploy --config wrangler.jsonc
-      - name: Verify exact live reader
-        run: |
-          node --input-type=module -e "for(let i=0;i<15;i++){try{const r=await fetch('https://railandryeracing.com/api/health?qa=open-reader-'+Date.now(),{headers:{'Cache-Control':'no-cache'}});const x=await r.json();if(x.pick_competitive_review==='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1'&&x.pick_competitive_scratch==='OWNER_AUTHORIZED_FULL_DAY_SCRATCH'&&x.storage==='connected'&&x.database==='bound'){console.log('LIVE_COMPETITIVE_SCRATCH_READER_PASS');process.exit(0)}}catch{}await new Promise(r=>setTimeout(r,4000))}throw Error('Live reader not verified')"
+          node --input-type=module -e "for(let i=0;i<35;i++){try{const r=await fetch('https://railandryeracing.com/api/health?qa=open-reader-'+Date.now(),{headers:{'Cache-Control':'no-cache'}});const x=await r.json();if(x.pick_competitive_review==='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1'&&x.pick_competitive_scratch==='OWNER_AUTHORIZED_FULL_DAY_SCRATCH'&&x.storage==='connected'&&x.database==='bound'){console.log('LIVE_COMPETITIVE_SCRATCH_READER_PASS');process.exit(0)}}catch{}await new Promise(r=>setTimeout(r,4000))}throw Error('Existing Worker Git build has not activated the competitive scratch reader; inspect its Builds/Deployments history. No publication authorized.')"
       # Publication remains owned by Unified scratch production release.
       # Do not invoke the superseded construction-challenge publisher here.
