@@ -176,3 +176,38 @@ async function preflightRevisionCore(candidateRaw,control,context,parentRaw,shad
 // Shadow parent verification shares the strict revision checks but cannot grant release authority.
 export function preflightReferenceRevision(candidateRaw,control,context,parentRaw){return preflightRevisionCore(candidateRaw,control,context,parentRaw,false);}
 export function preflightReferenceShadowRevision(candidateRaw,control,context,parentRaw){return preflightRevisionCore(candidateRaw,control,context,parentRaw,true);}
+
+// Controller-to-receiver qualification: source expectation is a separate raw
+// artifact built before ticket selection. The caller must supply its pin and
+// the independent replay audit pin from trusted private control, never from the
+// candidate. This cannot authenticate those inputs and grants no release rights.
+export async function preflightReferenceControllerShadow(candidateRaw,sourceRaw,pins,clock,parentRaw=null){
+ need(typeof candidateRaw==='string'&&typeof sourceRaw==='string'&&pins&&clock,'controller inputs');
+ for(const k of ['candidate_sha256','source_expectation_sha256','private_audit_sha256'])need(isHash(pins[k]),'external pin '+k);
+ need(await sha(candidateRaw)===pins.candidate_sha256&&await sha(sourceRaw)===pins.source_expectation_sha256,'external raw pins');
+ const source=JSON.parse(sourceRaw);
+ need(source.kind==='RR-PICK-V2-SOURCE-EXPECTATION-SHADOW'&&source.qualification_only===true&&source.release_eligible===false,'source expectation qualification scope');
+ need(Array.isArray(source.expected_sequences)&&source.expected_sequences.length>0,'expected pool inventory');
+ const candidate=JSON.parse(candidateRaw);
+ const parent=parentRaw===null?null:JSON.parse(parentRaw);
+ if(source.mode==='morning')need(parentRaw===null&&source.parent_sha256===null&&clock.unissued_morning_verified===true,'unissued shadow morning');
+ else need(typeof parentRaw==='string'&&isHash(source.parent_sha256)&&await sha(parentRaw)===source.parent_sha256,'actual shadow parent pin');
+ const old=new Map((parent?.sequences??[]).map(s=>[key(s),s]));
+ const rows=new Map((candidate.sequences??[]).map(s=>[key(s),s]));
+ const expected=[];
+ for(const e of source.expected_sequences){
+  const k=key(e),s=rows.get(k);
+  need(s&&s.name===e.name,'source pool name');
+  const x={...e};
+  if(source.mode!=='morning'){
+   const p=old.get(k);need(p,'source parent menu');
+   if(e.change_allowed!==true)x.prior_sequence_sha256=await sha(stable(p));
+  }
+  expected.push(x);
+ }
+ const control={kind:'RR_PICK_V2_SHADOW_CONTROL',publication_qualified:false,private_replay_verified:true,date:source.date,track:source.track,revision:source.revision,mode:source.mode,policy:source.policy,policy_sha256:source.policy_sha256,source_sha256:source.source?.card_sha256,notice_sha256:source.source?.notice_sha256,tri_sha256:source.source?.tri_sha256,f4_sha256:source.source?.f4_sha256,private_audit_sha256:pins.private_audit_sha256,candidate_sha256:pins.candidate_sha256,parent_sha256:source.parent_sha256,parent_revision:source.parent_revision,affected_races:source.affected_races,expected_sequences:expected,checked_at:clock.checked_at,valid_until:clock.valid_until,unissued_morning_verified:clock.unissued_morning_verified===true};
+ need(instant(clock.now),'qualification clock');
+ const context={date:source.date,track:source.track,revision:source.revision,now:Date.parse(clock.now)};
+ const result=source.mode==='morning'?await preflightReferenceShadow(candidateRaw,control,context):await preflightReferenceShadowRevision(candidateRaw,control,context,parentRaw);
+ return {...result,source_expectation_sha256:pins.source_expectation_sha256,private_audit_sha256:pins.private_audit_sha256};
+}
