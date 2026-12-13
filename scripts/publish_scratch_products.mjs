@@ -53,7 +53,7 @@ need(Object.keys(retained).length===Object.keys(retainedParity).length&&Object.e
 const menu=c=>c.sequences.map(sequenceKey).sort();
 need(JSON.stringify(menu(previous))===JSON.stringify(menu(initial.card)),'Wagering menu changed');
 const bettingField=l=>{const v=Object.fromEntries(l.entries.map(e=>[e.program_number,e.win_probability_exact]));for(const g of retainedParity[String(l.race_number)]??[]){const sum=g.members.reduce((a,m)=>a+v[m.program],0);for(const m of g.members)delete v[m.program];v[g.program]=sum;}return v;};
-const seqs=previous.sequences.map(q=>{const legs=sequenceRaceNumbers(q).map(n=>card.races.find(r=>r.race_number===n));return {...q,race_fields:legs.map(l=>({race_number:l.race_number,programs:Object.keys(bettingField(l))})),review_probabilities:Object.fromEntries(legs.map(l=>[String(l.race_number),bettingField(l)]))};});
+const seqs=previous.sequences.map(q=>{const legs=sequenceRaceNumbers(q).map(n=>card.races.find(r=>r.race_number===n));return {...q,race_fields:legs.map(l=>({race_number:l.race_number,programs:l.entries.map(e=>e.program_number).filter(k=>!(retainedParity[String(l.race_number)]??[]).some(g=>g.program!==k&&g.members.some(m=>m.program===k)))})),review_probabilities:Object.fromEntries(legs.map(l=>[String(l.race_number),bettingField(l)]))};});
 const marker=m.get('pick-tickets/construction-policy/'+D+'/rr-pick-1-0.json');
 const core=previous.formula_version===CORE_PASS_POLICY||D>='2026-12-07'||Boolean(m.get('pick-tickets/construction-policy/'+D+'/rr-pick-core-pass.json'));
 const quality=requiresPickQuality(D)||isPickQualityPolicy(previous.formula_version)||Boolean(m.get('pick-tickets/construction-policy/'+D+'/rr-pick-quality.json'));
