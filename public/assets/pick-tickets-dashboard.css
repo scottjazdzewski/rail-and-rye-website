@@ -340,9 +340,9 @@ gap:4px;
 .rr-pt-race-row.rr-pt-has-coverage{grid-template-columns:92px minmax(0,1fr) 78px}
 .rr-pt-builder-row.rr-pt-has-coverage{grid-template-columns:77px minmax(0,1fr) 78px}
 .rr-pt-pwin-cell{min-width:0;display:grid;justify-items:end;align-content:center;align-self:center;gap:4px;padding:2px 0}
-.rr-pt-pwin-value{color:#234b39;font:800 19px/1.05 Inter,Arial,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-.rr-pt-pwin-track{display:block;width:100%;max-width:68px;height:4px;background:#dce2dc;border-radius:5px;overflow:hidden}
-.rr-pt-pwin-fill{display:block;height:100%;background:#234b39;border-radius:5px}
+.rr-pt-pwin-value{font:800 19px/1.05 Inter,Arial,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rr-pt-pwin-track{display:block;width:100%;border-radius:5px;overflow:hidden}
+.rr-pt-pwin-fill{display:block;height:100%;border-radius:5px}
 .rr-pt-pwin-delta{font:750 10px/1.2 Inter,Arial,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums;color:#234b39}
 .rr-pt-pwin-delta[data-direction="down"]{color:#a0443b}
 .rr-pt-builder-row .rr-pt-pwin-cell{align-self:start;padding-top:7px}
