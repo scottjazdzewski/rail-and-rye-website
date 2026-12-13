@@ -91,7 +91,7 @@ try{
     }
     assert.deepEqual(errors,[]);await page.close();
    }
-   empty=true;const p=await browser.newPage({viewport:{width:390,height:844}});const response=p.waitForResponse(r=>r.url().endsWith('/api/race-day-pulse'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await response;assert.ok(await p.locator('#rr-pulse').isHidden());await p.close();empty=false;
+   empty=true;const p=await browser.newPage({viewport:{width:390,height:844}});const response=p.waitForResponse(r=>r.url().endsWith('/api/race-day-pulse'));await p.goto('http://127.0.0.1:'+server.address().port+'/');await response;await p.locator('.rr-pulse-empty').waitFor({timeout:12000});assert.equal(await p.locator('.rr-pulse-item').count(),0);assert.ok(await p.locator('#rr-pulse-prev').isDisabled());assert.ok(await p.locator('#rr-pulse-next').isDisabled());assert.match(await p.locator('.rr-pulse-empty').textContent(),/No verified race-day insights/);await p.close();empty=false;
   }finally{await browser.close();}
  }
  console.log('PULSE MOBILE HOMEPAGE PASS');

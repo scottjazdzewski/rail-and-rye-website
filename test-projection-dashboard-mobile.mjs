@@ -315,7 +315,10 @@ assert.match(els.get("rr-dash-race").textContent,/Cheryl S. White Memorial Stake
  "Internal initials must be retained and terminal S. expanded");
 assert.ok(matchClass(els.get("rr-dash-race"),"rr-dash-race-banner--extended-title"),
  "Very long full names get the balanced-title layout");
-context.RRRaceTitles={describe:()=>({title:"First Lady Stakes",grade:null})};
+// Restore the real shared parser and original graded source fixture after fault injection.
+vm.runInNewContext(readFileSync("public/assets/rr-race-titles.js","utf8"),context,{filename:"rr-race-titles.js"});
+fixture.cards[0].card.races[1].conditions="Belmont Stakes (G1)";
+fixture.cards[0].card.races[1].stakes_grade=1;
 
 const originalRace=els.get("rr-dash-races").children.find(x=>x.dataset.raceNumber==="6");
 assert.ok(originalRace?.events?.click,"Original current race must remain available");
