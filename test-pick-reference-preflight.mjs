@@ -12,6 +12,16 @@ function controlFor(c){
  return {kind:'RR_PICK_V2_PREFLIGHT_CONTROL',publication_qualified:true,private_replay_verified:true,date:c.date,track:c.track,revision:c.revision,mode:c.mode,policy:c.formula_version,policy_sha256:c.policy_sha256,source_sha256:c.source_sha256,notice_sha256:c.notice_sha256,tri_sha256:c.tri_sha256,f4_sha256:c.f4_sha256,private_audit_sha256:c.private_audit_sha256,candidate_sha256:hash(JSON.stringify(c)),parent_sha256:c.parent_sha256,unissued_morning_verified:true,checked_at:'2026-12-13T16:59:30Z',valid_until:'2026-12-13T17:01:00Z',expected_sequences:c.sequences.map(s=>({...structuredClone(s),maximum_status:s.play_status,field_state:'CURRENT'}))};
 }
 const good=controlFor(candidate),raw=JSON.stringify(candidate);
+// Owner policy: PASS is not a missing reference. A complete, compliant PASS
+// rectangle uses exactly the same eligibility and arithmetic gates as PLAY.
+const passRef=structuredClone(candidate);passRef.sequences[1].play_status='PASS';
+assert.equal((await preflightReferenceEdition(JSON.stringify(passRef),controlFor(passRef),ctx)).reference_count,1);
+const badPass=structuredClone(passRef);badPass.sequences[1].tickets[0].legs[0].programs=['2'];
+await assert.rejects(()=>preflightReferenceEdition(JSON.stringify(badPass),controlFor(badPass),ctx),/ranked positive selections/);
+const expensivePass=structuredClone(passRef);expensivePass.sequences[1].tickets[0].total_cents=5000;
+await assert.rejects(()=>preflightReferenceEdition(JSON.stringify(expensivePass),controlFor(expensivePass),ctx),/ticket cost/);
+console.log('PASS_REFERENCE_SAME_CONSTRUCTION_GATE_PASS');
+
 const r=await preflightReferenceEdition(raw,good,ctx);assert.equal(r.publication_eligible,false);assert.equal(r.menu_count,2);assert.equal(r.reference_count,1);
 let rejected=0;
 async function fail(change,changeControl=()=>{},repin=true){
