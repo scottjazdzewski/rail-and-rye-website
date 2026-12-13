@@ -88,19 +88,59 @@ def receipt_state(m,get_receipt,minimum_scratches=0):
         return 'PUBLISHED'
     if delivered is not None:raise ValueError('Delivery checkpoint without publication')
     return 'PENDING'
+def plan_queue(records,date,expected):
+    """Quarantine bad tracks and never dispatch an obsolete or unregistered notice."""
+    groups={};issues={}
+    for p,m in records:
+        if not isinstance(m,dict):
+            issues[str(p)]="Malformed manifest";continue
+        if m.get('date')!=date:continue
+        slug=m.get('slug')
+        if not isinstance(slug,str) or not re.fullmatch(r'[a-z0-9-]+',slug):
+            issues[str(p)]="Invalid track identity";continue
+        groups.setdefault(slug,[]).append((p,m))
+    selected=[]
+    for slug,rows in groups.items():
+        try:
+            # A conflicting or corrupt track cannot hold any other track.
+            selected.extend(select(rows,date))
+        except (ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
+            issues[slug]=str(exc)
+    lookup={p:m for p,m in records if isinstance(m,dict)}
+    try:
+        gaps=completion_gaps(date,[lookup[p] for p in selected],expected)
+    except (ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
+        issues['EXPECTED_INTAKE_LEDGER']=str(exc)
+        return [],issues
+    for slug in gaps:issues.setdefault(slug,'Missing, stale, or unregistered packet')
+    if 'EXPECTED_INTAKE_LEDGER' in issues:return [],issues
+    selected=[p for p in selected if lookup[p]['slug'] not in issues]
+    selected.sort(key=lambda p:(datetime.fromisoformat(lookup[p]['notice_at'].replace('Z','+00:00')).timestamp() if lookup[p].get('notice_at') else -1,lookup[p]['slug']))
+    return selected,issues
+
 def main():
     now=datetime.now(ZoneInfo('America/New_York'))
     # Racing date follows the 03:00 ET storefront boundary.
     date=(now-timedelta(hours=3)).date().isoformat()
     paths=sorted((ROOT/'queue'/date).glob('*.json'))
     # Legacy pointer is fallback only. Immutable queue supersedes it.
-    if not any(json.loads(p.read_text()).get('date')==date for p in paths) and (ROOT/'current.json').is_file():paths.append(ROOT/'current.json')
-    records=[(p,json.loads(p.read_text())) for p in paths]
-    jobs=select(records,date)
+    records=[]
+    for p in paths:
+        try:records.append((p,json.loads(p.read_text())))
+        except (OSError,ValueError):records.append((p,None))
+    # Never fall back to a mutable pointer if the immutable queue exists,
+    # even if the immutable entries are unreadable.
+    if not paths and (ROOT/'current.json').is_file():
+        p=ROOT/'current.json'
+        try:records.append((p,json.loads(p.read_text())))
+        except (OSError,ValueError):records.append((p,None))
     ledger=ROOT/'expected'/ (date+'.json')
-    expected=json.loads(ledger.read_text()) if ledger.is_file() else None
-    gaps=completion_gaps(date,[json.loads(p.read_text()) for p in jobs],expected)
-    for slug in gaps:print('SCRATCH_INTAKE_MISSING_OR_STALE_PACKET',slug,flush=True)
+    try:expected=json.loads(ledger.read_text()) if ledger.is_file() else None
+    except (OSError,ValueError):expected={}
+    jobs,issues=plan_queue(records,date,expected)
+    gaps=list(issues)
+    for slug in gaps:print('SCRATCH_INTAKE_QUARANTINED',slug,issues[slug][:200],flush=True)
+    if 'EXPECTED_INTAKE_LEDGER' in issues:raise SystemExit('Missing or invalid expected intake; no writes')
     minimum={k:v['minimum_scratches'] for k,v in (expected or {}).get('tracks',{}).items()}
     import boto3
     from botocore.exceptions import ClientError
@@ -127,7 +167,7 @@ def main():
             if state=='PUBLISHED':
                 print('PUBLICATION_ALREADY_VERIFIED_RESUME_DELIVERY_ONLY',m['slug'],flush=True)
             else:
-                r=subprocess.run([sys.executable,'scripts/publish_scratch_release.py','--manifest',str(p)])
+                r=subprocess.run([sys.executable,'scripts/publish_scratch_release.py','--manifest',str(p),'--minimum-scratches',str(minimum.get(m['slug'],0))])
                 if r.returncode:failed.append(m['slug']);continue
             r=subprocess.run([sys.executable,'scripts/verify_scratch_release.py','--manifest',str(p)])
             if r.returncode:failed.append(m['slug'])
