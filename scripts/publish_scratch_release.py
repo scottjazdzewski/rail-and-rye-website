@@ -207,7 +207,7 @@ def main():
   bundle,_=load_bundle(D,open_sealed)
   if D>='2026-12-07':
    pci_track=verified_draw_in_overlay(bundle['tracks'][T],(cr or {}).get('conditional_roster',[]),p,a)
-    pci_meta,pci_report=verified_scratch_overlay(c,pci_track,(cr or {}).get('conditional_roster',[]))
+   pci_meta,pci_report=verified_scratch_overlay(c,pci_track,(cr or {}).get('conditional_roster',[]))
    readback=node('scripts/verify_pci_reader.mjs',{'raw':compact(c).decode(),'meta':meta|pci_meta,'ordered':compact(f).decode(),'track':N,'date':D})
    need(readback['rated']==pci_report['rated'],'Scratch customer PCI coverage')
   else:
