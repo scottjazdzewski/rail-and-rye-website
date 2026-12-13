@@ -2,7 +2,7 @@
 // This is deliberately NOT wired to a production write path. Caller must obtain the control hash
 // from the existing authenticated controller; never from the submitted candidate or its metadata.
 import {explicitPoolIdentity,verifyReferenceFreeShape,forbidOfflineQualification} from './pick-reference-contract.js';
-import {sequenceRaceNumbers} from './pick-sequence-legs.js';
+import {sequenceRaceNumbers,sequenceKey} from './pick-sequence-legs.js';
 const need=(ok,m)=>{if(!ok)throw Error('Pick V2 preflight: '+m)};
 const isHash=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
 const sha=async raw=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),v=>v.toString(16).padStart(2,'0')).join('');
@@ -83,16 +83,27 @@ export async function preflightReferenceEdition(raw,control,{date,track,revision
  else need(isHash(c.parent_sha256)&&c.parent_sha256===control.parent_sha256&&control.parent_revision===revision-1,'issued parent');
  need(Array.isArray(c.sequences)&&Array.isArray(control.expected_sequences)&&c.sequences.length>0&&c.sequences.length===control.expected_sequences.length,'complete menu');
  const expected=new Map(control.expected_sequences.map(s=>[key(s),s]));need(expected.size===control.expected_sequences.length,'duplicate expected menu');
- const seen=new Set(),shared=new Map();
+ const seen=new Set(),shared=new Map(),history=[];
+ need(Array.isArray(c.locked_history_keys)&&new Set(c.locked_history_keys).size===c.locked_history_keys.length,'explicit history inventory');
  for(const s of c.sequences){
   const k=key(s),e=expected.get(k);need(e&&!seen.has(k),'duplicate or unknown pool');seen.add(k);
   checkSequence(s,e);need(easternDate(s.post_time_utc)===date,'post date');
-  if(c.mode==='morning')need(Date.parse(s.post_time_utc)-now>=60000,'morning post guard');
+  need(['CURRENT','ISSUED_HISTORY'].includes(e.field_state),'independent field state');
+  if(c.mode==='morning')need(e.field_state==='CURRENT'&&Date.parse(s.post_time_utc)-now>=60000,'morning post guard');
   else if(e.change_allowed!==true)need(isHash(e.prior_sequence_sha256)&&await sha(stable(s))===e.prior_sequence_sha256,'locked sequence changed');
-  else need(Date.parse(s.post_time_utc)-now>=60000,'started sequence change');
+  else need(e.field_state==='CURRENT'&&Date.parse(s.post_time_utc)-now>=60000,'started sequence change');
+  // Preserve the exact original sequence; a separate edition-level history
+  // index disables its live recommendation/builder. Do not compare its old
+  // probabilities with today's open-sequence snapshot.
+  if(e.field_state==='ISSUED_HISTORY'){
+   need(c.mode!=='morning'&&e.official_started===true&&e.change_allowed===false&&isHash(e.prior_sequence_sha256),'history authority');
+   history.push(sequenceKey(s));continue;
+  }
+  need(e.official_started!==true,'started field marked current');
   for(const f of s.race_fields){const p=[s.review_probabilities[String(f.race_number)],s.exact_review_probabilities[String(f.race_number)]];if(shared.has(f.race_number))need(same(shared.get(f.race_number),p),'shared field drift');else shared.set(f.race_number,p);}
  }
- return {preflight_only:true,publication_eligible:false,date,track,revision,menu_count:seen.size,reference_count:c.sequences.filter(s=>s.reference_state==='RECTANGLE').length,candidate_sha256:control.candidate_sha256};
+ need(same([...history].sort(),[...c.locked_history_keys].sort()),'history inventory differs from control');
+ return {preflight_only:true,publication_eligible:false,date,track,revision,menu_count:seen.size,history_count:history.length,reference_count:c.sequences.filter(s=>s.reference_state==='RECTANGLE'&&!history.includes(sequenceKey(s))).length,candidate_sha256:control.candidate_sha256};
 }
 // Existing protected storage only; the trusted pin is not derived from this request's packet.
 // Do not call from a customer endpoint. No writes, no key generation, no activation.
