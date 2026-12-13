@@ -45,7 +45,7 @@ function checkFields(s,rr){
 // The maximum admissible width in each field maximizes both combinations
 // and joint-single safety. If that rectangle is ALL/ALL, test each one-leg
 // maximal proper prefix; any feasible nontrivial rectangle is bounded by one.
-const competitiveFormula=p=>p==='RR-PICK-COMPETITIVE-INTEGRATION-QUAL-V2';
+const competitiveFormula=p=>['RR-PICK-COMPETITIVE-INTEGRATION-QUAL-V2','RR-PICK-COMPETITIVE-INTEGRATION-QUAL-V3'].includes(p);
 function hasNontrivialReference(exact,rr,unit,minimum){
  const L=rr.length,[min,gap]={3:[40n,12n],4:[45n,15n],5:[50n,20n],6:[50n,20n]}[L];
  const lists=rr.map(r=>{
