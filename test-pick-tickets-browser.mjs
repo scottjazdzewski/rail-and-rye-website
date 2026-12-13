@@ -48,7 +48,14 @@ const synthetic={cards:fixture.cards.map(x=>({...x,card:{
   "Focused interim construction. lean: $4.00 / 25.0%; focused: $6.00 / 28.0%.";
 const mime={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".png":"image/png",".webp":"image/webp"};
 const root=path.resolve("public");
-let sourceHoldMode=false,scratchBuilderMode=false,scoredMode=false;
+let sourceHoldMode=false,scratchBuilderMode=false,scoredMode=false,referenceFreeMode=false;
+const referenceRaces=[1,3,5];
+const referenceFree={cards:[{card:{date:"2026-12-12",track:"Synthetic QA Track",status:"initial_current",sequences:[{
+ name:"Synthetic Named Pick 3",start_race:1,end_race:5,leg_races:referenceRaces,pool_id:"synthetic-named",reference_state:"NO_REFERENCE",play_status:"PASS",unit_cents:50,minimum_total_cents:100,currency:"USD",tickets:[],
+ race_fields:referenceRaces.map(race_number=>({race_number,programs:["1","2"]})),
+ review_probabilities:Object.fromEntries(referenceRaces.map(r=>[r,{"1":60,"2":40}])),
+ builder:{enabled:true,minimum_verified:true,preview_only:false}
+}]},scratches_by_race:{"3":["4"]},post_times_by_race:{"1":"12:10 PM ET"}}],demo:false};
 const scored=structuredClone(synthetic);
 for(const item of scored.cards)item.post_times_by_race={"1":"12:10 PM ET","4":"1:34 PM ET"};
 for(const entry of scored.cards)entry.card.formula_version="V3.4-TRI-ONLY-LENGTH-SENSITIVE-TRIAL-A";
@@ -61,7 +68,7 @@ const server=http.createServer((request,response)=>{
   response.writeHead(200,{"content-type":"application/json","cache-control":"private, no-store"});
   response.end(JSON.stringify(sourceHoldMode?{cards:[],intake:getPickTicketsIntake(),
     scratch_update:{...getNov23ScratchLedger(),dependent_sequences:officialScratchSequenceCount(PICK_MENU_1123)},
-    demo:false}:scratchBuilderMode?{...synthetic,scratch_update:getNov23ScratchLedger()}:scoredMode?scored:synthetic));return;
+    demo:false}:referenceFreeMode?referenceFree:scratchBuilderMode?{...synthetic,scratch_update:getNov23ScratchLedger()}:scoredMode?scored:synthetic));return;
  }
  const raw=url.pathname==="/admin/pick-tickets-preview/"?"admin/pick-tickets-preview.html":url.pathname.replace(/^\/+/,"");
  const full=path.resolve(root,raw);
@@ -125,7 +132,11 @@ try{
   assert.equal(await page.locator(".rr-pt-race-row").count(),3);
   await page.locator(".rr-pt-sequence-tab").nth(2).click();
   assert.match(await page.locator(".rr-pt-ticket-header h2").innerText(),/Races 7–9/);
-  assert.equal(await page.locator(".rr-pt-pass-note").count(),1,"PASS still displays best possible source-shaped mock ticket");
+  // The legacy PASS still has its source-supplied reference. The old CSS note
+  // class was retired; assert visible status, actual selections and metrics.
+  assert.equal(await page.locator(".rr-pt-ticket-header .rr-pt-state").innerText(),"PASS");
+  assert.equal(await page.locator(".rr-pt-race-row").count(),3,"Legacy PASS reference remains visible");
+  assert.equal(await page.locator(".rr-pt-ticket-stats strong").count(),4,"Legacy reference metrics remain visible");
   assert.equal(await page.locator(".rr-pt-ticket-screen .rr-pt-tier").count(),0,"PASS shows one best possible ticket");
 
   // A wager-type change updates available sequence tabs and complete ticket legs.
@@ -257,6 +268,41 @@ try{
   "no standalone scratches panel");
  await builderPage.close();
 
+ scratchBuilderMode=false;
+ // Explicit v2 PASS fixture: no fabricated recommendation, independent
+ // denomination, named legs and actual interactive custom builder.
+ referenceFreeMode=true;
+ for(const width of [320,1280]){
+  const page=await browser.newPage({viewport:{width,height:880}});
+  await page.goto(addr,{waitUntil:"domcontentloaded"});
+  await page.locator(".rr-pt-ticket-screen").waitFor();
+  assert.match(await page.locator(".rr-pt-ticket-header h2").innerText(),/Races 1, 3, 5/);
+  assert.match(await page.locator("#rr-pt-current").innerText(),/No Rail & Rye ticket recommended/);
+  assert.equal(await page.locator(".rr-pt-ticket-stats,.rr-pt-race-row").count(),0);
+  await page.getByRole("button",{name:"Build My Ticket"}).click();
+  assert.equal(await page.locator(".rr-pt-builder-row").count(),3);
+  for(const race of referenceRaces){
+   await page.getByRole("button",{name:"Add runners for Race "+race}).click();
+   await page.getByRole("button",{name:new RegExp("Race "+race+" horse 1 not selected")}).click();
+  }
+  const rows=page.locator(".rr-pt-compare-table tbody tr");
+  assert.equal(await rows.nth(0).locator("td").last().innerText(),"21.6%");
+  assert.equal(await rows.nth(1).locator("td").last().innerText(),"1");
+  assert.equal(await rows.nth(2).locator("td").last().innerText(),"$0.50");
+  assert.equal(await rows.nth(3).locator("td").last().innerText(),"$0.50");
+  assert.equal(await rows.nth(3).locator("td").first().innerText(),"—");
+  assert.match(await page.locator(".rr-pt-builder-error").innerText(),/Below the official ticket minimum/);
+  assert.equal(await page.getByRole("button",{name:/Race 3 horse 4 not selected/}).isDisabled(),true);
+  await page.getByRole("button",{name:/Race 3 horse 2 not selected/}).click();
+  assert.equal(await rows.nth(3).locator("td").last().innerText(),"$1.00");
+  assert.equal(await page.locator(".rr-pt-builder-error").count(),0);
+  const size=await page.evaluate(()=>({w:innerWidth,doc:document.documentElement.scrollWidth,body:document.body.scrollWidth}));
+  assert.ok(size.doc<=size.w+1&&size.body<=size.w+1,"reference-free builder overflow at "+width);
+  await page.getByRole("button",{name:"Clear selections"}).click();
+  assert.equal(await rows.nth(1).locator("td").last().innerText(),"0");
+  await page.close();
+ }
+ referenceFreeMode=false;
  // If the private model source is absent, the page does not fabricate tickets
  // or display a standalone scratches table.
  sourceHoldMode=true;
