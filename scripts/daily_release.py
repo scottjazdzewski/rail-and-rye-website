@@ -53,13 +53,32 @@ def product(mode,control,m,mb,cards,proofs,e,storage,pci=None):
    need(sha(b)==control["expected_regression_sha256"][mode],"Regression bytes differ "+mode)
   storage.put(k,b,md)
  if mode=="pick":
-  packet=control.get("finished_pick",{});need(packet.get("policy")==("RR-PICK-1.1-CORE-PASS-2026-12-06" if D>="2026-12-07" else "RR-PICK-1.1-QUALITY-2026-12-05" if D>="2026-12-06" else "CSF-1.4") and h64(packet.get("cipher_sha256")) and h64(packet.get("raw_sha256")),"Private finished Pick packet required")
+  packet=control.get("finished_pick",{});legacy=("RR-PICK-1.1-CORE-PASS-2026-12-06" if D>="2026-12-07" else "RR-PICK-1.1-QUALITY-2026-12-05" if D>="2026-12-06" else "CSF-1.4")
+  competitive=packet.get("policy")=="RR-PICK-COMPETITIVE-OWNER-REVIEW-V1"
+  need((packet.get("policy")==legacy or competitive) and h64(packet.get("cipher_sha256")) and h64(packet.get("raw_sha256")),"Private finished Pick packet required")
+  stage_key="pick-tickets/staging/"+D+"/revision-0001.json"
+  extras={}
+  if competitive:
+   need(control.get("competitive_morning_scope")=="OWNER_AUTHORIZED_INITIAL_MORNING_V1" and isinstance(control.get("competitive_morning_pins"),dict) and set(control["competitive_morning_pins"])=={t["slug"] for t in m["tracks"]},"Separate authenticated initial review control")
+   # Pin the full reviewed transport/control and exact canonical manifest.
+   # A successful prior immutable stage may be reused after the short
+   # qualification clock expires, without opening the scoring or review lanes.
+   control_hash=sha(compact({"control":control,"manifest_sha256":sha(mb)}))
+   extras={"competitive_morning_scope":control["competitive_morning_scope"],"competitive_morning_control_sha256":control_hash}
+   old,md=storage.get(stage_key)
+   if old is not None:
+    need(md.get("stage_only")=="true" and md.get("customer_publish_approved")=="false" and md.get("sha256")==sha(old) and md.get("release_at")==DUE and md.get("source_sha256")==SRC and all(md.get(k)==v for k,v in extras.items()),"Existing competitive stage differs from approved control")
+    prior=json.loads(old);need(prior.get("date")==D and prior.get("finished_output_authority")==packet["policy"] and prior.get("source_archive_sha256")==SRC and len(prior["tracks"])==counts["tracks"] and sum(len(t["card"]["sequences"]) for t in prior["tracks"])==counts["sequences"],"Existing competitive stage scope")
+    print("DAILY_PICK_STAGE_REUSE",counts["tracks"],counts["sequences"],flush=True);return
   enc=(Path("private-ingest")/D.replace("-","")/"finished-picks.enc.txt").read_bytes().strip()
   finished=open_sealed(enc,packet["cipher_sha256"],packet["raw_sha256"],4000000)
   if D>='2026-12-11' and pci is None: pci,_=load_bundle(D,open_sealed)
-  p=subprocess.run(["node","scripts/build_daily_pick_stage.mjs"],input=compact({"manifest":m,"cards":cards,"proofs":proofs,"control":control,"finished":finished,"pci":pci}),capture_output=True);need(p.returncode==0,"Finished Pick output validation failed: "+next((line.strip() for line in p.stderr.decode(errors="replace").splitlines() if line.startswith("Error: ")), "Pick receiver rejected the packet"))
+  x={"manifest":m,"cards":cards,"proofs":proofs,"control":control,"finished":finished,"pci":pci}
+  if competitive:
+   x.update(canonical_raws={t["slug"]:compact(next(c for c in cards if c["track_name"]==t["name"])).decode() for t in m["tracks"]},staging_at=datetime.now(timezone.utc).isoformat().replace("+00:00","Z"))
+  p=subprocess.run(["node","scripts/build_daily_pick_stage.mjs"],input=compact(x),capture_output=True);need(p.returncode==0,"Finished Pick output validation failed: "+next((line.strip() for line in p.stderr.decode(errors="replace").splitlines() if line.startswith("Error: ")), "Pick receiver rejected the packet"))
   batch=json.loads(p.stdout);need(len(batch["tracks"])==counts["tracks"] and sum(len(t["card"]["sequences"]) for t in batch["tracks"])==counts["sequences"],"Sequence inventory")
-  put("pick-tickets/staging/"+D+"/revision-0001.json",p.stdout)
+  put(stage_key,p.stdout,extras)
   print("DAILY_PICK_STAGE_PASS",counts["tracks"],counts["sequences"],flush=True)
   return
  need(e["date"]==D and e["source"]==SRC and e["release_at"]==DUE and len(e["decisions"])==counts["decisions"],"Editorial packet identity")
