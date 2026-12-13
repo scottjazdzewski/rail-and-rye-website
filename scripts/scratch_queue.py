@@ -7,7 +7,10 @@ from zoneinfo import ZoneInfo
 import json,re,sys,subprocess,os,hashlib
 ROOT=Path('private-ingest/scratch-release')
 def select(records,date):
-    selected={}
+    # An explicit, immutable replacement chain is allowed for a corrected
+    # packet on the SAME notice. Unlinked conflicts, forks and cycles stay held.
+    # The publisher independently decrypts the predecessor and binds evidence.
+    grouped={}
     for p,m in records:
         if m.get('date')!=date:continue
         slug=m.get('slug','');h=m.get('raw_sha256','')
@@ -21,10 +24,36 @@ def select(records,date):
             order=t.timestamp()
         elif p.name=='current.json':order=-1
         else:raise ValueError('Immutable intake requires notice_at')
-        old=selected.get(slug)
-        if old and old[0]==order and old[2]['raw_sha256']!=h:raise ValueError('Conflicting packets at identical notice revision: '+slug)
-        if not old or order>old[0]:selected[slug]=(order,p,m)
-    return [x[1] for x in sorted(selected.values(),key=lambda x:(x[0],x[2]['slug']))]
+        parent=m.get('supersedes_raw_sha256')
+        if parent is not None and (not stamp or not isinstance(parent,str) or not re.fullmatch('[a-f0-9]{64}',parent) or parent==h):
+            raise ValueError('Invalid replacement identity')
+        grouped.setdefault(slug,{}).setdefault(order,[]).append((p,m))
+    selected=[]
+    for slug,versions in grouped.items():
+        order=max(versions);rows=versions[order];byhash={}
+        for p,m in rows:
+            h=m['raw_sha256']
+            if h in byhash and byhash[h][1]!=m:raise ValueError('Conflicting duplicate packet manifest: '+slug)
+            if h not in byhash or str(p)<str(byhash[h][0]):byhash[h]=(p,m)
+        children={};roots=[]
+        for h,(p,m) in byhash.items():
+            parent=m.get('supersedes_raw_sha256')
+            if parent is None:roots.append(h);continue
+            if parent not in byhash or parent in children:raise ValueError('Missing or forked replacement chain: '+slug)
+            old=byhash[parent][1]
+            if old.get('notice_at')!=m.get('notice_at') or old.get('release_lane')!=m.get('release_lane'):
+                raise ValueError('Replacement notice or lane differs: '+slug)
+            children[parent]=h
+        if len(roots)!=1:raise ValueError('Conflicting packets at identical notice revision: '+slug)
+        seen=set();head=roots[0]
+        while True:
+            if head in seen:raise ValueError('Replacement cycle: '+slug)
+            seen.add(head)
+            if head not in children:break
+            head=children[head]
+        if len(seen)!=len(byhash):raise ValueError('Disconnected replacement chain: '+slug)
+        selected.append((order,byhash[head][0],slug))
+    return [p for _,p,_ in sorted(selected,key=lambda x:(x[0],x[2]))]
 def intake_gaps(date, records, expected):
     """A supplied notice remains open until its track has a current sealed packet."""
     if expected is None:return []
