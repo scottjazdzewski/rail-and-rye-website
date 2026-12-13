@@ -14,42 +14,59 @@ const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.is
 const instant=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(x)&&Number.isFinite(Date.parse(x));
 const easternDate=x=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(x)).map(z=>[z.type,z.value]));return p.year+'-'+p.month+'-'+p.day;};
 const scope=(c,e)=>c.date===e.date&&c.track===e.track&&c.revision===e.revision;
+// Keep exact original decimal percentages beside numeric display values. Never
+// normalize PWIN or use rounded JavaScript values for a hard eligibility threshold.
+const SCALE=10n**30n,WHOLE=100n*SCALE,abs=x=>x<0n?-x:x;
+function exactPercent(text,numeric){
+ need(typeof text==='string'&&/^(?:0|[1-9][0-9]{0,2})(?:\.[0-9]{1,30})?$/.test(text),'exact decimal PWIN');
+ need(typeof numeric==='number'&&Number.isFinite(numeric)&&Number(text)===numeric,'numeric/exact PWIN parity');
+ const [whole,fraction='']=text.split('.');
+ const p=BigInt(whole)*SCALE+BigInt(fraction.padEnd(30,'0'));
+ need(p<=WHOLE,'exact PWIN range');return p;
+}
 function checkFields(s,rr){
- need(Array.isArray(s.race_fields)&&s.race_fields.length===rr.length&&s.review_probabilities&&Object.keys(s.review_probabilities).length===rr.length,'field inventory');
+ need(Array.isArray(s.race_fields)&&s.race_fields.length===rr.length&&s.review_probabilities&&Object.keys(s.review_probabilities).length===rr.length&&s.exact_review_probabilities&&Object.keys(s.exact_review_probabilities).length===rr.length,'field inventory');
+ const exact=new Map();
  for(const [i,r] of rr.entries()){
   const f=s.race_fields[i],p=s.review_probabilities[String(r)];
   need(f?.race_number===r&&Array.isArray(f.programs)&&f.programs.length>0&&new Set(f.programs).size===f.programs.length&&p&&Object.keys(p).length===f.programs.length,'field identity');
   need(f.programs.every(k=>typeof k==='string'&&k.length&&Object.hasOwn(p,k)&&typeof p[k]==='number'&&Number.isFinite(p[k])&&p[k]>=0&&p[k]<=100),'runner probability');
-  // Qualification uses the measured representation bound; individual PWIN is never normalized.
-  const sum=f.programs.reduce((a,k)=>a+p[k],0),slack=2*(f.programs.length+3)*2**-46;
-  need(Math.abs(sum-100)<=slack,'probability mass');
+  const raw=s.exact_review_probabilities[String(r)];need(raw&&Object.keys(raw).length===f.programs.length&&f.programs.every(k=>Object.hasOwn(raw,k)),'exact PWIN roster');
+  const values=new Map(f.programs.map(k=>[k,exactPercent(raw[k],p[k])]));
+  const sum=[...values.values()].reduce((a,b)=>a+b,0n);
+  // Exact rational form of the proposed binary64-scale representation bound.
+  need(abs(sum-WHOLE)*(2n**46n)<=BigInt(2*(f.programs.length+3))*SCALE,'probability mass');
+  exact.set(r,values);
  }
+ return exact;
 }
 function checkSequence(s,e){
  const rr=sequenceRaceNumbers(s);
- need(key(s)===key(e)&&same(s.race_fields,e.race_fields)&&same(s.review_probabilities,e.review_probabilities),'independent menu/field mismatch');
+ need(key(s)===key(e)&&same(s.race_fields,e.race_fields)&&same(s.review_probabilities,e.review_probabilities)&&same(s.exact_review_probabilities,e.exact_review_probabilities),'independent menu/field mismatch');
  need(s.currency===e.currency&&['USD','CAD'].includes(s.currency)&&s.minimum_total_cents===e.minimum_total_cents&&Number.isSafeInteger(s.minimum_total_cents)&&s.minimum_total_cents>=s.unit_cents&&s.minimum_total_cents%s.unit_cents===0,'denomination/minimum/currency');
  need(s.post_time_utc===e.post_time_utc&&instant(s.post_time_utc),'official post');
  need(Object.hasOwn(ranks,s.play_status)&&Object.hasOwn(ranks,e.maximum_status)&&ranks[s.play_status]<=ranks[e.maximum_status],'status ceiling');
  need(!s.reference_rebuilt&&!s.historical_reference,'unauthorized reference fallback');
- checkFields(s,rr);
+ const exact=checkFields(s,rr);
  need(s.builder?.enabled===true&&s.builder?.minimum_verified===true&&s.builder?.preview_only===false,'builder authority');
  if(s.reference_state==='NO_REFERENCE'){verifyReferenceFreeShape(s,rr);return;}
  need(s.reference_state==='RECTANGLE'&&s.play_status!=='PASS'&&Array.isArray(s.tickets)&&s.tickets.length===1,'reference state');
  const t=s.tickets[0];need(t.role==='BEST_POSSIBLE'&&t.unit_cents===s.unit_cents&&Array.isArray(t.legs)&&t.legs.length===rr.length,'rectangle');
- let n=1,h=1,joint=1,all=true;
+ let n=1,h=1n,joint=1n,jointDen=1n,all=true;
  for(const [i,l] of t.legs.entries()){
-  const f=s.race_fields[i],p=s.review_probabilities[String(rr[i])];
-  const ranked=Object.keys(p).sort((a,b)=>p[b]-p[a]||(a<b?-1:a>b?1:0));
-  need(l.race_number===rr[i]&&Array.isArray(l.programs)&&l.programs.length>0&&l.programs.length<=ranked.length&&l.programs.every((k,q)=>k===ranked[q]&&p[k]>0),'ranked positive selections');
-  const full=l.programs.length===ranked.length,m=full?100:l.programs.reduce((a,k)=>a+p[k],0);
-  need(m>=40&&m<=100&&!(rr.length>=5&&l.programs.length>1&&m<50),'coverage floor');
-  if(l.programs.length===1&&!full){const [min,gap]={3:[40,12],4:[45,15],5:[50,20],6:[50,20]}[rr.length];need(m>=min&&m-p[ranked[1]]>=gap,'single eligibility');joint*=m/100;}
-  all=all&&full;n*=l.programs.length;h*=m/100;
+  const p=exact.get(rr[i]);
+  const ranked=[...p.keys()].sort((a,b)=>p.get(b)>p.get(a)?1:p.get(b)<p.get(a)?-1:(a<b?-1:a>b?1:0));
+  need(l.race_number===rr[i]&&Array.isArray(l.programs)&&l.programs.length>0&&l.programs.length<=ranked.length&&l.programs.every((k,q)=>k===ranked[q]&&p.get(k)>0n),'ranked positive selections');
+  const full=l.programs.length===ranked.length,m=full?WHOLE:l.programs.reduce((a,k)=>a+p.get(k),0n);
+  need(m>=40n*SCALE&&m<=WHOLE&&!(rr.length>=5&&l.programs.length>1&&m<50n*SCALE),'coverage floor');
+  if(l.programs.length===1&&!full){const [min,gap]={3:[40n,12n],4:[45n,15n],5:[50n,20n],6:[50n,20n]}[rr.length];need(m>=min*SCALE&&m-p.get(ranked[1])>=gap*SCALE,'single eligibility');joint*=m;jointDen*=WHOLE;}
+  all=all&&full;n*=l.programs.length;h*=m;
  }
- need(!all&&(rr.length<5||joint>=.4),'all-field or joint-single restriction');
+ need(!all&&(rr.length<5||5n*joint>=2n*jointDen),'all-field or joint-single restriction');
  need(Number.isSafeInteger(n)&&Number.isSafeInteger(n*s.unit_cents)&&t.combinations===n&&t.total_cents===n*s.unit_cents&&t.total_cents>=s.minimum_total_cents,'ticket cost');
- need(typeof t.hit_rate_display==='string'&&/^\d{1,3}\.\d%$/.test(t.hit_rate_display)&&s.hit_rate_display===t.hit_rate_display&&Math.abs(parseFloat(t.hit_rate_display)-100*h)<=.050000001,'hit display');
+ need(typeof t.hit_rate_display==='string'&&/^\d{1,3}\.\d%$/.test(t.hit_rate_display)&&s.hit_rate_display===t.hit_rate_display,'hit display');
+ const displayed=BigInt(t.hit_rate_display.replace(/[.%]/g,'')),den=WHOLE**BigInt(rr.length);
+ need(displayed<=1000n&&abs(displayed*den-1000n*h)*2n<=den,'hit display arithmetic');
 }
 // Only an independently supplied source/control object may specify expected fields, pool menu,
 // policy version, notice and parent. This generic validator is not independent construction replay.
@@ -73,7 +90,7 @@ export async function preflightReferenceEdition(raw,control,{date,track,revision
   if(c.mode==='morning')need(Date.parse(s.post_time_utc)-now>=60000,'morning post guard');
   else if(e.change_allowed!==true)need(isHash(e.prior_sequence_sha256)&&await sha(stable(s))===e.prior_sequence_sha256,'locked sequence changed');
   else need(Date.parse(s.post_time_utc)-now>=60000,'started sequence change');
-  for(const f of s.race_fields){const p=s.review_probabilities[String(f.race_number)];if(shared.has(f.race_number))need(same(shared.get(f.race_number),p),'shared field drift');else shared.set(f.race_number,p);}
+  for(const f of s.race_fields){const p=[s.review_probabilities[String(f.race_number)],s.exact_review_probabilities[String(f.race_number)]];if(shared.has(f.race_number))need(same(shared.get(f.race_number),p),'shared field drift');else shared.set(f.race_number,p);}
  }
  return {preflight_only:true,publication_eligible:false,date,track,revision,menu_count:seen.size,reference_count:c.sequences.filter(s=>s.reference_state==='RECTANGLE').length,candidate_sha256:control.candidate_sha256};
 }
