@@ -115,3 +115,52 @@ export async function readReferencePreflightControl(env,{controlKey,expectedCont
  const raw=await obj.text();need(await sha(raw)===expectedControlSha256,'control bytes');
  const c=JSON.parse(raw);need(scope(c,{date,track,revision}),'control identity');return c;
 }
+
+// A second, independent revision check against actual issued parent bytes.
+// All arguments except candidateRaw must come from protected release authority.
+// This remains a non-writing preflight, not a live approval or a legacy migration.
+export async function preflightReferenceRevision(candidateRaw,control,context,parentRaw){
+ const result=await preflightReferenceEdition(candidateRaw,control,context);
+ const c=JSON.parse(candidateRaw);
+ need(['scratch','correction'].includes(c.mode),'revision mode');
+ need(typeof parentRaw==='string'&&await sha(parentRaw)===control.parent_sha256,'actual issued parent bytes');
+ const parent=forbidOfflineQualification(JSON.parse(parentRaw));
+ need(parent.schema_version===2&&parent.product_type==='pick_tickets'&&parent.date===c.date&&parent.track===c.track&&parent.revision===c.revision-1,'actual issued parent identity');
+ need(parent.formula_version===c.formula_version&&parent.policy_sha256===c.policy_sha256,'revision policy continuity');
+ need(Array.isArray(parent.sequences)&&parent.sequences.length===c.sequences.length&&Array.isArray(parent.locked_history_keys),'parent menu/history');
+ const prev=new Map(parent.sequences.map(s=>[key(s),s]));
+ const controls=new Map(control.expected_sequences.map(s=>[key(s),s]));
+ need(prev.size===parent.sequences.length,'duplicate parent pool');
+ const affected=control.affected_races;
+ need(Array.isArray(affected)&&new Set(affected).size===affected.length&&affected.every(r=>Number.isSafeInteger(r)&&r>0),'official affected race inventory');
+ const activeRaces=new Set(c.sequences.flatMap(sequenceRaceNumbers));
+ need(affected.every(r=>activeRaces.has(r)),'unknown affected race');
+ if(c.mode==='scratch'){
+  need(c.notice_sha256!==parent.notice_sha256&&c.source_sha256!==parent.source_sha256&&c.tri_sha256!==parent.tri_sha256&&c.f4_sha256!==parent.f4_sha256,'fresh source/notice/receipt pair');
+  need(affected.length>0,'scratch affected race inventory empty');
+ }else{
+  need(['source_sha256','notice_sha256','tri_sha256','f4_sha256'].every(k=>c[k]===parent[k]),'construction-only source changed');
+ }
+ const changed=[];
+ for(const s of c.sequences){
+  const k=key(s),p=prev.get(k),e=controls.get(k);
+  need(p&&e,'issued pool missing');
+  need(s.name===p.name&&s.unit_cents===p.unit_cents&&s.minimum_total_cents===p.minimum_total_cents&&s.currency===p.currency,'issued menu metadata changed');
+  need(Object.hasOwn(ranks,p.play_status)&&ranks[s.play_status]<=ranks[p.play_status],'actual parent classification promotion');
+  if(parent.locked_history_keys.includes(sequenceKey(p)))need(c.locked_history_keys.includes(sequenceKey(s)),'history reopened');
+  if(e.change_allowed!==true||e.field_state==='ISSUED_HISTORY'){
+   need(e.prior_sequence_sha256===await sha(stable(p)),'control prior sequence mismatch');
+  }
+  if(!same(s,p)){
+   need(e.change_allowed===true&&e.field_state==='CURRENT','locked original changed');
+   const rr=sequenceRaceNumbers(s);
+   need(rr.some(r=>affected.includes(r)),'unaffected sequence changed');
+   for(const r of rr){
+    if(c.mode==='scratch'&&affected.includes(r))continue;
+    need(same(s.race_fields.find(f=>f.race_number===r),p.race_fields.find(f=>f.race_number===r))&&same(s.exact_review_probabilities[String(r)],p.exact_review_probabilities[String(r)])&&same(s.review_probabilities[String(r)],p.review_probabilities[String(r)]),'unaffected field changed');
+   }
+   changed.push(sequenceKey(s));
+  }
+ }
+ return {...result,actual_parent_verified:true,changed_sequence_count:changed.length};
+}
