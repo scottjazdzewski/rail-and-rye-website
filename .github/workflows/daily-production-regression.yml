@@ -24,6 +24,7 @@ jobs:
           node test-pick-reference-contract.mjs
           node test-pick-reference-preflight.mjs
           node test-pick-controller-shadow.mjs
+          node test-pick-controller-handoff.mjs
           node test-explicit-pick-legs.mjs
           node test-pick-tickets-customer-pwin.mjs
           node test-finished-pick-delivery.mjs
