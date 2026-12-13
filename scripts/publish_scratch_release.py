@@ -23,10 +23,13 @@ def main():
  a=json.loads(args.manifest.read_text())
  D,T=a['date'],a['slug'];need(re.fullmatch(r'[a-z0-9-]+',T) and re.fullmatch(r'\d{4}-\d{2}-\d{2}',D),'Intake identity')
  need(os.environ['GITHUB_REPOSITORY']==REPO and os.environ['GITHUB_REF']=='refs/heads/main','Authority')
- enc=Path(a['path']).read_bytes().strip();need(sha(enc)==a['cipher_sha256'],'Cipher identity')
- dz=zlib.decompressobj();raw=dz.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),2000001)
- need(dz.eof and not dz.unused_data and len(raw)<2000001 and sha(raw)==a['raw_sha256'],'Packet identity')
- p=json.loads(raw);N=p['track'];q=p['proof'];s=q['ssre'];n=p['notice'];tr=json.loads(p['tri_receipt_raw']);fr=json.loads(p['f4_receipt_raw'])
+ def packet(manifest):
+  need(re.fullmatch(r'private-ingest/[a-zA-Z0-9/_-]+\.enc',manifest['path']),'Sealed packet path')
+  enc=Path(manifest['path']).read_bytes().strip();need(sha(enc)==manifest['cipher_sha256'],'Cipher identity')
+  dz=zlib.decompressobj();raw=dz.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),2000001)
+  need(dz.eof and not dz.unused_data and len(raw)<2000001 and sha(raw)==manifest['raw_sha256'],'Packet identity')
+  return json.loads(raw)
+ p=packet(a);N=p['track'];q=p['proof'];s=q['ssre'];n=p['notice'];tr=json.loads(p['tri_receipt_raw']);fr=json.loads(p['f4_receipt_raw'])
  core_only=a.get('release_lane')=='SCRATCH_CORE_ONLY_V1'
  explicit_core=core_only
  automatic_core_eligible=bool(re.fullmatch('[a-f0-9]{64}',p.get('prior_canonical_sha256','')) and q.get('evidence_policy')!='OWNER_SUPPLIED_TEXT_AMENDMENT')
@@ -34,6 +37,26 @@ def main():
  if core_only:need(re.fullmatch('[a-f0-9]{64}',p.get('prior_canonical_sha256','')) and p.get('finished_pick') is None and p.get('competitive_scratch') is None,'Core-only scope and exact parent required')
  need(p['date']==D and p['slug']==T and q['race_date']==D and q['track']==N and n['race_date']==D and n['track']==N,'Date/track')
  need(not a.get('notice_at') or a['notice_at']==n['latest_notice_received_at'],'Queue notice identity')
+ replacement=a.get('supersedes_raw_sha256')
+ need(replacement==p.get('supersedes_raw_sha256'),'Sealed replacement identity')
+ if replacement is not None:
+  need(isinstance(replacement,str) and re.fullmatch('[a-f0-9]{64}',replacement) and replacement!=a['raw_sha256'],'Replacement digest')
+  candidates=[]
+  for mp in sorted((Path('private-ingest/scratch-release/queue')/D).glob('*.json')):
+   try:previous=json.loads(mp.read_text())
+   except (OSError,ValueError):continue
+   if previous.get('raw_sha256')==replacement and previous.get('date')==D and previous.get('slug')==T and previous.get('notice_at')==a.get('notice_at') and previous.get('release_lane')==a.get('release_lane'):
+    candidates.append(previous)
+  need(bool(candidates) and all(v==candidates[0] for v in candidates),'Exact predecessor manifest absent or conflicting')
+  old=packet(candidates[0])
+  need(old.get('date')==D and old.get('slug')==T and old.get('track')==N and old.get('notice')==n and old.get('supersedes_raw_sha256')==candidates[0].get('supersedes_raw_sha256'),'Replacement changed original notice')
+  # This lane repairs downstream products, not numerical/source evidence.
+  for k in ('tri_receipt_raw','f4_receipt_raw','source_pdf_sha256','factor_evaluator_sha256','badge_sha256','prefix_file_sha256','races','same_state'):
+   need(k in old and k in p and old[k]==p[k],'Replacement changed frozen output '+k)
+  for k in ('official_changes_sha256','latest_notice_sha256'):
+   need(old['proof'].get(k)==q.get(k),'Replacement evidence identity '+k)
+  need(old['proof']['ssre']==s,'Replacement changed scoring proof')
+  print('SEALED_SAME_NOTICE_REPLACEMENT_PASS',T,flush=True)
  need(sha(compact(n))==q['official_changes_sha256'] and sha(p['tri_receipt_raw'].encode())==s['tri_receipt_sha256'] and sha(p['f4_receipt_raw'].encode())==s['f4_receipt_sha256'],'Receipt hashes')
  need(tr['status']=='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME' and tr['source_to_consumed_model_score_parity']=='PASS' and tr['scratch_full_active_field_rerun'] and tr['scratch_feature_guard_receipt']['status']=='PASS' and tr['scratch_final_utility_receipt']['survivor_probability_drops_without_pace_change']==0 and tr['permanent_tj_v4_role_proof']['all_roles_complete'] and tr['permanent_tj_v4_role_proof']['exact_consumed_model_matrix_verified'] and tr['permanent_tj_v4_role_proof']['trainer_jockey_roles_proven']==2*s['active_runners'],'TRI gate')
  need(fr['status']=='PASS' and fr['official_scratches_verified'] and not fr['pwin_mutated'] and fr['pwin_output_sha256']==s['pwin_sha256']==tr['scored_pwin_output_sha256'] and fr['consumed_feature_matrix_sha256']==s['feature_sha256']==tr['scored_79_feature_matrix_sha256'] and fr['pwin_receipt_sha256']==s['tri_receipt_sha256'] and fr['starter_rows']==s['active_runners'] and tr['prescratch_reference_output_sha256']==s['prescratch_reference_output_sha256'],'F4 gate')
