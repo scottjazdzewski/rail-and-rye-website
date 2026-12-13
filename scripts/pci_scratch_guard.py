@@ -44,3 +44,26 @@ def verified_scratch_overlay(card,track,conditional_roster):
     need(set(report['held_races'])==held,'PCI unexpected held race')
     need(report['rated']==total-sum(len(r['entries']) for r in card['races'] if r['race_number'] in held),'PCI survivor coverage')
     return meta,report
+
+def verified_draw_in_overlay(track, conditional_roster, packet, manifest):
+    """One-time, independently certified expanded-baseline PCI admission.
+    Preserve the original morning ledger, do not change the frozen classifier.
+    """
+    import hashlib,json
+    from pci_card_overlay import rowmap, h64
+    raw=packet.get('reserve_pci_receipt_raw')
+    if raw is None:return track
+    need(packet['date']=='2026-12-13' and packet['slug']=='turfway-park',
+         'Unqualified draw-in confidence scope')
+    need(hashlib.sha256(raw.encode()).hexdigest()=='bda3aad68f9daf66f597dcaa5f7453a10a31396db2024017493deb61d7709d6f' and
+         manifest.get('reserve_pci_receipt_sha256')==hashlib.sha256(raw.encode()).hexdigest(),
+         'Independent certified draw-in PCI receipt')
+    r=json.loads(raw);tr=json.loads(packet['tri_receipt_raw'])
+    need(r['status']=='VERIFIED_FROZEN_PCI_DRAW_IN_BASELINE' and r['date']==packet['date'] and r['track']==packet['track'] and r['all_fields_ready'] is True and r['rules_sha256']==track['rules_sha256'],'Frozen reserve PCI authority')
+    need(r['source_sha256'] in tr['full_source_input_hashes'].values() and r['hashes']['pwin']==tr['prescratch_reference_output_sha256'] and all(h64(v) for v in r['hashes'].values()) and h64(r['ledger_sha256']),'Same verified expanded-field baseline')
+    reserves={(x['race'],str(x['program'])):x['horse'] for x in conditional_roster if x['status']=='NOT_DRAWN'}
+    draws={(x['race'],str(x['program'])):x['horse'] for x in packet['notice']['draw_ins']}
+    official={(x['race_number'],z['program']):z['horse'] for x in packet['proof']['races'] for z in x['official'] if z['status']=='ACTIVE'}
+    existing=rowmap(track); rows=r['rows']; keys={(n,p) for n,p,h,l in rows}
+    need(len(rows)==len(keys)==3 and keys==set(draws) and not keys.intersection(existing) and all(reserves.get((n,p))==draws[(n,p)]==official.get((n,p))==h and l in ('H','M','L') for n,p,h,l in rows),'Certified admitted runner identity')
+    view=deepcopy(track);view['rows'].extend(rows);rowmap(view);return view

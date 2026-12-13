@@ -9,7 +9,7 @@ from botocore.exceptions import ClientError
 from nacl.public import SealedBox
 from pick_private_score_bridge import private_key,BUCKET,REPO
 from pci_card_overlay import load_bundle,overlay
-from pci_scratch_guard import verified_scratch_overlay
+from pci_scratch_guard import verified_scratch_overlay,verified_draw_in_overlay
 from daily_release import open_sealed
 from scratch_release_inventory import load_track_inventory,publish_verified_updates,same_object,owner_notice_valid,certified_scratch_inventory,prior_excluded_dfs_withdrawals
 def sha(b):return hashlib.sha256(b).hexdigest()
@@ -206,7 +206,8 @@ def main():
  try:
   bundle,_=load_bundle(D,open_sealed)
   if D>='2026-12-07':
-   pci_meta,pci_report=verified_scratch_overlay(c,bundle['tracks'][T],(cr or {}).get('conditional_roster',[]))
+   pci_track=verified_draw_in_overlay(bundle['tracks'][T],(cr or {}).get('conditional_roster',[]),p,a)
+    pci_meta,pci_report=verified_scratch_overlay(c,pci_track,(cr or {}).get('conditional_roster',[]))
    readback=node('scripts/verify_pci_reader.mjs',{'raw':compact(c).decode(),'meta':meta|pci_meta,'ordered':compact(f).decode(),'track':N,'date':D})
    need(readback['rated']==pci_report['rated'],'Scratch customer PCI coverage')
   else:
