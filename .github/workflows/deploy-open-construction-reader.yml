@@ -1,8 +1,8 @@
-name: Deploy verified open construction reader
+name: Deploy verified competitive scratch reader
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/deploy-open-construction-reader.yml']
+    paths: ['.github/workflows/deploy-open-construction-reader.yml', 'src/pick-competitive-scratch.js', 'src/pick-reference-preflight.js', 'scripts/publish_scratch_release.py', 'scripts/publish_scratch_products.mjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,6 +26,10 @@ jobs:
           node --input-type=module -e "import fs from 'node:fs';const c=JSON.parse(fs.readFileSync('wrangler.jsonc'));if(c.name!=='rail-and-rye-website'||c.main!=='src/index.js'||c.keep_vars!==true)throw Error('Unexpected production config')"
           node test-pick-construction-challenge.mjs
           node test-pick-family-review.mjs
+          node test-pick-reference-preflight.mjs
+          node test-pick-controller-handoff.mjs
+          node test-pick-competitive-release.mjs
+          node --check scripts/publish_scratch_products.mjs
           node --check src/index.js
           npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc --outdir /tmp/rr-worker-build
       - name: Deploy authorized existing production Worker
@@ -40,17 +44,6 @@ jobs:
           npx --yes wrangler@4 deploy --config wrangler.jsonc
       - name: Verify exact live reader
         run: |
-          node --input-type=module -e "for(let i=0;i<15;i++){try{const r=await fetch('https://railandryeracing.com/api/health?qa=open-reader-'+Date.now(),{headers:{'Cache-Control':'no-cache'}});const x=await r.json();if(x.pick_open_construction_challenge==='RR-PICK-CONSTRUCTION-CHALLENGE-V2-OPEN'&&x.storage==='connected'&&x.database==='bound'){console.log('LIVE_OPEN_READER_PASS');process.exit(0)}}catch{}await new Promise(r=>setTimeout(r,4000))}throw Error('Live reader not verified')"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Publish verified ticket-only revisions after reader succeeds
-        env:
-          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
-          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
-          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
-        run: |
-          echo '012134480946cc3ce51006c0358b85cdce7d849ffebc958c1ec7a53647f718c1  scripts/rr_pick_construction_challenge.py' | sha256sum -c -
-          python scripts/rr_pick_construction_challenge.py --self-test
-          pip install --quiet boto3==1.40.36 pynacl==1.5.0
-          python scripts/publish_pick_challenge_revision.py "$(TZ=America/New_York date +%F)"
+          node --input-type=module -e "for(let i=0;i<15;i++){try{const r=await fetch('https://railandryeracing.com/api/health?qa=open-reader-'+Date.now(),{headers:{'Cache-Control':'no-cache'}});const x=await r.json();if(x.pick_competitive_review==='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1'&&x.pick_competitive_scratch==='OWNER_AUTHORIZED_FULL_DAY_SCRATCH'&&x.storage==='connected'&&x.database==='bound'){console.log('LIVE_COMPETITIVE_SCRATCH_READER_PASS');process.exit(0)}}catch{}await new Promise(r=>setTimeout(r,4000))}throw Error('Live reader not verified')"
+      # Publication remains owned by Unified scratch production release.
+      # Do not invoke the superseded construction-challenge publisher here.
