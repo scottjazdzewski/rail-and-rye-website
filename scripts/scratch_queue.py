@@ -99,6 +99,11 @@ def plan_queue(records,date,expected):
         if not isinstance(slug,str) or not re.fullmatch(r'[a-z0-9-]+',slug):
             issues[str(p)]="Invalid track identity";continue
         groups.setdefault(slug,[]).append((p,m))
+    # A corrupt file without a trustworthy track identity may be a newer
+    # notice for any track; never dispatch an older packet on that assumption.
+    if issues:
+        issues['EXPECTED_INTAKE_LEDGER']='Unidentified malformed intake; cannot establish current track coverage'
+        return [],issues
     selected=[]
     for slug,rows in groups.items():
         try:
