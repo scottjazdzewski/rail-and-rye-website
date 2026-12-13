@@ -1,3 +1,4 @@
+import {acceptCompetitiveMorning,COMPETITIVE_MORNING_SCOPE,COMPETITIVE_MORNING_AUTHORITY} from '../src/pick-competitive-morning.js';
 import {sequenceMenu,sequenceRaceNumbers} from '../src/pick-sequence-legs.js';
 import {PICK_QUALITY_POLICY,qualityPolicyForDate,isPickQualityPolicy,requiresPickQuality,verifyFinalPickRelease} from '../src/pick-quality-gate.js';
 import fs from 'node:fs';
@@ -34,10 +35,14 @@ function buildBettingInterestFields(c,coupled){
  need(Object.keys(coupled).every(n=>Object.hasOwn(out,n)),"foreign race evidence");
  return out;
 }
-const {manifest:m,cards,proofs,control,finished,pci}=JSON.parse(fs.readFileSync(0,'utf8'));
+const {manifest:m,cards,proofs,control,finished,pci,canonical_raws,staging_at}=JSON.parse(fs.readFileSync(0,'utf8'));
 const D=m.race_date;const specs=control.pick_specs;
 if(Object.keys(specs).length!==cards.length||cards.some(c=>!Array.isArray(specs[c.track_name])))throw Error('Missing independently verified complete wager menu');
-const authority=requiresPickQuality(D)?qualityPolicyForDate(D):FINISHED_PICK_AUTHORITY;
+const competitive=control.finished_pick?.policy===COMPETITIVE_MORNING_AUTHORITY;
+if(competitive){
+ if(control.competitive_morning_scope!==COMPETITIVE_MORNING_SCOPE||!canonical_raws||Object.keys(control.competitive_morning_pins??{}).length!==cards.length||Object.keys(canonical_raws).length!==cards.length||finished?.scope!==COMPETITIVE_MORNING_SCOPE||finished?.mode!=='morning'||finished?.date!==D||finished?.schema_version!==1||new Set(finished.tracks?.map(t=>t.track)).size!==cards.length)throw Error('Explicit complete competitive morning control required');
+}
+const authority=competitive?COMPETITIVE_MORNING_AUTHORITY:requiresPickQuality(D)?qualityPolicyForDate(D):FINISHED_PICK_AUTHORITY;
 if(!finished||finished.policy!==authority||finished.tracks?.length!==cards.length)throw Error('Private finished Pick output required');
 const batch={finished_output_authority:authority,schema_version:1,product_type:'pick_tickets_scheduled_stage',date:D,release_at:m.release_at,prescratch:true,revision:1,source_archive_sha256:m.source_sha256,tracks:[]};
 const idx=indexCanonical(cards,D);
@@ -72,7 +77,9 @@ for(const c of cards){
  const advertised=control.explicit_pick_specs?.[c.track_name]??[];
  if(JSON.stringify(explicit)!==JSON.stringify(advertised))throw Error('Official explicit pool inventory differs '+c.track_name);
  seq.sort((a,b)=>a.start_race-b.start_race||a.end_race-b.end_race||a.name.localeCompare(b.name));
- const card={schema_version:1,product_type:'pick_tickets',date:D,track:c.track_name,revision:1,status:'initial_current',formula_version:isPickQualityPolicy(authority)?authority:PICK_V34_ENGINE,source_input_sha256:t.dashboard_sha256,model_receipts:c.model_receipts,source_receipt:{reference:'CERTIFIED-TRI-F4-'+D+'-'+t.slug,sha256:c.model_receipts.f4_sha256},post_times_by_race:Object.fromEntries(c.races.map(r=>[String(r.race_number),r.post_time_et])),sequences:acceptFinishedPickTrack(finished,{date:D,mode:'morning',track:c.track_name,sourceHash:t.dashboard_sha256,sourceReceipts:c.model_receipts,expected:seq,authority})};
+ const competitiveResult=competitive?await acceptCompetitiveMorning({review:finished.tracks.find(x=>x.track===c.track_name)?.review,approvedPins:control.competitive_morning_pins[t.slug],cardRaw:canonical_raws[t.slug],expected:seq,ledger:pci?.tracks?.[t.slug],coupled,stagingAt:staging_at,releaseAt:m.release_at}):null;
+ if(competitive&&competitiveResult.witness.source_card_sha256!==t.dashboard_sha256)throw Error('Competitive card manifest binding');
+ const card={schema_version:1,product_type:'pick_tickets',date:D,track:c.track_name,revision:1,status:'initial_current',formula_version:competitive||isPickQualityPolicy(authority)?authority:PICK_V34_ENGINE,source_input_sha256:t.dashboard_sha256,model_receipts:c.model_receipts,source_receipt:{reference:'CERTIFIED-TRI-F4-'+D+'-'+t.slug,sha256:c.model_receipts.f4_sha256},post_times_by_race:Object.fromEntries(c.races.map(r=>[String(r.race_number),r.post_time_et])),sequences:competitive?competitiveResult.sequences:acceptFinishedPickTrack(finished,{date:D,mode:'morning',track:c.track_name,sourceHash:t.dashboard_sha256,sourceReceipts:c.model_receipts,expected:seq,authority})};
  const qualityAudit=finished.tracks.find(t=>t.track===c.track_name)?.audit;
  const confidenceByRunner={};
  if(D>='2026-12-11'){
@@ -84,10 +91,10 @@ for(const c of cards){
    if(!Object.keys(coupled).length)confidenceByRunner[race+'/'+program]=level;
   }
  }
- verifyFinalPickRelease(card.sequences,qualityAudit,authority,D,{requireFamily:D>='2026-12-11',requireSingleReview:D>='2026-12-11',confidenceByRunner,requireConfidence:D>='2026-12-11'});
+ if(!competitive)verifyFinalPickRelease(card.sequences,qualityAudit,authority,D,{requireFamily:D>='2026-12-11',requireSingleReview:D>='2026-12-11',confidenceByRunner,requireConfidence:D>='2026-12-11'});
  for(const q of card.sequences)assertTicketFloor(q);
  requireParity(idx,auditPick(idx,card,coupled),'Pick '+c.track_name);
- batch.tracks.push({...(control.non_participating_races?.[c.track_name]?.length?{non_participating_races:control.non_participating_races[c.track_name]}:{}),...(Object.keys(coupled).length?{coupled_interests:coupled}:{}),...(isPickQualityPolicy(authority)?{quality_audit:qualityAudit}:{}),races:t.races,runners:t.runners,proof:r.permanent_tj_v4_role_proof,receipt:{tri_status:r.status,f4_status:f.status,unresolved_fields:r.rating_resolution_gate.unresolved_fields,scratch_state:f.scratch_state,f4_p1_equals_tri:true,tri_sha256:c.model_receipts.tri_sha256,f4_sha256:c.model_receipts.f4_sha256,pwin_sha256:r.scored_pwin_output_sha256,source_pdf_sha256:pr.scoring_pdf_sha256},canonical_source:{kind:'APPROVED_PROJECTION_SNAPSHOT_V1',key:'projections/dashboard/'+D+'/'+t.slug+'.json',sha256:t.dashboard_sha256,tri_sha256:c.model_receipts.tri_sha256,f4_sha256:c.model_receipts.f4_sha256,source_archive_sha256:m.source_sha256},runner_pwin:Object.fromEntries(c.races.map(r=>[String(r.race_number),r.entries.map(e=>[e.program_number,e.horse_name,e.win_probability_exact/100,e.f4_probabilities.exact_p1])])),card});
+ batch.tracks.push({...(competitive?{competitive_morning_witness:competitiveResult.witness}:{}),...(control.non_participating_races?.[c.track_name]?.length?{non_participating_races:control.non_participating_races[c.track_name]}:{}),...(Object.keys(coupled).length?{coupled_interests:coupled}:{}),...(isPickQualityPolicy(authority)?{quality_audit:qualityAudit}:{}),races:t.races,runners:t.runners,proof:r.permanent_tj_v4_role_proof,receipt:{tri_status:r.status,f4_status:f.status,unresolved_fields:r.rating_resolution_gate.unresolved_fields,scratch_state:f.scratch_state,f4_p1_equals_tri:true,tri_sha256:c.model_receipts.tri_sha256,f4_sha256:c.model_receipts.f4_sha256,pwin_sha256:r.scored_pwin_output_sha256,source_pdf_sha256:pr.scoring_pdf_sha256},canonical_source:{kind:'APPROVED_PROJECTION_SNAPSHOT_V1',key:'projections/dashboard/'+D+'/'+t.slug+'.json',sha256:t.dashboard_sha256,tri_sha256:c.model_receipts.tri_sha256,f4_sha256:c.model_receipts.f4_sha256,source_archive_sha256:m.source_sha256},runner_pwin:Object.fromEntries(c.races.map(r=>[String(r.race_number),r.entries.map(e=>[e.program_number,e.horse_name,e.win_probability_exact/100,e.f4_probabilities.exact_p1])])),card});
 }
 validateStagedPickBatch(batch);
 process.stdout.write(JSON.stringify(batch));
