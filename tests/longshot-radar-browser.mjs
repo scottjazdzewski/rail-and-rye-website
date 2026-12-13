@@ -150,8 +150,11 @@ try{
   if(visual.analysis.font<16.9||visual.analysis.line/visual.analysis.font<1.49||
       visual.analysis.scrollH>visual.analysis.clientH+2||visual.analysis.clamp!=="none"&&visual.analysis.clamp!=="unset")
     throw Error("Full 17px source analysis hidden/truncated at "+width+": "+JSON.stringify(visual.analysis));
-  if(!approx(visual.gaps,8)||!approx(visual.card.radius,7))
-    throw Error("8px row spacing and 7px card corners required at "+width);
+  // The approved desktop two-column layout has 12px gaps and 9px corners.
+  // Keep the original mobile dimensions locked independently.
+  const desktop=width>=1100;
+  if(!approx(visual.gaps,desktop?12:8)||!approx(visual.card.radius,desktop?9:7))
+    throw Error("Approved responsive card spacing/corners required at "+width+": "+JSON.stringify({gap:visual.gaps,radius:visual.card.radius}));
   const [winBox,fairBox]=visual.marketBoxes;
   const marketsShareRow=winBox&&fairBox&&winBox.x+winBox.w<=fairBox.x+1&&
     Math.min(winBox.y+winBox.h,fairBox.y+fairBox.h)-Math.max(winBox.y,fairBox.y)>5;
