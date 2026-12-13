@@ -52,4 +52,9 @@ class Queue(unittest.TestCase):
  def test_invalid_global_authority_blocks_every_track(self):
   a=row('ct',D+'T15:00:00Z','a');jobs,issues=plan_queue([a],D,{'schema_version':1,'date':'wrong','tracks':{}})
   self.assertEqual(jobs,[]);self.assertIn('EXPECTED_INTAKE_LEDGER',issues)
+ def test_same_notice_core_and_full_are_distinct_lanes(self):
+  a=row('ct',D+'T15:00:00Z','a');b=row('ct',D+'T15:00:00Z','b');b[1]['release_lane']='SCRATCH_CORE_ONLY_V1'
+  self.assertEqual(plan_queue([b,a],D,None),([a[0],b[0]],{}))
+  c=row('ct',D+'T15:01:00Z','c');c[1]['release_lane']='SCRATCH_CORE_ONLY_V1'
+  self.assertEqual(plan_queue([a,b,c],D,None),([c[0]],{}))
 if __name__=='__main__':unittest.main()
