@@ -27,7 +27,7 @@ class Element{
 const elements=new Map(),doc={createElement:()=>new Element(),querySelector:k=>{if(!elements.has(k))elements.set(k,new Element());return elements.get(k);}};
 let js=fs.readFileSync(new URL('./public/assets/pick-tickets-dashboard.js',import.meta.url),'utf8');
 assert.ok(js.includes(' load();\n})();'));
-js=js.replace(' load();\n})();',` globalThis.testHooks={set(s,pending=false){activeSeq=s;activeMode='rail';activeTier=0;E.date.value='2026-12-12';E.track.value='Synthetic';entries=[{card:{date:E.date.value,track:E.track.value,...(pending?{last_published_reference:{status:'UPDATE_PENDING'}}:{})}}];resetBuilder();},builderAllowed,resetBuilder,builderTotals,matchingSourceTicket,renderActive,build(){activeMode='builder';renderActive()},choose(){builderLegs.forEach(l=>l.programs=['1'])},sequenceKey};\n})();`);
+js=js.replace(' load();\n})();',` globalThis.testHooks={set(s,pending=false,locked=false){activeSeq=s;activeMode='rail';activeTier=0;E.date.value='2026-12-12';E.track.value='Synthetic';entries=[{card:{date:E.date.value,track:E.track.value,...(locked?{locked_history_keys:[sequenceKey(s)]}:{}),...(pending?{last_published_reference:{status:'UPDATE_PENDING'}}:{})}}];resetBuilder();},builderAllowed,resetBuilder,builderTotals,matchingSourceTicket,renderActive,build(){activeMode='builder';renderActive()},choose(){builderLegs.forEach(l=>l.programs=['1'])},sequenceKey};\n})();`);
 const sandbox={document:doc,Intl,URLSearchParams,console};vm.createContext(sandbox);vm.runInContext(js,sandbox);
 const hooks=sandbox.testHooks;
 hooks.set(p);assert.equal(hooks.builderAllowed(),true);assert.equal(hooks.sequenceKey(p),sequenceKey(p));
@@ -38,4 +38,5 @@ assert.match(walk(elements.get('#rr-pt-current')),/Below the official ticket min
 hooks.set({...p,currency:null});assert.equal(hooks.builderAllowed(),false);hooks.renderActive();
 hooks.set({...p,builder:{...p.builder,preview_only:true}});assert.equal(hooks.builderAllowed(),false);hooks.renderActive();
 hooks.set(p,true);hooks.build();assert.match(walk(elements.get('#rr-pt-current')),/Selections are being updated/);
+hooks.set(p,false,true);assert.equal(hooks.builderAllowed(),false);hooks.build();assert.match(walk(elements.get('#rr-pt-current')),/Previously issued sequence/);assert.match(walk(elements.get('#rr-pt-current')),/No Rail & Rye reference was issued/);
 console.log('REFERENCE_FREE_CONTRACT_AND_DASHBOARD_PASS');
