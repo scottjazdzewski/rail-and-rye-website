@@ -123,6 +123,11 @@
     .rr-pt-page .rr-pt-toolbar {margin-bottom:6px;}
   }
   /* Radar: two-column reading order, no clamping and no new content. */
+  /* Research readers keep their tested legibility floors on desktop too. */
+  .rr-member-page.rr-lr-page main .rr-lr-toolbar label,
+  .rr-member-page.rr-target-page main .rr-target-toolbar label {font-size:12px;}
+  .rr-member-page.rr-lr-page main .rr-lr-toolbar select,
+  .rr-member-page.rr-target-page main .rr-target-toolbar select {min-height:42px;font-size:15px;}
   .rr-lr-page .rr-lr-candidates {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch;}
   .rr-lr-page .rr-lr-candidates > .rr-lr-list-empty {grid-column:1/-1;}
   .rr-lr-page .rr-lr-card {display:flex;flex-direction:column;min-width:0;border-radius:9px;border-color:#c3cbd0;}
@@ -131,7 +136,7 @@
   .rr-lr-page .rr-lr-markets {gap:5px;}
   .rr-lr-page .rr-lr-market + .rr-lr-market {border-left:1px solid #e4dfd6;}
   .rr-lr-page .rr-lr-inline-analysis {flex:1 0 auto;padding:12px 14px;}
-  .rr-lr-page .rr-lr-inline-analysis .rr-lr-case {font-size:16px;font-weight:600;line-height:1.5;}
+  .rr-lr-page .rr-lr-inline-analysis .rr-lr-case {font-size:17px;font-weight:500;line-height:1.52;}
   /* Target List: two horses compared horizontally; optional third stays visible. */
   .rr-target-page .rr-target-list {gap:12px;}
   .rr-target-page .rr-target-card {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;border-radius:9px;}
