@@ -13,11 +13,13 @@ const sha=async raw=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-2
 const stable=x=>Array.isArray(x)?x.map(stable):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
 const same=(a,b)=>JSON.stringify(stable(a))===JSON.stringify(stable(b));
 const key=s=>JSON.stringify([s.name,sequenceRaceNumbers(s),s.tickets?.[0]?.unit_cents??s.unit_cents]);
-export async function acceptCompetitiveScratch({review,approvedPins,parentRaw,priorCardRaw,currentCardRaw,proof,expected,pciMetadata,publishedAt}){
+export async function acceptCompetitiveScratch({review,approvedPins,parentRaw,parentMetadata,priorCardRaw,currentCardRaw,proof,expected,pciMetadata,publishedAt}){
  need(review?.kind===COMPETITIVE_SCRATCH_POLICY&&review.scope===COMPETITIVE_SCRATCH_SCOPE&&review.policy_sha256===COMPETITIVE_POLICY_SHA256,'explicit competitive scratch policy');
  need(approvedPins?.policy_sha256===COMPETITIVE_POLICY_SHA256&&approvedPins.scope===COMPETITIVE_SCRATCH_SCOPE,'independent approved scratch control');
  const [parent,card,wire,source]=[parentRaw,currentCardRaw,review.wire_raw,review.source_raw].map(JSON.parse);
  need(parent.date===card.race_date&&parent.track===card.track_name&&wire.mode==='scratch'&&wire.release_scope===COMPETITIVE_SCRATCH_SCOPE&&wire.formula_version===COMPETITIVE_WIRE_POLICY,'current scratch edition identity');
+ need(parentMetadata?.customer_publish_approved==='true'&&parentMetadata.content_sha256===await sha(parentRaw),'actual previously approved parent');
+ if(parent.formula_version===COMPETITIVE_SCRATCH_POLICY)await verifyCompetitiveScratchSeal(parent,parentRaw,parentMetadata);
  need(wire.revision===parent.revision+1&&wire.source_sha256===proof.dashboard_sha256&&wire.parent_sha256===await sha(parentRaw)&&wire.source_sha256===await sha(currentCardRaw)&&parent.source_input_sha256===await sha(priorCardRaw),'exact actual current/parent source');
  need(approvedPins.parent_sha256===wire.parent_sha256&&approvedPins.prior_source_card_sha256===parent.source_input_sha256&&approvedPins.source_card_sha256===wire.source_sha256&&approvedPins.official_changes_sha256===proof.official_changes_sha256&&hash(proof.official_changes_sha256),'approved field and notice identity');
  need(['tri_sha256','f4_sha256'].every(k=>wire[k]===card.model_receipts?.[k]&&approvedPins[k]===wire[k]),'actual frozen receipt pair');

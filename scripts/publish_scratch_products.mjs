@@ -62,7 +62,7 @@ if(p.prior_pick_witness){
  need(w.revision===previous.revision&&w.formula_version===previous.formula_version&&w.source_input_sha256===previous.source_input_sha256&&JSON.stringify(stable(w.sequences.map(view)))===JSON.stringify(stable(previous.sequences.map(view))),'Exact previously issued Pick witness differs');
  const row=p.finished_pick.tracks.find(t=>t.track===name);need(row&&row.parent_sha256===null,'Private witness parent mode');row.parent_sha256=sha(m.get(pk).raw);
 }
-const competitiveResult=competitive?await acceptCompetitiveScratch({review:p.competitive_scratch,approvedPins:x.approved_competitive_pins,parentRaw:m.get(pk).raw,priorCardRaw:x.prior_card_raw,currentCardRaw:m.get(ck).raw,proof,expected:seqs,pciMetadata:m.get(ck).meta,publishedAt:x.now}):null;
+const competitiveResult=competitive?await acceptCompetitiveScratch({review:p.competitive_scratch,approvedPins:x.approved_competitive_pins,parentRaw:m.get(pk).raw,parentMetadata:m.get(pk).meta,priorCardRaw:x.prior_card_raw,currentCardRaw:m.get(ck).raw,proof,expected:seqs,pciMetadata:m.get(ck).meta,publishedAt:x.now}):null;
 let built=competitive?competitiveResult.sequences:acceptFinishedPickTrack(p.finished_pick,{date:D,mode:'scratch',track:name,sourceHash:proof.dashboard_sha256,sourceReceipts:card.model_receipts,expected:seqs,parentHash:sha(m.get(pk).raw),authority});
 const finalAudit=p.finished_pick?.tracks.find(t=>t.track===name)?.audit;
 const canon=requiresFinalTicketReview(D);let familyResult=null;
