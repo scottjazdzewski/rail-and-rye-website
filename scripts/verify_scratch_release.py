@@ -8,13 +8,16 @@ def need(v,m):
  if not v:raise RuntimeError(m)
 def sha(b):return hashlib.sha256(b).hexdigest()
 ap=argparse.ArgumentParser();ap.add_argument('--manifest',type=Path,default=Path('private-ingest/scratch-release/current.json'));args=ap.parse_args()
-a=json.loads(args.manifest.read_text());d,t=a['date'],a['slug']
+a=json.loads(args.manifest.read_text());d,t=a['date'],a['slug'];core=a.get('release_lane')=='SCRATCH_CORE_ONLY_V1'
 s=boto3.client('s3',region_name='auto',endpoint_url='https://'+os.environ['TRI_CLOUDFLARE_ACCOUNT_ID'].strip()+'.r2.cloudflarestorage.com',aws_access_key_id=os.environ['TRI_R2_ACCESS_KEY_ID'].strip(),aws_secret_access_key=os.environ['TRI_R2_SECRET_ACCESS_KEY'].strip())
 def get(k):
  o=s.get_object(Bucket=BUCKET,Key=k);return o['Body'].read(),o
-raw,o=get('production/scratch-release/'+d+'/'+t+'/receipts/'+a['raw_sha256']+'.json');r=json.loads(raw)
-need(o['Metadata'].get('content_sha256')==sha(raw) and r['status']=='VERIFIED_SCRATCH_RELEASE' and r['packet_sha256']==a['raw_sha256'],'Release receipt integrity')
-for k in ('projections/dashboard/'+d+'/'+t+'.json','projections/f4-ordered/'+d+'/'+t+'.json','projections/qa/'+d+'/final-fields/'+t+'.json','racing-intelligence/product-tabs/pick-tickets/'+d+'/'+t+'.json','race-day-pulse/same-state/'+d+'/'+t+'.json','production/supplements/'+d+'/'+t+'/pick-menu.json'):
+raw,o=get('production/scratch-release/'+d+'/'+t+('/core-receipts/' if core else '/receipts/')+a['raw_sha256']+'.json');r=json.loads(raw)
+need(o['Metadata'].get('content_sha256')==sha(raw) and r['status']==('VERIFIED_SCRATCH_CORE_RELEASE' if core else 'VERIFIED_SCRATCH_RELEASE') and r['packet_sha256']==a['raw_sha256'],'Release receipt integrity')
+keys={'projections/dashboard/'+d+'/'+t+'.json','projections/f4-ordered/'+d+'/'+t+'.json','projections/qa/'+d+'/final-fields/'+t+'.json','race-day-pulse/same-state/'+d+'/'+t+'.json'}
+if not core:keys.update({'racing-intelligence/product-tabs/pick-tickets/'+d+'/'+t+'.json','production/supplements/'+d+'/'+t+'/pick-menu.json'})
+need(set(r['objects'])==keys,'Exact release object scope')
+for k in sorted(keys):
  b,m=get(k);need(sha(b)==r['objects'][k] and m['Metadata'].get('customer_publish_approved')=='true','Current revision changed '+k)
 proof=json.loads(get('projections/qa/'+d+'/final-fields/'+t+'.json')[0])
 expected={(x['race_number'],v['program'],v['horse'].casefold()) for x in proof['races'] for v in x['official'] if v['status']=='SCRATCHED'}
@@ -52,21 +55,27 @@ def verified_api(path,check):
 f=verified_api('/api/fantasy-preview',lambda f:f.get('date')==d and f.get('complete') and f.get('scratchRevision',0)>=r['dfs_revision'])
 print('LIVE_DFS_PREVIEW_PASS',flush=True)
 p=verified_api('/api/race-day-pulse',lambda p:p.get('date')==d and p.get('status')=='ok')
-verified_api('/api/products',lambda v:live_catalog_has_track(v.get('products',[]),d,r['track']))
-print('LIVE_RACE_CARD_AND_PICK_CATALOG_PASS',t,flush=True)
+def catalog_ok(v):
+ items=v.get('products',[])
+ if not core:return live_catalog_has_track(items,d,r['track'])
+ products=items+[z for x in items for z in x.get('included_products',[])]
+ return any(x.get('race_date')==d and x.get('category')=='Race Cards' and x.get('track')==r['track'] for x in products)
+verified_api('/api/products',catalog_ok)
+print('LIVE_RACE_CARD_CATALOG_PASS_PICK_PENDING' if core else 'LIVE_RACE_CARD_AND_PICK_CATALOG_PASS',t,flush=True)
 print('LIVE_PULSE_TRACK_INSIGHTS',sum(x.get('track')==r['track'] for x in p.get('items',[])),flush=True)
-print('CURRENT_TRACK_STORAGE_AND_PUBLIC_DELIVERY_VERIFIED',flush=True)
+print('CORE_STORAGE_AND_PUBLIC_DELIVERY_VERIFIED_PICK_PENDING' if core else 'CURRENT_TRACK_STORAGE_AND_PUBLIC_DELIVERY_VERIFIED',flush=True)
 
 # Durable delivery checkpoint: completed work must not be repeated by later queues.
 from botocore.exceptions import ClientError
 from datetime import datetime,timezone
-key='production/scratch-release/'+d+'/'+t+'/delivery-receipts/'+a['raw_sha256']+'.json'
-delivery={'schema_version':1,'status':'VERIFIED_CUSTOMER_DELIVERY','date':d,'slug':t,'packet_sha256':a['raw_sha256'],'release_receipt_sha256':sha(raw),'dfs_revision':f['scratchRevision'],'pulse_insights':sum(x.get('track')==r['track'] for x in p.get('items',[])),'verified_at':datetime.now(timezone.utc).isoformat()}
+key='production/scratch-release/'+d+'/'+t+('/core-delivery-receipts/' if core else '/delivery-receipts/')+a['raw_sha256']+'.json'
+status='VERIFIED_CORE_CUSTOMER_DELIVERY' if core else 'VERIFIED_CUSTOMER_DELIVERY'
+delivery={'schema_version':1,'status':status,'date':d,'slug':t,'packet_sha256':a['raw_sha256'],'release_receipt_sha256':sha(raw),'dfs_revision':f['scratchRevision'],'pulse_insights':sum(x.get('track')==r['track'] for x in p.get('items',[])),'verified_at':datetime.now(timezone.utc).isoformat()}
 body=json.dumps(delivery,separators=(',',':')).encode()
 try:s.put_object(Bucket=BUCKET,Key=key,Body=body,ContentType='application/json',CacheControl='private,no-store',Metadata={'sha256':sha(body),'customer_publish_approved':'true'},IfNoneMatch='*')
 except ClientError as e:
  if e.response['Error']['Code'] not in ('PreconditionFailed','412'):raise
- got,meta=get(key);prior=json.loads(got);need(meta['Metadata'].get('sha256')==sha(got) and prior['packet_sha256']==a['raw_sha256'] and prior['status']=='VERIFIED_CUSTOMER_DELIVERY','Existing delivery checkpoint differs')
+ got,meta=get(key);prior=json.loads(got);need(meta['Metadata'].get('sha256')==sha(got) and prior['packet_sha256']==a['raw_sha256'] and prior['status']==status,'Existing delivery checkpoint differs')
 got,meta=get(key);need(meta['Metadata'].get('sha256')==sha(got),'Delivery checkpoint readback')
 print('DELIVERY_CHECKPOINT_SAVED',t,flush=True)
 
