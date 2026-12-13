@@ -2,7 +2,7 @@ name: Verify existing Worker automatic deployment
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/deploy-open-construction-reader.yml', 'src/pick-competitive-scratch.js', 'src/pick-reference-preflight.js', 'scripts/publish_scratch_release.py', 'scripts/publish_scratch_products.mjs']
+    paths: ['.github/workflows/deploy-open-construction-reader.yml', 'src/pick-competitive-scratch.js', 'src/pick-competitive-morning.js', 'src/index.js', 'test-pick-morning-queue-clock.mjs', 'src/pick-reference-preflight.js', 'scripts/publish_scratch_release.py', 'scripts/publish_scratch_products.mjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,6 +29,7 @@ jobs:
           node test-pick-reference-preflight.mjs
           node test-pick-controller-handoff.mjs
           node test-pick-competitive-release.mjs
+          node test-pick-morning-queue-clock.mjs
           node --check scripts/publish_scratch_products.mjs
           node --check src/index.js
           npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc --outdir /tmp/rr-worker-build
@@ -37,6 +38,6 @@ jobs:
       # A successful local build is not evidence of production activation.
       - name: Verify automatic deployment and live reader
         run: |
-          node --input-type=module -e "for(let i=0;i<35;i++){try{const r=await fetch('https://railandryeracing.com/api/health?qa=open-reader-'+Date.now(),{headers:{'Cache-Control':'no-cache'}});const x=await r.json();if(x.pick_competitive_review==='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1'&&x.pick_competitive_scratch==='OWNER_AUTHORIZED_FULL_DAY_SCRATCH'&&x.storage==='connected'&&x.database==='bound'){console.log('LIVE_COMPETITIVE_SCRATCH_READER_PASS');process.exit(0)}}catch{}await new Promise(r=>setTimeout(r,4000))}throw Error('Existing Worker Git build has not activated the competitive scratch reader; inspect its Builds/Deployments history. No publication authorized.')"
+          node --input-type=module -e "for(let i=0;i<35;i++){try{const r=await fetch('https://railandryeracing.com/api/health?qa=open-reader-'+Date.now(),{headers:{'Cache-Control':'no-cache'}});const x=await r.json();if(x.pick_competitive_review==='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1'&&x.pick_competitive_scratch==='OWNER_AUTHORIZED_FULL_DAY_SCRATCH'&&x.pick_competitive_morning==='OWNER_AUTHORIZED_INITIAL_MORNING_V1'&&x.storage==='connected'&&x.database==='bound'){console.log('LIVE_COMPETITIVE_MORNING_AND_SCRATCH_READER_PASS');process.exit(0)}}catch{}await new Promise(r=>setTimeout(r,4000))}throw Error('Existing Worker Git build has not activated the competitive morning and scratch reader; inspect its Builds/Deployments history. No publication authorized.')"
       # Publication remains owned by Unified scratch production release.
       # Do not invoke the superseded construction-challenge publisher here.
