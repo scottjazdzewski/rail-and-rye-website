@@ -226,7 +226,16 @@ def main():
                 # A process can fail after committing a receipt; reconcile before fallback.
                 state=receipt_state(m,get_receipt,minimum.get(track,0))
                 if state in ('PUBLISHED','DELIVERED'):full_published.add(track)
-                if r.returncode and state not in ('PUBLISHED','DELIVERED'):failed.append(track);continue
+                if r.returncode and state not in ('PUBLISHED','DELIVERED'):
+                    # Full packet may have committed a separately certified core.
+                    core_manifest=dict(m,release_lane='SCRATCH_CORE_ONLY_V1')
+                    core_state=receipt_state(core_manifest,get_receipt,minimum.get(track,0))
+                    if core_state=='CORE_PUBLISHED':
+                        check=subprocess.run([sys.executable,'scripts/verify_scratch_release.py','--manifest',str(p),'--core-only'])
+                        if not check.returncode:core_state=receipt_state(core_manifest,get_receipt,minimum.get(track,0))
+                    if core_state in ('CORE_PUBLISHED','CORE_DELIVERED'):
+                        print('CORE_STATE',track,core_state,'PICK_PENDING',flush=True)
+                    failed.append(track);continue
                 if state=='DELIVERED':full_delivered.add(track);continue
             r=subprocess.run([sys.executable,'scripts/verify_scratch_release.py','--manifest',str(p)])
             if r.returncode:failed.append(m['slug'])
