@@ -112,7 +112,7 @@ def main():
  # Verify the actual deployed reader before any competitive scratch write.
  # Do not confuse the earlier pre-off competitive marker with full-day support.
  if competitive is not None:
-  req=urllib.request.Request('https://railandryeracing.com/api/health?qa=competitive-scratch-'+str(int(now.timestamp())),headers={'Cache-Control':'no-cache'})
+  req=urllib.request.Request('https://railandryeracing.com/api/health?qa=competitive-scratch-'+str(int(now.timestamp())),headers={'Cache-Control':'no-cache','User-Agent':'RailRyeFamilyQA/1'})
   with urllib.request.urlopen(req,timeout=15) as resp:
    health=json.loads(resp.read(65537))
   need(health.get('pick_competitive_scratch')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and health.get('pick_competitive_review')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and health.get('storage')=='connected' and health.get('database')=='bound','Competitive scratch reader not deployed; no product writes')
