@@ -42,11 +42,11 @@ export async function competitiveProjection(parentRaw,parent,review,publishedAt)
 }
 // Called only by the existing authenticated sealed-packet publisher. Validate
 // actual independent audit bodies, not a candidate-derived approval flag.
-export async function verifyCompetitiveAudit(review,auditRaw,approvedPins){
- need(approvedPins&&['candidate_sha256','source_expectation_sha256','private_audit_sha256'].every(k=>hash(approvedPins[k])&&approvedPins[k]===review.pins[k])&&approvedPins.audit_file_sha256===review.audit_file_sha256&&approvedPins.policy_sha256===COMPETITIVE_POLICY_SHA256,'independent sealed request pins');
+export async function verifyCompetitiveAudit(review,auditRaw,approvedPins,expectedPolicy=COMPETITIVE_POLICY_SHA256){
+ need(approvedPins&&['candidate_sha256','source_expectation_sha256','private_audit_sha256'].every(k=>hash(approvedPins[k])&&approvedPins[k]===review.pins[k])&&approvedPins.audit_file_sha256===review.audit_file_sha256&&approvedPins.policy_sha256===expectedPolicy&&review.policy_sha256===expectedPolicy,'independent sealed request pins');
  need(typeof auditRaw==='string'&&auditRaw.endsWith('\n')&&await sha(auditRaw)===review.audit_file_sha256&&await sha(auditRaw.slice(0,-1))===review.pins.private_audit_sha256,'private audit bytes');
  const a=JSON.parse(auditRaw),w=JSON.parse(review.wire_raw);
- need(approvedPins.parent_sha256===w.parent_sha256&&approvedPins.source_card_sha256===w.source_sha256,'approved current parent/source pins');
+ need(w.policy_sha256===expectedPolicy&&approvedPins.parent_sha256===w.parent_sha256&&approvedPins.source_card_sha256===w.source_sha256,'approved current parent/source pins');
  need(Array.isArray(a)&&a.length===w.sequences.length,'private complete audit');
  const byPool=new Map(a.map(r=>[r.pool?.id,r]));need(byPool.size===a.length,'private unique pools');
  for(const s of w.sequences){

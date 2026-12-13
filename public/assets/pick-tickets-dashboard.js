@@ -13,7 +13,7 @@
  let certified=[],entries=[],intake=null,scratchUpdate=null,activeSeq=null,activeTier=0;
  let activeMode="rail",builderLegs=[],expandedRaceNumbers=new Set();
  const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n;};
- const money=cents=>{const currency=activeSeq?.reference_state!==undefined?activeSeq.currency:"USD";return ["USD","CAD"].includes(currency)?new Intl.NumberFormat("en-US",{style:"currency",currency}).format(cents/100):"—";};
+ const money=cents=>{const currency=activeSeq?.currency??"USD";return ["USD","CAD"].includes(currency)?new Intl.NumberFormat("en-US",{style:"currency",currency}).format(cents/100):"—";};
  const toDate=v=>{const d=new Date(v+"T12:00:00Z");return Number.isNaN(d.valueOf())?v:new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(d)};
  const ticketLabel=role=>({LEAN:"Lean Ticket",FULL_COVERAGE:"Full Coverage",BEST_POSSIBLE:"Best Possible Ticket"}[role]||role);
  const titleKind=n=>({3:"Pick 3",4:"Pick 4",5:"Pick 5",6:"Pick 6"}[n]||"Pick "+n);
@@ -322,7 +322,7 @@
    ["COMBINATIONS",original?String(original.combinations):"—",String(computed.combinations)],
    ["BASE WAGER",original?money(original.unit_cents):"—",money(computed.unit_cents)],
    ["TOTAL COST",original?money(original.total_cents):"—",money(computed.total_cents)],
-   ["COST CHANGE","—",!original?"—":(computed.total_cents===original.total_cents?"$0.00":(computed.total_cents>original.total_cents?"+":"−")+money(Math.abs(computed.total_cents-original.total_cents)))]
+   ["COST CHANGE","—",!original?"—":(computed.total_cents===original.total_cents?money(0):(computed.total_cents>original.total_cents?"+":"−")+money(Math.abs(computed.total_cents-original.total_cents)))]
   ];
   rowsData.forEach(cells=>{
    const line=node("tr");

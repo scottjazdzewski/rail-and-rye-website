@@ -149,7 +149,8 @@ function normalizeSequence(s,index){
   }
  }
  const probabilities=normalizeReviewProbabilities(s.review_probabilities,race_fields,tickets,label);
- return {name,start_race:first,end_race:last,...(s.leg_races!==undefined?{leg_races:rr}:{}),play_status,hit_rate_display:hit_rate,
+ if(s.currency!==undefined&&!['USD','CAD'].includes(s.currency))throw Error(label+' unknown wager currency.');
+ return {name,start_race:first,end_race:last,...(s.currency!==undefined?{currency:s.currency}:{}),...(s.leg_races!==undefined?{leg_races:rr}:{}),play_status,hit_rate_display:hit_rate,
   recommendation:s.recommendation==null?"":text(s.recommendation,label+" recommendation",1500,false),
   tickets,...(s.race_fields!==undefined?{race_fields}:{}),
   ...(probabilities?{review_probabilities:probabilities}:{})};
