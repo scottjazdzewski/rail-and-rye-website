@@ -126,15 +126,25 @@ def plan_queue(records,date,expected):
             # A core packet and finished packet may legitimately share the
             # same official notice. Newer notice supersedes both older lanes.
             lane=lambda m:'core' if m.get('release_lane')=='SCRATCH_CORE_ONLY_V1' else 'full'
-            choices=[]
-            for kind in ('full','core'):
-                group=[(p,m) for p,m in rows if lane(m)==kind]
-                if group:choices.extend(select(group,date))
             bypath=dict(rows)
-            order=lambda p:datetime.fromisoformat(bypath[p]['notice_at'].replace('Z','+00:00')).timestamp() if bypath[p].get('notice_at') else -1
-            if choices:
-                latest=max(map(order,choices))
-                selected.extend(p for p in choices if order(p)==latest)
+            def order(p):
+                m=bypath[p];stamp=m.get('notice_at')
+                if not stamp:
+                    if p.name=='current.json':return -1
+                    raise ValueError('Immutable intake requires notice_at')
+                dt=datetime.fromisoformat(stamp.replace('Z','+00:00'))
+                if dt.utcoffset() is None:raise ValueError('Queue notice lacks timezone')
+                return dt.timestamp()
+            # Establish the newest notice before quarantining either product lane.
+            latest=max(order(p) for p,m in rows)
+            current=[(p,m) for p,m in rows if order(p)==latest]
+            kinds={lane(m) for p,m in current}
+            for kind in ('full','core'):
+                group=[(p,m) for p,m in current if lane(m)==kind]
+                if not group:continue
+                try:selected.extend(select(group,date))
+                except (ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
+                    issues[slug+':'+kind if len(kinds)>1 else slug]=str(exc)
         except (ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
             issues[slug]=str(exc)
     lookup={p:m for p,m in records if isinstance(m,dict)}
