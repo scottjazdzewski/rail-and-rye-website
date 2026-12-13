@@ -3,24 +3,36 @@
   "date": "2026-12-13",
   "tracks": {
     "belmont-park": {
-      "notice_at": "2026-12-13T15:58:00Z",
+      "notice_at": "2026-12-13T18:47:00Z",
       "minimum_scratches": 2
     },
     "mahoning-valley": {
-      "notice_at": "2026-12-13T15:58:00Z",
-      "minimum_scratches": 5
+      "notice_at": "2026-12-13T18:24:00Z",
+      "minimum_scratches": 6
     },
     "fair-grounds": {
       "notice_at": "2026-12-13T15:58:00Z",
-      "minimum_scratches": 3
+      "minimum_scratches": 10
     },
     "gulfstream-park": {
       "notice_at": "2026-12-13T15:58:00Z",
       "minimum_scratches": 9
     },
     "laurel-park": {
-      "notice_at": "2026-12-13T15:58:00Z",
-      "minimum_scratches": 3
+      "notice_at": "2026-12-13T18:24:00Z",
+      "minimum_scratches": 4
+    },
+    "oaklawn-park": {
+      "notice_at": "2026-12-13T18:25:00Z",
+      "minimum_scratches": 4
+    },
+    "woodbine": {
+      "notice_at": "2026-12-13T18:25:00Z",
+      "minimum_scratches": 6
+    },
+    "los-alamitos-race-course": {
+      "notice_at": "2026-12-13T19:00:00Z",
+      "minimum_scratches": 6
     }
   }
 }
