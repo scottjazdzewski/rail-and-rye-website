@@ -169,6 +169,13 @@ assert.equal(parseFasigNewsArchive(fasigFixture,{name:'Fasig-Tipton',host:'fasig
 const jsonFixture=[{link:'https://toba.org/news/test',date:'2026-10-31T12:00:00',title:{rendered:'TOBA Thoroughbred Industry Initiative'}}];
 assert.equal(parseOfficialJsonItems(jsonFixture,{name:'TOBA',host:'toba.org',category:'Industry'}).length,1,'TOBA JSON adapter parses first-party post metadata');
 
+// Parser unit fixtures retain historical dates. Feed-age tests use a fresh
+// synthetic date so they exercise the same window year-round.
+const freshFixtureDate=new Date(Date.now()-24*3600000);
+const fixtureISO=freshFixtureDate.toISOString();
+const fixtureNumeric=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'2-digit',day:'2-digit',year:'numeric'}).format(freshFixtureDate);
+const fixtureLong=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'long',day:'numeric',year:'numeric'}).format(freshFixtureDate);
+const freshOfficial=html=>html.replaceAll('10/31/2026',fixtureNumeric).replaceAll('October 31, 2026',fixtureLong).replaceAll('2026-10-31T12:00:00.000Z',fixtureISO);
 const officialFixtureFor=source=>{
  if(source.adapter==='one-st')return oneStFixture.replaceAll('santaanita.com',source.host);
  if(source.adapter==='breeders-cup')return bcFixture;
@@ -184,9 +191,9 @@ let diagnosticFetches=0;
 const previewFetch=async url=>{
  diagnosticFetches++;
  const official=PREVIEW_OFFICIAL_NEWS_PAGES.find(source=>source.url===String(url));
- if(official)return new Response(officialFixtureFor(official),{status:200,headers:{'Content-Type':'text/html'}});
+ if(official)return new Response(freshOfficial(officialFixtureFor(official)),{status:200,headers:{'Content-Type':'text/html'}});
  const jsonSource=PREVIEW_LIVE_JSON_SOURCES.find(source=>source.url===String(url));
- if(jsonSource)return new Response(JSON.stringify(jsonFixture),{status:200,headers:{'Content-Type':'application/json'}});
+ if(jsonSource)return new Response(JSON.stringify(jsonFixture.map(row=>({...row,date:fixtureISO}))),{status:200,headers:{'Content-Type':'application/json'}});
  const fixture=previewFeedFixtures[String(url)];
  assert.ok(fixture,'Only allowlisted Racing Wire endpoints are requested: '+url);
  const recent=new Date(Date.now()-6*3600000).toUTCString();
