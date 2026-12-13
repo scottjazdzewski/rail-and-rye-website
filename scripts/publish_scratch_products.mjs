@@ -37,14 +37,23 @@ const previous=normalizePickTickets(JSON.parse(m.get(pk).raw)),approvedStage=awa
 need(approvedStage&&Date.parse(approvedStage.batch.release_at)<=Date.parse(x.now),'Original verified Pick stage unavailable');
 if(previous.status==='initial_current')need(m.get(pk).meta.initial_stage_sha256===approvedStage.sha,'Issued stage binding mismatch');
 need(previous.track===name&&initial,'Verified original wagering menu');
-const uncouplings=p.notice.other_changes?.uncouple??[];
+const uncouplings=p.notice.other_changes?.uncouple??[],retained=p.notice.retained_coupled_interests??{},retainedParity={};
 for(const [race,groups] of Object.entries(initial.coupled_interests??{}))for(const g of groups){
  const r=proof.races.find(x=>x.race_number===Number(race)),w=r?.uncoupled_interests?.find(x=>x.program===g.program),members=g.members.map(x=>x.program);
+ const kept=retained[race]?.find(z=>z.program===g.program);
+ if(kept){
+  const v=r?.coupled_interests?.find(z=>z.program===g.program),entries=card.races.find(z=>z.race_number===Number(race))?.entries??[];
+  need(p.competitive_scratch&&kept.source_evidence===g.source_evidence&&JSON.stringify(kept.members)===JSON.stringify(members)&&v&&JSON.stringify(v.members)===JSON.stringify(members)&&v.official_url===kept.official_url&&v.official_evidence_sha256===proof.latest_notice_sha256&&kept.official_evidence_sha256===proof.latest_notice_sha256&&members.every(k=>r.official.some(z=>z.program===k&&z.status==='ACTIVE')&&entries.some(e=>e.program_number===k)),'Retained coupling must match original approved group and active official field');
+  (retainedParity[race]??=[]).push({program:g.program,source_evidence:kept.source_evidence,members:members.map(k=>({program:k,pwin:entries.find(e=>e.program_number===k).win_probability_exact/100}))});
+  continue;
+ }
  need(w&&w.official_url===p.notice.official_url&&w.official_evidence_sha256===proof.latest_notice_sha256&&JSON.stringify([...w.members].sort())===JSON.stringify([...members].sort())&&members.filter(k=>r.official.some(x=>x.program===k&&x.status==='ACTIVE')).length===1&&w.remaining_program===g.program&&r.official.some(x=>x.program===g.program&&x.status==='ACTIVE')&&members.filter(k=>k!==g.program).every(k=>w.withdrawn_members.includes(k)&&r.official.some(x=>x.program===k&&x.status==='SCRATCHED')&&uncouplings.some(u=>u.race===Number(race)&&u.program===g.program&&u.withdrawn_partner===k)),'Original coupling must be explicitly resolved by official withdrawals');
 }
+need(Object.keys(retained).length===Object.keys(retainedParity).length&&Object.entries(retained).every(([r,gs])=>gs.length===retainedParity[r]?.length)&&proof.races.every(r=>(r.coupled_interests??[]).length===(retainedParity[String(r.race_number)]??[]).length),'Complete retained coupling inventory');
 const menu=c=>c.sequences.map(sequenceKey).sort();
 need(JSON.stringify(menu(previous))===JSON.stringify(menu(initial.card)),'Wagering menu changed');
-const seqs=previous.sequences.map(q=>{const legs=sequenceRaceNumbers(q).map(n=>card.races.find(r=>r.race_number===n));return {...q,race_fields:legs.map(l=>({race_number:l.race_number,programs:l.entries.map(e=>e.program_number)})),review_probabilities:Object.fromEntries(legs.map(l=>[String(l.race_number),Object.fromEntries(l.entries.map(e=>[e.program_number,e.win_probability_exact]))]))};});
+const bettingField=l=>{const v=Object.fromEntries(l.entries.map(e=>[e.program_number,e.win_probability_exact]));for(const g of retainedParity[String(l.race_number)]??[]){const sum=g.members.reduce((a,m)=>a+v[m.program],0);for(const m of g.members)delete v[m.program];v[g.program]=sum;}return v;};
+const seqs=previous.sequences.map(q=>{const legs=sequenceRaceNumbers(q).map(n=>card.races.find(r=>r.race_number===n));return {...q,race_fields:legs.map(l=>({race_number:l.race_number,programs:Object.keys(bettingField(l))})),review_probabilities:Object.fromEntries(legs.map(l=>[String(l.race_number),bettingField(l)]))};});
 const marker=m.get('pick-tickets/construction-policy/'+D+'/rr-pick-1-0.json');
 const core=previous.formula_version===CORE_PASS_POLICY||D>='2026-12-07'||Boolean(m.get('pick-tickets/construction-policy/'+D+'/rr-pick-core-pass.json'));
 const quality=requiresPickQuality(D)||isPickQualityPolicy(previous.formula_version)||Boolean(m.get('pick-tickets/construction-policy/'+D+'/rr-pick-quality.json'));
@@ -113,7 +122,7 @@ verifyPickAgainstFinalField(pick,field);await requireFinalPickField(env,pick,{pu
 const pickRaw=JSON.stringify(pick);
 save(pk,pickRaw,{customer_publish_approved:'true',publication_mode:'owner-approved-gpt',revision:String(pick.revision),source_sha256:proof.dashboard_sha256,content_sha256:sha(pickRaw),published_at:x.now,engine_version:'1.4.1',...(competitive?{pick_competitive_scratch_policy:COMPETITIVE_SCRATCH_SCOPE,pick_competitive_scratch_review_sha256:competitiveResult.reviewSha256,pick_competitive_parent_sha256:competitiveResult.parentSha256}:canon?{pick_final_review_policy:FINAL_PICK_REVIEW_POLICY,pick_final_review_card_sha256:sha(pickRaw),pick_final_review_audit_sha256:sha(JSON.stringify(finalAudit)),...(familyResult?.family?{pick_family_review_policy:familyResult.family.policy}:{})}:{})});
 const readPicks=await readPublishedPickTicketCards(env,D),mvr=readPicks.find(v=>v.track===name);need(mvr&&mvr.sequences.length===previous.sequences.length&&!mvr.last_published_reference,'Actual customer Pick reader');
-const idx=indexCanonical([card],D);requireParity(idx,auditPick(idx,pick),'Scratch track Pick');
+const idx=indexCanonical([card],D);requireParity(idx,auditPick(idx,pick,retainedParity),'Scratch track Pick');
 const mk='production/supplements/'+D+'/'+slug+'/pick-menu.json',menuRaw=JSON.stringify({status:'VERIFIED_FINAL_SOURCE_MENU',date:D,track:name,source_sha256:p.source_pdf_sha256,dashboard_sha256:proof.dashboard_sha256,sequence_count:pick.sequences.length,menu:pick.sequences.map(q=>[sequenceRaceNumbers(q).length,q.start_race,q.tickets[0].unit_cents,q.name,...(q.leg_races?[q.leg_races]:[])]),customer_sha256:sha(pickRaw)});
 save(mk,menuRaw,{customer_publish_approved:'true',sha256:sha(menuRaw)});
 if(x.mode==='core-pulse'){process.stdout.write(JSON.stringify({objects:out,pick_sequences:pick.sequences.length,pulse_qualified_races:pulseCount,research_edition_policy:'MORNING_ONLY_UNCHANGED'}));}

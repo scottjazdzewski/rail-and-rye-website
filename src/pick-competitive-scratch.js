@@ -31,7 +31,11 @@ export async function acceptCompetitiveScratch({review,approvedPins,parentRaw,pa
  const [menu,notice,confidence]=[review.official_menu_raw,review.official_notice_raw,review.confidence_raw].map(JSON.parse);
  need([menu,notice,confidence].every(x=>x.date===card.race_date&&x.track===card.track_name&&x.source_card_sha256===wire.source_sha256),'source artifact scope');
  need(menu.status==='VERIFIED_MENU'&&notice.status==='VERIFIED_ROSTER'&&confidence.status==='VERIFIED_CONFIDENCE'&&notice.official_changes_sha256===proof.official_changes_sha256&&notice.parent_sha256===wire.parent_sha256&&notice.prior_source_sha256===parent.source_input_sha256&&same(notice.affected_races,source.affected_races)&&same(notice.started_pool_ids,source.legacy_parent_authority?.started_pool_ids),'official notice and approved menu evidence');
- need(!Object.keys(menu.coupled_interests??{}).length&&same(confidence.model_receipts,card.model_receipts),'uncoupled field and confidence lineage');
+ need(same(confidence.model_receipts,card.model_receipts),'confidence lineage');
+ const coupled=menu.coupled_interests??{};
+ const proofGroups=Object.fromEntries(proof.races.filter(r=>r.coupled_interests?.length).map(r=>[String(r.race_number),r.coupled_interests]));
+ const view=g=>Object.fromEntries(Object.entries(g).map(([r,gs])=>[r,gs.map(({program,members,official_url,official_evidence_sha256})=>({program,members,official_url,official_evidence_sha256}))]));
+ need(same(coupled,notice.retained_coupled_interests??{})&&same(view(coupled),view(proofGroups)),'explicit unchanged coupled interest source parity');
  const ratings={};for(const r of card.races){
   const ps=r.entries.map(h=>h.program_number).sort(),conf=confidence.ratings?.[String(r.race_number)];
   need(same(ps,[...(notice.active_programs?.[String(r.race_number)]??[])].sort())&&conf&&same(ps,Object.keys(conf).sort())&&Object.values(conf).every(v=>['H','M','L'].includes(v)),'current roster/confidence parity');
@@ -49,7 +53,7 @@ export async function acceptCompetitiveScratch({review,approvedPins,parentRaw,pa
  }
  need(review.pins?.private_audit_sha256===wire.private_audit_sha256,'independent audit binding');
  await verifyCompetitiveAudit(review,review.audit_raw,approvedPins);
- const r=await preflightReferenceControllerShadow(review.wire_raw,review.source_raw,review.pins,review.clock,parentRaw,{prior:priorCardRaw,current:currentCardRaw});
+ const r=await preflightReferenceControllerShadow(review.wire_raw,review.source_raw,review.pins,review.clock,parentRaw,{prior:priorCardRaw,current:currentCardRaw,coupled});
  need(r.legacy_parent_verified&&r.actual_parent_verified&&r.reference_count===expected.length&&r.menu_count===expected.length&&r.publication_eligible===false,'complete independently qualified references');
  const byKey=new Map(wire.sequences.map(s=>[key(s),s]));need(byKey.size===expected.length,'complete finished menu');
  const built=expected.map(e=>{
