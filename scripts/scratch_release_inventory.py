@@ -1,5 +1,5 @@
 """Exact read set for one scratch release; never enumerate a daily slate."""
-import re
+import re,json,hashlib
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor
@@ -125,3 +125,33 @@ def prior_excluded_dfs_withdrawals(track,conditional,slate):
         if not any(str(e["program"])==p for e in races[r]["horses"]):
             result.add((r,p,h.casefold()))
     return result
+
+def verified_core_recovery(get,root,packet_hashes,original,keys,date,slug):
+    """Reuse only a current core receipt from the authenticated repair lineage."""
+    for h in packet_hashes:
+        if not isinstance(h,str) or not re.fullmatch('[a-f0-9]{64}',h):
+            raise ValueError('Invalid core recovery packet pin')
+        saved=get(root+'core-receipts/'+h+'.json')
+        if saved is None:continue
+        digest=lambda s:hashlib.sha256(s.encode()).hexdigest()
+        if saved['meta'].get('customer_publish_approved')!='true' or saved['meta'].get('content_sha256')!=digest(saved['raw']):
+            raise ValueError('Unauthenticated core receipt')
+        r=json.loads(saved['raw'])
+        if (r.get('schema_version')!=1 or r.get('status')!='VERIFIED_SCRATCH_CORE_RELEASE'
+            or (r.get('date'),r.get('slug'),r.get('packet_sha256'))!=(date,slug,h)
+            or set(r.get('objects',{}))!=keys):
+            raise ValueError('Core receipt identity')
+        if not all(original.get(k) and original[k]['meta'].get('customer_publish_approved')=='true' and digest(original[k]['raw'])==v for k,v in r['objects'].items()):
+            raise ValueError('Core revision superseded')
+        return r
+    raise ValueError('Canonical parent changed without authenticated core receipt')
+
+def refreshed_core_proof(prior,updated):
+    """Only a real same-notice verification time refresh may change a reused proof.
+    The caller still runs every official/final-field/SSRE/customer gate.
+    """
+    a=json.loads(prior);b=json.loads(updated)
+    old=a.pop('verified_at',None);new=b.pop('verified_at',None)
+    if a!=b or not old or not new:return False
+    x=datetime.fromisoformat(old.replace('Z','+00:00'));y=datetime.fromisoformat(new.replace('Z','+00:00'))
+    return x.utcoffset() is not None and y.utcoffset() is not None and y>=x
