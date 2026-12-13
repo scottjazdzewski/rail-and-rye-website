@@ -122,7 +122,7 @@ try{
    maxWidth:parseFloat(getComputedStyle(el).maxWidth)
   }));
   assert.equal(watch.filter,"none","No destructive whole-image filter on Strong pace watch at "+width);
-  assert.ok((await page.locator('.rr-dash-race-tile[data-fact="pace"][data-value="strong"] img').getAttribute("src")).endsWith("fact_pace_strong_forest.svg"),
+  assert.ok((await page.locator('.rr-dash-race-tile[data-fact="pace"][data-value="strong"] img').getAttribute("src")).endsWith("fact_pace_strong_forest_v3.png"),
    "Use the selective green asset, preserving neutral face and hands");
   const img=await page.locator('.rr-dash-race-tile[data-fact="pace"][data-value="strong"] img').evaluate(async el=>{
    await el.decode();

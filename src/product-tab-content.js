@@ -1,3 +1,4 @@
+import {COMPETITIVE_SCRATCH_POLICY} from './pick-competitive-scratch.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,isPickQualityPolicy} from './pick-quality-gate.js';
 import {readMemberProjectionCards} from './projections.js';
 import {readPublishedPickTicketCards} from './pick-tickets.js';
@@ -37,8 +38,10 @@ export function publicPick(item){
  if(item?.review_only===true)return null;
  const card=item?.card||item;
  if(!card||card.date==null||!Array.isArray(card.sequences))return null;
+ // Until the v2 receiver is activated, do not expose qualification or unverified versioned packets through legacy fallback.
+ if(card.qualification_only===true||card.release_eligible===false||card.schema_version===2||card.sequences.some(s=>s.reference_state!==undefined))return null;
  const guarded=card.date>='2026-11-28';
- const quality=isPickQualityPolicy(card.formula_version),corePass=card.formula_version===CORE_PASS_POLICY;
+ const quality=isPickQualityPolicy(card.formula_version)||card.formula_version===COMPETITIVE_SCRATCH_POLICY,corePass=card.formula_version===CORE_PASS_POLICY;
  if(quality){try{for(const s of card.sequences){if(s.historical_reference||s.reference_rebuilt)throw Error('Stale reference');assertTicketFloor(s);}}catch{return null;}}
  const safe=quality?card.sequences:guarded?card.sequences.flatMap(sequence=>{if(sequence.historical_reference)return [sequence];try{assertTicketFloor(sequence);return [sequence];}catch(error){try{return [buildPassReference(sequence)];}catch(sourceError){console.warn('Pick reference held: invalid source data',card.date,card.track,sequence.start_race,sequence.end_race);return [];}}}):card.sequences;
  if(!safe.length)return null;

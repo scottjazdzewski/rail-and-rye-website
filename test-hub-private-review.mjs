@@ -17,7 +17,13 @@ assert.match(router,/adminPages.get\(normalizedAdminPath\)/,"Only the explicit p
 for(const route of ["/admin/longshot-radar","/admin/target-list-preview","/admin/racing-intelligence-review"]){
  assert.ok(router.includes('["'+route+'",'),"Protected route missing "+route);
 }
-assert.ok(router.indexOf('if(path.startsWith("/api/admin/"))return handleAdminAPI')>router.indexOf('const auth=await verifyAdmin(request,env)'));
+// The current authenticated admin dispatcher synchronizes bundles only after successful writes.
+const adminGuard=router.indexOf('if(path.startsWith("/api/admin/")||path==="/admin"||path.startsWith("/admin/")) {');
+const adminAuth=router.indexOf('const auth=await verifyAdmin(request,env); if(!auth.ok)return auth.response;',adminGuard);
+const adminDispatch=router.indexOf('if(path.startsWith("/api/admin/")){',adminAuth);
+const adminCall=router.indexOf('const result=await handleAdminAPI(request,env,path,ctx);',adminDispatch);
+assert.ok(adminGuard>=0&&adminAuth>adminGuard&&adminDispatch>adminAuth&&adminCall>adminDispatch,"Admin dispatcher must follow the fail-closed authentication guard");
+assert.equal(router.indexOf('const result=await handleAdminAPI(request,env,path,ctx);'),adminCall,"No duplicate unauthenticated dispatch");
 for(const [page,assets] of expected){
  const content=read(page);
  assert.match(content,/noindex,nofollow,noarchive/);

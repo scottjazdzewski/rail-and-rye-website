@@ -13,7 +13,7 @@ for(const [name,html] of [["Radar",radarHtml],["Target",targetHtml]]){
  assert.match(html,/>Racing Intelligence</i,name+" uses the shared kicker");
  assert.match(html,/>Race date\s*<select/i,name+" uses the same date label");
  assert.match(html,/>Sort by\s*<select/i,name+" uses the same sort label");
- assert.match(html,/rr-stakes-inline\.css\?v=1/,name+" preserves graded-race trophies");
+ assert.match(html,/rr-stakes-inline\.css\?v=3/,name+" preserves graded-race trophies");
  assert.doesNotMatch(html,/type="file"|JSON upload|MODEL REVIEW|PRELIMINARY|PRESCRATCH/i,
    name+" must never expose production work or upload controls");
 }
@@ -46,7 +46,9 @@ assert.match(targetJS,/stat\("FAIR ODDS"/,"Target FAIR metric matches Radar");
 assert.match(targetJS,/rr-target-ml-inline/,"Morning line remains beside every Target horse");
 assert.match(radarJS,/rr-lr-ml-inline/,"Morning line remains beside every Radar horse");
 for(const [name,js] of [["Radar",radarJS],["Target",targetJS]])
- assert.match(js,/replace\(\/\^\(\\d\+\)\\s\*\\\/\\s\*\(\\d\+\)\$\//,name+" preserves source odds and displays tote-style hyphens");
+ assert.match(js,/globalThis\.RRRaceTitles\?\.formatToteOdds\?\.\(value\)/,name+" reuses the canonical tote formatter and never recalculates odds");
+const titles=readFileSync("public/assets/rr-race-titles.js","utf8");
+assert.match(titles,/function formatToteOdds\(value\)/);
 assert.doesNotMatch(targetCSS,/rr-target-(?:column-head|column-metrics|freshness|stat-ml)/,
  "Deprecated Target third-column and timestamp CSS is deleted, not overridden");
 assert.match(radarJS,/make\("p","rr-lr-case",item\.betting_case\)/,

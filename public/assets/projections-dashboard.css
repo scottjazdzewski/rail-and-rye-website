@@ -83,7 +83,7 @@
 .rr-dash-confidence-circle[data-level="M"]{background:#c49a42;color:#142d45}
 .rr-dash-confidence-circle[data-level="L"]{background:#a44247}
 @media(min-width:801px){.rr-dash-confidence-circle{width:18px;height:18px;font-size:11px}}
-@media(max-width:800px){.rr-dash-horse-cell--confidence .rr-dash-horse-open{flex:0 1 auto}.rr-dash-horse-cell--confidence .rr-dash-horse-heading{justify-content:flex-start}}
+@media(max-width:800px){.rr-dash-horse-cell--confidence .rr-dash-horse-heading{justify-content:flex-start}}
 .rr-dash-confidence-dialog{width:min(calc(100% - 32px),360px);max-width:360px;box-sizing:border-box;padding:20px;border:1px solid #c99831;border-radius:12px;background:#fffdf6;color:#102d53;box-shadow:0 12px 42px #102d5340}
 .rr-dash-confidence-dialog::backdrop{background:#04152a70}
 .rr-dash-confidence-head{display:flex;align-items:center;gap:9px}
@@ -124,10 +124,10 @@ text-transform:uppercase;
 .rr-dash-empty{padding:24px;border:1px solid #c99831;border-radius:12px;background:#fffdf6}
 .rr-dash-empty h2{margin:0 0 8px;color:#123567;font:26px/1.2 "Tinos","Times New Roman",serif}
 .rr-dash-empty p{margin:0 0 16px;color:#526b7b;font:15px/1.55 Inter,system-ui,sans-serif}
-.rr-dash-horse-dialog{width:min(94vw,720px);max-height:88vh;padding:0;border:2px solid #c99831;border-radius:14px;background:#fffdf6;color:#123567;box-shadow:0 20px 80px rgba(0,0,0,.28)}
+.rr-dash-horse-dialog{width:min(94vw,720px);max-height:88vh;padding:0;border:2px solid #c99831;border-radius:14px;color:#123567;box-shadow:0 20px 80px rgba(0,0,0,.28)}
 .rr-dash-horse-dialog::backdrop{background:rgba(4,21,42,.68)}
-.rr-dash-horse-dialog-inner{padding:clamp(18px,4vw,30px)}
-.rr-dash-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px;padding-bottom:14px;border-bottom:2px solid #c99831}
+
+.rr-dash-dialog-head{display:flex;justify-content:space-between;gap:14px;margin-bottom:18px;padding-bottom:14px}
 .rr-dash-dialog-head h2{margin:0;color:#123567}
 .rr-dash-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .rr-dash-detail-value{padding:11px;border:1px solid #d2b574;border-radius:8px;background:#fffaf0}
@@ -537,7 +537,7 @@ width:13px;
 
 
  .rr-dash-runner-list{gap:7px}
- .rr-dash-runner-row{grid-template-columns:39px minmax(0,1fr) 99px;grid-template-areas:"program horse market" "metrics metrics metrics";column-gap:9px;row-gap:4px;align-content:center;min-height:114px;padding:10px 11px 10px}
+ .rr-dash-runner-row{grid-template-areas:"program horse market" "metrics metrics metrics";row-gap:4px;align-content:center;min-height:114px;padding:10px 11px 10px}
  .rr-dash-horse-name{font-size:18px;line-height:1.18;overflow-wrap:anywhere}
  .rr-dash-horse-ml{font-size:12px;line-height:1.15}
  .rr-dash-horse-connections{font-size:13px;line-height:1.22;margin-top:4px;color:#334e68}
@@ -556,7 +556,7 @@ width:13px;
 
 
 
- .rr-dash-runner-row{grid-template-columns:34px minmax(0,1fr) 88px;gap:5px 7px;padding:10px 8px 9px;min-height:114px}
+ .rr-dash-runner-row{gap:5px 7px;padding:10px 8px 9px;min-height:114px}
  .rr-dash-horse-name{font-size:16px}
  .rr-dash-horse-connections{font-size:12px}
  .rr-dash-win-percent{font-size:23px}

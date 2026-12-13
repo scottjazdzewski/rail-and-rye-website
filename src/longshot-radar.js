@@ -320,6 +320,12 @@ export async function handleAdminLongshotRadar(request,env){
   catch(e){return error(e.message||"Invalid Radar review payload.");}
   const key=PREFIX+edition.race_date+".json";
   try{
+    requireCurrentEditorialPublication(edition,'radar');
+    if(edition.status!=='prescratch')throw Error('Radar is a morning-only edition; scratch revision is not authorized.');
+    if(edition.race_date<'2026-12-02'||!env.STORE_DB)await verifyRadarAgainstStoredTri(edition,env);
+    else await assertCurrentProductParity(env,edition.race_date,'Longshot Radar',edition);
+  }catch(e){return error(String(e.message||e).slice(0,220),409);}
+  try{
     const previous=await env.CARDS_BUCKET.get(key);
     if(previous){
       const old=validateLongshotEdition(JSON.parse(await previous.text()));

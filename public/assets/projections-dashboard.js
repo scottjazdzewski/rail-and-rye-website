@@ -223,8 +223,8 @@ function factBadge(kind,value){
  return "";
 }
 // All displays use the shared, source-neutral North American tote scale.
-function fairOdds(entry){return globalThis.RRRaceTitles.formatFairOdds(entry);}
-function tote(value){return globalThis.RRRaceTitles.formatToteOdds(value);}
+function fairOdds(entry){return globalThis.RRRaceTitles?.formatFairOdds?.(entry)??'—';}
+function tote(value){return globalThis.RRRaceTitles?.formatToteOdds?.(value)??'—';}
 function makeNode(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=String(text);return node;}
 function iconNode(name,className,state){
  if(!name)return null;

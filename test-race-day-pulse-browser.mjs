@@ -254,8 +254,11 @@ try{
  mode='empty';
  const empty=await browser.newPage();
  await empty.goto(origin+'/',{waitUntil:'domcontentloaded'});
- await empty.waitForTimeout(800);
- assert.ok(await empty.locator('#rr-pulse').isHidden(),'No qualified updates means no scroller');
+ await empty.locator('.rr-pulse-empty').waitFor({timeout:12000});
+ assert.equal(await empty.locator('.rr-pulse-item').count(),0,'No qualified updates means no story cards');
+ assert.ok(await empty.locator('#rr-pulse-prev').isDisabled());
+ assert.ok(await empty.locator('#rr-pulse-next').isDisabled());
+ assert.match(await empty.locator('.rr-pulse-empty').textContent(),/No verified race-day insights/);
  await empty.close();
  mode='one';
  const one=await browser.newPage();

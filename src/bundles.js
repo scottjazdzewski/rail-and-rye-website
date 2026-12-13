@@ -1,7 +1,7 @@
 /* Automatic bundles: only server-authorized admin users can edit memberships.
    Buyer entitlements are captured at checkout, not resolved from the live catalog
    after payment. R2 keys are never exposed in an API response. */
-import {ensureReleaseSchedule,validReleaseAt} from './publication-schedule.js';
+import {ensureReleaseSchedule,validReleaseAt,releaseAt3amEastern,pdfExpiryFromRaceDate} from './publication-schedule.js';
 import {readyProductTabProductIds,PRODUCT_TAB_CATEGORIES} from './product-tab-content.js';
 export const BUNDLE_KEY = '__rr_bundle__';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -65,6 +65,15 @@ async function validatedChildren(env,ids) {
     throw Error('Tab content is not available for '+p.category+' on '+p.race_date);
   return rows;
 }
+function bundleExpiry(b,children,releaseAt){
+  const cutoffs=children.map(p=>p.pdf_expires_at);
+  const dateCutoff=pdfExpiryFromRaceDate(b.race_date);
+  if(dateCutoff)cutoffs.push(dateCutoff);
+  const expiry=cutoffs.sort()[0];
+  if(!expiry||!Number.isFinite(Date.parse(expiry.replace(' ','T')+'Z'))||Date.parse(expiry.replace(' ','T')+'Z')<=Date.now())throw Error('Bundle access period has ended');
+  if(releaseAt&&releaseAt>=expiry)throw Error('Bundle release must precede the access cutoff');
+  return expiry;
+}
 function slugFor(title,id) {
   return (title.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,65)||'bundle')+'-'+id.slice(0,8);
 }
@@ -109,7 +118,7 @@ export async function handleAdminBundles(request,env,path) {
   if(request.method!=='GET'&&!originOk(request))return bad('Same-origin request required',403);
   if(path==='/api/admin/bundles'&&request.method==='GET')return allBundles(env);
   if(path==='/api/admin/bundles'&&request.method==='POST') {
-    let b,release_at;try{
+    let b,release_at,expiresAt;try{
       b=await payload(request);
       release_at=b.status==='published'?(b.release_at||releaseAt3amEastern(b.race_date)):null;
       if(b.id){
@@ -121,12 +130,12 @@ export async function handleAdminBundles(request,env,path) {
         }
       }
       if(release_at&&!releaseWindowValid(release_at))throw Error('Choose a release at least one minute ahead, within the next year');
-      await validatedChildren(env,b.product_ids);
+      expiresAt=bundleExpiry(b,await validatedChildren(env,b.product_ids),release_at);
     }catch(e){return bad(e.message);}
     const id=b.id||crypto.randomUUID();
     const ops=[env.STORE_DB.prepare(
-      "INSERT INTO products (id,title,slug,category,race_date,track,description,price_cents,pdf_key,image_url,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
-    ).bind(id,b.title,slugFor(b.title,id),b.category,b.race_date,'',b.description,b.price_cents,BUNDLE_KEY,null,b.status)];
+      "INSERT INTO products (id,title,slug,category,race_date,track,description,price_cents,pdf_key,image_url,status,pdf_expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(id,b.title,slugFor(b.title,id),b.category,b.race_date,'',b.description,b.price_cents,BUNDLE_KEY,null,b.status,expiresAt)];
     b.product_ids.forEach((p,i)=>ops.push(env.STORE_DB.prepare(
       'INSERT INTO bundle_items (bundle_id,product_id,position) VALUES (?,?,?)'
     ).bind(id,p,i)));
@@ -139,9 +148,9 @@ export async function handleAdminBundles(request,env,path) {
   const m=path.match(/^\/api\/admin\/bundles\/([0-9a-f-]{36})$/i);
   if(!m||request.method!=='PATCH')return bad('Not found',404);
   const id=m[1];
-  const original=await env.STORE_DB.prepare("SELECT p.id,p.status,s.release_at FROM products p LEFT JOIN product_release_schedule s ON s.product_id=p.id WHERE p.id=? AND p.pdf_key=?").bind(id,BUNDLE_KEY).first();
+  const original=await env.STORE_DB.prepare("SELECT p.id,p.status,p.pdf_expires_at,s.release_at FROM products p LEFT JOIN product_release_schedule s ON s.product_id=p.id WHERE p.id=? AND p.pdf_key=?").bind(id,BUNDLE_KEY).first();
   if(!original)return bad('Bundle not found',404);
-  let b,release_at;
+  let b,release_at,expiresAt;
   try{
     b=await payload(request);
     if(b.product_ids.includes(id))throw Error('Bundles cannot contain bundles');
@@ -153,11 +162,11 @@ export async function handleAdminBundles(request,env,path) {
         release_at!==releaseAt3amEastern(b.race_date))
         throw Error('An already-live bundle cannot be scheduled again. Create a new draft');
     }
-    if(b.status!=='archived')await validatedChildren(env,b.product_ids);
+    expiresAt=b.status==='archived'?original.pdf_expires_at:bundleExpiry(b,await validatedChildren(env,b.product_ids),release_at);
   }catch(e){return bad(e.message);}
   const ops=[
-    env.STORE_DB.prepare("UPDATE products SET title=?,category=?,race_date=?,description=?,price_cents=?,status=? WHERE id=? AND pdf_key=?")
-      .bind(b.title,b.category,b.race_date,b.description,b.price_cents,b.status,id,BUNDLE_KEY),
+    env.STORE_DB.prepare("UPDATE products SET title=?,category=?,race_date=?,description=?,price_cents=?,status=?,pdf_expires_at=? WHERE id=? AND pdf_key=?")
+      .bind(b.title,b.category,b.race_date,b.description,b.price_cents,b.status,expiresAt,id,BUNDLE_KEY),
     env.STORE_DB.prepare('DELETE FROM bundle_items WHERE bundle_id=?').bind(id)
   ];
   b.product_ids.forEach((p,i)=>ops.push(env.STORE_DB.prepare(

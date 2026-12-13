@@ -18,8 +18,8 @@ const UUID_RE=/^[0-9a-f-]{36}$/i;
 const MAX_BODY=128*1024;
 const RR_SITE='https://railandryeracing.com';
 const MAIL_FROM='Rail & Rye Racing <orders@railandryeracing.com>';
-const JOB_RE=/^(purchase|recover|update)-[0-9a-f-]{36}$/i;
-const ACCESS_RE=/^((?:purchase|recover|update)-[0-9a-f-]{36})\.([a-f0-9]{64})$/i;
+const JOB_RE=/^(purchase|recover)-[0-9a-f-]{36}$/i;
+const ACCESS_RE=/^((?:purchase|recover)-[0-9a-f-]{36})\.([a-f0-9]{64})$/i;
 const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function testEmailAllowed(env,email){ // Test-only checkout: never email arbitrary Stripe test-card users.
   return !!env.ADMIN_EMAIL&&String(email||'').trim().toLowerCase()===String(env.ADMIN_EMAIL).trim().toLowerCase();
@@ -233,61 +233,6 @@ export async function sendQueuedEmails(env,limit=8){
       console.warn('Delivery job retry queued',j.id,String(e).slice(0,100));
     }
   }
-  sent += await sendQueuedProductUpdateEmails(env,Math.max(0,limit-sent));
-  return sent;
-}
-
-async function sendProductUpdateEmail(env,j,order){
-  if(!env.RESEND_API_KEY?.startsWith('re_')||!deliverySigningKey(env))throw Error('Email integration is not configured');
-  if(!recipientAllowed(env,j.email,order.stripe_session_id))throw Error('Delivery recipient not eligible');
-  const link=await deliveryLink(env,j),title=String(j.product_title||'your publication');
-  const live=sessionMode(order.stripe_session_id)==='live';
-  const textBody='Rail & Rye Racing\n\nA revised PDF is ready for '+title+', which you previously purchased.\nDownload the updated PDF: '+link+'\n\nThis secure link expires 24 hours after delivery. Your purchase access remains active until its original expiration date, with up to 5 downloads of this revised PDF before the 3:00 AM Eastern cutoff following its racing date. Need a copy after expiry? Email support@railandryeracing.com. Refunded orders lose access.\n\n'+(live?'For support: support@railandryeracing.com':'SANDBOX TEST EMAIL - NO REAL PAYMENT WAS TAKEN.')+'\n\nRail & Rye Racing';
-  const html='<!doctype html><html><body style="background:#f7f5ef;color:#12253c;font-family:Arial,sans-serif;padding:28px"><div style="max-width:560px;margin:auto;background:#fff;border:1px solid #e1d7c9;padding:30px"><p style="font:28px Georgia,serif;letter-spacing:4px;color:#0b203a">RAIL &amp; RYE</p><p style="font-size:11px;color:#987548;letter-spacing:2px">PRODUCT UPDATE'+(live?'':' · SANDBOX')+'</p><h1 style="font:30px Georgia,serif;color:#0b203a">An updated PDF is ready</h1><p>A revised PDF is available for a publication you previously purchased.</p><h2 style="font:22px Georgia,serif">'+escapeHtml(title)+'</h2><p><a style="display:inline-block;padding:17px 20px;background:#0b203a;color:#fff;text-decoration:none" href="'+escapeHtml(link)+'">DOWNLOAD UPDATED PDF</a></p><p style="line-height:1.7;color:#566477;font-size:13px">This secure link expires 24 hours after delivery. Your original purchase access window remains in effect, with up to 5 downloads of this revised PDF before the 3:00 AM Eastern cutoff following its racing date. Email support@railandryeracing.com if you need a copy after expiry. Refunded orders lose access.</p>'+(live?'<p style="font-size:12px;color:#a36728">Questions? Email support@railandryeracing.com</p>':'<p style="font-size:12px;color:#a36728">SANDBOX ONLY — NO REAL CHARGES</p>')+'</div></body></html>';
-  const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'rr-update-'+j.id},body:JSON.stringify({from:MAIL_FROM,to:[j.email],subject:'Rail & Rye | Updated PDF: '+title+(live?'':' (TEST)'),html,text:textBody})});
-  const body=await response.json().catch(()=>({}));
-  if(!response.ok||!body.id){console.warn('Resend update notice failed',response.status,body?.name||'unknown');throw Error('Email provider request failed');}
-  return String(body.id).slice(0,120);
-}
-
-// Replace a published PDF or bundle-only PDF. Entitlements include standalone
-// buyers and bundle snapshots; queue one secure update link per active paid
-// order. Historical PDF snapshots remain untouched.
-export async function replacePdfAndNotifyBuyers(env,item,pdfKey){
-  await env.STORE_DB.prepare("CREATE TABLE IF NOT EXISTS product_update_jobs (id TEXT PRIMARY KEY,order_id TEXT NOT NULL,product_id TEXT NOT NULL,email TEXT NOT NULL,product_title TEXT NOT NULL,updated_pdf_key TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'queued' CHECK(state IN ('queued','sending','sent')),attempts INTEGER NOT NULL DEFAULT 0,download_count INTEGER NOT NULL DEFAULT 0 CHECK(download_count>=0),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,next_attempt_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,claimed_at TEXT,sent_at TEXT,provider_id TEXT,last_error TEXT,UNIQUE(order_id,product_id,updated_pdf_key),FOREIGN KEY(order_id) REFERENCES orders(id))").run();
-  await env.STORE_DB.prepare('CREATE INDEX IF NOT EXISTS idx_product_update_jobs_due ON product_update_jobs(state,next_attempt_at)').run();
-  const purchases=await env.STORE_DB.prepare("SELECT o.id AS order_id,o.buyer_email AS email,o.stripe_session_id FROM orders o WHERE o.status='paid' AND o.buyer_email IS NOT NULL AND datetime(o.paid_at, '+' || o.access_days || ' days') > CURRENT_TIMESTAMP AND o.pdf_key<>? AND ((o.product_id=? AND COALESCE(o.pdf_expires_at,(SELECT pdf_expires_at FROM products WHERE id=o.product_id))>CURRENT_TIMESTAMP) OR EXISTS(SELECT 1 FROM bundle_order_items bi JOIN products p ON p.id=bi.product_id WHERE bi.order_id=o.id AND bi.product_id=? AND COALESCE(bi.pdf_expires_at,p.pdf_expires_at)>CURRENT_TIMESTAMP))").bind(TAB_KEY,item.id,item.id).all();
-  const statements=[env.STORE_DB.prepare('UPDATE products SET pdf_key=? WHERE id=?').bind(pdfKey,item.id)];
-  for(const order of purchases.results||[]){
-    if(!recipientAllowed(env,order.email,order.stripe_session_id))continue;
-    statements.push(env.STORE_DB.prepare('INSERT OR IGNORE INTO product_update_jobs (id,order_id,product_id,email,product_title,updated_pdf_key) VALUES (?,?,?,?,?,?)').bind('update-'+crypto.randomUUID(),order.order_id,item.id,normalizeEmail(order.email),item.title,pdfKey));
-  }
-  await env.STORE_DB.batch(statements);
-  return statements.length-1;
-}
-
-async function sendQueuedProductUpdateEmails(env,limit=8){
-  if(!env.STORE_DB||!env.RESEND_API_KEY?.startsWith('re_')||!deliverySigningKey(env))return 0;
-  let pending;
-  try{pending=await env.STORE_DB.prepare("SELECT j.id,j.order_id,j.product_id,j.email,j.product_title,j.attempts,o.stripe_session_id FROM product_update_jobs j JOIN orders o ON o.id=j.order_id JOIN products p ON p.id=j.product_id WHERE o.status='paid' AND datetime(o.paid_at, '+' || o.access_days || ' days') > CURRENT_TIMESTAMP AND ((o.product_id=j.product_id AND COALESCE(o.pdf_expires_at,p.pdf_expires_at)>CURRENT_TIMESTAMP) OR EXISTS(SELECT 1 FROM bundle_order_items bi WHERE bi.order_id=o.id AND bi.product_id=j.product_id AND COALESCE(bi.pdf_expires_at,p.pdf_expires_at)>CURRENT_TIMESTAMP)) AND j.attempts<6 AND ((j.state='queued' AND j.next_attempt_at<=CURRENT_TIMESTAMP) OR (j.state='sending' AND j.claimed_at<datetime('now','-3 minutes'))) ORDER BY j.created_at ASC LIMIT ?").bind(limit).all();}
-  catch{return 0;}
-  let sent=0;
-  for(const j of pending.results||[]){
-    if(!/^update-[0-9a-f-]{36}$/i.test(j.id)||!recipientAllowed(env,j.email,j.stripe_session_id))continue;
-    const claim=await env.STORE_DB.prepare("UPDATE product_update_jobs SET state='sending',claimed_at=CURRENT_TIMESTAMP,attempts=attempts+1 WHERE id=? AND attempts<6 AND ((state='queued' AND next_attempt_at<=CURRENT_TIMESTAMP) OR (state='sending' AND claimed_at<datetime('now','-3 minutes')))").bind(j.id).run();
-    if(!claim.meta?.changes)continue;
-    try{
-      const order=await env.STORE_DB.prepare('SELECT status,stripe_session_id,access_days FROM orders WHERE id=?').bind(j.order_id).first();
-      if(order?.status!=='paid')continue;
-      const providerId=await sendProductUpdateEmail(env,j,order);
-      await env.STORE_DB.prepare("UPDATE product_update_jobs SET state='sent',provider_id=?,sent_at=CURRENT_TIMESTAMP,last_error=NULL WHERE id=? AND state='sending'").bind(providerId,j.id).run();
-      sent++;
-    }catch(e){
-      const minutes=Math.min(60,2**Math.min(6,(j.attempts||0)+1));
-      await env.STORE_DB.prepare("UPDATE product_update_jobs SET state='queued',last_error='Delivery temporarily unavailable',next_attempt_at=datetime('now',?||' minutes') WHERE id=? AND state='sending'").bind('+'+minutes,j.id).run();
-      console.warn('Product update notice retry queued',j.id,String(e).slice(0,100));
-    }
-  }
   return sent;
 }
 
@@ -338,7 +283,6 @@ async function deliveryItems(request,env) {
   const order=await accessJob(data?.code,env);
   if(!order)return error('Link invalid, expired, or order unavailable. Request a new link.',403);
   if(order.pdf_key===TAB_KEY)return reply({tab_access:true,next_url:'/my-products/',bundle:false,items:[]});
-  if(order.purpose==='update')return reply({bundle:false,items:[{id:null,title:order.product_title,downloads_remaining:Math.max(0,5-order.download_count),expires_at:order.pdf_expires_at}]});
   if(order.pdf_key!==BUNDLE_KEY)return reply({bundle:false,items:[{id:null,title:order.product_title,downloads_remaining:5-order.download_count,expires_at:order.pdf_expires_at}]});
   return reply({bundle:true,items:await bundleItems(env,order.order_id)});
 }
@@ -350,7 +294,7 @@ async function deliveryBundleArchive(request,env){
   if(Number(request.headers.get('content-length')||0)>1000)return error('Request too large',413);
   let data;try{data=await request.json();}catch{return error('Invalid request',400);}
   const j=await accessJob(data?.code,env);
-  if(!j||j.purpose==='update'||j.pdf_key!==BUNDLE_KEY)return error('Bundle download not available or expired',403);
+  if(!j||j.pdf_key!==BUNDLE_KEY)return error('Bundle download not available or expired',403);
   const order=await env.STORE_DB.prepare(`SELECT id,product_title FROM orders WHERE id=? AND pdf_key=?
     AND status='paid' AND datetime(paid_at, '+' || access_days || ' days') > CURRENT_TIMESTAMP`).bind(j.order_id,BUNDLE_KEY).first();
   if(!order)return error('Bundle download not available or expired',403);
@@ -358,18 +302,7 @@ async function deliveryBundleArchive(request,env){
 }
 async function accessJob(code,env){
   const m=ACCESS_RE.exec(code||'');if(!m||!deliverySigningKey(env))return null;
-  const isUpdate=m[1].startsWith('update-');
-  const j=isUpdate
-    ? await env.STORE_DB.prepare(`SELECT j.id,j.order_id,j.created_at,j.product_title,j.updated_pdf_key AS pdf_key,j.download_count,'update' AS purpose,
-        o.status,o.paid_at,o.stripe_session_id,
-        COALESCE((SELECT bi.pdf_expires_at FROM bundle_order_items bi WHERE bi.order_id=o.id AND bi.product_id=j.product_id),
-          o.pdf_expires_at,p.pdf_expires_at) AS pdf_expires_at
-      FROM product_update_jobs j JOIN orders o ON o.id=j.order_id JOIN products p ON p.id=j.product_id
-      WHERE j.id=? AND j.state='sent' AND j.sent_at>=datetime('now','-24 hours') AND j.download_count<5
-        AND o.status='paid' AND datetime(o.paid_at, '+' || o.access_days || ' days') > CURRENT_TIMESTAMP
-        AND COALESCE((SELECT bi.pdf_expires_at FROM bundle_order_items bi WHERE bi.order_id=o.id AND bi.product_id=j.product_id),
-          o.pdf_expires_at,p.pdf_expires_at)>CURRENT_TIMESTAMP`).bind(m[1]).first()
-    : await env.STORE_DB.prepare(`SELECT j.id,j.order_id,j.created_at,j.purpose,o.product_title,o.pdf_key,o.status,o.paid_at,o.download_count,o.stripe_session_id,
+  const j=await env.STORE_DB.prepare(`SELECT j.id,j.order_id,j.created_at,j.purpose,o.product_title,o.pdf_key,o.status,o.paid_at,o.download_count,o.stripe_session_id,
         COALESCE(o.pdf_expires_at,p.pdf_expires_at) AS pdf_expires_at
       FROM email_jobs j JOIN orders o ON o.id=j.order_id LEFT JOIN products p ON p.id=o.product_id
       WHERE j.id=? AND j.state='sent' AND j.sent_at>=datetime('now','-24 hours') AND o.status='paid'
@@ -388,7 +321,7 @@ async function accessJob(code,env){
 
 export async function verifyStoreAccessCode(code,env){
   const match=ACCESS_RE.exec(String(code||''));
-  if(!match||match[1].startsWith('update-')||!env.STORE_DB||!deliverySigningKey(env))return null;
+  if(!match||!env.STORE_DB||!deliverySigningKey(env))return null;
   const job=await env.STORE_DB.prepare(`SELECT j.id,j.order_id FROM email_jobs j JOIN orders o ON o.id=j.order_id
     WHERE j.id=? AND j.purpose IN ('purchase','recover') AND j.state='sent'
       AND j.sent_at>=datetime('now','-24 hours') AND o.status='paid'
@@ -413,14 +346,7 @@ async function accessPdf(request,env){
   if(j.pdf_key===BUNDLE_KEY)return downloadBundleItem(env,j.order_id,data?.item_id);
   const object=await env.CARDS_BUCKET.get(j.pdf_key);
   if(!object)return error('PDF temporarily unavailable',503);
-  const count=j.purpose==='update'
-    ? await env.STORE_DB.prepare(`UPDATE product_update_jobs SET download_count=download_count+1
-      WHERE id=? AND download_count<5 AND EXISTS(SELECT 1 FROM orders o
-        WHERE o.id=? AND o.status='paid' AND datetime(o.paid_at, '+' || o.access_days || ' days')>CURRENT_TIMESTAMP)
-      AND COALESCE((SELECT bi.pdf_expires_at FROM bundle_order_items bi WHERE bi.order_id=? AND bi.product_id=(SELECT product_id FROM product_update_jobs WHERE id=?)),
-        (SELECT pdf_expires_at FROM orders WHERE id=?),
-        (SELECT pdf_expires_at FROM products WHERE id=(SELECT product_id FROM product_update_jobs WHERE id=?)))>CURRENT_TIMESTAMP`).bind(j.id,j.order_id,j.order_id,j.id,j.order_id,j.id).run()
-    : await env.STORE_DB.prepare(`UPDATE orders SET download_count=download_count+1 WHERE id=?
+  const count=await env.STORE_DB.prepare(`UPDATE orders SET download_count=download_count+1 WHERE id=?
       AND status='paid' AND datetime(paid_at, '+' || access_days || ' days') > CURRENT_TIMESTAMP AND download_count<5
       AND COALESCE(pdf_expires_at,(SELECT pdf_expires_at FROM products WHERE id=product_id))>CURRENT_TIMESTAMP`).bind(j.order_id).run();
   if(!count.meta?.changes)return error('Download not available or expired',403);
@@ -829,7 +755,8 @@ async function freeDownload(request,env,url){
   if(!match)return error('Not found',404);
   if(!env.STORE_DB||!env.CARDS_BUCKET)return error('Tab access unavailable',503);
   await ensureReleaseSchedule(env);
-  const product=await env.STORE_DB.prepare(`SELECT id,category,race_date FROM products WHERE id=? AND status='published' AND price_cents=0
+  const product=await env.STORE_DB.prepare(`SELECT id,title,track,category,race_date FROM products WHERE id=? AND status='published' AND price_cents=0
+    AND COALESCE(pdf_key,'')<>'__rr_bundle__'
     AND pdf_expires_at IS NOT NULL AND pdf_expires_at>CURRENT_TIMESTAMP
     AND NOT EXISTS(SELECT 1 FROM product_release_schedule s WHERE s.product_id=products.id AND s.release_at>CURRENT_TIMESTAMP)
     AND NOT EXISTS(SELECT 1 FROM bundle_only_assets a WHERE a.product_id=products.id)`).bind(match[1]).first();

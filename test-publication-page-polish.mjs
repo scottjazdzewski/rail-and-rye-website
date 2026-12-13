@@ -24,10 +24,13 @@ for(const [path,category,chip] of expected){
  assert.ok(!/script src="\/assets\/(?:race-cards-page-v1|publication-detail-v1)\.js/.test(page),'No old PDF purchase renderer');
  assert.ok(!/<a[^>]*href="\/race-cards\/"[^>]*>Race Cards<\/a>/.test(page),'No redundant nav pill');
 }
-assert.ok(catalog.includes('rr-commerce-hub.js?v=5'));
-assert.ok(catalog.includes('rr-commerce-hub.css?v=3'));
+assert.ok(catalog.includes('rr-commerce-hub.js?v=8'));
+assert.ok(catalog.includes('rr-commerce-hub.css?v=9'));
 assert.ok(pageJs.includes('"/api/products"'));
-assert.ok(pageJs.includes('"/api/product-tabs/library"'));
+assert.ok(pageJs.includes('"/api/product-tabs/access"'),'Current customer entitlement endpoint');
+assert.match(pageJs,/Promise\.allSettled\(\[load\("\/api\/products"\),load\("\/api\/product-tabs\/access"\)\]\)/);
+assert.match(pageJs,/accessKnown= true|accessKnown=true/);
+assert.match(pageJs,/if\(!catalogKnown\|\|!accessKnown\)/,'Fail closed when catalog or access is unknown');
 assert.ok(pageJs.includes('"/api/checkout"'));
 assert.ok(pageJs.includes('"/intelligence/"+readerSlugs[cat]'));
 assert.ok(hubCss.includes('linear-gradient(145deg,#0b2637f5,#061d2df5)'));

@@ -1,3 +1,4 @@
+import {explicitPoolIdentity} from './pick-reference-contract.js';
 // Official ordered win-based sequence legs. No implicit inclusion of intervening races.
 // Legacy consecutive sequences retain their original wire format.
 export function sequenceRaceNumbers(s){
@@ -10,6 +11,7 @@ export function sequenceRaceNumbers(s){
 }
 export function sequenceMenu(s){
  const r=sequenceRaceNumbers(s);
+ if(s.reference_state!==undefined)return ['EXPLICIT_POOL_V2',...explicitPoolIdentity(s,r)];
  return [s.name,s.start_race,s.end_race,s.tickets?.[0]?.unit_cents,...(s.leg_races!==undefined?[r]:[])];
 }
 export const sequenceKey=s=>JSON.stringify(sequenceMenu(s));

@@ -125,13 +125,13 @@ assert.equal(data.editions.length,1);assert.equal(data.editions[0].candidates[0]
  checks+=6;
 
 // A valid editorial receipt must ALSO match the signed full-field source in R2.
-const mismatchProb=base();mismatchProb.pwin_exact=.2;mismatchProb.pwin_display=20;
+const mismatchProb=base();mismatchProb.revision=2;mismatchProb.generated_at='2026-11-23T03:16:00Z';mismatchProb.candidates[0].pwin_exact=.2;mismatchProb.candidates[0].pwin_display=20;mismatchProb.candidates[0].fair_odds_display='4/1';
 res=await handleAdminLongshotRadar(req("POST",mismatchProb),env);
 assert.equal(res.status,409);checks++; // impossible to substitute a different TRI probability
-const mismatchHorse=base();mismatchHorse.candidates[0].horse_name="Different Synthetic Runner";
+const mismatchHorse=base();mismatchHorse.revision=2;mismatchHorse.generated_at="2026-11-23T03:16:00Z";mismatchHorse.candidates[0].horse_name="Different Synthetic Runner";
 res=await handleAdminLongshotRadar(req("POST",mismatchHorse),env);
 assert.equal(res.status,409);checks++; // no unverified source identity allowed
-const mismatchMl=base();mismatchMl.candidates[0].original_morning_line="9/1";
+const mismatchMl=base();mismatchMl.revision=2;mismatchMl.generated_at="2026-11-23T03:16:00Z";mismatchMl.candidates[0].original_morning_line="9/1";
 res=await handleAdminLongshotRadar(req("POST",mismatchMl),env);
 assert.equal(res.status,409);checks++; // no changed morning line even if price gate passes
 const matchingZero=base();matchingZero.race_date="2026-11-24";matchingZero.candidates=[];
@@ -231,7 +231,12 @@ editorialResponse=await handleAdminLongshotEditorialPreview(
 assert.equal(editorialResponse.status,404);checks++;
 
 const worker=readFileSync("src/index.js","utf8");
-assert.ok(worker.indexOf("const auth=await verifyAdmin(request,env)")>=0 && worker.indexOf('if(path.startsWith("/api/admin/"))return handleAdminAPI')>worker.indexOf("const auth=await verifyAdmin(request,env)"));
+const adminGuard=worker.indexOf('if(path.startsWith("/api/admin/")||path==="/admin"||path.startsWith("/admin/")) {');
+const adminAuth=worker.indexOf('const auth=await verifyAdmin(request,env); if(!auth.ok)return auth.response;',adminGuard);
+const adminDispatch=worker.indexOf('if(path.startsWith("/api/admin/")){',adminAuth);
+const adminCall=worker.indexOf('const result=await handleAdminAPI(request,env,path,ctx);',adminDispatch);
+assert.ok(adminGuard>=0&&adminAuth>adminGuard&&adminDispatch>adminAuth&&adminCall>adminDispatch);
+assert.equal(worker.indexOf('const result=await handleAdminAPI(request,env,path,ctx);'),adminCall,'No duplicate unauthenticated admin dispatch');
 assert.ok(worker.includes('if(pathname==="/api/admin/longshot-radar") return handleAdminLongshotRadar(request,env);'));
 assert.ok(worker.includes('if(pathname==="/api/admin/longshot-radar-editorial")return handleAdminLongshotEditorialPreview(request,env);'));
 assert.ok(worker.includes('["/admin/longshot-radar","/admin/longshot-radar.html"]'),"Radar preview remains mapped behind the existing admin gate.");
@@ -247,7 +252,7 @@ assert.ok(!html.includes("/assets/projections-dashboard.css"),"Radar must never 
 assert.ok(!html.includes("Race details")&&!html.includes('id="rr-lr-dialog"'));
 assert.ok(!html.includes("rr-lr-import")&&!html.includes("rr-lr-file")&&!html.includes("rr-lr-upload-form"),"No user-supplied JSON form");
 assert.ok(html.includes("id=\"rr-lr-retry\""),"A failed R2 load must permit retry");
-assert.ok(html.includes("longshot-radar.js?v=shared-race-order-v1-20261124"),"Publish the PDF-style one-sentence Radar reader without stale browser cache");
+assert.ok(html.includes("longshot-radar.js?v=tote-lock-2"),"Publish the PDF-style one-sentence Radar reader without stale browser cache");
 assert.ok(!html.includes("longshot-hero.jpg")&&!html.includes("longshot-mark.png"));
 assert.ok(ui.includes('make("div","rr-lr-inline-analysis")'));
 assert.ok(ui.includes('make("p","rr-lr-case",item.betting_case)'),"Display the exact approved one-sentence PDF betting case");
@@ -287,8 +292,8 @@ assert.ok(ui.includes('!byDate.has(edition.race_date)'),"Legacy published PDF is
 assert.ok(!ui.includes("edition.candidates.length!==10"),"No fixed horse quota in new daily productions");
 assert.ok(ui.includes("AbortController")&&ui.includes("retry?.addEventListener"),"Show a recoverable error rather than a permanent loading spinner");
 
-assert.ok(html.includes("longshot-radar.js?v=shared-race-order-v1-20261124"),"Load version-locked Radar client");
-assert.ok(html.includes("rr-research-race-banner.js?v=locked-v4-20261124"),"Load canonical banner renderer");
+assert.ok(html.includes("longshot-radar.js?v=tote-lock-2"),"Load version-locked Radar client");
+assert.ok(html.includes("rr-research-race-banner.js?v=original-trophies-2"),"Load canonical banner renderer");
 assert.ok(html.includes("rr-research-race-banner.css?v=locked-v1-20261124"),"Load canonical banner CSS");
 assert.ok(!html.includes('id="rr-lr-stage"')&&!html.includes('id="rr-lr-date-title"')&&!html.includes('id="rr-lr-updated"'),"No duplicate page statuses");
 assert.ok(ui.includes('make("span","rr-lr-ml-inline","ML "+tote(item.original_morning_line))'),"Morning line belongs with horse identity");

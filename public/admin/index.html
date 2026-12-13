@@ -86,14 +86,13 @@
     .rr-publish-tabs button{background:#fff;color:#445268;border:1px solid #d8dfe6;border-bottom:0;border-radius:8px 8px 0 0;padding:11px 18px}
     .rr-publish-tabs button[aria-selected="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
     .rr-publish-help{margin:0 0 14px;color:var(--muted);font-size:12px}
-    .rr-asset-edit,.rr-manage-products,.rr-manage-articles,.rr-wire-tools{margin-top:14px;border:1px solid #dce1e5;border-radius:6px;background:#fff;overflow:hidden}
-    .rr-asset-edit>summary,.rr-manage-products>summary,.rr-manage-articles>summary,.rr-wire-tools>summary{cursor:pointer;padding:10px 12px;background:#f7f6f2;color:#34485d;font-weight:700}
-    .rr-asset-edit[open]>summary,.rr-manage-products[open]>summary,.rr-manage-articles[open]>summary,.rr-wire-tools[open]>summary{border-bottom:1px solid #e3e5e6}
+    .rr-asset-edit,.rr-manage-products,.rr-manage-articles{margin-top:14px;border:1px solid #dce1e5;border-radius:6px;background:#fff;overflow:hidden}
+    .rr-asset-edit>summary,.rr-manage-products>summary,.rr-manage-articles>summary{cursor:pointer;padding:10px 12px;background:#f7f6f2;color:#34485d;font-weight:700}
+    .rr-asset-edit[open]>summary,.rr-manage-products[open]>summary,.rr-manage-articles[open]>summary{border-bottom:1px solid #e3e5e6}
     .rr-asset-edit>.row,.rr-asset-edit>.field,.rr-asset-edit>.actions,.rr-asset-edit>#assetNotice{margin:12px}
     .rr-asset-edit>.actions{margin-top:0}
     .rr-manage-products>aside{padding:12px}
     .rr-manage-articles>.kicker,.rr-manage-articles>#articleList{margin:12px}
-    .rr-wire-tools>.rr-wire-editor{margin:0;padding:14px;border:0;box-shadow:none}
     .rr-publish-help{margin-bottom:10px}
     .rr-bundle-picker{margin:0 0 14px;padding:16px}
     .rr-bundle-picker h3{margin:0 0 4px}
@@ -115,21 +114,8 @@
       .rr-publish-workspace{grid-template-columns:minmax(0,1.08fr) minmax(390px,.92fr)}
     }
     @media(max-width:620px){.rr-bundle-row{grid-template-columns:minmax(0,1fr)}}
-    .rr-wire-editor{margin-top:24px}
-    .rr-wire-list{display:grid;gap:10px;margin-top:15px}
-    .rr-wire-item{border:1px solid #d8dfe6;border-radius:10px;background:#fff;padding:14px 15px}
-    .rr-wire-item.is-hidden{opacity:.7;background:#f5f3ef}
-    .rr-wire-story-head{display:flex;justify-content:space-between;gap:15px;align-items:flex-start}
-    .rr-wire-story-head strong{font:700 16px/1.3 Georgia,serif;color:#102b43}
-    .rr-wire-story-meta{margin-top:5px;color:#607287;font-size:12px}
-    .rr-wire-flags{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-    .rr-wire-flag{border-radius:999px;padding:4px 8px;background:#edf1f4;color:#344b60;font:800 9px/1 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}
-    .rr-wire-flag.top{background:#0c2c48;color:#fff}.rr-wire-flag.more{background:#e9d4a5;color:#5f4314}.rr-wire-flag.hidden{background:#742b35;color:#fff}
-    .rr-wire-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:12px}
-    .rr-wire-actions select{min-width:160px;padding:7px 9px;border:1px solid #cbd4dc;border-radius:6px;background:#fff}
-    .rr-wire-actions button{padding:7px 10px}
     @media(max-width:900px){.layout{grid-template-columns:1fr}.panel{padding:20px}}
-    @media(max-width:560px){.top{padding:18px}.logo{font-size:19px}main{padding:28px 14px}.row{grid-template-columns:1fr}.rr-wire-story-head{display:block}.rr-wire-flags{justify-content:flex-start;margin-top:8px}.rr-wire-actions select{width:100%}}
+    @media(max-width:560px){.top{padding:18px}.logo{font-size:19px}main{padding:28px 14px}.row{grid-template-columns:1fr}}
       .rr-bulk-upload{margin:12px 0 16px;border:1px solid #d9dfe4;border-radius:6px;background:#fbfaf7;padding:11px 12px}
     .rr-bulk-upload>summary{display:inline-flex;align-items:center;cursor:pointer;list-style:none;padding:9px 12px;border:1px solid var(--navy);border-radius:3px;background:#fff;color:var(--navy);font-size:12px;font-weight:700;letter-spacing:.04em}
     .rr-bulk-upload>summary::-webkit-details-marker{display:none}
@@ -169,7 +155,7 @@
 <link rel="icon" href="/favicon.png" type="image/png"><style>.rr-launch-readiness{margin:14px 0 0;padding:11px 14px;border-left:4px solid var(--gold);background:#fff;color:var(--deep);font-size:13px}.rr-launch-readiness.ready{border-color:var(--success)}.rr-launch-readiness.blocked{border-color:var(--error)}.pill.waiting{background:#fff1ce;color:#8f581e}</style>
 </head>
 <body>
-<header><div class="top"><div class="logo">RAIL &amp; RYE <small>The Publisher's Desk</small></div><nav aria-label="Publisher tools" style="display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:14px"><a href="#workflow-journal">Journal tools ↓</a><a href="/preview/racing-wire-5333548f0ffee31ba519b2470ffb/">Racing Wire private preview ↗</a><a href="/admin/production-control/" style="color:#fff0c6;font-weight:700">Production Control Center ↗</a><a href="/admin/membership-plans/">Membership plans ↗</a><a href="/admin/racing-intelligence-review/">Racing Intelligence review ↗</a><a href="/admin/projections/">Projection dashboard upload ↗</a><a href="/store/">Publication desk ↗</a><a href="/">View website ↗</a></nav></div></header>
+<header><div class="top"><div class="logo">RAIL &amp; RYE <small>The Publisher's Desk</small></div><nav aria-label="Publisher tools" style="display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:14px"><a href="#workflow-journal">Journal tools ↓</a><a href="/admin/production-control/" style="color:#fff0c6;font-weight:700">Production Control Center ↗</a><a href="/admin/membership-plans/">Membership plans ↗</a><a href="/admin/racing-intelligence-review/">Racing Intelligence review ↗</a><a href="/admin/projections/">Projection dashboard upload ↗</a><a href="/store/">Publication desk ↗</a><a href="/">View website ↗</a></nav></div></header>
 <main>
   <div class="kicker">Independent thoroughbred racing intelligence</div>
   <h1>Publisher's Desk</h1>
@@ -202,13 +188,12 @@
           <div class="field"><label for="assetCategory">Collection (optional until publishing)</label><select id="assetCategory"><option value="">Assign collection later</option><option>Race Cards</option><option>Pick Tickets</option><option>Longshot Radar</option><option>Stable Notes</option><option>Target List</option></select></div>
           <div class="field"><label for="assetTrack">Racetrack (optional)</label><input id="assetTrack" maxlength="100" placeholder="Keeneland"></div>
         </div>
-        <div class="field"><label for="assetPdf">PDF file <span id="assetPdfStatus"></span></label><input id="assetPdf" type="file" accept="application/pdf,.pdf"><div class="detail">One file up to 75 MB. Use the multi-file upload above for several PDFs. If active bundle buyers use this PDF, replacing it sends them a secure update link.</div></div>
+        <div class="field"><label for="assetPdf">PDF file <span id="assetPdfStatus"></span></label><input id="assetPdf" type="file" accept="application/pdf,.pdf"><div class="detail">One file up to 75 MB. Use the multi-file upload above for several PDFs. Private reference files are not customer products.</div></div>
         <div class="actions"><button type="button" class="primary" id="assetSave">Save repository PDF</button><button type="button" class="gold" id="assetMakeIndividual" disabled>Assign to Individual</button><button type="button" class="secondary" id="assetArchive" disabled>Archive private PDF</button><button type="button" class="secondary" id="assetPurge" disabled>Permanently delete PDF</button></div>
         <p id="assetNotice" class="detail" role="status" aria-live="polite"></p>
         <p class="kicker" style="margin-top:15px">Uploaded PDFs · newest first</p>
         <div class="list" id="assetInventory"><div class="empty">Loading private PDFs…</div></div>
         <p id="assetLibraryNotice" class="detail" role="status" aria-live="polite"></p>
-        <input id="assetReplacementFile" type="file" accept="application/pdf,.pdf" hidden>
       </section>
   <div class="layout">
     <section class="panel" aria-label="Product editor">
@@ -224,7 +209,6 @@
           <div class="field"><label for="price">Price in USD *</label><input id="price" type="number" min="0" max="5000" step="0.01" value="9.99" required><div class="detail"><strong>Free publication:</strong> Set $0.00 to make the published tab available without checkout. Customers open the tab on the site; no PDF is delivered.</div></div>
         </div>
         <div class="field"><label for="description">Product description</label><textarea id="description" maxlength="4000" placeholder="Premium analysis and probability-driven insights for today's card."></textarea></div>
-        <div class="field"><label for="pdf">Replace attached PDF <span id="pdfStatus"></span></label><input id="pdf" type="file" accept="application/pdf,.pdf" disabled><div class="detail">Optional source file. Customers receive access to the on-site tab. Existing source-file replacement notices remain separate from tab access.</div></div>
         <div class="field"><label for="cover">Cover image <span id="coverStatus"></span></label><input id="cover" type="file" accept="image/jpeg,image/png,image/webp"><div class="detail">Optional JPG, PNG or WebP, up to 6 MB. Visible publicly only when the product is published.</div></div>
         <div class="field"><label for="scheduleAt">Scheduled release · Eastern Time</label><input id="scheduleAt" type="datetime-local" step="60"><div class="detail">Future-race-date editions queue for 3:00 AM Eastern on race day. Choose a different release time here only when needed.</div></div>
         <div class="actions"><button type="button" class="primary" id="draftBtn">Save draft</button><button type="button" class="gold" id="publishBtn">Publish / queue</button><button type="button" class="gold" id="scheduleBtn">Schedule publication</button><button type="button" class="secondary" id="cancelScheduleBtn" hidden>Cancel scheduled release</button><button type="button" class="secondary" id="archiveBtn" disabled>Archive</button></div>
@@ -278,17 +262,7 @@
   </details>
 
   <details class="workflow workflow-journal" id="workflow-journal" name="publisher-workflow">
-    <summary><strong>Journal</strong><span>Journal articles and Racing Wire editorial controls</span></summary>
-  <section class="panel rr-wire-editor" id="racing-wire-editor" aria-label="Racing Wire editorial controls">
-    <div class="head-row">
-      <div><h2>Racing Wire editor</h2><p class="detail">Override the automatic feed when a story needs editorial judgment. These controls affect the private Page 8 preview only.</p></div>
-      <div class="actions"><a class="secondary mini" href="/preview/racing-wire-5333548f0ffee31ba519b2470ffb/" target="_blank" rel="noopener">Open Page 8 ↗</a><button type="button" class="secondary mini" id="wireRefresh">Refresh stories</button></div>
-    </div>
-    <p class="detail"><strong>Top Story</strong> forces one story into the lead position. <strong>More to Know</strong> promotes up to three stories. <strong>Hide</strong> removes a story from Page 8. Category changes also update its topic badge/filter. <strong>Restore automatic</strong> clears all overrides for that story.</p>
-    <p id="wireNotice" class="detail" role="status" aria-live="polite"></p>
-    <div id="wireList" class="rr-wire-list"><div class="empty">Loading Racing Wire stories…</div></div>
-  </section>
-
+    <summary><strong>Journal</strong><span>Journal articles</span></summary>
   <section class="panel article-panel" id="journal-editor" aria-label="Journal article editor">
     <div class="head-row">
       <div><h2>Journal articles</h2><p class="detail">Write a story, save it as a draft, or publish it to The Journal.</p></div>
@@ -422,14 +396,14 @@
     if(!r.ok)throw Error(data.error||('Request failed ('+r.status+')'));
     return data;
   };
-  function setBusy(value){busy=value;const existing=products.find(p=>p.id===currentId);$('pdf').disabled=value||!existing?.pdf_key;['draftBtn','publishBtn','scheduleBtn','cancelScheduleBtn','archiveBtn','refreshBtn','newBtn'].forEach(id=>$(id).disabled=value||(id==='archiveBtn'&&!currentId)||(id==='cancelScheduleBtn'&&!pending(existing)));}
+  function setBusy(value){busy=value;const existing=products.find(p=>p.id===currentId);['draftBtn','publishBtn','scheduleBtn','cancelScheduleBtn','archiveBtn','refreshBtn','newBtn'].forEach(id=>$(id).disabled=value||(id==='archiveBtn'&&!currentId)||(id==='cancelScheduleBtn'&&!pending(existing)));}
   window.rrCanUsePdfForNewProduct=()=>!currentId;
   let priceTouched=false;
   const defaultPriceFor=category=>category==='Race Cards'||category==='Pick Tickets'?'2.00':category==='Longshot Radar'||category==='Target List'?'1.00':'9.99';
   $('price').addEventListener('input',()=>{priceTouched=true;});
   $('category').addEventListener('change',()=>{if(!currentId&&!priceTouched)$('price').value=defaultPriceFor($('category').value);});
-  function reset(){currentId=null;priceTouched=false;$('editor-title').textContent='New publication';$('productForm').reset();rrPrefillRacingDate('raceDate');$('price').value=defaultPriceFor($('category').value);$('scheduleAt').value='';$('pdfStatus').textContent='';$('coverStatus').textContent='';$('draftBtn').textContent='Save draft';$('cancelScheduleBtn').hidden=true;setBusy(false);renderList();}
-  function edit(item){currentId=item.id;priceTouched=false;$('editor-title').textContent='Edit publication';$('title').value=safeText(item.title);$('category').value=item.category;rrRestoreRacingDate('raceDate',item.race_date);$('track').value=item.track||'';$('price').value=(item.price_cents/100).toFixed(2);$('description').value=item.description||'';$('scheduleAt').value=localRelease(item.release_at);$('pdf').value='';$('cover').value='';$('pdfStatus').textContent=item.pdf_key?'— Uploaded':'— Missing';$('coverStatus').textContent=item.image_url?'— Uploaded':'';$('draftBtn').textContent=item.status==='published'?'Save changes':'Save draft';$('cancelScheduleBtn').hidden=!pending(item);setBusy(false);renderList();window.scrollTo({top:0,behavior:'smooth'});}
+  function reset(){currentId=null;priceTouched=false;$('editor-title').textContent='New publication';$('productForm').reset();rrPrefillRacingDate('raceDate');$('price').value=defaultPriceFor($('category').value);$('scheduleAt').value='';$('coverStatus').textContent='';$('draftBtn').textContent='Save draft';$('cancelScheduleBtn').hidden=true;setBusy(false);renderList();}
+  function edit(item){currentId=item.id;priceTouched=false;$('editor-title').textContent='Edit publication';$('title').value=safeText(item.title);$('category').value=item.category;rrRestoreRacingDate('raceDate',item.race_date);$('track').value=item.track||'';$('price').value=(item.price_cents/100).toFixed(2);$('description').value=item.description||'';$('scheduleAt').value=localRelease(item.release_at);$('cover').value='';$('coverStatus').textContent=item.image_url?'— Uploaded':'';$('draftBtn').textContent=item.status==='published'?'Save changes':'Save draft';$('cancelScheduleBtn').hidden=!pending(item);setBusy(false);renderList();window.scrollTo({top:0,behavior:'smooth'});}
   function renderScheduledList(){
     const el=$('scheduledProductList');el.replaceChildren();
     const scheduled=products.filter(pending);
@@ -493,8 +467,7 @@
         const result=await api('/api/admin/products',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
         id=result.product.id;currentId=id;
       }else await api('/api/admin/products/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-      const pdf=$('pdf').files[0],cover=$('cover').files[0];
-      if(pdf){message('Uploading PDF securely…');await upload(id,pdf,'pdf');}
+      const cover=$('cover').files[0];
       if(cover){message('Uploading cover image…');await upload(id,cover,'cover');}
       if(action==='scheduled'||action==='published'){
         data.status='published';
@@ -698,7 +671,7 @@
 <script>
 (()=>{'use strict';
   const $=id=>document.getElementById(id);
-  let assets=[],individualPdfs=[],selectedId=null,busy=false,replacementTarget=null;
+  let assets=[],individualPdfs=[],selectedId=null,busy=false;
   const notice=x=>{
     $('assetNotice').textContent=x;
     const visible=$('assetLibraryNotice');if(visible)visible.textContent=x;
@@ -717,8 +690,8 @@
   function setBusy(v){
     busy=v;
     $('assetSave').disabled=v||selected()?.status==='archived';
-    $('assetReplacementFile').disabled=v;
-    $('assetInventory').querySelectorAll('.rr-upload-replacement,.rr-use-individual').forEach(button=>button.disabled=v);
+    $('assetPdf').disabled=v||!!selected()?.has_pdf;
+    $('assetInventory').querySelectorAll('.rr-use-individual').forEach(button=>button.disabled=v);
     $('assetMakeIndividual').disabled=v||!canMakeIndividual(selected());
     $('assetNew').disabled=v;
     $('assetArchive').disabled=v||!selectedId||selected()?.status!=='draft';
@@ -785,17 +758,6 @@
           useForIndividual(a).finally(()=>{if(use.isConnected){use.textContent='Use for individual';use.disabled=false;}});
         });
         row.append(use);
-      }
-      if(a.has_pdf&&a.status!=='archived'){
-        const replace=document.createElement('button');replace.type='button';
-        replace.className='secondary mini rr-upload-replacement';replace.textContent='Upload replacement';
-        replace.setAttribute('aria-label','Upload replacement PDF for '+a.title);
-        replace.addEventListener('click',event=>{
-          event.stopPropagation();if(busy)return;
-          replacementTarget={id:a.id,kind:a.library_kind};
-          $('assetReplacementFile').value='';$('assetReplacementFile').click();
-        });
-        row.append(replace);
       }
       if(isRepository&&a.status==='draft'&&!a.has_pdf){
         const remove=document.createElement('button');remove.type='button';remove.className='secondary mini rr-delete-bundle';remove.textContent='Delete missing';
@@ -999,22 +961,6 @@
       }
     }finally{setBusy(false);}
   }
-  async function uploadReplacement(){
-    const file=$('assetReplacementFile').files[0],target=replacementTarget;
-    if(!file||!target)return;
-    if(file.size<5||file.size>75*1024*1024){notice('PDF must be 5 bytes–75 MB. The existing file is unchanged.');return;}
-    if(!file.name.toLowerCase().endsWith('.pdf')&&file.type!=='application/pdf'){notice('Choose a PDF file. The existing file is unchanged.');return;}
-    setBusy(true);notice('Uploading replacement PDF…');
-    try{
-      const endpoint=target.kind==='repository'?'/api/admin/bundle-assets/'+target.id+'/pdf':'/api/admin/products/'+target.id+'/pdf';
-      await api(endpoint,{method:'PUT',body:file,headers:{'Content-Type':'application/pdf','X-File-Size':String(file.size)}});
-      await refresh();
-      notice('Replacement uploaded. Its timestamp is updated in the PDF Library.');
-      window.dispatchEvent(new Event('rr-bundle-assets-changed'));
-    }catch(error){notice('Replacement failed; the existing PDF is unchanged. '+error.message);}
-    finally{replacementTarget=null;$('assetReplacementFile').value='';setBusy(false);}
-  }
-  $('assetReplacementFile').addEventListener('change',uploadReplacement);
   $('assetBulkFiles').addEventListener('change',renderBulkQueue);
   $('assetBulkDate').addEventListener('change',()=>{
     $('assetBulkQueue').querySelectorAll('[data-bulk-field="race_date"]').forEach(input=>{input.value=$('assetBulkDate').value;});
@@ -1283,63 +1229,7 @@
 })();
 </script>
 
-<script>
-(()=>{
- 'use strict';
- const $=id=>document.getElementById(id);
- let stories=[],categories=[],busy=false;
- const api=async(options={})=>{
-   const response=await fetch('/api/admin/racing-wire-editorial',{credentials:'same-origin',cache:'no-store',...options});
-   const raw=await response.text();let data;
-   try{data=JSON.parse(raw);}catch{throw Error('Racing Wire editor returned '+response.status);}
-   if(!response.ok)throw Error(data.error||'Racing Wire request failed');
-   return data;
- };
- const note=(message,type='')=>{const el=$('wireNotice');el.textContent=message;el.style.color=type==='error'?'#8c2635':type==='good'?'#285f43':'';};
- const dateLabel=value=>{const d=new Date(value);return Number.isFinite(+d)?d.toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Date unavailable';};
- const makeFlag=(text,kind='')=>{const el=document.createElement('span');el.className='rr-wire-flag '+kind;el.textContent=text;return el;};
- function render(){
-   const list=$('wireList');list.replaceChildren();
-   if(!stories.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='No current Racing Wire stories are available.';list.append(empty);return;}
-   for(const story of stories){
-     const editorial=story.editorial||{},card=document.createElement('div');card.className='rr-wire-item'+(editorial.hidden?' is-hidden':'');
-     const head=document.createElement('div');head.className='rr-wire-story-head';
-     const left=document.createElement('div'),title=document.createElement('strong');title.textContent=story.title;
-     const meta=document.createElement('div');meta.className='rr-wire-story-meta';meta.textContent=[story.source,story.category,dateLabel(story.published_at)].filter(Boolean).join(' • ');
-     left.append(title,meta);
-     const flags=document.createElement('div');flags.className='rr-wire-flags';
-     if(editorial.placement==='top')flags.append(makeFlag('Top Story','top'));
-     if(editorial.placement==='more')flags.append(makeFlag('More to Know','more'));
-     if(editorial.hidden)flags.append(makeFlag('Hidden','hidden'));
-     if(editorial.category_override)flags.append(makeFlag('Category Override'));
-     head.append(left,flags);card.append(head);
-     const actions=document.createElement('div');actions.className='rr-wire-actions';
-     const hasImage=typeof story.image_url==='string'&&/^https:\/\/[a-z0-9.-]+\//i.test(story.image_url);
-     const top=document.createElement('button');top.type='button';top.className='gold mini';top.textContent='Pin Top Story';top.disabled=busy||editorial.placement==='top'||!hasImage;top.title=hasImage?'':'Top Story requires a story image';top.addEventListener('click',()=>change(story.url,'top'));
-     const more=document.createElement('button');more.type='button';more.className='secondary mini';more.textContent=editorial.placement==='more'?'Remove from More to Know':'Promote to More to Know';more.disabled=busy||(!hasImage&&editorial.placement!=='more');more.title=hasImage||editorial.placement==='more'?'':'More to Know requires a story image';more.addEventListener('click',()=>change(story.url,'more'));
-     const hide=document.createElement('button');hide.type='button';hide.className='secondary mini';hide.textContent=editorial.hidden?'Hidden':'Hide';hide.disabled=busy||editorial.hidden;hide.addEventListener('click',()=>change(story.url,'hide'));
-     const select=document.createElement('select');select.setAttribute('aria-label','Category for '+story.title);
-     for(const category of categories){const option=document.createElement('option');option.value=category;option.textContent=category;if(category===story.category)option.selected=true;select.append(option);}
-     const categoryBtn=document.createElement('button');categoryBtn.type='button';categoryBtn.className='secondary mini';categoryBtn.textContent='Change category';categoryBtn.disabled=busy;categoryBtn.addEventListener('click',()=>change(story.url,'category',select.value));
-     const restore=document.createElement('button');restore.type='button';restore.className='secondary mini';restore.textContent='Restore automatic';restore.disabled=busy||(!editorial.hidden&&editorial.placement==='auto'&&!editorial.category_override);restore.addEventListener('click',()=>change(story.url,'restore'));
-     actions.append(top,more,hide,select,categoryBtn,restore);card.append(actions);list.append(card);
-   }
- }
- async function refresh(message=''){
-   const data=await api();stories=data.items||[];categories=data.categories||[];render();if(message)note(message,'good');
- }
- async function change(story_url,action,category=null){
-   if(busy)return;busy=true;render();note('Saving Racing Wire change…');
-   try{
-     const data=await api({method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({story_url,action,category})});
-     stories=data.items||[];categories=data.categories||categories;note('Racing Wire updated.','good');
-   }catch(error){note(error.message,'error');}
-   finally{busy=false;render();}
- }
- $('wireRefresh').addEventListener('click',()=>refresh('Racing Wire stories refreshed.').catch(error=>note(error.message,'error')));
- refresh().catch(error=>note('Racing Wire editor unavailable: '+error.message,'error'));
-})();
-</script>
+
 
 <script>
 (()=>{
@@ -1361,8 +1251,7 @@
   const bundleInventory=document.getElementById('bundleInventory');
   const bundleNotice=document.getElementById('bundleNotice');
   const articleEditor=journalDetails.querySelector('#journal-editor');
-  const wireEditor=journalDetails.querySelector('#racing-wire-editor');
-  if(!repository||!oldLayout||!individualEditor||!productList||!bundleArea||!bundleEditor||!bundleBuilder||!bundlePickerColumn||!candidateList||!bundleInventory||!bundleNotice||!articleEditor||!wireEditor)return;
+  if(!repository||!oldLayout||!individualEditor||!productList||!bundleArea||!bundleEditor||!bundleBuilder||!bundlePickerColumn||!candidateList||!bundleInventory||!bundleNotice||!articleEditor)return;
 
   const workspace=document.createElement('div');
   workspace.id='rr-publish-workspace';
@@ -1382,7 +1271,7 @@
   const bundleTab=makeTab('rr-bundle-tab','Bundle','rr-bundle-pane',false);
   const journalTab=makeTab('rr-journal-tab','Journal article','rr-journal-pane',false);
   const help=document.createElement('p');help.className='rr-publish-help';
-  help.textContent='Choose one publication type. Select bundle PDFs in the left panel; all uploaded files remain listed on the right.';
+  help.textContent='Choose one publication type. Select racing tabs for a bundle on the left. Private reference files remain separate on the right.';
 
   const individualPane=document.createElement('section');
   individualPane.id='rr-individual-pane';individualPane.className='rr-publish-mode';
@@ -1398,7 +1287,7 @@
   bundlePane.setAttribute('role','tabpanel');bundlePane.setAttribute('aria-labelledby','rr-bundle-tab');bundlePane.hidden=true;
   const picker=document.createElement('section');
   picker.id='rr-bundle-picker';picker.className='panel rr-bundle-picker';
-  const pickerTitle=document.createElement('h3');pickerTitle.textContent='Choose PDFs for this bundle';
+  const pickerTitle=document.createElement('h3');pickerTitle.textContent='Choose racing tabs for this bundle';
   const pickerHelp=document.createElement('p');pickerHelp.className='detail';
   pickerHelp.textContent='Select 2–12 eligible racing tabs. Optional source PDFs remain private.';
   const candidateTitle=candidateList.previousElementSibling;
@@ -1427,10 +1316,7 @@
     articleLayout.classList.remove('layout');articleLayout.removeAttribute('style');
     articleListColumn.remove();
   }
-  const wireTools=document.createElement('details');wireTools.className='rr-wire-tools';
-  const wireSummary=document.createElement('summary');wireSummary.textContent='Racing Wire story controls';
-  wireTools.append(wireSummary,wireEditor);
-  journalPane.append(articleEditor,wireTools);
+  journalPane.append(articleEditor);
 
   main.append(tabs,help,individualPane,bundlePane,journalPane);
   workspace.append(main,files);

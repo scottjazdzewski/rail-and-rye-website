@@ -65,7 +65,7 @@ fixture.cards[0].card.races[0].scratches.push(
 fixture.cards[0].card.races.push({race_number:4,post_time_et:"8:05 PM ET",conditions:"Belmont S. (G1) Presented by NYRA Bets",purse:"$21,000",pace:"Weak",surface:"Dirt",distance:"6 F",entries:[{program_number:"1",horse_name:"Later Del Mar Runner",win_probability:29,win_probability_exact:29,morning_line:"3-1",fair_odds:"2.45/1",metrics:[]}]});
 fixture.cards.push({race_date:"2026-11-22",track:"Zia Park",product_id:null,card:{track_name:"Zia Park",races:[{race_number:2,post_time_et:"4:30 PM ET",conditions:"Allowance",purse:"$17,000",pace:"Moderate",surface:"Dirt",distance:"6 F",entries:[{program_number:"3",horse_name:"Earlier Zia Runner",win_probability:39.7,win_probability_exact:39.7,morning_line:"3-1",fair_odds:"1.52/1",metrics:[]}]}]}});
 const document={body:{dataset:{rrPreview:"true"}},querySelector(selector){return els.get(selector.slice(1))??null;},createElement(tag){return new Element(tag);}};
-const context={document,fetch:async()=>({ok:true,json:async()=>fixture}),Intl,Date,Number,String,Array,Error,console,encodeURIComponent};
+const context={document,fetch:async()=>({ok:true,json:async()=>fixture}),Intl,Date,Number,String,Array,Error,console,encodeURIComponent,URLSearchParams,location:{search:""}};
 const instrumented=js.replace(/\ninit\(\);\s*\}\)\(\);\s*$/,"\nglobalThis.__testToteOdds=fairOdds;\ninit();\n})();");
 assert.notEqual(instrumented,js,"The approved fair-odds display helper must be testable");
 vm.runInNewContext(readFileSync("public/assets/rr-race-titles.js","utf8"),context,{filename:"rr-race-titles.js"});
@@ -315,7 +315,10 @@ assert.match(els.get("rr-dash-race").textContent,/Cheryl S. White Memorial Stake
  "Internal initials must be retained and terminal S. expanded");
 assert.ok(matchClass(els.get("rr-dash-race"),"rr-dash-race-banner--extended-title"),
  "Very long full names get the balanced-title layout");
-context.RRRaceTitles={describe:()=>({title:"First Lady Stakes",grade:null})};
+// Restore the real shared parser and original graded source fixture after fault injection.
+vm.runInNewContext(readFileSync("public/assets/rr-race-titles.js","utf8"),context,{filename:"rr-race-titles.js"});
+fixture.cards[0].card.races[1].conditions="Belmont Stakes (G1)";
+fixture.cards[0].card.races[1].stakes_grade=1;
 
 const originalRace=els.get("rr-dash-races").children.find(x=>x.dataset.raceNumber==="6");
 assert.ok(originalRace?.events?.click,"Original current race must remain available");
@@ -340,8 +343,8 @@ for(const html of [adminHtml,memberHtml]){
  assert.match(html,/rr-intelligence-chips\.css\?v=6/,"Load cleaned shared race/horse chip identity");
  assert.match(html,/rr-projections-race-header\.css\?v=6/,"Load the single new Projections header stylesheet");
   assert.match(html,/rr-race-facts\.css\?v=4/,"Load the shared centered race-facts stylesheet.");
- assert.match(html,/rr-exotic-bet-builder\.css\?v=3/,"Load the responsive exotic ticket builder skin");
- assert.match(html,/rr-exotic-bet-builder\.js\?v=\d+/,"Load the source-gated no-tote Bet Builder");
+ assert.match(html,/rr-exotic-bet-builder\.css\?v=6/,"Load the responsive exotic ticket builder skin");
+ assert.match(html,/rr-exotic-bet-builder\.js\?v=dd-eligibility-8/,"Load the source-gated no-tote Bet Builder");
 }
 assert.match(js,/rr-dash-race-button rr-race-saddle-tab/,
  "Every race navigation tab uses the branded saddle-chip form");
@@ -384,7 +387,7 @@ assert.equal(allClass(els.get("rr-dash-race"),"rr-race-saddle-image")[0].src,
 console.log("PASS: stable branded race chip selection, approved horse/track art and current-race Bet Builder entry");
 
 for(const html of [adminHtml,memberHtml]){
- assert.match(html,/rr-exotic-bet-builder\.js\?v=\d+/,
+ assert.match(html,/rr-exotic-bet-builder\.js\?v=dd-eligibility-8/,
   "Customers must load the actual source-backed F4 odds client, not cached v1");
  assert.match(html,/projections-dashboard\.js\?v=\d+/,
   "Both admin and member dashboard views receive same race-aware F4 routing");

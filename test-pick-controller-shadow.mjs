@@ -1,0 +1,30 @@
+// Synthetic Python producer output only. No paid/source racing data or private constructor.
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import {preflightReferenceShadow,preflightReferenceEdition} from './src/pick-reference-preflight.js';
+import {normalizePickTickets} from './src/pick-tickets.js';
+import {publicPick} from './src/product-tab-content.js';
+const fixture={"date":"2026-11-30","f4_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","formula_version":"RR-PICK-Q2-INTEGRATION-QUAL","locked_history_keys":[],"mode":"morning","notice_sha256":"4072dc476c1120c351fe12e7bdc0e4cbaf6592f78d3b24a6f8a08b39dad0edb4","parent_sha256":null,"policy_sha256":"c6c879012efe1c81417fc0835bbe6b5c8eb35fcf57a3478f439b803e9f4ae1f2","private_audit_sha256":"a73a9c6bfb4e96ebc3c9c393a56a54cc2f90f16aed03f28311ee0743ece04bf5","product_type":"pick_tickets","qualification_only":true,"release_eligible":false,"revision":1,"schema_version":2,"sequences":[{"builder":{"enabled":true,"minimum_verified":true,"preview_only":true},"currency":"USD","end_race":3,"exact_review_probabilities":{"1":{"1":"70","2":"20","3":"10"},"2":{"1":"70","2":"20","3":"10"},"3":{"1":"70","2":"20","3":"10"}},"hit_rate_display":"72.9%","leg_races":[1,2,3],"minimum_total_cents":100,"name":"Pick 3","play_status":"PLAY","pool_id":"p1","post_time_utc":"2026-11-30T18:00:00Z","race_fields":[{"programs":["1","2","3"],"race_number":1},{"programs":["1","2","3"],"race_number":2},{"programs":["1","2","3"],"race_number":3}],"reference_state":"RECTANGLE","review_probabilities":{"1":{"1":70,"2":20,"3":10},"2":{"1":70,"2":20,"3":10},"3":{"1":70,"2":20,"3":10}},"start_race":1,"tickets":[{"combinations":8,"hit_rate_display":"72.9%","legs":[{"programs":["1","2"],"race_number":1},{"programs":["1","2"],"race_number":2},{"programs":["1","2"],"race_number":3}],"role":"BEST_POSSIBLE","title":"Rail & Rye Ticket","total_cents":400,"unit_cents":50}],"unit_cents":50},{"builder":{"enabled":true,"minimum_verified":true,"preview_only":true},"currency":"USD","end_race":4,"exact_review_probabilities":{"2":{"1":"70","2":"20","3":"10"},"3":{"1":"70","2":"20","3":"10"},"4":{"1":"70","2":"20","3":"10"}},"hit_rate_display":"72.9%","leg_races":[2,3,4],"minimum_total_cents":400,"name":"Pick 3","play_status":"PLAY","pool_id":"p2","post_time_utc":"2026-11-30T18:00:00Z","race_fields":[{"programs":["1","2","3"],"race_number":2},{"programs":["1","2","3"],"race_number":3},{"programs":["1","2","3"],"race_number":4}],"reference_state":"RECTANGLE","review_probabilities":{"2":{"1":70,"2":20,"3":10},"3":{"1":70,"2":20,"3":10},"4":{"1":70,"2":20,"3":10}},"start_race":2,"tickets":[{"combinations":8,"hit_rate_display":"72.9%","legs":[{"programs":["1","2"],"race_number":2},{"programs":["1","2"],"race_number":3},{"programs":["1","2"],"race_number":4}],"role":"BEST_POSSIBLE","title":"Rail & Rye Ticket","total_cents":400,"unit_cents":50}],"unit_cents":50}],"source_sha256":"0dfcdf9edf2745185f7bce3f194b31b9f525eea466fc85a1c6515953e1c93d33","track":"Synthetic QA Track","tri_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"};
+const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
+const ctx={date:'2026-11-30',track:'Synthetic QA Track',revision:1,now:Date.parse('2026-11-30T17:00:00Z')};
+// Separate known synthetic roster and menu. Do not derive the expected fields
+// or status ceiling from the candidate's selected rectangle.
+const expected=[1,2].map(r=>({reference_state:'RECTANGLE',pool_id:'p'+r,start_race:r,end_race:r+2,leg_races:[r,r+1,r+2],unit_cents:50,minimum_total_cents:r===1?100:400,currency:'USD',post_time_utc:'2026-11-30T18:00:00Z',maximum_status:'PLAY',field_state:'CURRENT',race_fields:[r,r+1,r+2].map(race_number=>({race_number,programs:['1','2','3']})),review_probabilities:Object.fromEntries([r,r+1,r+2].map(n=>[n,{'1':70,'2':20,'3':10}])),exact_review_probabilities:Object.fromEntries([r,r+1,r+2].map(n=>[n,{'1':'70','2':'20','3':'10'}]))}));
+const raw=JSON.stringify(fixture),control={kind:'RR_PICK_V2_SHADOW_CONTROL',publication_qualified:false,private_replay_verified:true,date:ctx.date,track:ctx.track,revision:1,policy:'RR-PICK-Q2-INTEGRATION-QUAL',policy_sha256:fixture.policy_sha256,source_sha256:fixture.source_sha256,notice_sha256:fixture.notice_sha256,tri_sha256:'a'.repeat(64),f4_sha256:'b'.repeat(64),private_audit_sha256:fixture.private_audit_sha256,candidate_sha256:hash(raw),checked_at:'2026-11-30T16:59:30Z',valid_until:'2026-11-30T17:01:00Z',mode:'morning',parent_sha256:null,unissued_morning_verified:true,expected_sequences:expected};
+const result=await preflightReferenceShadow(raw,control,ctx);
+assert.equal(result.menu_count,2);assert.equal(result.reference_count,2);assert.equal(result.publication_eligible,false);assert.equal(result.qualification_only,true);
+await assert.rejects(()=>preflightReferenceEdition(raw,{...control,kind:'RR_PICK_V2_PREFLIGHT_CONTROL',publication_qualified:true},ctx));
+assert.throws(()=>normalizePickTickets(fixture));assert.equal(publicPick(fixture),null);
+let rejected=0;
+for(const mutate of [
+ c=>delete c.qualification_only,c=>c.release_eligible=true,c=>c.sequences[0].builder.preview_only=false,
+ c=>c.sequences[0].minimum_total_cents=50,c=>c.sequences[0].tickets[0].total_cents=200,
+ c=>c.sequences[0].exact_review_probabilities['1']['1']='69.999999999999999999',
+ c=>c.sequences.pop(),c=>c.sequences[0].currency='CAD'
+]){
+ const c=structuredClone(fixture);mutate(c);const s=JSON.stringify(c);
+ await assert.rejects(()=>preflightReferenceShadow(s,{...control,candidate_sha256:hash(s)},ctx));rejected++;
+}
+const pass=structuredClone(fixture);const s=pass.sequences[1];s.reference_state='NO_REFERENCE';s.play_status='PASS';s.tickets=[];delete s.hit_rate_display;
+const passRaw=JSON.stringify(pass);const pr=await preflightReferenceShadow(passRaw,{...control,candidate_sha256:hash(passRaw)},ctx);assert.equal(pr.reference_count,1);assert.equal(pr.menu_count,2);
+console.log('PYTHON_PRODUCER_V2_SHADOW_ROUNDTRIP_PASS',rejected,'faults rejected; no production authority');
