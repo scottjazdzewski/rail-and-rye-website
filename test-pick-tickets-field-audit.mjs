@@ -276,11 +276,18 @@ const lockedAudit=JSON.parse(await (await env.CARDS_BUCKET.get(pickUploadAuditKe
 assert.equal(lockedAudit.active_optimizer,"V3.4-TRI-ONLY-LENGTH-SENSITIVE-TRIAL-A");
 assert.equal(lockedAudit.v34_review_card.sequences.length,7);
 const currentView=await (await handleAdminPickTickets(new Request(currentRoute),env)).json();
-const activeNext=currentView.cards.find(x=>x.card.date==="2026-11-24");
-assert.equal(activeNext.card.formula_version,lockedAudit.active_optimizer);
-assert.deepEqual(activeNext.card.sequences.map(s=>s.tickets),lockedAudit.v34_review_card.sequences.map(s=>s.tickets));
+// The independently recorded Nov 24 Finger Lakes official scratches supersede
+// this synthetic prescratch fixture. Even a fresh TRI/F4 receipt pair on the
+// prescratch roster cannot substitute for the pinned scratch handoff. Keep the
+// exact upload-side V3.4 audit, but withhold both admin preview modes.
+assert.equal(lockedAudit.v34_review_card.formula_version,lockedAudit.active_optimizer);
+assert.ok(lockedAudit.v34_review_card.sequences.every(s=>s.tickets.length===1));
+assert.equal(lockedAudit.production_release_approved,false);
+assert.equal(currentView.cards.some(x=>x.card.date==="2026-11-24"),false,
+ "Official scratches require the independently verified current scratch handoff");
 const baselineView=await (await handleAdminPickTickets(new Request(currentRoute+"?trial=v33"),env)).json();
-assert.equal(baselineView.cards.find(x=>x.card.date==="2026-11-24").card.formula_version,PICK_V33_ENGINE);
+assert.equal(baselineView.cards.some(x=>x.card.date==="2026-11-24"),false,
+ "Historical baseline preview cannot bypass known official scratches");
 const changedNext=structuredClone(scoredSource);
 changedNext.races[0].entries[0].horse_name="QA Changed Horse";
 const heldAudit=await auditV33FieldUpload(changedNext,scoredSource);
