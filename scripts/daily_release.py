@@ -10,6 +10,7 @@ from nacl.public import SealedBox
 from pick_private_score_bridge import private_key,BUCKET,REPO
 from daily_release_validation import validate
 from pci_card_overlay import load_bundle,overlay
+from pci_morning_field_hold import POLICY as PCI_FIELD_HOLD_POLICY
 import boto3
 from botocore.exceptions import ClientError
 sha=lambda b:hashlib.sha256(b).hexdigest()
@@ -124,10 +125,13 @@ def main():
  slugs=[t["slug"] for t in local["tracks"]];need(len(set(slugs))==len(slugs) and all(re.fullmatch("[a-z0-9-]+",x) for x in slugs),"Track slug")
  encrypted={slug:(P/(slug+".txt")).read_text().strip() for slug in slugs}
  need(sha(compact({"manifest":local,"encrypted":encrypted}))==control["bundle_sha256"],"Bundle hash")
- pci=None
+ pci=None; pci_holds=[]; pci_rated=0
  if not a.verify_only and D>='2026-12-05':
   pci,pm=load_bundle(D,open_sealed)
   need(pm['source_sha256']==SRC and pm['tracks']==counts['tracks'] and pm['runners']==counts['active'] and pm['races']==counts['races'] and set(pci['tracks'])==set(slugs),'Mandatory PCI morning inventory')
+  if pci['schema_version']==2:
+   need(control.get('pci_hold_policy')==PCI_FIELD_HOLD_POLICY and control.get('pci_expected_hold')=={'rated_runners':pm['rated_runners'],'held_runners':pm['held_runners'],'held_races':pm['held_races'],'ledger_sha256':pci['ledger_sha256']},'Explicit authenticated PCI field hold authorization')
+  else:need(not control.get('pci_hold_policy') and not control.get('pci_expected_hold'),'Unexpected PCI hold control')
  cards=[];proofs=[];tracks=[];objects=[];conditional=0;prescratched=0;pool_count=0
  for t in local["tracks"]:
   slug=t["slug"];d=open_sealed(encrypted[slug].encode(),t["cipher_sha256"],t["raw_sha256"],200000)
@@ -151,23 +155,35 @@ def main():
   meta={"source_sha256":SRC,"badge_sha256":f["badge_sha256"],"f4_receipt_sha256":f["f4_receipt_sha256"],"stage":"PRESCRATCH","customer_publish_approved":"true","release_at":DUE,"release_sha256":t["raw_sha256"]}
   if pci is not None:
    pt=pci['tracks'][slug];pm,pr=overlay(cb,pt,morning=True)
-   need(pr['rated']==t['runners'] and not pr['held_races'],'Mandatory complete morning PCI')
+   pci_rated+=pr['rated']
+   if pr['held_races']:
+    need(pci['schema_version']==2 and control.get('pci_hold_policy')==PCI_FIELD_HOLD_POLICY,'Unapproved morning PCI hold')
+    for hold in pt['held_fields']:
+     need(hold['source_pdf_sha256']==d['original_pdf_sha256'],'PCI hold source PDF differs')
+    missing=sum(len(race['entries']) for race in c['races'] if race['race_number'] in pr['held_races'])
+    need(pr['rated']+missing==t['runners'] and missing>0,'PCI field hold coverage')
+    pci_holds.append({'track':t['name'],'races':pr['held_races'],'runners':missing})
+   else:need(pr['rated']==t['runners'],'Mandatory complete morning PCI')
    meta=meta|pm
-   pcirec=compact({'schema_version':1,'status':'VERIFIED_PCI_DISPLAY_REVISION','date':D,'slug':slug,'ledger_sha256':pci['ledger_sha256'],'rules_sha256':pci['rules_sha256'],'checkpoint_sha256':pt['checkpoint_sha256'],'tri_sha256':pt['tri_sha256'],'f4_sha256':pt['f4_sha256'],**pr})
+   pcirec=compact({'schema_version':1,'status':'VERIFIED_PCI_DISPLAY_PARTIAL' if pr['held_races'] else 'VERIFIED_PCI_DISPLAY_REVISION','date':D,'slug':slug,'ledger_sha256':pci['ledger_sha256'],'rules_sha256':pci['rules_sha256'],'checkpoint_sha256':pt['checkpoint_sha256'],'tri_sha256':pt['tri_sha256'],'f4_sha256':pt['f4_sha256'],**pr})
    objects.append(('production/pci/'+D+'/'+slug+'/'+pr['rated_sha256']+'.json',pcirec,{'customer_publish_approved':'true','sha256':sha(pcirec)}))
-   print('PCI_MORNING_COMPLETE',slug,pr['rated'],flush=True)
+   print('PCI_MORNING_FIELD_HOLD' if pr['held_races'] else 'PCI_MORNING_COMPLETE',slug,pr['rated'],pr['held_races'],flush=True)
   roster=compact({"race_date":D,"track":t["name"],"original_pdf_sha256":d["original_pdf_sha256"],"scoring_pdf_sha256":d["scoring_pdf_sha256"],"conditional_roster":exclusions,"pending_jockeys":pending})
   objects.extend([("projections/dashboard/"+D+"/"+slug+".json",cb,meta),("projections/f4-ordered/"+D+"/"+slug+".json",fb,meta),("projections/qa/"+D+"/conditional-roster/"+slug+".json",roster,meta),("race-day-pulse/prescratch/"+D+"/"+slug+".json",cb,{"stage":"PRESCRATCH_PULSE_BASE","original_source_sha256":sha(cb)})])
   mt={"name":t["name"],"slug":slug,"races":t["races"],"runners":t["runners"],"dashboard_sha256":sha(cb),"ordered_sha256":sha(fb),"unassigned_jockey_count":len(pending)}
   tracks.append(mt);cards.append(c);proofs.append({"track":mt,"track_code":t["track_code"],"receipt":r,"f4":fr,"scoring_pdf_sha256":d["scoring_pdf_sha256"],"original_pdf_sha256":d["original_pdf_sha256"],"excluded":exclusions})
  need(sum(t["races"] for t in tracks)==counts["races"] and sum(t["runners"] for t in tracks)==counts["active"] and conditional==counts["listed"]-counts["active"] and pool_count==counts["dd"],"Slate totals")
+ if pci is not None and pci['schema_version']==2:
+  expected=control['pci_expected_hold'];need(pci_rated==expected['rated_runners'] and sum(h['runners'] for h in pci_holds)==expected['held_runners'] and sum(len(h['races']) for h in pci_holds)==expected['held_races'] and pci_rated+expected['held_runners']==counts['active'],'PCI verified hold inventory')
+ else:need(not pci_holds,'Unapproved PCI field holds')
  m={"schema_version":1,"status":"VERIFIED_STAGED","scope":"VERIFIED_COMPLETE_SLATE","missing_source_tracks":[],"race_date":D,"release_at":DUE,"source_sha256":SRC,"tracks":tracks}
  if recovery:
   need(sorted([t["name"] for t in tracks]+control["missing_source_tracks"])==control["expected_tracks"] and len(set(control["expected_tracks"]))==13,"Recovery inventory")
   m["scope"]="VERIFIED_PARTIAL_SLATE"
   m["missing_source_tracks"]=control["missing_source_tracks"]
+ if pci_holds:m['pci_status']='PARTIAL_CONFIDENCE_HELD';m['pci_held_fields']=pci_holds
  mb=compact(m)
- storage=Storage(a.verify_only);fail=[]
+ storage=Storage(a.verify_only);fail=['pci'] if pci_holds else []
  for k,b,md in objects:
   try:storage.put(k,b,md)
   except Exception as exc:
