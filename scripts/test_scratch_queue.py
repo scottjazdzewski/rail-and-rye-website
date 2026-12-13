@@ -64,4 +64,24 @@ class Queue(unittest.TestCase):
   c[1]['notice_at']=D+'T14:00:00Z'
   jobs,issues=plan_queue([a,b,c],D,None)
   self.assertEqual(jobs,[]);self.assertIn('ct',issues)
+ def test_same_notice_explicit_repair_chain(self):
+  a=row('ct',D+'T15:00:00Z','a');b=row('ct',D+'T15:00:00Z','b');c=row('ct',D+'T15:00:00Z','c')
+  b[1]['supersedes_raw_sha256']='a'*64;c[1]['supersedes_raw_sha256']='b'*64
+  self.assertEqual(plan_queue([c,a,b],D,None),([c[0]],{}))
+ def test_same_notice_fork_is_held(self):
+  a=row('ct',D+'T15:00:00Z','a');b=row('ct',D+'T15:00:00Z','b');c=row('ct',D+'T15:00:00Z','c');z=row('lrl',D+'T15:00:00Z','d')
+  b[1]['supersedes_raw_sha256']='a'*64;c[1]['supersedes_raw_sha256']='a'*64
+  jobs,issues=plan_queue([a,b,c,z],D,None)
+  self.assertEqual(jobs,[z[0]]);self.assertIn('ct',issues)
+ def test_orphan_replacement_never_reverts_to_old_notice(self):
+  a=row('ct',D+'T14:00:00Z','a');b=row('ct',D+'T15:00:00Z','b');b[1]['supersedes_raw_sha256']='a'*64
+  self.assertEqual(plan_queue([a,b],D,None)[0],[])
+ def test_replacement_cycle_held(self):
+  a=row('ct',D+'T15:00:00Z','a');b=row('ct',D+'T15:00:00Z','b')
+  a[1]['supersedes_raw_sha256']='b'*64;b[1]['supersedes_raw_sha256']='a'*64
+  self.assertEqual(plan_queue([a,b],D,None)[0],[])
+ def test_new_notice_beats_valid_replacement_chain(self):
+  a=row('ct',D+'T15:00:00Z','a');b=row('ct',D+'T15:00:00Z','b');c=row('ct',D+'T15:01:00Z','c')
+  b[1]['supersedes_raw_sha256']='a'*64
+  self.assertEqual(plan_queue([a,b,c],D,None),([c[0]],{}))
 if __name__=='__main__':unittest.main()
