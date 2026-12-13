@@ -8,7 +8,13 @@ const race=read('public/race-cards/index.html');
 assert.ok(journal.includes('rail-rye-pages.css?v=56'),'Journal needs fresh CSS cache version');
 assert.ok(journal.includes("document.body.classList.add('rr-journal-content-view','rr-journal-article-view')"),'Article route scoped class');
 assert.ok(journal.includes('class="heritage-header"'),'Preserve exact shared header markup');
-assert.ok(journal.includes('href="/race-cards/"')&&journal.includes('href="/our-approach/"')&&journal.includes('href="/journal/"'),'Header navigation preserved');
+// Compare the actual desktop and mobile destinations against the approved home header.
+const navLinks=(html,label)=>{const header=html.match(/<header class="heritage-header">[\s\S]*?<\/header>/)?.[0];assert.ok(header);const nav=header.match(new RegExp('<nav[^>]*aria-label="'+label+'"[^>]*>[\\s\\S]*?<\\/nav>'))?.[0];assert.ok(nav);return [...nav.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);};
+for(const label of ['Main navigation','Mobile navigation']){
+ const approved=navLinks(home,label);
+ assert.equal(approved.length,5);assert.deepEqual(navLinks(journal,label),approved);
+ assert.ok(approved.includes('/store/')&&approved.includes('/membership/')&&approved.includes('/our-approach/')&&approved.includes('/journal/'));
+}
 assert.ok(css.includes('body.heritage-home.heritage-journal-page.rr-journal-article-view>.heritage-inner-hero{'),'Article masthead scoped');
 assert.ok(css.includes('background:#071a2c!important;background-image:none!important'),'Article uses navy behind same shared header');
 assert.ok(css.includes('body.heritage-home.heritage-journal-page.rr-journal-article-view>.heritage-inner-hero>.rr-journal-hero-grid{'),'No duplicate full-screen hero on article');
