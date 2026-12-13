@@ -11,7 +11,7 @@ from pick_private_score_bridge import private_key,BUCKET,REPO
 from pci_card_overlay import load_bundle,overlay
 from pci_scratch_guard import verified_scratch_overlay
 from daily_release import open_sealed
-from scratch_release_inventory import load_track_inventory,publish_verified_updates,same_object,owner_notice_valid,certified_scratch_inventory,prior_excluded_dfs_withdrawals
+from scratch_release_inventory import load_track_inventory,publish_verified_updates,same_object,owner_notice_valid,certified_scratch_inventory,prior_excluded_dfs_withdrawals,verified_core_recovery,refreshed_core_proof
 def sha(b):return hashlib.sha256(b).hexdigest()
 def compact(x):return json.dumps(x,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
 def need(v,m):
@@ -39,24 +39,32 @@ def main():
  need(not a.get('notice_at') or a['notice_at']==n['latest_notice_received_at'],'Queue notice identity')
  replacement=a.get('supersedes_raw_sha256')
  need(replacement==p.get('supersedes_raw_sha256'),'Sealed replacement identity')
+ recovery_hashes=[a['raw_sha256']]
  if replacement is not None:
-  need(isinstance(replacement,str) and re.fullmatch('[a-f0-9]{64}',replacement) and replacement!=a['raw_sha256'],'Replacement digest')
-  candidates=[]
+  # Authenticate every predecessor. A later failed repair may have no own
+  # core receipt; an earlier same-notice ancestor may have committed it.
+  manifests={}
   for mp in sorted((Path('private-ingest/scratch-release/queue')/D).glob('*.json')):
    try:previous=json.loads(mp.read_text())
    except (OSError,ValueError):continue
-   if previous.get('raw_sha256')==replacement and previous.get('date')==D and previous.get('slug')==T and previous.get('notice_at')==a.get('notice_at') and previous.get('release_lane')==a.get('release_lane'):
-    candidates.append(previous)
-  need(bool(candidates) and all(v==candidates[0] for v in candidates),'Exact predecessor manifest absent or conflicting')
-  old=packet(candidates[0])
-  need(old.get('date')==D and old.get('slug')==T and old.get('track')==N and old.get('notice')==n and old.get('supersedes_raw_sha256')==candidates[0].get('supersedes_raw_sha256'),'Replacement changed original notice')
-  # This lane repairs downstream products, not numerical/source evidence.
-  for k in ('tri_receipt_raw','f4_receipt_raw','source_pdf_sha256','factor_evaluator_sha256','badge_sha256','prefix_file_sha256','races','same_state'):
-   need(k in old and k in p and old[k]==p[k],'Replacement changed frozen output '+k)
-  for k in ('official_changes_sha256','latest_notice_sha256'):
-   need(old['proof'].get(k)==q.get(k),'Replacement evidence identity '+k)
-  need(old['proof']['ssre']==s,'Replacement changed scoring proof')
-  print('SEALED_SAME_NOTICE_REPLACEMENT_PASS',T,flush=True)
+   if not isinstance(previous,dict):continue
+   if previous.get('date')==D and previous.get('slug')==T and previous.get('notice_at')==a.get('notice_at') and previous.get('release_lane')==a.get('release_lane'):
+    manifests.setdefault(previous.get('raw_sha256'),[]).append(previous)
+  seen={a['raw_sha256']}
+  while replacement is not None:
+   need(isinstance(replacement,str) and re.fullmatch('[a-f0-9]{64}',replacement) and replacement not in seen,'Replacement digest or cycle')
+   seen.add(replacement);candidates=manifests.get(replacement,[])
+   need(bool(candidates) and all(v==candidates[0] for v in candidates),'Exact predecessor manifest absent or conflicting')
+   previous=candidates[0];old=packet(previous)
+   need(old.get('date')==D and old.get('slug')==T and old.get('track')==N and old.get('notice')==n and old.get('supersedes_raw_sha256')==previous.get('supersedes_raw_sha256'),'Replacement changed original notice')
+   for k in ('tri_receipt_raw','f4_receipt_raw','source_pdf_sha256','factor_evaluator_sha256','badge_sha256','prefix_file_sha256','races','same_state'):
+    need(k in old and k in p and old[k]==p[k],'Replacement changed frozen output '+k)
+   for k in ('official_changes_sha256','latest_notice_sha256'):
+    need(old['proof'].get(k)==q.get(k),'Replacement evidence identity '+k)
+   need(old['proof']['ssre']==s,'Replacement changed scoring proof')
+   if old.get('prior_canonical_sha256')==p.get('prior_canonical_sha256'):recovery_hashes.append(replacement)
+   replacement=previous.get('supersedes_raw_sha256')
+  print('SEALED_SAME_NOTICE_REPLACEMENT_PASS',T,len(seen)-1,flush=True)
  need(sha(compact(n))==q['official_changes_sha256'] and sha(p['tri_receipt_raw'].encode())==s['tri_receipt_sha256'] and sha(p['f4_receipt_raw'].encode())==s['f4_receipt_sha256'],'Receipt hashes')
  need(tr['status']=='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME' and tr['source_to_consumed_model_score_parity']=='PASS' and tr['scratch_full_active_field_rerun'] and tr['scratch_feature_guard_receipt']['status']=='PASS' and tr['scratch_final_utility_receipt']['survivor_probability_drops_without_pace_change']==0 and tr['permanent_tj_v4_role_proof']['all_roles_complete'] and tr['permanent_tj_v4_role_proof']['exact_consumed_model_matrix_verified'] and tr['permanent_tj_v4_role_proof']['trainer_jockey_roles_proven']==2*s['active_runners'],'TRI gate')
  need(fr['status']=='PASS' and fr['official_scratches_verified'] and not fr['pwin_mutated'] and fr['pwin_output_sha256']==s['pwin_sha256']==tr['scored_pwin_output_sha256'] and fr['consumed_feature_matrix_sha256']==s['feature_sha256']==tr['scored_79_feature_matrix_sha256'] and fr['pwin_receipt_sha256']==s['tri_receipt_sha256'] and fr['starter_rows']==s['active_runners'] and tr['prescratch_reference_output_sha256']==s['prescratch_reference_output_sha256'],'F4 gate')
@@ -206,11 +214,7 @@ def main():
   # Same authenticated packet may have committed its core earlier.
   # Only exact, still-current core bytes and the archived original parent qualify.
   need(not explicit_core and automatic_core_eligible,'Canonical parent changed')
-  saved_receipt=get(root+'core-receipts/'+a['raw_sha256']+'.json')
-  need(saved_receipt and saved_receipt['meta'].get('customer_publish_approved')=='true' and saved_receipt['meta'].get('content_sha256')==sha(saved_receipt['raw'].encode()),'Canonical parent changed without authenticated core receipt')
-  resumed_core=json.loads(saved_receipt['raw'])
-  need(resumed_core.get('schema_version')==1 and resumed_core.get('status')=='VERIFIED_SCRATCH_CORE_RELEASE' and (resumed_core.get('date'),resumed_core.get('slug'),resumed_core.get('packet_sha256'))==(D,T,a['raw_sha256']) and set(resumed_core.get('objects',{}))==core_keys,'Core receipt identity')
-  need(all(original[k] and original[k]['meta'].get('customer_publish_approved')=='true' and sha(original[k]['raw'].encode())==digest for k,digest in resumed_core['objects'].items()),'Core revision superseded')
+  resumed_core=verified_core_recovery(get,root,recovery_hashes,original,core_keys,D,T)
   archived=get(root+'previous/'+p['prior_canonical_sha256']+'.json')
   need(archived and archived['meta'].get('customer_publish_approved')=='true' and sha(archived['raw'].encode())==p['prior_canonical_sha256'],'Original core parent archive unavailable')
   c=json.loads(archived['raw'])
@@ -292,7 +296,11 @@ def main():
   # Reconstruct and compare exact bytes, then retain original approved metadata
   # to avoid a second write solely because the run timestamp changed.
   for k in core_keys:
-   need(sha(updates[k]['raw'].encode())==resumed_core['objects'][k],'Reconstructed core differs '+k)
+   if sha(updates[k]['raw'].encode())!=resumed_core['objects'][k]:
+    need(k==qk and refreshed_core_proof(original[k]['raw'],updates[k]['raw']),'Reconstructed core differs '+k)
+    # A newly verified timestamp is not a new model result. Commit the
+    # refreshed proof only with the independently qualified full release.
+    continue
    updates[k]={x:original[k][x] for x in ('raw','meta')};objects[k]=updates[k]
  def core_result():
   require_core_reader()
