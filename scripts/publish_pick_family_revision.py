@@ -18,18 +18,26 @@ need(os.environ.get('GITHUB_REPOSITORY')==REPO and os.environ.get('GITHUB_REF')=
 a=json.loads(Path('private-ingest/pick-family/revision-request.json').read_text());D=a['date'];tz=ZoneInfo('America/New_York')
 need(datetime.now(tz).date().isoformat()==D and re.fullmatch(r'private-ingest/pick-family/[a-f0-9]{12}\.enc',a['path']),'Current date and path')
 p=open_sealed(Path(a['path']).read_bytes().strip(),a['cipher_sha256'],a['raw_sha256'],2000000)
-need(p['schema_version']==1 and p['date']==D and p['policy']=='RR-PICK-FAMILY-REVIEW-V1' and p['scope']=='OWNER_AUTHORIZED_UNSTARTED_PICK_ONLY' and [x['slug'] for x in p['tracks']]==a['tracks'] and len(set(a['tracks']))==len(a['tracks']) and sum(len(x['updated_indices']) for x in p['tracks'])==a['changes'],'Private packet authority')
+COMPETITIVE='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1'
+competitive=p.get('policy')==COMPETITIVE
+need(p['schema_version']==1 and p['date']==D and p['policy'] in ('RR-PICK-FAMILY-REVIEW-V1',COMPETITIVE) and p['scope']=='OWNER_AUTHORIZED_UNSTARTED_PICK_ONLY' and [x['slug'] for x in p['tracks']]==a['tracks'] and len(set(a['tracks']))==len(a['tracks']) and sum(len(x['updated_indices']) for x in p['tracks'])==a['changes'],'Private packet authority')
 morning=p.get('stage_sha256') is not None
 if morning:
     need(re.fullmatch(r'[a-f0-9]{64}',p['stage_sha256']) and p['stage_sha256']==a.get('stage_sha256'),'Exact morning stage authority')
 else:need('stage_sha256' not in a,'Unexpected morning authority')
+if competitive:
+    need(morning and a.get('policy')==COMPETITIVE and isinstance(a.get('competitive_pins'),dict) and set(a['competitive_pins'])==set(a['tracks']),'Explicit independent competitive release control')
+    for t in p['tracks']:
+        pins=a['competitive_pins'][t['slug']];need(isinstance(pins,dict) and pins.get('parent_sha256')==t.get('parent_sha256') and pins.get('source_card_sha256')==t.get('canonical_sha256') and all(re.fullmatch(r'[a-f0-9]{64}',pins.get(k,'')) for k in ('candidate_sha256','source_expectation_sha256','private_audit_sha256','audit_file_sha256','policy_sha256','parent_sha256','source_card_sha256')),'Competitive independent pins')
+        need(t.get('review',{}).get('kind')==COMPETITIVE and isinstance(t.get('audit_raw'),str),'Competitive sealed review required')
+else:need('competitive_pins' not in a and all(t.get('review',{}).get('kind')!=COMPETITIVE for t in p['tracks']),'Unexpected competitive review')
 balance=any(t.get('review',{}).get('balance_review') for t in p['tracks'])
 # Wait only for the actual deployed reader to recognize this version. No writes before confirmation.
 for attempt in range(18):
     try:
         req=urllib.request.Request('https://railandryeracing.com/api/health?qa=family-'+str(attempt),headers={'Cache-Control':'no-cache','User-Agent':'RailRyeFamilyQA/1'})
         with urllib.request.urlopen(req,timeout=8) as res:health=json.load(res)
-        if health.get('pick_family_review')=='RR-PICK-FAMILY-REVIEW-V1' and (not balance or health.get('pick_long_balance')=='RR-PICK-LONG-BALANCE-V1'):break
+        if health.get('pick_family_review')=='RR-PICK-FAMILY-REVIEW-V1' and (not balance or health.get('pick_long_balance')=='RR-PICK-LONG-BALANCE-V1') and (not competitive or health.get('pick_competitive_review')==COMPETITIVE):break
     except Exception:pass
     time.sleep(5)
 else:raise RuntimeError('Deployed family receiver not confirmed; no product writes')
@@ -66,14 +74,17 @@ for t in p['tracks']:
     T=t['slug'];need(re.fullmatch(r'[a-z0-9-]+',T),'Track identity');suffix=D+'/'+T+'.json';pk='racing-intelligence/product-tabs/pick-tickets/'+suffix;mk='production/supplements/'+D+'/'+T+'/pick-menu.json';ck='projections/dashboard/'+suffix;fk='projections/f4-ordered/'+suffix;qk='projections/qa/'+D+'/final-fields/'+T+'.json'
     try:
         objects={k:v for k,v in load_track_inventory(get,D,T).items() if v};objects[mk]=get(mk);old=objects[pk];oldpick=json.loads(old['raw'])
-        if old['meta'].get('private_output_sha256')==a['raw_sha256'] and old['meta'].get('csf_revision_authority')=='RR-PICK-FAMILY-OWNER-REVIEW-V1':
+        if old['meta'].get('private_output_sha256')==a['raw_sha256'] and old['meta'].get('csf_revision_authority')==(COMPETITIVE if competitive else 'RR-PICK-FAMILY-OWNER-REVIEW-V1'):
             print('FAMILY_ALREADY_RELEASED',T,flush=True);continue
         if morning:
             sk='pick-tickets/staging/'+D+'/revision-0001.json'
             st=objects.get(sk)
             need(st and st['meta'].get('stage_only')=='true' and st['meta'].get('sha256')==p['stage_sha256']==sha(st['raw'].encode()),'Approved immutable morning stage differs')
             need(oldpick['status']=='initial_current' and oldpick['revision']==1 and old['meta'].get('initial_stage_sha256')==p['stage_sha256'] and qk not in objects,'Morning parent changed; use current scratch-family review instead')
-            t={**t,'stage_sha256':p['stage_sha256'],'parent_sha256':sha(old['raw'].encode())}
+            if competitive:
+                need(t['parent_sha256']==sha(old['raw'].encode()),'Actual competitive parent changed; do not overwrite pin')
+                t={**t,'stage_sha256':p['stage_sha256'],'approved_competitive_pins':a['competitive_pins'][T]}
+            else:t={**t,'stage_sha256':p['stage_sha256'],'parent_sha256':sha(old['raw'].encode())}
         need(sha(old['raw'].encode())==t['parent_sha256'],'Issued Pick changed')
         def open_window():
             now=datetime.now(tz)+timedelta(minutes=2)
