@@ -91,3 +91,12 @@ let changedFaults=0;
 for(const pair of [null,{prior:cardPair.prior+' ',current:cardPair.current},{prior:cardPair.prior,current:cardPair.current+' '},{prior:cardPair.current,current:cardPair.prior}]){await assert.rejects(()=>changedRun(changedFixture,pair));changedFaults++;}
 for(const fn of [x=>x.legacy_parent_authority.prior_tri_sha256='0'.repeat(64),x=>x.legacy_parent_authority.started_pool_ids=['p1'],x=>{x.affected_races=[2];x.legacy_parent_authority.affected_races=[2]}]){const s=JSON.parse(changedFixture.source);fn(s);const raw=JSON.stringify(s);await assert.rejects(()=>changedRun({...changedFixture,source:raw,pins:{...changedFixture.pins,source_expectation_sha256:sha(raw)}}));changedFaults++;}
 console.log('LEGACY_CHANGED_FIELD_HANDOFF_PASS',changedFaults,'faults rejected; pre-off shadow only');
+
+// Full-day scratch review uses the actual post-time clock, never a fabricated pre-off check.
+const fullDay=structuredClone(changedFixture),fullSource=JSON.parse(fullDay.source),fullWire=JSON.parse(fullDay.wire),fullScope='OWNER_AUTHORIZED_FULL_DAY_SCRATCH';
+fullSource.release_scope=fullWire.release_scope=fullScope;fullSource.legacy_parent_authority.release_scope=fullScope;fullSource.legacy_parent_authority.started_pool_ids=['p1'];fullSource.legacy_parent_authority.checked_at_utc='2026-11-30T18:01:00Z';fullSource.expected_sequences[0].official_started=true;
+fullDay.clock={...fullDay.clock,now:'2026-11-30T18:01:00Z',checked_at:'2026-11-30T18:01:00Z',valid_until:'2026-11-30T18:02:00Z'};
+fullDay.source=JSON.stringify(fullSource);fullDay.wire=JSON.stringify(fullWire);fullDay.pins={...fullDay.pins,candidate_sha256:sha(fullDay.wire),source_expectation_sha256:sha(fullDay.source)};
+assert.equal((await changedRun(fullDay)).reference_count,2);
+for(const mutate of [x=>delete x.release_scope,x=>x.legacy_parent_authority.started_pool_ids=[],x=>x.legacy_parent_authority.started_pool_ids=['unknown']]){const s=structuredClone(fullSource);mutate(s);const raw=JSON.stringify(s);await assert.rejects(()=>changedRun({...fullDay,source:raw,pins:{...fullDay.pins,source_expectation_sha256:sha(raw)}}));}
+console.log('FULL_DAY_SCRATCH_CURRENT_FIELDS_PASS no fabricated pre-off clock; qualification only');
