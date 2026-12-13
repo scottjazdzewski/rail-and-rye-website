@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths: ['src/finished-pick-delivery.js','src/pick-quality-gate.js','test-every-ticket-review.mjs','scripts/build_daily_pick_stage.mjs','scripts/daily_release.py','src/pick-tickets-staging.js','scripts/publish_scratch_products.mjs','scripts/publish_scratch_release.py','test-finished-pick-delivery.mjs','src/production-delivery-policy.js','test-production-delivery-policy.mjs','src/projections.js','src/pick-tickets.js','test-pick-stage-reader.mjs','src/pick-stage-sources.js','.github/workflows/daily-production-regression.yml']
+  pull_request:
+    paths: ['src/pick-reference-contract.js','src/pick-sequence-legs.js','src/pick-tickets.js','src/product-tab-content.js','public/assets/pick-tickets-dashboard.js','test-pick-reference-contract.mjs','.github/workflows/daily-production-regression.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +20,10 @@ jobs:
           node --check scripts/build_daily_pick_stage.mjs
           node --check src/pick-tickets-staging.js
           node --check scripts/publish_scratch_products.mjs
+          node --check public/assets/pick-tickets-dashboard.js
+          node test-pick-reference-contract.mjs
+          node test-explicit-pick-legs.mjs
+          node test-pick-tickets-customer-pwin.mjs
           node test-finished-pick-delivery.mjs
           node test-every-ticket-review.mjs
           node test-pick-efficiency-20261208.mjs
