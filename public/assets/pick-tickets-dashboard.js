@@ -382,6 +382,7 @@
    head.append(left,state(activeSeq.play_status));
   box.append(head);
   if(locked)box.append(node("p","rr-pt-intake-warning","Previously issued sequence — historical selections, not current recommendations."));
+  if(pending)box.append(node("p","rr-pt-intake-warning","Scratch update pending — previously issued selections, not current recommendations."));
   if(historical||!builderAllowed())activeMode="rail";
   else box.append(modeControls());
   if(activeMode==="builder")box.append(builder());
