@@ -13,7 +13,7 @@ import {runCatalogCycle,catalogCyclePolicy} from './production-cost-policy.js';
 import {handleAdminLongshotRadar,handleAdminLongshotEditorialPreview,publishLongshotRadarTab} from './longshot-radar.js';
 import {handleAdminPickTickets} from './pick-tickets.js';
 import {handleAdminTargetList,readAdminTargetListReview} from './target-list.js';
-import { handleCommerce, sendQueuedEmails, checkoutReadiness, replacePdfAndNotifyBuyers, publicProductForShare } from './commerce.js';
+import { handleCommerce, sendQueuedEmails, checkoutReadiness, publicProductForShare } from './commerce.js';
 import {handleAdminBundles,BUNDLE_KEY} from './bundles.js';
 import {syncDailyBundles,ensureUpcomingProductReleaseSchedules} from './daily-bundles.js';
 import {repairNovember30Universal} from './nov30-universal-repair.js';
@@ -253,12 +253,13 @@ async function handleAdminAPI(request,env,pathname,ctx) {
     return json({product:{...product,release_at:data.release_at}});
   }
   if(action==="pdf"&&request.method==="PUT") {
-    if(!item.pdf_key){
-      const repositoryAsset=item.status==="draft"
-        ? await env.STORE_DB.prepare("SELECT product_id FROM bundle_only_assets WHERE product_id=? AND purged_at IS NULL").bind(id).first()
-        : null;
-      if(!repositoryAsset)return fail("Upload new PDFs through the PDF Repository. This field only replaces an attached PDF.",409);
-    }
+    // Tab publications no longer accept PDF replacements. A first private
+    // reference-file upload remains separate from the customer product.
+    if(item.pdf_key)return fail("PDF replacements have been retired. Update the on-site racing tab instead.",410);
+    const repositoryAsset=item.status==="draft"
+      ? await env.STORE_DB.prepare("SELECT product_id FROM bundle_only_assets WHERE product_id=? AND purged_at IS NULL").bind(id).first()
+      : null;
+    if(!repositoryAsset)return fail("Customer publications use on-site racing tabs, not PDF uploads.",410);
     const type=request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
     const size=Number(request.headers.get("content-length")||request.headers.get("x-file-size"));
     if(type!=="application/pdf"||!Number.isSafeInteger(size)||size<5||size>MAX_PDF) return fail("Upload a PDF smaller than 75 MB",413);
@@ -282,19 +283,10 @@ async function handleAdminAPI(request,env,pathname,ctx) {
     })();
     try{
       await Promise.all([pump,env.CARDS_BUCKET.put(key,readable,{httpMetadata:{contentType:"application/pdf"}})]);
-      // Published editions and bundle-only PDFs can both have active buyers.
-      // Queue secure revised-PDF links for eligible bundle purchases as well.
-      const privateBundlePdf=item.status==="draft"&&item.pdf_key
-        ? await env.STORE_DB.prepare("SELECT product_id FROM bundle_only_assets WHERE product_id=? AND purged_at IS NULL").bind(id).first()
-        : null;
-      if(item.pdf_key&&(item.status==="published"||privateBundlePdf)){
-        await replacePdfAndNotifyBuyers(env,item,key);
-        if(ctx?.waitUntil)ctx.waitUntil(sendQueuedEmails(env,8).catch(e=>console.warn('Queued PDF update notices deferred',String(e))));
-      }else await env.STORE_DB.prepare("UPDATE products SET pdf_key=? WHERE id=?").bind(key,id).run();
-      await env.STORE_DB.batch([
-        env.STORE_DB.prepare('UPDATE products SET pdf_uploaded_at=CURRENT_TIMESTAMP WHERE id=?').bind(id),
-        env.STORE_DB.prepare('UPDATE bundle_only_assets SET created_at=CURRENT_TIMESTAMP WHERE product_id=?').bind(id)
-      ]);
+      // Compare-and-set: a concurrent first upload must not become a replacement.
+      const attached=await env.STORE_DB.prepare("UPDATE products SET pdf_key=?,pdf_uploaded_at=CURRENT_TIMESTAMP WHERE id=? AND status='draft' AND pdf_key IS NULL AND EXISTS(SELECT 1 FROM bundle_only_assets WHERE product_id=? AND purged_at IS NULL)").bind(key,id,id).run();
+      if(!attached.meta?.changes){await env.CARDS_BUCKET.delete(key);return fail("Private source already attached or unavailable.",409);}
+      await env.STORE_DB.prepare('UPDATE bundle_only_assets SET created_at=CURRENT_TIMESTAMP WHERE product_id=?').bind(id).run().catch(e=>console.warn('Source metadata timestamp deferred',String(e).slice(0,100)));
       // Preserve older PDF versions: existing paid orders may still reference them.
       // Cleanup requires checking unexpired D1 entitlements first.
     }catch(e){await env.CARDS_BUCKET.delete(key).catch(()=>{});console.error("PDF upload failed",e);return fail("PDF upload failed; check size and retry",500);}
