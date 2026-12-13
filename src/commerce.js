@@ -755,7 +755,8 @@ async function freeDownload(request,env,url){
   if(!match)return error('Not found',404);
   if(!env.STORE_DB||!env.CARDS_BUCKET)return error('Tab access unavailable',503);
   await ensureReleaseSchedule(env);
-  const product=await env.STORE_DB.prepare(`SELECT id,category,race_date FROM products WHERE id=? AND status='published' AND price_cents=0
+  const product=await env.STORE_DB.prepare(`SELECT id,title,track,category,race_date FROM products WHERE id=? AND status='published' AND price_cents=0
+    AND COALESCE(pdf_key,'')<>'__rr_bundle__'
     AND pdf_expires_at IS NOT NULL AND pdf_expires_at>CURRENT_TIMESTAMP
     AND NOT EXISTS(SELECT 1 FROM product_release_schedule s WHERE s.product_id=products.id AND s.release_at>CURRENT_TIMESTAMP)
     AND NOT EXISTS(SELECT 1 FROM bundle_only_assets a WHERE a.product_id=products.id)`).bind(match[1]).first();
