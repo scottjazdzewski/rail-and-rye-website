@@ -57,4 +57,11 @@ class Queue(unittest.TestCase):
   self.assertEqual(plan_queue([b,a],D,None),([a[0],b[0]],{}))
   c=row('ct',D+'T15:01:00Z','c');c[1]['release_lane']='SCRATCH_CORE_ONLY_V1'
   self.assertEqual(plan_queue([a,b,c],D,None),([c[0]],{}))
+ def test_conflicted_full_lane_does_not_block_current_core(self):
+  a=row('ct',D+'T15:00:00Z','a');b=row('ct',D+'T15:00:00Z','b');c=row('ct',D+'T15:00:00Z','c');c[1]['release_lane']='SCRATCH_CORE_ONLY_V1'
+  jobs,issues=plan_queue([a,b,c],D,None)
+  self.assertEqual(jobs,[c[0]]);self.assertIn('ct:full',issues)
+  c[1]['notice_at']=D+'T14:00:00Z'
+  jobs,issues=plan_queue([a,b,c],D,None)
+  self.assertEqual(jobs,[]);self.assertIn('ct',issues)
 if __name__=='__main__':unittest.main()
