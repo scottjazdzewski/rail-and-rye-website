@@ -4,7 +4,7 @@ import {preflightReferenceEdition,readReferencePreflightControl} from './src/pic
 const hash=x=>crypto.createHash('sha256').update(x).digest('hex');
 const stable=x=>x===null||typeof x!=='object'?JSON.stringify(x):Array.isArray(x)?'['+x.map(stable).join(',')+']':'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}';
 const ctx={date:'2026-12-13',track:'Synthetic Track',revision:1,now:Date.parse('2026-12-13T17:00:00Z')};
-const rr=[1,3,5],p={name:'Synthetic Pick 3',start_race:1,end_race:5,leg_races:rr,pool_id:'synthetic-a',reference_state:'NO_REFERENCE',play_status:'PASS',unit_cents:50,minimum_total_cents:100,currency:'USD',post_time_utc:'2026-12-13T18:00:00Z',tickets:[],race_fields:rr.map(race_number=>({race_number,programs:['1','2','3']})),review_probabilities:Object.fromEntries(rr.map(r=>[r,{'1':60,'2':25,'3':15}])),builder:{enabled:true,minimum_verified:true,preview_only:false}};
+const rr=[1,3,5],p={name:'Synthetic Pick 3',start_race:1,end_race:5,leg_races:rr,pool_id:'synthetic-a',reference_state:'NO_REFERENCE',play_status:'PASS',unit_cents:50,minimum_total_cents:100,currency:'USD',post_time_utc:'2026-12-13T18:00:00Z',tickets:[],race_fields:rr.map(race_number=>({race_number,programs:['1','2','3']})),review_probabilities:Object.fromEntries(rr.map(r=>[r,{'1':60,'2':25,'3':15}])),exact_review_probabilities:Object.fromEntries(rr.map(r=>[r,{'1':'60','2':'25','3':'15'}])),builder:{enabled:true,minimum_verified:true,preview_only:false}};
 const q={...structuredClone(p),pool_id:'synthetic-b',reference_state:'RECTANGLE',play_status:'CONDITIONAL',hit_rate_display:'30.6%',tickets:[{role:'BEST_POSSIBLE',unit_cents:50,combinations:2,total_cents:100,hit_rate_display:'30.6%',legs:rr.map((race_number,i)=>({race_number,programs:i===1?['1','2']:['1']}))}]};
 const candidate={schema_version:2,product_type:'pick_tickets',date:ctx.date,track:ctx.track,revision:1,mode:'morning',parent_sha256:null,formula_version:'SYNTHETIC-TEST-ONLY',policy_sha256:'a'.repeat(64),source_sha256:'b'.repeat(64),notice_sha256:'c'.repeat(64),tri_sha256:'d'.repeat(64),f4_sha256:'e'.repeat(64),private_audit_sha256:'f'.repeat(64),sequences:[p,q]};
 function controlFor(c){
@@ -39,6 +39,17 @@ await fail(()=>{},a=>a.checked_at='2026-12-13T16:00:00Z');
 await fail(()=>{},a=>a.private_replay_verified=false);
 await fail(c=>c.parent_sha256='0'.repeat(64));
 await fail(c=>c.sequences[0].name='Tampered',()=>{},false);
+// Exact threshold: both near-boundary source vectors round to the same Number values.
+const long=structuredClone(candidate),legs=[1,2,3,4,5],prob={'1':'26','2':'24','3':'20','4':'16','5':'14'};
+long.sequences=[{...structuredClone(q),name:'Synthetic Pick 5',pool_id:'synthetic-long',start_race:1,end_race:5,leg_races:legs,race_fields:legs.map(race_number=>({race_number,programs:Object.keys(prob)})),review_probabilities:Object.fromEntries(legs.map(r=>[r,Object.fromEntries(Object.entries(prob).map(([k,v])=>[k,Number(v)]))])),exact_review_probabilities:Object.fromEntries(legs.map(r=>[r,{...prob}])),hit_rate_display:'3.1%',tickets:[{role:'BEST_POSSIBLE',unit_cents:50,combinations:32,total_cents:1600,hit_rate_display:'3.1%',legs:legs.map(race_number=>({race_number,programs:['1','2']}))}]}];
+assert.equal((await preflightReferenceEdition(JSON.stringify(long),controlFor(long),ctx)).reference_count,1);
+const below=structuredClone(long);below.sequences[0].exact_review_probabilities['1']['2']='23.99999999999999999999';below.sequences[0].exact_review_probabilities['1']['5']='14.00000000000000000001';
+assert.equal(Number(below.sequences[0].exact_review_probabilities['1']['2']),24);
+await assert.rejects(()=>preflightReferenceEdition(JSON.stringify(below),controlFor(below),ctx),/coverage floor/);rejected++;
+await fail(c=>delete c.sequences[0].exact_review_probabilities);
+await fail(c=>c.sequences[0].exact_review_probabilities['1']['1']='60.00000000000000000001');
+await fail(c=>c.sequences[0].exact_review_probabilities['1']['1']='61',a=>a.expected_sequences[0].exact_review_probabilities['1']['1']='61');
+await fail(c=>c.sequences[0].exact_review_probabilities['1']['1']='60.0000000000001',a=>a.expected_sequences[0].exact_review_probabilities['1']['1']='60.0000000000001');
 const correction=structuredClone(candidate);correction.mode='correction';correction.revision=2;correction.parent_sha256='9'.repeat(64);const ca=controlFor(correction);ca.parent_revision=1;ca.expected_sequences.forEach((s,i)=>{s.change_allowed=false;s.prior_sequence_sha256=hash(stable(correction.sequences[i]));});
 assert.equal((await preflightReferenceEdition(JSON.stringify(correction),ca,{...ctx,revision:2})).menu_count,2);
 const altered=structuredClone(correction);altered.sequences[0].name='Changed locked sequence';ca.candidate_sha256=hash(JSON.stringify(altered));await assert.rejects(()=>preflightReferenceEdition(JSON.stringify(altered),ca,{...ctx,revision:2}));rejected++;
