@@ -26,7 +26,7 @@ need(!competitive||morning,'competitive revision requires unchanged released mor
 need((morning?[oldObj,co,fo]:[oldObj,co,fo,qo,mo]).every(v=>v?.meta?.customer_publish_approved==='true'),'approved parent inventory');
 need(sha(oldObj.raw)===t.parent_sha256&&sha(co.raw)===t.canonical_sha256&&oldObj.meta.content_sha256===t.parent_sha256,'current issued parent changed');
 const old=requireCustomerPickPwin(normalizePickTickets(JSON.parse(oldObj.raw))),card=JSON.parse(co.raw),model=JSON.parse(fo.raw);
-need(old.date===D&&old.track===N&&old.formula_version===CORE_PASS_POLICY&&card.track_name===N&&old.source_input_sha256===t.canonical_sha256&&eq(card.model_receipts,t.model_receipts),'exact source/field identity');
+need(old.date===D&&old.track===N&&old.formula_version===CORE_PASS_POLICY&&card.track_name===N&&old.source_input_sha256===t.canonical_sha256&&(competitive?Object.keys(card.model_receipts).length===2&&Object.keys(t.model_receipts).length===2&&['tri_sha256','f4_sha256'].every(k=>card.model_receipts[k]===t.model_receipts[k]):eq(card.model_receipts,t.model_receipts)),'exact source/field identity');
 let field=null,coupled={};
 if(morning){
  need(!qo&&old.status==='initial_current'&&old.revision===1&&card.projection_status==='prescratch'&&oldObj.meta.initial_stage_sha256===t.stage_sha256,'not an unchanged issued morning edition');
