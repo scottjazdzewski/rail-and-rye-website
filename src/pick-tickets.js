@@ -288,15 +288,19 @@ async function attachCustomerRaceTitles(env,cards){
    for(const item of listing.objects||[]){
     if(!item.key.startsWith(prefix)||!item.key.endsWith(".json"))continue;
     const file=await readListedJsonObject(env.CARDS_BUCKET,item);if(!file)continue;
-    let source;try{source=JSON.parse(await file.text());}catch{continue;}
+    let source,sourceRaw;try{sourceRaw=await file.text();source=JSON.parse(sourceRaw);}catch{continue;}
     if(source?.schema_version!==1||source.race_date!==date||typeof source.track_name!=="string"||!Array.isArray(source.races))continue;
     const track=source.track_name.trim().toLowerCase();
     if(sources.has(track)){ambiguous.add(track);continue;}
-    sources.set(track,source);
+    sources.set(track,{source,sourceRaw,meta:file.customMetadata||{}});
    }
    for(const card of cards.filter(c=>c.date===date)){
-    const track=card.track.trim().toLowerCase(),source=sources.get(track);
-    if(!source||ambiguous.has(track))continue;
+    const track=card.track.trim().toLowerCase(),record=sources.get(track);
+    if(!record||ambiguous.has(track))continue;
+    const {source,sourceRaw,meta}=record;
+    if(source.projection_status==='scratch_final'&&meta.customer_publish_approved==='true'&&card.source_input_sha256&&await sha256(sourceRaw)!==card.source_input_sha256){
+     card.last_published_reference={status:'UPDATE_PENDING',kind:'issued_reference',reason:'canonical_field_changed',published_at:card.last_published_reference?.published_at||null};
+    }
     const facts=pickRaceTitles(source);
     if(Object.keys(facts).length)card.stakes_by_race=facts;
    }
@@ -331,8 +335,21 @@ export async function readPublishedPickTicketCards(env,raceDate){
    }
    if(requiresFinalPickField(card.date)){
     if(competitive){
-     await requireFinalPickField(env,card,{publishedAt:file.customMetadata.published_at});
-     await assertCurrentProductParity({...env,STORE_DB:env.STORE_DB||{}},card.date,'Pick Tickets',card,{}, {expectedSourceHash:card.source_input_sha256});
+     try{
+      await requireFinalPickField(env,card,{publishedAt:file.customMetadata.published_at});
+      await assertCurrentProductParity({...env,STORE_DB:env.STORE_DB||{}},card.date,'Pick Tickets',card,{}, {expectedSourceHash:card.source_input_sha256});
+     }catch(error){
+      // Only the already-issued checksum-bound competitive edition can be
+      // retained as a visibly non-current reference. Never certify new picks here.
+      const canonical=await env.CARDS_BUCKET.get('projections/dashboard/'+card.date+'/'+slug(card.track)+'.json');
+      if(!canonical||canonical.customMetadata?.customer_publish_approved!=='true')throw error;
+      const currentRaw=await canonical.text(),current=JSON.parse(currentRaw);
+      if(current.projection_status!=='scratch_final'||current.race_date!==card.date||current.track_name!==card.track||await sha256(currentRaw)===card.source_input_sha256)throw error;
+      const approved=await stageReader.forTrack(card.date,card.track);
+      const initial=approved?.batch.tracks.find(v=>v.card?.track===card.track)?.card;
+      if(!initial||Date.parse(approved.batch.release_at)>Date.now()||JSON.stringify(initial.sequences.map(sequenceKey).sort())!==JSON.stringify(card.sequences.map(sequenceKey).sort()))throw error;
+      card.last_published_reference={status:'UPDATE_PENDING',kind:'issued_reference',reason:'canonical_field_changed',published_at:file.customMetadata.published_at};
+     }
     }else if(isCsfRevisionAuthority(file.customMetadata?.csf_revision_authority)){
      const revisionApproval=await verifyCsfPublishedRevision(env,card,rawText,file.customMetadata,normalizePickTickets,assertTicketFloor);
      if(file.customMetadata.csf_revision_authority==="RR-PICK-CHALLENGE-FULL-SLATE-V1"){card.construction_reviewed_at=revisionApproval.published_at;card.construction_revised_indices=revisionApproval.updated_indices;}

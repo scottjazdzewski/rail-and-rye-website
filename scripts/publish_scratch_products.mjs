@@ -33,6 +33,12 @@ const pulseCount=card.races.filter(r=>insightForRace(D,name,paired.original.race
 
 const member=(await readMemberProjectionCards(env,[{id:'mvr-qa',category:'Race Cards',race_date:D,track:name}])).filter(v=>v.product_id==='mvr-qa'&&v.card.track_name===name&&v.race_date===D);
 need(member.length===1&&member[0].card.races.length===proof.ssre.races&&member[0].card.races.reduce((n,r)=>n+r.entries.length,0)===proof.ssre.active_runners,'Actual Race Card customer reader');
+// Independently qualified core lane: no Pick construction, reads or writes.
+if(x.mode==='core-only'){
+ need(p.release_lane==='SCRATCH_CORE_ONLY_V1'&&!p.finished_pick&&!p.competitive_scratch,'Explicit core-only packet required');
+ process.stdout.write(JSON.stringify({objects:out,tracks:1,races:proof.ssre.races,runners:proof.ssre.active_runners,pulse_qualified_races:pulseCount,pick_status:'PENDING',research_edition_policy:'MORNING_ONLY_UNCHANGED'}));
+ process.exit(0);
+}
 const previous=normalizePickTickets(JSON.parse(m.get(pk).raw)),approvedStage=await approvedPickStageForTrack(b,D,name),initial=approvedStage?.batch.tracks.find(v=>v.card.track===name);
 need(approvedStage&&Date.parse(approvedStage.batch.release_at)<=Date.parse(x.now),'Original verified Pick stage unavailable');
 if(previous.status==='initial_current')need(m.get(pk).meta.initial_stage_sha256===approvedStage.sha,'Issued stage binding mismatch');

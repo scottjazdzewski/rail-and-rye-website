@@ -19,16 +19,44 @@ def need(v,m):
 def clock(s):return datetime.fromisoformat(s.replace('Z','+00:00'))
 def main():
  now=datetime.now(timezone.utc);stamp=now.isoformat().replace('+00:00','Z')
- ap=argparse.ArgumentParser();ap.add_argument('--manifest',type=Path,default=Path('private-ingest/scratch-release/current.json'));args=ap.parse_args()
+ ap=argparse.ArgumentParser();ap.add_argument('--manifest',type=Path,default=Path('private-ingest/scratch-release/current.json'));ap.add_argument('--minimum-scratches',type=int,default=0);args=ap.parse_args()
  a=json.loads(args.manifest.read_text())
  D,T=a['date'],a['slug'];need(re.fullmatch(r'[a-z0-9-]+',T) and re.fullmatch(r'\d{4}-\d{2}-\d{2}',D),'Intake identity')
  need(os.environ['GITHUB_REPOSITORY']==REPO and os.environ['GITHUB_REF']=='refs/heads/main','Authority')
- enc=Path(a['path']).read_bytes().strip();need(sha(enc)==a['cipher_sha256'],'Cipher identity')
- dz=zlib.decompressobj();raw=dz.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),2000001)
- need(dz.eof and not dz.unused_data and len(raw)<2000001 and sha(raw)==a['raw_sha256'],'Packet identity')
- p=json.loads(raw);N=p['track'];q=p['proof'];s=q['ssre'];n=p['notice'];tr=json.loads(p['tri_receipt_raw']);fr=json.loads(p['f4_receipt_raw'])
+ def packet(manifest):
+  need(re.fullmatch(r'private-ingest/[a-zA-Z0-9/_-]+\.enc',manifest['path']),'Sealed packet path')
+  enc=Path(manifest['path']).read_bytes().strip();need(sha(enc)==manifest['cipher_sha256'],'Cipher identity')
+  dz=zlib.decompressobj();raw=dz.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),2000001)
+  need(dz.eof and not dz.unused_data and len(raw)<2000001 and sha(raw)==manifest['raw_sha256'],'Packet identity')
+  return json.loads(raw)
+ p=packet(a);N=p['track'];q=p['proof'];s=q['ssre'];n=p['notice'];tr=json.loads(p['tri_receipt_raw']);fr=json.loads(p['f4_receipt_raw'])
+ core_only=a.get('release_lane')=='SCRATCH_CORE_ONLY_V1'
+ explicit_core=core_only
+ automatic_core_eligible=bool(re.fullmatch('[a-f0-9]{64}',p.get('prior_canonical_sha256','')) and q.get('evidence_policy')!='OWNER_SUPPLIED_TEXT_AMENDMENT')
+ need(core_only==(p.get('release_lane')=='SCRATCH_CORE_ONLY_V1'),'Core-only sealed scope mismatch')
+ if core_only:need(re.fullmatch('[a-f0-9]{64}',p.get('prior_canonical_sha256','')) and p.get('finished_pick') is None and p.get('competitive_scratch') is None,'Core-only scope and exact parent required')
  need(p['date']==D and p['slug']==T and q['race_date']==D and q['track']==N and n['race_date']==D and n['track']==N,'Date/track')
  need(not a.get('notice_at') or a['notice_at']==n['latest_notice_received_at'],'Queue notice identity')
+ replacement=a.get('supersedes_raw_sha256')
+ need(replacement==p.get('supersedes_raw_sha256'),'Sealed replacement identity')
+ if replacement is not None:
+  need(isinstance(replacement,str) and re.fullmatch('[a-f0-9]{64}',replacement) and replacement!=a['raw_sha256'],'Replacement digest')
+  candidates=[]
+  for mp in sorted((Path('private-ingest/scratch-release/queue')/D).glob('*.json')):
+   try:previous=json.loads(mp.read_text())
+   except (OSError,ValueError):continue
+   if previous.get('raw_sha256')==replacement and previous.get('date')==D and previous.get('slug')==T and previous.get('notice_at')==a.get('notice_at') and previous.get('release_lane')==a.get('release_lane'):
+    candidates.append(previous)
+  need(bool(candidates) and all(v==candidates[0] for v in candidates),'Exact predecessor manifest absent or conflicting')
+  old=packet(candidates[0])
+  need(old.get('date')==D and old.get('slug')==T and old.get('track')==N and old.get('notice')==n and old.get('supersedes_raw_sha256')==candidates[0].get('supersedes_raw_sha256'),'Replacement changed original notice')
+  # This lane repairs downstream products, not numerical/source evidence.
+  for k in ('tri_receipt_raw','f4_receipt_raw','source_pdf_sha256','factor_evaluator_sha256','badge_sha256','prefix_file_sha256','races','same_state'):
+   need(k in old and k in p and old[k]==p[k],'Replacement changed frozen output '+k)
+  for k in ('official_changes_sha256','latest_notice_sha256'):
+   need(old['proof'].get(k)==q.get(k),'Replacement evidence identity '+k)
+  need(old['proof']['ssre']==s,'Replacement changed scoring proof')
+  print('SEALED_SAME_NOTICE_REPLACEMENT_PASS',T,flush=True)
  need(sha(compact(n))==q['official_changes_sha256'] and sha(p['tri_receipt_raw'].encode())==s['tri_receipt_sha256'] and sha(p['f4_receipt_raw'].encode())==s['f4_receipt_sha256'],'Receipt hashes')
  need(tr['status']=='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME' and tr['source_to_consumed_model_score_parity']=='PASS' and tr['scratch_full_active_field_rerun'] and tr['scratch_feature_guard_receipt']['status']=='PASS' and tr['scratch_final_utility_receipt']['survivor_probability_drops_without_pace_change']==0 and tr['permanent_tj_v4_role_proof']['all_roles_complete'] and tr['permanent_tj_v4_role_proof']['exact_consumed_model_matrix_verified'] and tr['permanent_tj_v4_role_proof']['trainer_jockey_roles_proven']==2*s['active_runners'],'TRI gate')
  need(fr['status']=='PASS' and fr['official_scratches_verified'] and not fr['pwin_mutated'] and fr['pwin_output_sha256']==s['pwin_sha256']==tr['scored_pwin_output_sha256'] and fr['consumed_feature_matrix_sha256']==s['feature_sha256']==tr['scored_79_feature_matrix_sha256'] and fr['pwin_receipt_sha256']==s['tri_receipt_sha256'] and fr['starter_rows']==s['active_runners'] and tr['prescratch_reference_output_sha256']==s['prescratch_reference_output_sha256'],'F4 gate')
@@ -64,11 +92,16 @@ def main():
   need(r.returncode==0,'Reader gate: '+r.stderr.decode(errors='replace')[-2000:]);return json.loads(r.stdout)
  def obj(x,meta):return {'raw':compact(x).decode(),'meta':meta}
  root='production/scratch-release/'+D+'/'+T+'/'
- receiptkey=root+'receipts/'+a['raw_sha256']+'.json'
+ receiptkey=root+('core-receipts/' if core_only else 'receipts/')+a['raw_sha256']+'.json'
  prior_release=get(receiptkey)
  if prior_release:
   r=json.loads(prior_release['raw'])
-  need(prior_release['meta'].get('customer_publish_approved')=='true' and prior_release['meta'].get('content_sha256')==sha(prior_release['raw'].encode()) and r['status']=='VERIFIED_SCRATCH_RELEASE' and r['packet_sha256']==a['raw_sha256'] and r['date']==D and r['slug']==T,'Stored release receipt integrity')
+  need(prior_release['meta'].get('customer_publish_approved')=='true' and prior_release['meta'].get('content_sha256')==sha(prior_release['raw'].encode()) and r['status']==('VERIFIED_SCRATCH_CORE_RELEASE' if core_only else 'VERIFIED_SCRATCH_RELEASE') and r['packet_sha256']==a['raw_sha256'] and r['date']==D and r['slug']==T,'Stored release receipt integrity')
+  if core_only:
+   keys={'projections/dashboard/'+D+'/'+T+'.json','projections/f4-ordered/'+D+'/'+T+'.json','projections/qa/'+D+'/final-fields/'+T+'.json','race-day-pulse/same-state/'+D+'/'+T+'.json'}
+   need(set(r['objects'])==keys,'Core receipt scope')
+   for key,digest in r['objects'].items():
+    current=get(key);need(current and current['meta'].get('customer_publish_approved')=='true' and sha(current['raw'].encode())==digest,'Core receipt superseded or changed '+key)
   print('ALREADY_RELEASED_REUSE_VERIFIED_RECEIPT',D,T,flush=True);return
  need(0<=(now-clock(q['verified_at'])).total_seconds()<=1800,'Official recheck expired')
  if q.get('evidence_policy')=='OWNER_SUPPLIED_NOTICE_AS_OF':
@@ -93,6 +126,7 @@ def main():
   need(all(r['official_evidence_origin']=='OWNER_SUPPLIED_TEXT_AMENDMENT' and r['official_evidence_sha256']==q['latest_notice_sha256'] and r['official_retrieved_at']==q['official_snapshot_at'] for r in q['races']),'Owner amendment provenance')
  else:
   need(q.get('evidence_policy')!='OWNER_SUPPLIED_TEXT_AMENDMENT','Unknown amendment policy')
+ need(args.minimum_scratches>=0 and len(n['scratches'])>=args.minimum_scratches,'Packet does not cover expected withdrawal count; no writes')
  # Complete source roster before any product writes, including DFS.
  conditional=None
  if D>='2026-12-09':
@@ -102,21 +136,40 @@ def main():
   need(morning and conditional,'Immutable morning roster authority missing')
   ae=roster_gate(json.loads(morning['raw']),json.loads(conditional['raw']),q,n,p['races'])
   print('FULL_SOURCE_RESERVE_ROSTER_PASS',T,ae,flush=True)
- # Finished tickets must have been constructed and validated in the private workspace.
+ # Full packet may independently release its certified core if only Pick
+ # validation fails. No exception is permitted for the shared source gates.
  finished=p.get('finished_pick')
  competitive=p.get('competitive_scratch')
- if competitive is not None:
-  need(finished is None and isinstance(competitive,dict) and competitive.get('kind')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and competitive.get('scope')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and isinstance(a.get('competitive_pins'),dict) and a['competitive_pins'].get('scope')==competitive['scope'],'Separate sealed competitive scratch approval required')
+ health_cache=None
+ def live_health():
+  nonlocal health_cache
+  if health_cache is None:
+   req=urllib.request.Request('https://railandryeracing.com/api/health?qa=scratch-'+str(int(now.timestamp())),headers={'Cache-Control':'no-cache'})
+   with urllib.request.urlopen(req,timeout=15) as resp:
+    health_cache=json.loads(resp.read(65537))
+  return health_cache
+ def require_core_reader():
+  health=live_health()
+  need(health.get('scratch_core_independent')=='SCRATCH_CORE_ONLY_V1' and health.get('storage')=='connected' and health.get('database')=='bound','Independent core reader not deployed; no core writes')
+  print('LIVE_INDEPENDENT_CORE_READER_PASS',T,flush=True)
+ def check_pick():
+  if competitive is not None:
+   need(finished is None and isinstance(competitive,dict) and competitive.get('kind')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and competitive.get('scope')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and isinstance(a.get('competitive_pins'),dict) and a['competitive_pins'].get('scope')==competitive['scope'],'Separate sealed competitive scratch approval required')
+   health=live_health()
+   need(health.get('pick_competitive_scratch')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and health.get('pick_competitive_review')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and health.get('storage')=='connected' and health.get('database')=='bound','Competitive scratch reader not deployed; no Pick writes')
+   print('LIVE_COMPETITIVE_SCRATCH_READER_PASS',T,flush=True)
+  else:
+   need(isinstance(finished,dict) and finished.get('schema_version')==1 and finished.get('date')==D and finished.get('mode')=='scratch' and finished.get('policy') in ('CSF-1.4','RR-PICK-1.0-2026-12-05','RR-PICK-1.1-QUALITY-2026-12-05','RR-PICK-1.1-CORE-PASS-2026-12-06') and isinstance(finished.get('tracks'),list) and len(finished['tracks'])==1 and finished['tracks'][0].get('track')==N,'Private finished ticket payload required; no constructor fallback')
+ pick_error=None
+ if core_only:
+  need(finished is None and competitive is None,'Core lane cannot write Picks')
+  require_core_reader()
  else:
-  need(isinstance(finished,dict) and finished.get('schema_version')==1 and finished.get('date')==D and finished.get('mode')=='scratch' and finished.get('policy') in ('CSF-1.4','RR-PICK-1.0-2026-12-05','RR-PICK-1.1-QUALITY-2026-12-05','RR-PICK-1.1-CORE-PASS-2026-12-06') and isinstance(finished.get('tracks'),list) and len(finished['tracks'])==1 and finished['tracks'][0].get('track')==N,'Private finished ticket payload required; no constructor fallback')
- # Verify the actual deployed reader before any competitive scratch write.
- # Do not confuse the earlier pre-off competitive marker with full-day support.
- if competitive is not None:
-  req=urllib.request.Request('https://railandryeracing.com/api/health?qa=competitive-scratch-'+str(int(now.timestamp())),headers={'Cache-Control':'no-cache'})
-  with urllib.request.urlopen(req,timeout=15) as resp:
-   health=json.loads(resp.read(65537))
-  need(health.get('pick_competitive_scratch')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and health.get('pick_competitive_review')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and health.get('storage')=='connected' and health.get('database')=='bound','Competitive scratch reader not deployed; no product writes')
-  print('LIVE_COMPETITIVE_SCRATCH_READER_PASS',T,flush=True)
+  try:check_pick()
+  except Exception as error:
+   if not automatic_core_eligible:raise
+   pick_error=error
+   print('PICK_QUALIFICATION_HELD_CORE_REVIEW_CONTINUES',T,type(error).__name__,flush=True)
  # DFS consumes only official withdrawals, never model prices.
  dk='fantasy/scratches/'+D+'.json';prior=get(dk);old=json.loads(prior['raw']) if prior else None
  excluded=prior_excluded_dfs_withdrawals(N,json.loads(conditional['raw']) if conditional else {},json.loads(Path('public/fantasy/slate-'+D+'.json').read_text()))
@@ -147,7 +200,21 @@ def main():
  load('pick-tickets/construction-policy/'+D+'/rr-pick-1-0.json')
  load('pick-tickets/construction-policy/'+D+'/rr-pick-quality.json')
  load('pick-tickets/construction-policy/'+D+'/rr-pick-core-pass.json')
- if p.get('prior_canonical_sha256'):need(sha(original[ck]['raw'].encode())==p['prior_canonical_sha256'],'Canonical parent changed')
+ resumed_core=None
+ core_keys={ck,fk,qk,bk}
+ if p.get('prior_canonical_sha256') and sha(original[ck]['raw'].encode())!=p['prior_canonical_sha256']:
+  # Same authenticated packet may have committed its core earlier.
+  # Only exact, still-current core bytes and the archived original parent qualify.
+  need(not explicit_core and automatic_core_eligible,'Canonical parent changed')
+  saved_receipt=get(root+'core-receipts/'+a['raw_sha256']+'.json')
+  need(saved_receipt and saved_receipt['meta'].get('customer_publish_approved')=='true' and saved_receipt['meta'].get('content_sha256')==sha(saved_receipt['raw'].encode()),'Canonical parent changed without authenticated core receipt')
+  resumed_core=json.loads(saved_receipt['raw'])
+  need(resumed_core.get('schema_version')==1 and resumed_core.get('status')=='VERIFIED_SCRATCH_CORE_RELEASE' and (resumed_core.get('date'),resumed_core.get('slug'),resumed_core.get('packet_sha256'))==(D,T,a['raw_sha256']) and set(resumed_core.get('objects',{}))==core_keys,'Core receipt identity')
+  need(all(original[k] and original[k]['meta'].get('customer_publish_approved')=='true' and sha(original[k]['raw'].encode())==digest for k,digest in resumed_core['objects'].items()),'Core revision superseded')
+  archived=get(root+'previous/'+p['prior_canonical_sha256']+'.json')
+  need(archived and archived['meta'].get('customer_publish_approved')=='true' and sha(archived['raw'].encode())==p['prior_canonical_sha256'],'Original core parent archive unavailable')
+  c=json.loads(archived['raw'])
+  print('CORE_RECEIPT_REUSE',T,flush=True)
  need(c['track_name']==N and c['race_date']==D and original[ck]['meta']['customer_publish_approved']=='true','Current card identity')
  if priorproof:need(clock(priorproof['latest_notice_received_at'])<=clock(n['latest_notice_received_at']),'Newer official notice')
  cr=load('projections/qa/'+D+'/conditional-roster/'+T+'.json')
@@ -221,11 +288,49 @@ def main():
  q.update(dashboard_sha256=sha(compact(c)),ordered_sha256=sha(compact(f)),pulse_same_state={'status':'VERIFIED_SAME_STATE_PRESCRATCH','prescratch_pwin_sha256':s['prescratch_reference_output_sha256'],'tri_receipt_sha256':s['tri_receipt_sha256'],'dashboard_sha256':sha(compact(baseline))})
  propose(qk,q,meta|{'content_sha256':sha(compact(q))})
  # Owner policy: morning research editions are immutable during scratch processing.
- result=node('scripts/publish_scratch_products.mjs',{'package':p,'objects':objects,'now':stamp,'mode':'core-pulse',**({'prior_card_raw':original[ck]['raw'],'approved_competitive_pins':a['competitive_pins']} if competitive is not None else {})})
+ if resumed_core:
+  # Reconstruct and compare exact bytes, then retain original approved metadata
+  # to avoid a second write solely because the run timestamp changed.
+  for k in core_keys:
+   need(sha(updates[k]['raw'].encode())==resumed_core['objects'][k],'Reconstructed core differs '+k)
+   updates[k]={x:original[k][x] for x in ('raw','meta')};objects[k]=updates[k]
+ def core_result():
+  require_core_reader()
+  core_packet={k:v for k,v in p.items() if k not in ('finished_pick','competitive_scratch')}
+  core_packet['release_lane']='SCRATCH_CORE_ONLY_V1'
+  return node('scripts/publish_scratch_products.mjs',{'package':core_packet,'objects':objects,'now':stamp,'mode':'core-only'})
+ def full_result():
+  prior_card_raw=original[ck]['raw']
+  if competitive is not None:
+   pk='racing-intelligence/product-tabs/pick-tickets/'+D+'/'+T+'.json'
+   issued=load(pk);need(issued is not None,'Actual issued Pick parent required')
+   issued_source=issued.get('source_input_sha256','')
+   need(re.fullmatch('[a-f0-9]{64}',issued_source),'Issued source identity')
+   if sha(prior_card_raw.encode())!=issued_source:
+    saved=get(root+'previous/'+issued_source+'.json')
+    need(saved and saved['meta'].get('customer_publish_approved')=='true' and sha(saved['raw'].encode())==issued_source,'Archived issued canonical parent absent')
+    prior_card_raw=saved['raw']
+  return node('scripts/publish_scratch_products.mjs',{'package':p,'objects':objects,'now':stamp,'mode':'core-pulse',**({'prior_card_raw':prior_card_raw,'approved_competitive_pins':a['competitive_pins']} if competitive is not None else {})})
+ if core_only:
+  result=core_result()
+ else:
+  try:
+   if pick_error is not None:raise pick_error
+   result=full_result()
+  except Exception as error:
+   if not automatic_core_eligible:raise
+   # Independent receiver must pass all Race Card/Pulse gates before fallback.
+   result=core_result()
+   core_only=True
+   receiptkey=root+'core-receipts/'+a['raw_sha256']+'.json'
+   print('PICK_GATE_HELD_CORE_VALIDATED',T,type(error).__name__,flush=True)
+   if resumed_core:
+    raise SystemExit('Core already verified; Pick remains pending')
  for k,v in result.pop('objects').items():load(k);updates[k]=v
  print('ALL_CUSTOMER_READER_GATES_PASS',result,flush=True)
  # Public catalog network verification belongs to resumable delivery, not storage writes.
- allowed={ck,fk,qk,bk,'racing-intelligence/product-tabs/pick-tickets/'+D+'/'+T+'.json','production/supplements/'+D+'/'+T+'/pick-menu.json'}
+ allowed={ck,fk,qk,bk}
+ if not core_only:allowed.update({'racing-intelligence/product-tabs/pick-tickets/'+D+'/'+T+'.json','production/supplements/'+D+'/'+T+'/pick-menu.json'})
  need(set(updates)==allowed,'Scratch write scope must be Race Cards, Pick Tickets and Pulse only')
  for k,v in updates.items():
   prior=original[k];cur=head(k);need((cur or {}).get('ETag')==(prior or {}).get('etag'),'Concurrent change '+k)
@@ -234,8 +339,11 @@ def main():
   immutable(root+'prepared/'+a['raw_sha256']+'/'+k,v|{'meta':v['meta']|{'customer_publish_approved':'false'}})
  need((datetime.now(timezone.utc)-clock(q['verified_at'])).total_seconds()<=1800,'Official evidence freshness cutoff')
  publish_verified_updates(updates,original,write,verify,rollback)
- receipt={'schema_version':1,'status':'VERIFIED_SCRATCH_RELEASE','date':D,'track':N,'slug':T,'packet_sha256':a['raw_sha256'],'races':s['races'],'runners':s['active_runners'],'scratches':len(n['scratches']),'results':result,'pci':pci_report,'dfs_revision':dfs['revision'],'objects':{k:sha(v['raw'].encode()) for k,v in updates.items()},'published_at':stamp}
+ receipt={'schema_version':1,'status':'VERIFIED_SCRATCH_CORE_RELEASE' if core_only else 'VERIFIED_SCRATCH_RELEASE','date':D,'track':N,'slug':T,'packet_sha256':a['raw_sha256'],'races':s['races'],'runners':s['active_runners'],'scratches':len(n['scratches']),'results':result,'pci':pci_report,'dfs_revision':dfs['revision'],'objects':{k:sha(v['raw'].encode()) for k,v in updates.items()},'published_at':stamp}
  rr=obj(receipt,{'customer_publish_approved':'true','content_sha256':sha(compact(receipt))})
- immutable(receiptkey,rr);put(root+'latest.json',rr,get(root+'latest.json'))
- print('VERIFIED_SCRATCH_RELEASE',D,T,s['races'],s['active_runners'],len(n['scratches']),result,flush=True)
+ immutable(receiptkey,rr)
+ latestkey=root+('latest-core.json' if core_only else 'latest.json')
+ put(latestkey,rr,get(latestkey))
+ print('VERIFIED_SCRATCH_CORE_RELEASE_PICK_PENDING' if core_only else 'VERIFIED_SCRATCH_RELEASE',D,T,s['races'],s['active_runners'],len(n['scratches']),result,flush=True)
+ if core_only and not explicit_core:raise SystemExit('Core release verified; Pick remains pending')
 if __name__=='__main__':main()
