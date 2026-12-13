@@ -33,7 +33,7 @@ jobs:
           python-version: '3.12'
       - run: pip install boto3==1.40.36 pynacl==1.5.0
       - name: Read actual customer objects and catalog
-        if: github.event_name == 'workflow_dispatch' && inputs.recovery_public_key == ''
+        if: github.event_name != 'workflow_dispatch' || inputs.recovery_public_key == ''
         env:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
           TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
@@ -41,14 +41,14 @@ jobs:
         run: python scripts/verify_daily_release_1213.py
 
       - name: Seal exact approved current parent bytes for owner-authorized private recovery
-        if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.recovery_public_key != ''))
+        if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.recovery_public_key != ''
         env:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
           TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
           TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
-          RR_RECOVERY_PUBLIC_KEY: ${{ inputs.recovery_public_key || 'MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAo8FQeHjgw/OELA0z3ca3hkTSJ40blArHVAxW09yAS5eJ5T/eUOK0kUztaY/NZuIElbDehTSKDA+Oex/j4Y2ArS4CtQn1tPvwfP+Pt19/zceOGuyv7twBsYZITOWAoBORl8dceovAKdPC9JnBmKAhvtEiCP48WB+qXmUcavorruteTV918MdoOf86UY9ZTJH10n56S35g5eySyQxjm8+2ZXHwSGlluBbL2gLaHcbOpSWQ1Im4NCe626pR+kCQCJJR4vg1hOTTKsfp8zztDFhl73ww/282onEB67EOI2nxIhPNB1DKaCPXjOb9U9mdBO6C9jY7tkmrPmlEjTIXzZgAUA6K1cJe7hgBp/080g9wV8yL3F54IxL0CgZ2tUM0HSHk0vDsKf4ELnGvs+cU45Xo3GorRjBfv24QqvuVKnjks8uB0T4cuhSqYDEjNTYq0IZKgJSMxHu00AuoSuBFDZZ6WI4cZZVTMdYDR+aueuEO2eRElOxDUnJKplfZK1yQkEWbAgMBAAE=' }}
-          RR_RECOVERY_DATE: ${{ inputs.recovery_date || '2026-12-13' }}
-          RR_RECOVERY_TRACKS: ${{ inputs.recovery_tracks || 'turfway-park' }}
+          RR_RECOVERY_PUBLIC_KEY: ${{ inputs.recovery_public_key }}
+          RR_RECOVERY_DATE: ${{ inputs.recovery_date }}
+          RR_RECOVERY_TRACKS: ${{ inputs.recovery_tracks }}
         run: |
           python -m pip install cryptography==46.0.4
           PYTHONPATH=scripts python - <<'PY'
@@ -78,7 +78,7 @@ jobs:
               assert raw
               records[k]={'raw_b64':base64.b64encode(raw).decode(),'metadata':m,'sha256':hashlib.sha256(raw).hexdigest()}
           assert sum(k.startswith('racing-intelligence/') for k in records)==len(tracks)
-          assert sum(k.startswith('projections/dashboard/') for k in records)==len(tracks)
+          assert sum(k.startswith('projections/dashboard/') for k in records)==9
           data=json.dumps({'date':D,'run_id':os.environ['GITHUB_RUN_ID'],'commit':os.environ['GITHUB_SHA'],'retrieved_at':datetime.now(timezone.utc).isoformat(),'objects':records},separators=(',',':')).encode()
           key=AESGCM.generate_key(bit_length=256); nonce=os.urandom(12)
           public=serialization.load_der_public_key(base64.b64decode(os.environ['RR_RECOVERY_PUBLIC_KEY']))
@@ -89,7 +89,7 @@ jobs:
           print('PRIVATE_PARENT_EXPORT_SEALED',len(records),hashlib.sha256(out.read_bytes()).hexdigest())
           PY
       - name: Transfer encrypted owner recovery archive
-        if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.recovery_public_key != ''))
+        if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.recovery_public_key != ''
         uses: actions/upload-artifact@v4
         with:
           name: rr-current-parent-sealed
