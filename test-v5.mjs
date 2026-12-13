@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {webcrypto} from 'node:crypto';
-import {handleCommerce,checkoutReadiness} from './src/commerce.js';
+import {handleCommerce,checkoutReadiness,verifyStoreAccessCode} from './src/commerce.js';
 const db=new DatabaseSync(':memory:');
 db.exec(`CREATE TABLE products (id TEXT PRIMARY KEY,title TEXT,slug TEXT,category TEXT,race_date TEXT,track TEXT,description TEXT,price_cents INTEGER,pdf_key TEXT,image_url TEXT,status TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
 for (const file of ['001_stripe_orders.sql','002_email_delivery.sql','003_live_readiness.sql','004_automatic_bundles.sql','005_bundle_only_assets.sql','006_seven_day_access.sql']) db.exec(readFileSync('./migrations/'+file,'utf8'));
@@ -12,7 +12,10 @@ const editionDate=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',y
 db.prepare('INSERT INTO products (id,title,slug,category,race_date,track,description,price_cents,pdf_key,status) VALUES (?,?,?,?,?,?,?,?,?,?)')
  .run(item,'Live Card','test','Race Cards',editionDate,'Keeneland','Paid item',100,'cards/'+item+'/test.pdf','published');
 const wrap={prepare(sql){let args=[];const x={bind(...a){args=a;return x;},first(){return db.prepare(sql).get(...args);},all(){return {results:db.prepare(sql).all(...args)};},run(){const r=db.prepare(sql).run(...args);return {meta:{changes:r.changes}};}};return x;},async batch(stmts){db.exec('BEGIN IMMEDIATE');try{const x=stmts.map(s=>s.run());db.exec('COMMIT');return x}catch(e){db.exec('ROLLBACK');throw e}}};
-const env={STORE_DB:wrap,CARDS_BUCKET:{async get(key){assert.equal(key,'cards/'+item+'/test.pdf');return {body:new TextEncoder().encode('%PDF- live simulator')}}},STRIPE_SECRET_KEY:'sk_test_fake',STRIPE_WEBHOOK_SECRET:'whsec_test_fake_0123456789abc',STRIPE_LIVE_SECRET_KEY:'rk_live_fake',STRIPE_LIVE_WEBHOOK_SECRET:'whsec_live_fake_0123456789abc',RR_DELIVERY_SIGNING_KEY:'0123456789abcdef0123456789abcdef0123456789abcdef',RESEND_API_KEY:'re_fake',ADMIN_EMAIL:'admin@example.test',RR_PAYMENT_MODE:'live',RR_LIVE_ACTIVATION:'CONFIRM_LIVE_SALES'};
+// Current checkout is tab-only. Supply a genuine schema-valid synthetic Race Card
+// to the real reader; keep separately issued legacy PDF entitlements for quota tests.
+const projection={schema_version:1,race_date:editionDate,track_name:'Keeneland',projection_status:'prescratch',model_receipts:{tri_sha256:'a'.repeat(64),f4_sha256:'b'.repeat(64)},races:[{race_number:1,entries:[1,2,3,4].map(n=>({program_number:String(n),horse_name:'Synthetic runner '+n,win_probability:25,win_probability_exact:25,morning_line:'3-1',fair_odds:'3-1',f4_probabilities:{exact_p1:.25,exact_p2:.25,exact_p3:.25,exact_p4:.25,exact_p5:0,p6_plus:0,top2:.5,top3:.75,top4:1}}))}]};
+const env={STORE_DB:wrap,CARDS_BUCKET:{async list(){return {objects:[],truncated:false};},async get(key){if(key==='projections/'+item+'.json')return {text:async()=>JSON.stringify(projection),customMetadata:{customer_publish_approved:'true'}};if(key==='cards/'+item+'/test.pdf')return {body:new TextEncoder().encode('%PDF- live simulator')};return null;}},STRIPE_SECRET_KEY:'sk_test_fake',STRIPE_WEBHOOK_SECRET:'whsec_test_fake_0123456789abc',STRIPE_LIVE_SECRET_KEY:'rk_live_fake',STRIPE_LIVE_WEBHOOK_SECRET:'whsec_live_fake_0123456789abc',RR_DELIVERY_SIGNING_KEY:'0123456789abcdef0123456789abcdef0123456789abcdef',RESEND_API_KEY:'re_fake',ADMIN_EMAIL:'admin@example.test',RR_PAYMENT_MODE:'live',RR_LIVE_ACTIVATION:'CONFIRM_LIVE_SALES'};
 // Test least-privilege rk_live_ and the backward-compatible sk_live_ format.
 assert.deepEqual(checkoutReadiness(env),{payment_mode:'live',checkout_ready:true,requirements:{store_database:true,private_storage:true,stripe_key:true,stripe_webhook:true,email_delivery:true,access_signing_key:true,live_activation:true,dedicated_live_signing_key:true}});
 for(const [key,ready] of [['sk_live_fake',true],['sk_test_fake',false],['rk_test_fake',false],['not_a_stripe_key',false],['rk_live_fake',true]]){
@@ -51,6 +54,7 @@ async function event(evt,mode='live'){const body=JSON.stringify(evt);return new 
 const launch=await run(post('/api/checkout',{product_id:item}));assert.equal(launch.status,200);assert.equal((await launch.json()).url,'https://checkout.stripe.com/c/pay/live');assert.equal(stripeCalls,1);
 const pending=db.prepare('SELECT * FROM orders').get();assert.equal(pending.stripe_session_id,sid1);
 assert.equal(pending.access_days,7,'All new purchases get seven-day access');
+assert.equal(pending.pdf_key,'__rr_tab_access__','New checkout is tab access only');
 const payment={id:sid1,livemode:true,payment_status:'paid',mode:'payment',currency:'usd',amount_subtotal:100,amount_total:100,total_details:{amount_discount:0,amount_tax:0,amount_shipping:0},metadata:{order_id:pending.id},payment_intent:'pi_live_123',customer_details:{email:'buyer@example.org'}};
 const completed={id:'evt_live_1111111111',livemode:true,type:'checkout.session.completed',data:{object:payment}};
 // Signed test endpoint will reject a live event even if signed with test secret.
@@ -60,18 +64,19 @@ assert.equal(db.prepare('SELECT status FROM orders WHERE id=?').get(pending.id).
 assert.equal(mails.length,1);assert.ok(mails[0].html.includes('store/access.html?code='));
 assert.equal((await run(await event(completed))).status,200);await flush();assert.equal(mails.length,1);
 const recoverCode=new URL(mails[0].html.match(/href="(https:\/\/railandryeracing\.com\/store\/access\.html\?code=[^"]+)"/)[1]).searchParams.get('code');
-assert.equal((await run(post('/api/delivery/download',{code:recoverCode}))).status,200);
+assert.equal(await verifyStoreAccessCode(recoverCode,env),pending.id);
+assert.equal((await run(post('/api/delivery/download',{code:recoverCode}))).status,410,'New tab purchase must never expose a PDF');
 // Backward compatibility: V4.1 emailed tokens were signed with the old test
 // webhook secret. They must remain valid for their original 24-hour lifespan.
 const oldJob=db.prepare('SELECT id,order_id FROM email_jobs WHERE purpose=?').get('purchase');
 const hmac=async(secret,message)=>{const k=await webcrypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);return Buffer.from(await webcrypto.subtle.sign('HMAC',k,new TextEncoder().encode(message))).toString('hex');};
 const legacyCode=oldJob.id+'.'+await hmac(env.STRIPE_WEBHOOK_SECRET,`rr-delivery-v3|${oldJob.id}|${oldJob.order_id}`);
-assert.equal((await run(post('/api/delivery/download',{code:legacyCode}))).status,200,'Existing 24h links survive V5 signing-key change');
+assert.equal(await verifyStoreAccessCode(legacyCode,env),pending.id,'Existing 24h access signatures survive V5 signing-key change');
 assert.equal((await run(post('/api/recovery/request',{email:'buyer@example.org'}))).status,200);await flush();assert.equal(mails.length,2);
 const refund={id:'evt_live_2222222222',livemode:true,type:'charge.refunded',data:{object:{payment_intent:'pi_live_123',refunded:true}}};
 assert.equal((await run(await event(refund))).status,200);await flush();
-assert.equal((await run(post('/api/delivery/download',{code:recoverCode}))).status,403);
-assert.equal((await run(post('/api/delivery/download',{code:legacyCode}))).status,403,'Refund blocks legacy links too');
+assert.equal(await verifyStoreAccessCode(recoverCode,env),null,'Refund revokes tab access');
+assert.equal(await verifyStoreAccessCode(legacyCode,env),null,'Refund blocks legacy signatures too');
 assert.equal(db.prepare('SELECT reason FROM payment_revocations WHERE payment_intent=?').get('pi_live_123').reason,'refund');
 // Refund arrives before the Checkout Session completion: it MUST NOT create an entitlement.
 const second=await run(post('/api/checkout',{product_id:item}));assert.equal(second.status,200);
@@ -89,12 +94,14 @@ db.prepare(`INSERT INTO orders (id,product_id,product_title,pdf_key,amount_cents
   VALUES (?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)`).run(thirdOrder,item,'Quota Card','cards/'+item+'/test.pdf',100,'cs_live_'+'C'.repeat(50),'pi_live_quota','buyer@example.org','paid');
 db.prepare(`INSERT INTO email_jobs(id,order_id,email,purpose,state,sent_at) VALUES (?,?,?,'purchase','sent',CURRENT_TIMESTAMP)`).run(thirdJob,thirdOrder,'buyer@example.org');
 const thirdCode=thirdJob+'.'+await hmac(env.RR_DELIVERY_SIGNING_KEY,`rr-delivery-v3|${thirdJob}|${thirdOrder}`);
-for(let i=0;i<5;i++)assert.equal((await run(post('/api/delivery/download',{code:thirdCode}))).status,200,'Permitted download '+(i+1));
-assert.equal((await run(post('/api/delivery/download',{code:thirdCode}))).status,403,'Sixth download blocked');
+const thirdLegacyCode=thirdJob+'.'+await hmac(env.STRIPE_WEBHOOK_SECRET,`rr-delivery-v3|${thirdJob}|${thirdOrder}`);
+assert.equal((await run(post('/api/delivery/download',{code:thirdLegacyCode}))).status,200,'Previously issued PDF signatures remain valid');
+for(let i=1;i<5;i++)assert.equal((await run(post('/api/delivery/download',{code:thirdCode}))).status,200,'Permitted download '+(i+1));
+assert.equal((await run(post('/api/delivery/download',{code:thirdCode}))).status,410,'Sixth download blocked');
 // Verify 24-hour email token expiry independently of the quota.
 db.prepare('UPDATE orders SET download_count=0 WHERE id=?').run(thirdOrder);
 db.prepare("UPDATE email_jobs SET sent_at=datetime('now','-25 hours') WHERE id=?").run(thirdJob);
-assert.equal((await run(post('/api/delivery/download',{code:thirdCode}))).status,403,'Expired 24-hour URL blocked');
+assert.equal((await run(post('/api/delivery/download',{code:thirdCode}))).status,410,'Expired 24-hour URL blocked');
 // Fail-closed: no activation flag means sandbox, regardless of presence of live keys.
 env.RR_LIVE_ACTIVATION='NO';const products=await (await run(new Request(root+'/api/products'))).json();assert.equal(products.checkout_mode,'paused');
 assert.equal(products.checkout_ready,false,'Disabling activation must not open sandbox checkout');
@@ -113,7 +120,7 @@ db.prepare("UPDATE email_jobs SET sent_at=CURRENT_TIMESTAMP WHERE id=?").run(thi
 assert.equal((await run(post('/api/delivery/download',{code:thirdCode}))).status,200);
 const dispute={id:'evt_live_5555555555',livemode:true,type:'charge.dispute.created',data:{object:{payment_intent:'pi_live_quota'}}};
 assert.equal((await run(await event(dispute))).status,200);await flush();
-assert.equal((await run(post('/api/delivery/download',{code:thirdCode}))).status,403,'Dispute revokes PDF');
+assert.equal((await run(post('/api/delivery/download',{code:thirdCode}))).status,410,'Dispute revokes PDF');
 assert.equal(db.prepare('SELECT status FROM orders WHERE id=?').get(thirdOrder).status,'revoked');
 // Discounted paid orders must match Stripe's signed pre-discount subtotal.
 env.RR_LIVE_ACTIVATION='CONFIRM_LIVE_SALES';

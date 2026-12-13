@@ -231,7 +231,12 @@ editorialResponse=await handleAdminLongshotEditorialPreview(
 assert.equal(editorialResponse.status,404);checks++;
 
 const worker=readFileSync("src/index.js","utf8");
-assert.ok(worker.indexOf("const auth=await verifyAdmin(request,env)")>=0 && worker.indexOf('if(path.startsWith("/api/admin/"))return handleAdminAPI')>worker.indexOf("const auth=await verifyAdmin(request,env)"));
+const adminGuard=worker.indexOf('if(path.startsWith("/api/admin/")||path==="/admin"||path.startsWith("/admin/")) {');
+const adminAuth=worker.indexOf('const auth=await verifyAdmin(request,env); if(!auth.ok)return auth.response;',adminGuard);
+const adminDispatch=worker.indexOf('if(path.startsWith("/api/admin/")){',adminAuth);
+const adminCall=worker.indexOf('const result=await handleAdminAPI(request,env,path,ctx);',adminDispatch);
+assert.ok(adminGuard>=0&&adminAuth>adminGuard&&adminDispatch>adminAuth&&adminCall>adminDispatch);
+assert.equal(worker.indexOf('const result=await handleAdminAPI(request,env,path,ctx);'),adminCall,'No duplicate unauthenticated admin dispatch');
 assert.ok(worker.includes('if(pathname==="/api/admin/longshot-radar") return handleAdminLongshotRadar(request,env);'));
 assert.ok(worker.includes('if(pathname==="/api/admin/longshot-radar-editorial")return handleAdminLongshotEditorialPreview(request,env);'));
 assert.ok(worker.includes('["/admin/longshot-radar","/admin/longshot-radar.html"]'),"Radar preview remains mapped behind the existing admin gate.");
