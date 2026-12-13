@@ -1,4 +1,4 @@
-name: December 12 customer release readback
+name: Current customer release readback
 on:
   push:
     branches: [main]
@@ -15,10 +15,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install boto3==1.40.36
+      - run: pip install boto3==1.40.36 pynacl==1.5.0
       - name: Read actual customer objects and catalog
         env:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
           TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
           TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
-        run: python scripts/verify_daily_release_1212.py
+        run: python scripts/verify_daily_release_1213.py
