@@ -37,6 +37,8 @@ export function publicPick(item){
  if(item?.review_only===true)return null;
  const card=item?.card||item;
  if(!card||card.date==null||!Array.isArray(card.sequences))return null;
+ // Until the v2 receiver is activated, do not expose qualification or unverified versioned packets through legacy fallback.
+ if(card.qualification_only===true||card.release_eligible===false||card.schema_version===2||card.sequences.some(s=>s.reference_state!==undefined))return null;
  const guarded=card.date>='2026-11-28';
  const quality=isPickQualityPolicy(card.formula_version),corePass=card.formula_version===CORE_PASS_POLICY;
  if(quality){try{for(const s of card.sequences){if(s.historical_reference||s.reference_rebuilt)throw Error('Stale reference');assertTicketFloor(s);}}catch{return null;}}
