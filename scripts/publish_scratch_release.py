@@ -19,7 +19,7 @@ def need(v,m):
 def clock(s):return datetime.fromisoformat(s.replace('Z','+00:00'))
 def main():
  now=datetime.now(timezone.utc);stamp=now.isoformat().replace('+00:00','Z')
- ap=argparse.ArgumentParser();ap.add_argument('--manifest',type=Path,default=Path('private-ingest/scratch-release/current.json'));args=ap.parse_args()
+ ap=argparse.ArgumentParser();ap.add_argument('--manifest',type=Path,default=Path('private-ingest/scratch-release/current.json'));ap.add_argument('--minimum-scratches',type=int,default=0);args=ap.parse_args()
  a=json.loads(args.manifest.read_text())
  D,T=a['date'],a['slug'];need(re.fullmatch(r'[a-z0-9-]+',T) and re.fullmatch(r'\d{4}-\d{2}-\d{2}',D),'Intake identity')
  need(os.environ['GITHUB_REPOSITORY']==REPO and os.environ['GITHUB_REF']=='refs/heads/main','Authority')
@@ -93,6 +93,7 @@ def main():
   need(all(r['official_evidence_origin']=='OWNER_SUPPLIED_TEXT_AMENDMENT' and r['official_evidence_sha256']==q['latest_notice_sha256'] and r['official_retrieved_at']==q['official_snapshot_at'] for r in q['races']),'Owner amendment provenance')
  else:
   need(q.get('evidence_policy')!='OWNER_SUPPLIED_TEXT_AMENDMENT','Unknown amendment policy')
+ need(args.minimum_scratches>=0 and len(n['scratches'])>=args.minimum_scratches,'Packet does not cover expected withdrawal count; no writes')
  # Complete source roster before any product writes, including DFS.
  conditional=None
  if D>='2026-12-09':
