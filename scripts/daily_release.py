@@ -45,7 +45,14 @@ class Storage:
   self.writes+=1
   rb,rm=self.get(k);need(rb==b and all(rm.get(a)==v for a,v in md.items()),"Readback failure "+k)
   print("VERIFIED_STAGE",k,sha(b),flush=True)
-def product(mode,control,m,mb,cards,proofs,e,storage,pci=None):
+def commit_pick_plan(storage,plan):
+ # Recheck the actual release boundary after canonical storage. The initial
+ # plan never writes a customer or stage object until the exact source exists.
+ key,body,meta,counts=plan
+ need(datetime.now(timezone.utc)<datetime.fromisoformat(meta["release_at"].replace("Z","+00:00")),"Competitive morning staging window closed before write")
+ storage.put(key,body,meta)
+ print("DAILY_PICK_STAGE_PASS",counts["tracks"],counts["sequences"],flush=True)
+def product(mode,control,m,mb,cards,proofs,e,storage,pci=None,*,defer_pick=False):
  D=control["date"];DUE=control["release_at"];SRC=control["source_sha256"];counts=control["counts"]
  def put(k,b,extra=None):
   md={"stage_only":"true","sha256":sha(b),"release_at":DUE,"source_sha256":SRC,"customer_publish_approved":"false",**(extra or {})}
@@ -78,6 +85,11 @@ def product(mode,control,m,mb,cards,proofs,e,storage,pci=None):
    x.update(canonical_raws={t["slug"]:compact(next(c for c in cards if c["track_name"]==t["name"])).decode() for t in m["tracks"]},staging_at=datetime.now(timezone.utc).isoformat().replace("+00:00","Z"))
   p=subprocess.run(["node","scripts/build_daily_pick_stage.mjs"],input=compact(x),capture_output=True);need(p.returncode==0,"Finished Pick output validation failed: "+next((line.strip() for line in p.stderr.decode(errors="replace").splitlines() if line.startswith("Error: ")), "Pick receiver rejected the packet"))
   batch=json.loads(p.stdout);need(len(batch["tracks"])==counts["tracks"] and sum(len(t["card"]["sequences"]) for t in batch["tracks"])==counts["sequences"],"Sequence inventory")
+  if competitive:
+   plan=(stage_key,p.stdout,{"stage_only":"true","sha256":sha(p.stdout),"release_at":DUE,"source_sha256":SRC,"customer_publish_approved":"false",**extras},counts)
+   if defer_pick:return plan
+   commit_pick_plan(storage,plan);return
+  need(not defer_pick,"Deferred preparation is competitive-only")
   put(stage_key,p.stdout,extras)
   print("DAILY_PICK_STAGE_PASS",counts["tracks"],counts["sequences"],flush=True)
   return
@@ -203,6 +215,13 @@ def main():
  if pci_holds:m['pci_status']='PARTIAL_CONFIDENCE_HELD';m['pci_held_fields']=pci_holds
  mb=compact(m)
  storage=Storage(a.verify_only);fail=['pci'] if pci_holds else []
+ # Prepare the exact reviewed Pick stage once before the track storage loop.
+ # An invalid Pick packet does not stop independent core/editorial products.
+ early_pick=not recovery and control.get('finished_pick',{}).get('policy')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1'
+ pick_plan=None
+ if early_pick:
+  try:pick_plan=product('pick',control,m,mb,cards,proofs,None,storage,pci,defer_pick=True)
+  except Exception as exc:fail.append('pick');print('DAILY_PRODUCT_HELD','pick',type(exc).__name__,str(exc)[:250],flush=True)
  for k,b,md in objects:
   try:storage.put(k,b,md)
   except Exception as exc:
@@ -246,7 +265,10 @@ def main():
   need(fixed["target"]["targets"]==fixed["target"]["customer_edition"]["targets"] and all(copy_by[(row["track"],row["race_number"],row["attack"]["program_number"])]==row["analysis"] for row in fixed["target"]["targets"]),"Target recovery editorial decision mismatch")
   target_editorial=fixed
  for mode in ("pick","radar","target"):
-  try:product(mode,control,m,mb,cards,proofs,target_editorial if mode=="target" else e,storage,pci)
+  try:
+   if mode=="pick" and early_pick:
+    if pick_plan is not None:commit_pick_plan(storage,pick_plan)
+   else:product(mode,control,m,mb,cards,proofs,target_editorial if mode=="target" else e,storage,pci)
   except Exception as exc:fail.append(mode);print("DAILY_PRODUCT_HELD",mode,type(exc).__name__,str(exc)[:250],flush=True)
  print("DAILY_RELEASE_SUMMARY",json.dumps({"date":D,"mode":"dry_replay" if a.verify_only else "private_stage","tracks":counts["tracks"],"races":counts["races"],"active":counts["active"],"storage_reads":0 if a.verify_only else storage.reads,"storage_writes":0 if a.verify_only else storage.writes,"held":fail}),flush=True)
  if fail:raise SystemExit("Held: "+", ".join(fail))
