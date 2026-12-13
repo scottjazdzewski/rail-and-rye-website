@@ -128,6 +128,12 @@ def main():
    health=json.loads(resp.read(65537))
   need(health.get('pick_competitive_scratch')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and health.get('pick_competitive_review')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and health.get('storage')=='connected' and health.get('database')=='bound','Competitive scratch reader not deployed; no product writes')
   print('LIVE_COMPETITIVE_SCRATCH_READER_PASS',T,flush=True)
+ if core_only:
+  req=urllib.request.Request('https://railandryeracing.com/api/health?qa=core-scratch-'+str(int(now.timestamp())),headers={'Cache-Control':'no-cache'})
+  with urllib.request.urlopen(req,timeout=15) as resp:
+   health=json.loads(resp.read(65537))
+  need(health.get('scratch_core_independent')=='SCRATCH_CORE_ONLY_V1' and health.get('storage')=='connected' and health.get('database')=='bound','Independent core reader not deployed; no writes')
+  print('LIVE_INDEPENDENT_CORE_READER_PASS',T,flush=True)
  # DFS consumes only official withdrawals, never model prices.
  dk='fantasy/scratches/'+D+'.json';prior=get(dk);old=json.loads(prior['raw']) if prior else None
  excluded=prior_excluded_dfs_withdrawals(N,json.loads(conditional['raw']) if conditional else {},json.loads(Path('public/fantasy/slate-'+D+'.json').read_text()))
