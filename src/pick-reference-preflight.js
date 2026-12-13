@@ -50,7 +50,8 @@ function checkSequence(s,e,{shadow=false}={}){
  const exact=checkFields(s,rr);
  need(s.builder?.enabled===true&&s.builder?.minimum_verified===true&&s.builder?.preview_only===shadow,'builder authority');
  if(s.reference_state==='NO_REFERENCE'){verifyReferenceFreeShape(s,rr,{preview:shadow});return;}
- need(s.reference_state==='RECTANGLE'&&s.play_status!=='PASS'&&Array.isArray(s.tickets)&&s.tickets.length===1,'reference state');
+ // A PASS is a recommendation status, not a prohibition on displaying a compliant reference.
+ need(s.reference_state==='RECTANGLE'&&Array.isArray(s.tickets)&&s.tickets.length===1,'reference state');
  const t=s.tickets[0];need(t.role==='BEST_POSSIBLE'&&t.unit_cents===s.unit_cents&&Array.isArray(t.legs)&&t.legs.length===rr.length,'rectangle');
  let n=1,h=1n,joint=1n,jointDen=1n,all=true;
  for(const [i,l] of t.legs.entries()){
