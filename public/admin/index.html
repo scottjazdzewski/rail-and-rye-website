@@ -86,14 +86,13 @@
     .rr-publish-tabs button{background:#fff;color:#445268;border:1px solid #d8dfe6;border-bottom:0;border-radius:8px 8px 0 0;padding:11px 18px}
     .rr-publish-tabs button[aria-selected="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
     .rr-publish-help{margin:0 0 14px;color:var(--muted);font-size:12px}
-    .rr-asset-edit,.rr-manage-products,.rr-manage-articles,.rr-wire-tools{margin-top:14px;border:1px solid #dce1e5;border-radius:6px;background:#fff;overflow:hidden}
-    .rr-asset-edit>summary,.rr-manage-products>summary,.rr-manage-articles>summary,.rr-wire-tools>summary{cursor:pointer;padding:10px 12px;background:#f7f6f2;color:#34485d;font-weight:700}
-    .rr-asset-edit[open]>summary,.rr-manage-products[open]>summary,.rr-manage-articles[open]>summary,.rr-wire-tools[open]>summary{border-bottom:1px solid #e3e5e6}
+    .rr-asset-edit,.rr-manage-products,.rr-manage-articles{margin-top:14px;border:1px solid #dce1e5;border-radius:6px;background:#fff;overflow:hidden}
+    .rr-asset-edit>summary,.rr-manage-products>summary,.rr-manage-articles>summary{cursor:pointer;padding:10px 12px;background:#f7f6f2;color:#34485d;font-weight:700}
+    .rr-asset-edit[open]>summary,.rr-manage-products[open]>summary,.rr-manage-articles[open]>summary{border-bottom:1px solid #e3e5e6}
     .rr-asset-edit>.row,.rr-asset-edit>.field,.rr-asset-edit>.actions,.rr-asset-edit>#assetNotice{margin:12px}
     .rr-asset-edit>.actions{margin-top:0}
     .rr-manage-products>aside{padding:12px}
     .rr-manage-articles>.kicker,.rr-manage-articles>#articleList{margin:12px}
-    .rr-wire-tools>.rr-wire-editor{margin:0;padding:14px;border:0;box-shadow:none}
     .rr-publish-help{margin-bottom:10px}
     .rr-bundle-picker{margin:0 0 14px;padding:16px}
     .rr-bundle-picker h3{margin:0 0 4px}
@@ -115,21 +114,8 @@
       .rr-publish-workspace{grid-template-columns:minmax(0,1.08fr) minmax(390px,.92fr)}
     }
     @media(max-width:620px){.rr-bundle-row{grid-template-columns:minmax(0,1fr)}}
-    .rr-wire-editor{margin-top:24px}
-    .rr-wire-list{display:grid;gap:10px;margin-top:15px}
-    .rr-wire-item{border:1px solid #d8dfe6;border-radius:10px;background:#fff;padding:14px 15px}
-    .rr-wire-item.is-hidden{opacity:.7;background:#f5f3ef}
-    .rr-wire-story-head{display:flex;justify-content:space-between;gap:15px;align-items:flex-start}
-    .rr-wire-story-head strong{font:700 16px/1.3 Georgia,serif;color:#102b43}
-    .rr-wire-story-meta{margin-top:5px;color:#607287;font-size:12px}
-    .rr-wire-flags{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-    .rr-wire-flag{border-radius:999px;padding:4px 8px;background:#edf1f4;color:#344b60;font:800 9px/1 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}
-    .rr-wire-flag.top{background:#0c2c48;color:#fff}.rr-wire-flag.more{background:#e9d4a5;color:#5f4314}.rr-wire-flag.hidden{background:#742b35;color:#fff}
-    .rr-wire-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:12px}
-    .rr-wire-actions select{min-width:160px;padding:7px 9px;border:1px solid #cbd4dc;border-radius:6px;background:#fff}
-    .rr-wire-actions button{padding:7px 10px}
     @media(max-width:900px){.layout{grid-template-columns:1fr}.panel{padding:20px}}
-    @media(max-width:560px){.top{padding:18px}.logo{font-size:19px}main{padding:28px 14px}.row{grid-template-columns:1fr}.rr-wire-story-head{display:block}.rr-wire-flags{justify-content:flex-start;margin-top:8px}.rr-wire-actions select{width:100%}}
+    @media(max-width:560px){.top{padding:18px}.logo{font-size:19px}main{padding:28px 14px}.row{grid-template-columns:1fr}}
       .rr-bulk-upload{margin:12px 0 16px;border:1px solid #d9dfe4;border-radius:6px;background:#fbfaf7;padding:11px 12px}
     .rr-bulk-upload>summary{display:inline-flex;align-items:center;cursor:pointer;list-style:none;padding:9px 12px;border:1px solid var(--navy);border-radius:3px;background:#fff;color:var(--navy);font-size:12px;font-weight:700;letter-spacing:.04em}
     .rr-bulk-upload>summary::-webkit-details-marker{display:none}
@@ -276,17 +262,7 @@
   </details>
 
   <details class="workflow workflow-journal" id="workflow-journal" name="publisher-workflow">
-    <summary><strong>Journal</strong><span>Journal articles and Racing Wire editorial controls</span></summary>
-  <section class="panel rr-wire-editor" id="racing-wire-editor" aria-label="Racing Wire editorial controls">
-    <div class="head-row">
-      <div><h2>Racing Wire editor</h2><p class="detail">Override the automatic feed when a story needs editorial judgment. These controls affect the private Page 8 preview only.</p></div>
-      <div class="actions"><a class="secondary mini" href="/preview/racing-wire-5333548f0ffee31ba519b2470ffb/" target="_blank" rel="noopener">Open Page 8 ↗</a><button type="button" class="secondary mini" id="wireRefresh">Refresh stories</button></div>
-    </div>
-    <p class="detail"><strong>Top Story</strong> forces one story into the lead position. <strong>More to Know</strong> promotes up to three stories. <strong>Hide</strong> removes a story from Page 8. Category changes also update its topic badge/filter. <strong>Restore automatic</strong> clears all overrides for that story.</p>
-    <p id="wireNotice" class="detail" role="status" aria-live="polite"></p>
-    <div id="wireList" class="rr-wire-list"><div class="empty">Loading Racing Wire stories…</div></div>
-  </section>
-
+    <summary><strong>Journal</strong><span>Journal articles</span></summary>
   <section class="panel article-panel" id="journal-editor" aria-label="Journal article editor">
     <div class="head-row">
       <div><h2>Journal articles</h2><p class="detail">Write a story, save it as a draft, or publish it to The Journal.</p></div>
@@ -1253,63 +1229,7 @@
 })();
 </script>
 
-<script>
-(()=>{
- 'use strict';
- const $=id=>document.getElementById(id);
- let stories=[],categories=[],busy=false;
- const api=async(options={})=>{
-   const response=await fetch('/api/admin/racing-wire-editorial',{credentials:'same-origin',cache:'no-store',...options});
-   const raw=await response.text();let data;
-   try{data=JSON.parse(raw);}catch{throw Error('Racing Wire editor returned '+response.status);}
-   if(!response.ok)throw Error(data.error||'Racing Wire request failed');
-   return data;
- };
- const note=(message,type='')=>{const el=$('wireNotice');el.textContent=message;el.style.color=type==='error'?'#8c2635':type==='good'?'#285f43':'';};
- const dateLabel=value=>{const d=new Date(value);return Number.isFinite(+d)?d.toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Date unavailable';};
- const makeFlag=(text,kind='')=>{const el=document.createElement('span');el.className='rr-wire-flag '+kind;el.textContent=text;return el;};
- function render(){
-   const list=$('wireList');list.replaceChildren();
-   if(!stories.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='No current Racing Wire stories are available.';list.append(empty);return;}
-   for(const story of stories){
-     const editorial=story.editorial||{},card=document.createElement('div');card.className='rr-wire-item'+(editorial.hidden?' is-hidden':'');
-     const head=document.createElement('div');head.className='rr-wire-story-head';
-     const left=document.createElement('div'),title=document.createElement('strong');title.textContent=story.title;
-     const meta=document.createElement('div');meta.className='rr-wire-story-meta';meta.textContent=[story.source,story.category,dateLabel(story.published_at)].filter(Boolean).join(' • ');
-     left.append(title,meta);
-     const flags=document.createElement('div');flags.className='rr-wire-flags';
-     if(editorial.placement==='top')flags.append(makeFlag('Top Story','top'));
-     if(editorial.placement==='more')flags.append(makeFlag('More to Know','more'));
-     if(editorial.hidden)flags.append(makeFlag('Hidden','hidden'));
-     if(editorial.category_override)flags.append(makeFlag('Category Override'));
-     head.append(left,flags);card.append(head);
-     const actions=document.createElement('div');actions.className='rr-wire-actions';
-     const hasImage=typeof story.image_url==='string'&&/^https:\/\/[a-z0-9.-]+\//i.test(story.image_url);
-     const top=document.createElement('button');top.type='button';top.className='gold mini';top.textContent='Pin Top Story';top.disabled=busy||editorial.placement==='top'||!hasImage;top.title=hasImage?'':'Top Story requires a story image';top.addEventListener('click',()=>change(story.url,'top'));
-     const more=document.createElement('button');more.type='button';more.className='secondary mini';more.textContent=editorial.placement==='more'?'Remove from More to Know':'Promote to More to Know';more.disabled=busy||(!hasImage&&editorial.placement!=='more');more.title=hasImage||editorial.placement==='more'?'':'More to Know requires a story image';more.addEventListener('click',()=>change(story.url,'more'));
-     const hide=document.createElement('button');hide.type='button';hide.className='secondary mini';hide.textContent=editorial.hidden?'Hidden':'Hide';hide.disabled=busy||editorial.hidden;hide.addEventListener('click',()=>change(story.url,'hide'));
-     const select=document.createElement('select');select.setAttribute('aria-label','Category for '+story.title);
-     for(const category of categories){const option=document.createElement('option');option.value=category;option.textContent=category;if(category===story.category)option.selected=true;select.append(option);}
-     const categoryBtn=document.createElement('button');categoryBtn.type='button';categoryBtn.className='secondary mini';categoryBtn.textContent='Change category';categoryBtn.disabled=busy;categoryBtn.addEventListener('click',()=>change(story.url,'category',select.value));
-     const restore=document.createElement('button');restore.type='button';restore.className='secondary mini';restore.textContent='Restore automatic';restore.disabled=busy||(!editorial.hidden&&editorial.placement==='auto'&&!editorial.category_override);restore.addEventListener('click',()=>change(story.url,'restore'));
-     actions.append(top,more,hide,select,categoryBtn,restore);card.append(actions);list.append(card);
-   }
- }
- async function refresh(message=''){
-   const data=await api();stories=data.items||[];categories=data.categories||[];render();if(message)note(message,'good');
- }
- async function change(story_url,action,category=null){
-   if(busy)return;busy=true;render();note('Saving Racing Wire change…');
-   try{
-     const data=await api({method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({story_url,action,category})});
-     stories=data.items||[];categories=data.categories||categories;note('Racing Wire updated.','good');
-   }catch(error){note(error.message,'error');}
-   finally{busy=false;render();}
- }
- $('wireRefresh').addEventListener('click',()=>refresh('Racing Wire stories refreshed.').catch(error=>note(error.message,'error')));
- refresh().catch(error=>note('Racing Wire editor unavailable: '+error.message,'error'));
-})();
-</script>
+
 
 <script>
 (()=>{
@@ -1331,8 +1251,7 @@
   const bundleInventory=document.getElementById('bundleInventory');
   const bundleNotice=document.getElementById('bundleNotice');
   const articleEditor=journalDetails.querySelector('#journal-editor');
-  const wireEditor=journalDetails.querySelector('#racing-wire-editor');
-  if(!repository||!oldLayout||!individualEditor||!productList||!bundleArea||!bundleEditor||!bundleBuilder||!bundlePickerColumn||!candidateList||!bundleInventory||!bundleNotice||!articleEditor||!wireEditor)return;
+  if(!repository||!oldLayout||!individualEditor||!productList||!bundleArea||!bundleEditor||!bundleBuilder||!bundlePickerColumn||!candidateList||!bundleInventory||!bundleNotice||!articleEditor)return;
 
   const workspace=document.createElement('div');
   workspace.id='rr-publish-workspace';
@@ -1397,10 +1316,7 @@
     articleLayout.classList.remove('layout');articleLayout.removeAttribute('style');
     articleListColumn.remove();
   }
-  const wireTools=document.createElement('details');wireTools.className='rr-wire-tools';
-  const wireSummary=document.createElement('summary');wireSummary.textContent='Racing Wire story controls';
-  wireTools.append(wireSummary,wireEditor);
-  journalPane.append(articleEditor,wireTools);
+  journalPane.append(articleEditor);
 
   main.append(tabs,help,individualPane,bundlePane,journalPane);
   workspace.append(main,files);

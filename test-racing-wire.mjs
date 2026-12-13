@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync,readdirSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import vm from 'node:vm';
 import {PREVIEW_LIVE_FEEDS,PREVIEW_DIAGNOSTIC_FEEDS,PREVIEW_LIVE_OFFICIAL_NEWS_PAGES,PREVIEW_OFFICIAL_NEWS_PAGES,PREVIEW_LIVE_JSON_SOURCES,handleRacingWire,handlePreviewRacingWire,handleAdminRacingWire,previewExternalItems,parseRacingRss,parseOfficialNewsPage,parseOneStNewsPage,parseBreedersCupNewsPage,parseFasigNewsArchive,parseOfficialJsonItems,categorize,refreshRacingWire,testPreviewRssFeeds,groupRacingWireStories,curateRacingWireStories,scoreRacingWireItem,subjectKind,socialPreview} from './src/racing-wire.js';
 const db=new DatabaseSync(':memory:');
@@ -426,199 +426,28 @@ assert.ok(preview.summary.includes('workout'));
 assert.ok(!preview.summary.includes('imagined'));
 assert.equal(socialPreview('Short original post').title,'Short original post');
 assert.equal(socialPreview('Short original post').summary,'');
-const wirePage=readFileSync(new URL('./public/preview/racing-wire-5333548f0ffee31ba519b2470ffb/index.html',import.meta.url),'utf8');
-for(const type of ['horse','owner','trainer','jockey','race','stable','racetrack','breeding','sale','regulatory','achievement','industry','international']){
- assert.ok(wirePage.includes("'"+type+"'"), 'Approved subject filter and badge kind configured: '+type);
-}
-assert.ok(wirePage.includes('Source: '),'Source attribution exists');
-assert.ok(wirePage.includes("category.className='category-pill'")&&wirePage.includes("tags.className='story-tags'"),'Every Racing Wire story renders a right-side category tag');
-assert.ok(wirePage.includes("if(x.type&&x.type!==x.category)")&&wirePage.includes("typ.className='type-pill'"),'Specific event tags remain available beneath the category tag without duplicating it');
-assert.ok(wirePage.includes('.story-tags{display:flex;flex-direction:column;align-items:flex-end'), 'Desktop story tags stay aligned to the right edge');
-assert.ok(wirePage.includes('.item>.story-tags{grid-column:2;justify-self:start;align-items:flex-start;max-width:100%;min-width:0}'), 'Mobile category and event pills remain inside the story card');
-assert.ok(!wirePage.includes('bsky.app'),'Preview contains no Blue Sky source links');
-assert.ok(wirePage.includes('Also reported by:'),'UI offers linked alternate sources when one event has several reports');
-assert.ok(!wirePage.includes('TRENDING TOPICS'),'Trending Topics sidebar removed');
-assert.ok(!wirePage.includes('NEWS SOURCE DESK'),'Source directory sidebar removed');
-assert.ok(!wirePage.includes('UPCOMING STAKES')&&!wirePage.includes('rrw-stake-row'),
- 'Upcoming Stakes block is removed from the Racing Wire news page');
-assert.ok(wirePage.includes('.workspace{display:block}'),
- 'News feed uses the full content width after sidebar removal');
-assert.ok(!wirePage.includes('UNLISTED DESIGN PREVIEW')&&!wirePage.includes('Test real RSS'),'Viewer-facing preview and diagnostic labels are removed');
-assert.ok(!wirePage.includes('const samples=[')&&!wirePage.includes('DEMO ONLY')&&!wirePage.includes('not a real report')&&!wirePage.includes('Example:'),
- 'All fake/demo stories are permanently removed from the preview code');
-assert.ok(!wirePage.includes('showExamples')&&!wirePage.includes('showActual'),
- 'Fake/live mode switch is removed; verified items are the only news stream');
-assert.ok(wirePage.includes('source')&&wirePage.includes('title')&&wirePage.includes('summary'),'News cards support original link and faithful source content');
-assert.ok(wirePage.includes("/api/preview/racing-wire-5333548f0ffee31ba519b2470ffb?refresh="),'Preview fetches only the unlisted API with cache-busting');
-assert.ok(wirePage.includes('rail-rye-ivory-logo.png'),'Owner-approved Rail & Rye branding reused');
 
-assert.ok(wirePage.includes('/assets/approved/saddlecloths/8.png'),'Racing Wire is numbered Page 8');
-assert.ok(wirePage.includes("background-image:url('/assets/approved/racing-wire/hero-race.webp?v=4')"),
- 'Racing Wire hero uses the same background-image rendering mechanism as the Journal');
-assert.ok(!wirePage.includes('rrw-hero-media')&&!wirePage.includes('rrw-hero-image'),
- 'No separate hero media layer competes with the shared production hero');
-const heroAsset=readFileSync(new URL('./public/assets/approved/racing-wire/hero-race.webp',import.meta.url));
-assert.equal(heroAsset.subarray(0,4).toString(),'RIFF','Hero asset has valid RIFF header');
-assert.equal(heroAsset.subarray(8,12).toString(),'WEBP','Hero asset is a real WebP');
-assert.ok(heroAsset.length>50000,'Hero asset is not a truncated placeholder');
-assert.ok(!wirePage.includes('class="hero-art"'),'Temporary SVG hero artwork removed');
-assert.ok(wirePage.includes('rr-page-saddle-kicker')&&wirePage.includes('rr-page-title')&&
- wirePage.includes('rr-page-rule')&&wirePage.includes('rr-page-description'),
- 'Page 8 uses the same canonical numbered-page title treatment');
-assert.ok(wirePage.includes('class="heritage-inner-hero rrw-wire-hero"')&&
- wirePage.includes('class="heritage-shell rr-racecards-hero-grid rrw-numbered-hero-grid"')&&
- wirePage.includes('class="rr-racecards-intro rr-page-intro rr-page-intro--grid"'),
- 'Racing Wire uses the same numbered-page hero grid, left intro column and title geometry as pages 2–5');
-assert.ok(wirePage.includes('/assets/rail-rye-pages.css?v=43'),
- 'Racing Wire loads the current numbered-page geometry stylesheet used by Race Cards / Publications');
-assert.ok(!wirePage.includes('rr-page-intro--hero'),
- 'Old free-positioned hero intro is removed so the saddle chip cannot drift from pages 2–5');
-assert.ok(!wirePage.includes('rr-single-screen-hero'),
- 'Racing Wire does not use the single-screen flex mode that collapses when a live feed is present');
-assert.ok(!wirePage.includes('rrw-hero-media')&&!wirePage.includes('rrw-hero-image')&&!wirePage.includes('rrw-wire-hero:before{z-index'),
- 'Racing Wire has no custom media/overlay stacking path');
-assert.ok(!wirePage.includes('min-height:var(--rr-shared-photo-hero-height,600px)'),
- 'Shared stylesheet, not page-local CSS, owns hero height');
-assert.ok(!wirePage.includes('rrw-masthead')&&!wirePage.includes('class="hero"')&&!wirePage.includes('hero-inner')&&!wirePage.includes('rrw-hero-shade'),
- 'Old custom masthead, hero frame and competing overlay are completely removed');
-assert.ok(wirePage.indexOf('<header class="heritage-header">')>wirePage.indexOf('class="heritage-inner-hero rrw-wire-hero"'),
- 'Production header sits inside the hero image frame exactly like the other pages');
-assert.ok(wirePage.includes('The Latest from the Backstretch.'),'Approved Racing Wire title is present');
-assert.ok(wirePage.includes('<main class="wrap heritage-shell">'),'News body uses the same production shell geometry as the numbered pages');
-assert.ok(wirePage.includes('id="allNews"')&&wirePage.includes('aria-pressed="true">All News</button>'),'All News has an explicit filter control');
-assert.ok(wirePage.includes('id="leadSection"')&&wirePage.includes('Top Story'),'High-value stories have a lead-story presentation');
-assert.ok(wirePage.includes('id="secondarySection"')&&wirePage.includes('More to Know'),'Racing Wire has a secondary visual-story tier beneath the lead story');
-assert.ok(wirePage.includes("x.published_at_estimated?'Recent':labelTime(x.published_at)"),'Undated publisher headlines are labeled Recent instead of receiving a fabricated time');
-assert.ok(wirePage.includes("x.editorial?.placement==='top'")&&wirePage.includes("x.editorial?.placement==='more'"),'Page 8 honors owner Top Story and More to Know overrides');
-assert.ok(wirePage.includes("x.editorial?.placement==='top'&&hasStoryImage(x)")&&wirePage.includes("hasStoryImage(x)&&Number(x.editorial_score)>=82"),'Top Story is always selected from stories with a usable article image');
-assert.ok(wirePage.includes("editorial?.placement==='more'&&typeof x.image_url==='string'")&&wirePage.includes("!failedImages.has(x.image_url)"),'More to Know only promotes usable image-backed stories');
-assert.ok(wirePage.includes("Number.isFinite(Number(a.newsroom_rank))")&&wirePage.includes("return ar-br"),'Default Page 8 order preserves balanced newsroom rank');
-assert.ok(wirePage.includes(".secondary-story.item{grid-template-columns:250px minmax(0,1fr) auto;padding:14px 18px")&&wirePage.includes("justify-self:center;align-self:center"),'More to Know photos are centered and inset from card edges');
-assert.ok(wirePage.includes(".slice(0,3)")&&wirePage.includes("secondary-story"),'Secondary tier promotes at most three image-backed stories');
-assert.ok(wirePage.includes("storyCard(x,false,false)"),'Stories below the promoted tier return to compact badge cards');
-assert.ok(!wirePage.includes('function priorityFor(x)')&&!wirePage.includes('wire-urgent')&&!wirePage.includes('priority-label'),'Urgency experiment is fully removed from the compact wire');
-assert.ok(wirePage.includes('function storyVisual(')&&wirePage.includes('x.image_url')&&wirePage.includes("className='story-media'"),'Story cards can render publisher-supplied RSS photography');
-assert.ok(wirePage.includes('failedImages.add(x.image_url);render()'),'Failed feature/secondary images are removed from promotion and replaced by another image-backed story');
-assert.ok(wirePage.includes("img.referrerPolicy='no-referrer'"),'External feed images do not receive the private preview URL as referrer');
-assert.ok(!wirePage.includes('Open the original source for the full update.'),'External stories never repeat generic filler summaries');
-assert.ok(!wirePage.includes('const actionMap='),'Generic duplicate category pills are removed');
-assert.ok(wirePage.includes("if(x.type&&x.type!==x.category)"),'Only meaningful non-duplicate event labels create the secondary story pill');
-assert.ok(wirePage.includes('.item .emblem{width:88px;height:88px'),
- 'News-card badges are enlarged on desktop');
-assert.ok(!wirePage.includes('const shapes={')&&!wirePage.includes("el.innerHTML='<svg"),
- 'Temporary inline SVG badge system is completely removed');
-assert.ok(wirePage.includes("const badgeAssetFiles=Object.freeze({international:'world'})")&&wirePage.includes("img.src='/assets/approved/racing-wire/badges/'+asset+'.png?v=16'"),
- 'International resolves to the new world badge asset and the cache version is bumped');
-assert.ok(!wirePage.includes("safe==='international'")&&!wirePage.includes('data:image/png;base64'),
- 'International uses the same approved PNG loader as every other Racing Wire badge with no legacy special-case rendering');
-assert.ok(!wirePage.includes('breeding-dna-v2.svg')&&!wirePage.includes("kind==='breeding'"),
- 'No custom breeding badge renderer or replacement SVG can override the approved family');
-assert.ok(!wirePage.includes('badges.webp')&&!wirePage.includes('.badge-horse{background-position')&&!wirePage.includes('.badge-achievement{background-position'),
- 'Old badge sprite and badge-specific sprite-position rules are removed');
-const approvedBadgeFiles=['achievement.png','breeding.png','horse.png','industry.png','jockey.png','owner.png','race.png','racetrack.png','regulatory.png','sale.png','stable.png','trainer.png','world.png'];
-const badgeDirectory=readdirSync(new URL('./public/assets/approved/racing-wire/badges/',import.meta.url)).sort();
-assert.deepEqual(badgeDirectory,approvedBadgeFiles,
- 'Badge directory contains exactly the approved PNG set and no legacy/sprite/SVG assets');
-for(const badge of ['horse','jockey','trainer','owner','stable','race','racetrack','breeding','sale','industry','regulatory','achievement','world']){
- const badgeAsset=readFileSync(new URL('./public/assets/approved/racing-wire/badges/'+badge+'.png',import.meta.url));
- assert.equal(badgeAsset.subarray(0,8).toString('hex'),'89504e470d0a1a0a','Approved '+badge+' badge is a real PNG');
- assert.equal(badgeAsset.readUInt32BE(16),96,'Approved '+badge+' badge is 96px wide');
- assert.equal(badgeAsset.readUInt32BE(20),96,'Approved '+badge+' badge is 96px high');
- assert.ok(badgeAsset.length>8000,'Approved '+badge+' badge is a usable PNG asset from the approved badge family');
-}
-const breedingBadge=readFileSync(new URL('./public/assets/approved/racing-wire/badges/breeding.png',import.meta.url));
-assert.equal(breedingBadge.subarray(0,8).toString('hex'),'89504e470d0a1a0a',
- 'Canonical breeding badge is a real PNG');
-assert.ok(breedingBadge.length>8000,
- 'Canonical breeding PNG is full-resolution family artwork');
-assert.ok(wirePage.includes('.more[hidden]{display:none!important}'),
- 'Load-more cannot appear when there are zero verified stories');
-assert.ok(wirePage.includes('setInterval(()=>{if(!document.hidden)loadVerified()},180000)'),
- 'Racing Wire auto-refreshes every three minutes while visible');
-assert.ok(wirePage.includes("document.addEventListener('visibilitychange'"),
- 'Returning to the Racing Wire tab forces a fresh update');
-assert.ok(wirePage.includes("?refresh='+Date.now()"),
- 'Each refresh uses a cache-busting API request');
-assert.ok(wirePage.includes("function dayLabel(iso)")&&wirePage.includes("return 'Today'")&&wirePage.includes("return 'Yesterday'"),
- 'Wire groups the chronological feed into scannable day sections');
-
-
-const journalPage=readFileSync(new URL('./public/journal/index.html',import.meta.url),'utf8');
-const journalFooter=journalPage.match(/<footer class="heritage-footer">[\s\S]*?<\/footer>/)?.[0];
-const previewFooter=wirePage.match(/<footer class="heritage-footer">[\s\S]*?<\/footer>/)?.[0];
-assert.ok(journalFooter,'Canonical Rail & Rye footer exists');
-assert.equal(previewFooter,journalFooter,'Preview footer, support/legal links and social icons exactly match canonical Journal');
-const journalHeader=journalPage.match(/<header class="heritage-header">[\s\S]*?<\/header>/)?.[0];
-const previewHeader=wirePage.match(/<header class="heritage-header">[\s\S]*?<\/header>/)?.[0];
-assert.ok(previewHeader && journalHeader,'Preview uses the existing production header component');
-assert.ok(previewHeader.includes('heritage-strap') && previewHeader.includes('header-horse.webp'),'Centered production racing strap retained');
-assert.ok(previewHeader.includes('heritage-mobile-nav'),'Production mobile navigation retained');
-assert.ok(!previewHeader.includes('>The Racing Wire</a>'),'Unlisted preview does not add a public Racing Wire navigation pill');
-assert.ok(previewHeader.includes('href="/our-approach/"'),'Our Approach is included in the shared navigation');
-assert.equal((previewHeader.match(/class="heritage-nav-pill"/g)||[]).length,5,'Desktop header has the five approved public navigation pills');
-assert.ok(wirePage.includes('/assets/rail-rye-core.css?v=') &&
- wirePage.includes('/assets/rail-rye-components.css?v=') &&
- wirePage.includes('/assets/rail-rye-pages.css?v='),'Header/footer use actual versioned site stylesheets');
-const normalizedPreviewHeader=previewHeader
- .replace('<a class="heritage-nav-pill" href="/journal/">The Journal</a>', '<a class="heritage-nav-pill" href="/journal/" aria-current="page">The Journal</a>')
- .replace('<a href="/journal/">The Journal</a>', '<a href="/journal/" aria-current="page">The Journal</a>');
-assert.equal(normalizedPreviewHeader,journalHeader,'Header markup/layout exactly matches canonical Journal aside from current-page semantics');
-assert.ok(!wirePage.includes('<header><div class="header-inner">'),'Custom mock header removed');
-assert.ok(!wirePage.includes('<footer>THE RACING WIRE'),'Short mock footer removed');
-
-assert.ok(!/<img\b[^>]+src=['"]https?:\/\//i.test(wirePage),'No borrowed publisher images');
-const clientJs=wirePage.match(/<script>([\s\S]*?)<\/script>/);
-assert.ok(clientJs,'Preview contains interactive JavaScript');
-new vm.Script(clientJs[1],{filename:'racing-wire-preview.js'});
-// Exercise the actual Worker route with a deliberately bad asset MIME type.
-// Prevent regression to iOS downloading the preview as an attachment.
+// The source adapters remain covered above with synthetic responses only.
+// The retired public/preview surface must never invoke them or read an asset.
 const {default:siteWorker}=await import('./src/index.js');
-const livePreviewPath='/preview/racing-wire-5333548f0ffee31ba519b2470ffb/';
-const mockAssets={fetch:async input=>{
- assert.equal(new URL(input.url).pathname,livePreviewPath);
- return new Response('<!doctype html><html><body>Rendered preview</body></html>',{
-  status:200,headers:{'Content-Type':'application/octet-stream',
-  'Content-Disposition':'attachment; filename="racing-wire-preview"'}
- });
-}};
-const html=await siteWorker.fetch(new Request('https://railandryeracing.com'+livePreviewPath),
-  {ASSETS:mockAssets},{});
-assert.equal(html.status,200);
-assert.match(html.headers.get('content-type'),/text\/html/i);
-assert.equal(html.headers.get('content-disposition'),null);
-assert.match(html.headers.get('x-robots-tag'),/noindex/i);
-assert.match(html.headers.get('content-security-policy'),/thoroughbreddailynews\.com/,'Preview CSP permits trusted publisher-supplied feed images');
-assert.match(await html.text(),/Rendered preview/);
-assert.equal((await siteWorker.fetch(new Request('https://railandryeracing.com'+livePreviewPath,
- {method:'HEAD'}),{ASSETS:mockAssets},{})).status,200);
-
+const origin='https://railandryeracing.com',retired='/preview/racing-wire-5333548f0ffee31ba519b2470ffb/';
+let externalCalls=0,assetCalls=0;const oldFetch=globalThis.fetch;
+globalThis.fetch=async()=>{externalCalls++;throw Error('Retired Racing Wire must not fetch news')};
+try{
+ for(const path of ['/api/racing-wire','/api'+retired.slice(0,-1),'/api'+retired+'feed-test',retired]){
+  for(const method of ['GET','HEAD']){
+   const r=await siteWorker.fetch(new Request(origin+path,{method}),{ASSETS:{fetch:async()=>{assetCalls++;throw Error('Retired preview must not load assets')}}},{});
+   assert.equal(r.status,410,path+' '+method);assert.match(r.headers.get('X-Robots-Tag'),/noindex/);assert.equal(r.headers.get('Cache-Control'),'no-store');
+  }
+ }
+}finally{globalThis.fetch=oldFetch}
+assert.equal(externalCalls,0);assert.equal(assetCalls,0);
+assert.equal(existsSync(new URL('./public'+retired+'index.html',import.meta.url)),false);
 const router=readFileSync(new URL('./src/index.js',import.meta.url),'utf8');
-assert.ok(router.includes("handleAdminRacingWire")&&router.includes("path===\"/api/admin/racing-wire-editorial\""),'Racing Wire editorial API is routed only through the authenticated admin namespace');
-assert.ok(router.includes("const previewApi='/api/preview/racing-wire-5333548f0ffee31ba519b2470ffb'"),'Only exact unlisted API path exists');
-assert.ok(router.includes("path===previewApi+'/feed-test'")&&router.includes('testPreviewRssFeeds'),'Real-feed test endpoint stays under the unlisted preview namespace');
-assert.ok(router.includes("const previewSlug='/preview/racing-wire-5333548f0ffee31ba519b2470ffb/'"),'Only exact unlisted web path exists');
-assert.ok(router.includes('X-Robots-Tag'),'Preview responses disable search indexing');
-assert.ok(router.includes("headers.set('Content-Type','text/html; charset=utf-8')"),'Preview is served explicitly as HTML, never as a PDF/download');
-assert.ok(router.includes("assetUrl.pathname=previewSlug"),'Preview is resolved using its real index.html folder');
-assert.ok(!router.includes("preview.pathname='/admin/racing-wire-preview.html'"),'No legacy admin-asset redirect which can break mobile');
-assert.ok(router.includes("headers.delete('Content-Disposition')"),'No attachment download header');
-
-assert.ok(router.includes("headers.set('Referrer-Policy','no-referrer')"),'Preview URL not sent as HTTP referrer');
-assert.ok(!router.includes("if(path==='/api/admin/racing-wire-preview')"),'No unnecessary admin API alias');
-assert.ok(!router.includes('if(path==="/api/racing-wire")'),'No public news endpoint');
-const home=readFileSync(new URL('./public/index.html',import.meta.url),'utf8');
-assert.ok(!home.includes('/racing-wire/'),'No public navigation pill until explicit launch approval');
-const wrangler=readFileSync(new URL('./wrangler.jsonc',import.meta.url),'utf8');
-assert.ok(wrangler.includes('"/preview/*"'),'Preview URL reaches Worker for exact route handling');
-const publisherDesk=readFileSync(new URL('./public/admin/index.html',import.meta.url),'utf8');
-assert.ok(publisherDesk.includes('id="racing-wire-editor"')&&publisherDesk.includes('Pin Top Story')&&publisherDesk.includes('Promote to More to Know')&&publisherDesk.includes('Restore automatic'),'Publisher Desk exposes Racing Wire editorial controls');
-assert.ok(publisherDesk.includes("Top Story requires a story image")&&publisherDesk.includes("More to Know requires a story image"),'Publisher Desk prevents image-less stories from visual promotion tiers');
-assert.ok(publisherDesk.includes("/api/admin/racing-wire-editorial"),'Publisher Desk uses the authenticated Racing Wire editorial endpoint');
-assert.ok(publisherDesk.includes('/preview/racing-wire-5333548f0ffee31ba519b2470ffb/'),'Publisher Desk offers owner a working shareable preview link');
-assert.ok(!home.includes('racing-wire-5333548f0ffee31ba519b2470ffb'),'No public homepage preview link');
-assert.ok(!wirePage.includes('OWNER ACCESS ONLY'),'Viewer sign-in is not required');
-assert.equal(subjectKind('A stallion retires to stud','Breeding'),'breeding');
-assert.equal(subjectKind('New sales figures','Sales / Auctions'),'sale');
-assert.equal(subjectKind('Racing commission announces rule change','Regulatory'),'regulatory');
-
-console.log('PASS Racing Wire: original published-only news, archive/draft secrecy, approved-only RSS source gate, safe publisher links, XML safety, categorization.');
+assert.match(router,/if\(path==="\/api\/admin\/racing-wire-editorial"\)return fail\("Racing Wire is disabled",410\)/);
+assert.doesNotMatch(router,/refreshRacingWire\(env\)|handlePreviewRacingWire\(request/);
+const home=readFileSync(new URL('./public/index.html',import.meta.url),'utf8'),admin=readFileSync(new URL('./public/admin/index.html',import.meta.url),'utf8');
+assert.ok(!home.includes(retired)&&!admin.includes(retired));
+assert.doesNotMatch(admin,/\/api\/admin\/racing-wire-editorial|id="racing-wire-editor"|wireRefresh/);
+assert.match(admin,/id="journal-editor"/);
+console.log('PASS Racing Wire offline adapters and permanent public retirement: no preview, polling, network or asset access; Journal retained.');

@@ -463,7 +463,7 @@ export default {
       if(pulseImage)return handlePulseImage(request,env,pulseImage);
       const pulseRoute=path.match(/^\/pulse\/(\d{4}-\d{2}-\d{2})\/([a-z0-9-]+)\/?$/);
       if(pulseRoute)return handlePulsePage(request,env,pulseRoute);
-      if(path==="/api/racing-wire")return fail("Racing Wire is disabled",410);
+      if(path==="/api/racing-wire"||path.startsWith("/api/preview/racing-wire-")||path.startsWith("/preview/racing-wire-"))return new Response(request.method==="HEAD"?null:"Racing Wire is disabled",{status:410,headers:{...textHeaders,"Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow, noarchive"}});
       if(path.startsWith("/api/product-tabs/"))return handleProductTabs(request,env,url);
       if(path.startsWith("/api/race-card-alerts/"))return handleRaceCardAlerts(request,env,url);
       if(path.startsWith("/api/membership/"))return handleMembershipApi(request,env,url);
