@@ -14,7 +14,7 @@ class ResumeTest(unittest.TestCase):
         data={'schema_version':1,'date':d,'slug':t,'packet_sha256':h,**fields}
         raw=json.dumps(data).encode()
         key='production/scratch-release/'+d+'/'+t+'/'+kind+'/'+h+'.json'
-        self.objects[key]=(raw,{'customer_publish_approved':'true',('sha256' if kind=='delivery-receipts' else 'content_sha256'):hashlib.sha256(raw).hexdigest()})
+        self.objects[key]=(raw,{'customer_publish_approved':'true',('sha256' if kind.endswith('delivery-receipts') else 'content_sha256'):hashlib.sha256(raw).hexdigest()})
         return key
     def release(self):
         d,t=self.m['date'],self.m['slug'];suffix=d+'/'+t+'.json'
@@ -52,4 +52,18 @@ class ResumeTest(unittest.TestCase):
     def test_select_only_latest_revision(self):
         new=dict(self.m,raw_sha256='e'*64,notice_at='2026-12-04T15:05:00Z')
         self.assertEqual(select([(Path('old.json'),self.m),(Path('new.json'),new)],self.m['date']),[Path('new.json')])
+    def test_core_receipt_never_completes_pick(self):
+        self.m['release_lane']='SCRATCH_CORE_ONLY_V1'
+        d,t=self.m['date'],self.m['slug'];suffix=d+'/'+t+'.json'
+        k=self.save('core-receipts',status='VERIFIED_SCRATCH_CORE_RELEASE',scratches=3,objects={x:'c'*64 for x in ['projections/dashboard/'+suffix,'projections/f4-ordered/'+suffix,'projections/qa/'+d+'/final-fields/'+t+'.json','race-day-pulse/same-state/'+suffix]})
+        self.assertEqual(receipt_state(self.m,self.get,3),'CORE_PUBLISHED')
+        self.save('core-delivery-receipts',status='VERIFIED_CORE_CUSTOMER_DELIVERY',release_receipt_sha256=hashlib.sha256(self.objects[k][0]).hexdigest())
+        self.assertEqual(receipt_state(self.m,self.get,3),'CORE_DELIVERED')
+        full={k:v for k,v in self.m.items() if k!='release_lane'}
+        self.assertEqual(receipt_state(full,self.get,3),'PENDING')
+        with self.assertRaisesRegex(ValueError,'withdrawals'):receipt_state(self.m,self.get,4)
+    def test_core_receipt_extra_pick_key_rejected(self):
+        self.m['release_lane']='SCRATCH_CORE_ONLY_V1'
+        self.save('core-receipts',status='VERIFIED_SCRATCH_CORE_RELEASE',objects={'racing-intelligence/product-tabs/pick-tickets/x.json':'c'*64})
+        with self.assertRaisesRegex(ValueError,'scope|incomplete'):receipt_state(self.m,self.get)
 if __name__=='__main__':unittest.main()
