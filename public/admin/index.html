@@ -1352,7 +1352,7 @@
   const bundleTab=makeTab('rr-bundle-tab','Bundle','rr-bundle-pane',false);
   const journalTab=makeTab('rr-journal-tab','Journal article','rr-journal-pane',false);
   const help=document.createElement('p');help.className='rr-publish-help';
-  help.textContent='Choose one publication type. Select bundle PDFs in the left panel; all uploaded files remain listed on the right.';
+  help.textContent='Choose one publication type. Select racing tabs for a bundle on the left. Private reference files remain separate on the right.';
 
   const individualPane=document.createElement('section');
   individualPane.id='rr-individual-pane';individualPane.className='rr-publish-mode';
@@ -1368,7 +1368,7 @@
   bundlePane.setAttribute('role','tabpanel');bundlePane.setAttribute('aria-labelledby','rr-bundle-tab');bundlePane.hidden=true;
   const picker=document.createElement('section');
   picker.id='rr-bundle-picker';picker.className='panel rr-bundle-picker';
-  const pickerTitle=document.createElement('h3');pickerTitle.textContent='Choose PDFs for this bundle';
+  const pickerTitle=document.createElement('h3');pickerTitle.textContent='Choose racing tabs for this bundle';
   const pickerHelp=document.createElement('p');pickerHelp.className='detail';
   pickerHelp.textContent='Select 2–12 eligible racing tabs. Optional source PDFs remain private.';
   const candidateTitle=candidateList.previousElementSibling;
