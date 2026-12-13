@@ -13,7 +13,7 @@
  let certified=[],entries=[],intake=null,scratchUpdate=null,activeSeq=null,activeTier=0;
  let activeMode="rail",builderLegs=[],expandedRaceNumbers=new Set();
  const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n;};
- const money=cents=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
+ const money=cents=>{const currency=activeSeq?.reference_state!==undefined?activeSeq.currency:"USD";return ["USD","CAD"].includes(currency)?new Intl.NumberFormat("en-US",{style:"currency",currency}).format(cents/100):"—";};
  const toDate=v=>{const d=new Date(v+"T12:00:00Z");return Number.isNaN(d.valueOf())?v:new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(d)};
  const ticketLabel=role=>({LEAN:"Lean Ticket",FULL_COVERAGE:"Full Coverage",BEST_POSSIBLE:"Best Possible Ticket"}[role]||role);
  const titleKind=n=>({3:"Pick 3",4:"Pick 4",5:"Pick 5",6:"Pick 6"}[n]||"Pick "+n);
@@ -197,7 +197,7 @@
  function builderAllowed(){
   if(activeSeq?.reference_state===undefined)return !!selectedTicket();
   const b=activeSeq.builder,u=activeSeq.unit_cents,m=activeSeq.minimum_total_cents;
-  return (referenceFree()||activeSeq.reference_state==="RECTANGLE"&&!!selectedTicket())&&b?.enabled===true&&b.minimum_verified===true&&b.preview_only===false&&Number.isSafeInteger(u)&&u>0&&Number.isSafeInteger(m)&&m>=u&&m%u===0&&Array.isArray(activeSeq.race_fields)&&activeSeq.race_fields.length===numberFrom(activeSeq)&&activeSeq.race_fields.every(f=>!!racePwin(f.race_number));
+  return (referenceFree()||activeSeq.reference_state==="RECTANGLE"&&!!selectedTicket())&&b?.enabled===true&&b.minimum_verified===true&&b.preview_only===false&&["USD","CAD"].includes(activeSeq.currency)&&Number.isSafeInteger(u)&&u>0&&Number.isSafeInteger(m)&&m>=u&&m%u===0&&Array.isArray(activeSeq.race_fields)&&activeSeq.race_fields.length===numberFrom(activeSeq)&&activeSeq.race_fields.every(f=>!!racePwin(f.race_number));
  }
  function resetBuilder(){
   const ticket=selectedTicket();
