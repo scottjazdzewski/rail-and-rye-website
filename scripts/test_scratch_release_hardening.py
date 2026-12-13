@@ -1,5 +1,5 @@
-import unittest,copy
-from scratch_release_inventory import certified_scratch_inventory,live_catalog_has_track,prior_excluded_dfs_withdrawals
+import unittest,copy,json,hashlib
+from scratch_release_inventory import certified_scratch_inventory,live_catalog_has_track,prior_excluded_dfs_withdrawals,verified_core_recovery,refreshed_core_proof
 class HardeningTest(unittest.TestCase):
  def setUp(self):
   self.card={"races":[{"race_number":1,"entries":[{"program_number":"1A","horse_name":"Survivor"},{"program_number":"2","horse_name":"Other"}],"scratches":[{"program_number":"1","horse_name":"Withdrawn"}]}]}
@@ -26,4 +26,40 @@ class HardeningTest(unittest.TestCase):
   slate={"races":[{"track":"Test Track","num":1,"horses":[{"program":"1","name":"Previously scratched but priced"},{"program":"2","name":"Still active"}]}]}
   conditional={"conditional_roster":[{"race":1,"program":"1","horse":"Previously scratched but priced","status":"SCRATCHED"},{"race":1,"program":"3","horse":"Absent prior","status":"SCRATCHED"},{"race":1,"program":"4","horse":"Reserve","status":"NOT_DRAWN"}]}
   self.assertEqual(prior_excluded_dfs_withdrawals("Test Track",conditional,slate),{(1,"3","absent prior")})
+class CoreRecoveryTest(unittest.TestCase):
+ def setUp(self):
+  self.date='2026-12-13';self.slug='test-track';self.root='production/scratch-release/'+self.date+'/'+self.slug+'/'
+  suffix=self.date+'/'+self.slug+'.json'
+  self.keys={'projections/dashboard/'+suffix,'projections/f4-ordered/'+suffix,'projections/qa/'+self.date+'/final-fields/'+self.slug+'.json','race-day-pulse/same-state/'+suffix}
+  self.current={k:{'raw':json.dumps({'key':k}),'meta':{'customer_publish_approved':'true'}} for k in self.keys}
+  self.h='a'*64
+  self.receipt={'schema_version':1,'status':'VERIFIED_SCRATCH_CORE_RELEASE','date':self.date,'slug':self.slug,'packet_sha256':self.h,'objects':{k:self.sha(v['raw']) for k,v in self.current.items()}}
+  self.objects={};self.save()
+ def sha(self,x):return hashlib.sha256(x.encode()).hexdigest()
+ def save(self):
+  raw=json.dumps(self.receipt);self.objects[self.root+'core-receipts/'+self.h+'.json']={'raw':raw,'meta':{'customer_publish_approved':'true','content_sha256':self.sha(raw)}}
+ def recover(self,pins):
+  return verified_core_recovery(self.objects.get,self.root,pins,self.current,self.keys,self.date,self.slug)
+ def test_recover_earlier_ancestor_after_two_failed_repairs(self):
+  self.assertEqual(self.recover(['c'*64,'b'*64,self.h]),self.receipt)
+ def test_unlinked_receipt_not_reused(self):
+  with self.assertRaisesRegex(ValueError,'without authenticated'):self.recover(['b'*64])
+ def test_superseded_core_not_reused(self):
+  self.current[next(iter(self.keys))]['raw']='newer official revision'
+  with self.assertRaisesRegex(ValueError,'superseded'):self.recover([self.h])
+ def test_tampered_receipt_not_reused(self):
+  self.objects[self.root+'core-receipts/'+self.h+'.json']['meta']['content_sha256']='0'*64
+  with self.assertRaisesRegex(ValueError,'Unauthenticated'):self.recover([self.h])
+ def test_scope_must_match(self):
+  self.receipt['objects'].pop(next(iter(self.keys)));self.save()
+  with self.assertRaisesRegex(ValueError,'identity'):self.recover([self.h])
+ def test_refresh_preserves_all_evidence(self):
+  a={'verified_at':'2026-12-13T15:00:00Z','races':[{'official_retrieved_at':'2026-12-13T14:59:00Z','official':['1','2']}],'official_changes_sha256':'a'*64}
+  b=dict(a,verified_at='2026-12-13T15:20:00Z')
+  self.assertTrue(refreshed_core_proof(json.dumps(a),json.dumps(b)))
+  self.assertFalse(refreshed_core_proof(json.dumps(b),json.dumps(a)))
+  c=copy.deepcopy(b);c['races'][0]['official'].pop()
+  self.assertFalse(refreshed_core_proof(json.dumps(a),json.dumps(c)))
+  c=copy.deepcopy(b);c['races'][0]['official_retrieved_at']='2026-12-13T15:10:00Z'
+  self.assertFalse(refreshed_core_proof(json.dumps(a),json.dumps(c)))
 if __name__=="__main__":unittest.main()
