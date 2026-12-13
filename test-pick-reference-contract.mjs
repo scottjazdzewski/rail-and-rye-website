@@ -5,7 +5,7 @@ import {sequenceKey,sequenceRaceNumbers} from './src/pick-sequence-legs.js';
 import {verifyReferenceFreeShape,forbidOfflineQualification} from './src/pick-reference-contract.js';
 import {normalizePickTickets} from './src/pick-tickets.js';
 import {publicPick} from './src/product-tab-content.js';
-const rr=[1,3,5],p={name:'Synthetic Pick 3',start_race:1,end_race:5,leg_races:rr,pool_id:'synthetic-a',reference_state:'NO_REFERENCE',play_status:'PASS',unit_cents:50,minimum_total_cents:100,tickets:[],race_fields:rr.map(race_number=>({race_number,programs:['1','2']})),review_probabilities:Object.fromEntries(rr.map(r=>[r,{'1':60,'2':40}])),builder:{enabled:true,minimum_verified:true,preview_only:false}};
+const rr=[1,3,5],p={name:'Synthetic Pick 3',start_race:1,end_race:5,leg_races:rr,pool_id:'synthetic-a',reference_state:'NO_REFERENCE',play_status:'PASS',unit_cents:50,minimum_total_cents:100,currency:'USD',tickets:[],race_fields:rr.map(race_number=>({race_number,programs:['1','2']})),review_probabilities:Object.fromEntries(rr.map(r=>[r,{'1':60,'2':40}])),builder:{enabled:true,minimum_verified:true,preview_only:false}};
 verifyReferenceFreeShape(p,sequenceRaceNumbers(p));
 const legacy={name:p.name,start_race:1,end_race:5,leg_races:rr,tickets:[{unit_cents:50}]};
 assert.equal(sequenceKey(legacy),JSON.stringify([p.name,1,5,50,rr]));
@@ -35,6 +35,7 @@ assert.equal(hooks.builderTotals().combinations,0);assert.equal(hooks.builderTot
 hooks.renderActive();hooks.build();hooks.choose();assert.equal(hooks.builderTotals().total_cents,50);hooks.build();
 const walk=e=>[e.textContent,...e.children.flatMap(walk)].filter(Boolean).join(' ');
 assert.match(walk(elements.get('#rr-pt-current')),/Below the official ticket minimum/);
+hooks.set({...p,currency:null});assert.equal(hooks.builderAllowed(),false);hooks.renderActive();
 hooks.set({...p,builder:{...p.builder,preview_only:true}});assert.equal(hooks.builderAllowed(),false);hooks.renderActive();
 hooks.set(p,true);hooks.build();assert.match(walk(elements.get('#rr-pt-current')),/Selections are being updated/);
 console.log('REFERENCE_FREE_CONTRACT_AND_DASHBOARD_PASS');
