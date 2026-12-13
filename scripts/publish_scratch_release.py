@@ -104,7 +104,11 @@ def main():
   print('FULL_SOURCE_RESERVE_ROSTER_PASS',T,ae,flush=True)
  # Finished tickets must have been constructed and validated in the private workspace.
  finished=p.get('finished_pick')
- need(isinstance(finished,dict) and finished.get('schema_version')==1 and finished.get('date')==D and finished.get('mode')=='scratch' and finished.get('policy') in ('CSF-1.4','RR-PICK-1.0-2026-12-05','RR-PICK-1.1-QUALITY-2026-12-05','RR-PICK-1.1-CORE-PASS-2026-12-06') and isinstance(finished.get('tracks'),list) and len(finished['tracks'])==1 and finished['tracks'][0].get('track')==N,'Private finished ticket payload required; no constructor fallback')
+ competitive=p.get('competitive_scratch')
+ if competitive is not None:
+  need(finished is None and isinstance(competitive,dict) and competitive.get('kind')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and competitive.get('scope')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and isinstance(a.get('competitive_pins'),dict) and a['competitive_pins'].get('scope')==competitive['scope'],'Separate sealed competitive scratch approval required')
+ else:
+  need(isinstance(finished,dict) and finished.get('schema_version')==1 and finished.get('date')==D and finished.get('mode')=='scratch' and finished.get('policy') in ('CSF-1.4','RR-PICK-1.0-2026-12-05','RR-PICK-1.1-QUALITY-2026-12-05','RR-PICK-1.1-CORE-PASS-2026-12-06') and isinstance(finished.get('tracks'),list) and len(finished['tracks'])==1 and finished['tracks'][0].get('track')==N,'Private finished ticket payload required; no constructor fallback')
  # DFS consumes only official withdrawals, never model prices.
  dk='fantasy/scratches/'+D+'.json';prior=get(dk);old=json.loads(prior['raw']) if prior else None
  excluded=prior_excluded_dfs_withdrawals(N,json.loads(conditional['raw']) if conditional else {},json.loads(Path('public/fantasy/slate-'+D+'.json').read_text()))
@@ -209,7 +213,7 @@ def main():
  q.update(dashboard_sha256=sha(compact(c)),ordered_sha256=sha(compact(f)),pulse_same_state={'status':'VERIFIED_SAME_STATE_PRESCRATCH','prescratch_pwin_sha256':s['prescratch_reference_output_sha256'],'tri_receipt_sha256':s['tri_receipt_sha256'],'dashboard_sha256':sha(compact(baseline))})
  propose(qk,q,meta|{'content_sha256':sha(compact(q))})
  # Owner policy: morning research editions are immutable during scratch processing.
- result=node('scripts/publish_scratch_products.mjs',{'package':p,'objects':objects,'now':stamp,'mode':'core-pulse'})
+ result=node('scripts/publish_scratch_products.mjs',{'package':p,'objects':objects,'now':stamp,'mode':'core-pulse',**({'prior_card_raw':original[ck]['raw'],'approved_competitive_pins':a['competitive_pins']} if competitive is not None else {})})
  for k,v in result.pop('objects').items():load(k);updates[k]=v
  print('ALL_CUSTOMER_READER_GATES_PASS',result,flush=True)
  # Public catalog network verification belongs to resumable delivery, not storage writes.

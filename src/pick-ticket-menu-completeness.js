@@ -1,3 +1,4 @@
+import {COMPETITIVE_SCRATCH_POLICY} from './pick-competitive-scratch.js';
 import {sequenceKey} from './pick-sequence-legs.js';
 import {PICK_QUALITY_POLICY,isPickQualityPolicy} from './pick-quality-gate.js';
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
@@ -36,9 +37,9 @@ export function completePickMenu(card,menu,archives=[],now=Date.now()){
   const closed=closure(card.date,post,now);
   if(current.has(k)){
    const q=current.get(k);
-   sequences.push((isPickQualityPolicy(card.formula_version)||card.formula_version==="RR-PICK-1.0-2026-12-05")?q:q.historical_reference?q:closed?{...q,historical_reference:{kind:card.status==="scratch_updated"?"scratch_adjusted_display":"current_issued",reason:closed}}:q);continue;
+   sequences.push((isPickQualityPolicy(card.formula_version)||card.formula_version===COMPETITIVE_SCRATCH_POLICY||card.formula_version==="RR-PICK-1.0-2026-12-05")?q:q.historical_reference?q:closed?{...q,historical_reference:{kind:card.status==="scratch_updated"?"scratch_adjusted_display":"current_issued",reason:closed}}:q);continue;
   }
-  if(isPickQualityPolicy(card.formula_version))throw Error("Quality edition must contain every approved sequence");
+  if(isPickQualityPolicy(card.formula_version)||card.formula_version===COMPETITIVE_SCRATCH_POLICY)throw Error("Quality edition must contain every approved sequence");
   // Old publisher froze updates 5 minutes before scheduled post. Do not offer
   // an older source as a current recommendation, even in that final window.
   const reason=closure(card.date,post,now,5);

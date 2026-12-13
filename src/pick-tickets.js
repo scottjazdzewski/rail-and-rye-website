@@ -1,3 +1,4 @@
+import {COMPETITIVE_SCRATCH_POLICY,verifyCompetitiveScratchSeal} from './pick-competitive-scratch.js';
 import {forbidOfflineQualification} from './pick-reference-contract.js';
 import {sequenceRaceNumbers,sequenceKey} from './pick-sequence-legs.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,qualityPolicyForDate,requiresPickQuality,requiresFinalTicketReview,FINAL_PICK_REVIEW_POLICY} from './pick-quality-gate.js';
@@ -320,14 +321,19 @@ export async function readPublishedPickTicketCards(env,raceDate){
    const ownerRelease=raw?.publication_mode==="owner-approved-gpt";
    if(ownerRelease!== (file.customMetadata?.publication_mode==="owner-approved-gpt"))continue;
    const card=normalizePickTickets(raw),scratches=publicScratches(raw?.scratches_by_race);
-   const policy=await required(card.date);if(policy&&card.formula_version!==policy&&!(card.date==='2026-12-06'&&card.formula_version===CORE_PASS_POLICY))throw Error("Retired Pick construction cannot replace approved revision");
-   if(requiresFinalTicketReview(card.date)&&card.status==="scratch_updated"){
+   const competitive=card.formula_version===COMPETITIVE_SCRATCH_POLICY;
+   if(competitive){await verifyCompetitiveScratchSeal(card,rawText,file.customMetadata);card.construction_reviewed_at=file.customMetadata.published_at;card.construction_revised_indices=card.sequences.map((_,i)=>i);}
+   const policy=await required(card.date);if(!competitive&&policy&&card.formula_version!==policy&&!(card.date==='2026-12-06'&&card.formula_version===CORE_PASS_POLICY))throw Error("Retired Pick construction cannot replace approved revision");
+   if(!competitive&&requiresFinalTicketReview(card.date)&&card.status==="scratch_updated"){
     const md=file.customMetadata;
     if(md.pick_final_review_policy!==FINAL_PICK_REVIEW_POLICY||md.pick_final_review_card_sha256!==await sha256(rawText)||!/^[a-f0-9]{64}$/.test(md.pick_final_review_audit_sha256||""))throw Error("CANON: scratch final review seal missing or stale");
     if(card.date>='2026-12-11'&&md.pick_family_review_policy!=='RR-PICK-FAMILY-REVIEW-V1')throw Error('FAMILY: final scratch review seal missing');
    }
    if(requiresFinalPickField(card.date)){
-    if(isCsfRevisionAuthority(file.customMetadata?.csf_revision_authority)){
+    if(competitive){
+     await requireFinalPickField(env,card,{publishedAt:file.customMetadata.published_at});
+     await assertCurrentProductParity({...env,STORE_DB:env.STORE_DB||{}},card.date,'Pick Tickets',card,{}, {expectedSourceHash:card.source_input_sha256});
+    }else if(isCsfRevisionAuthority(file.customMetadata?.csf_revision_authority)){
      const revisionApproval=await verifyCsfPublishedRevision(env,card,rawText,file.customMetadata,normalizePickTickets,assertTicketFloor);
      if(file.customMetadata.csf_revision_authority==="RR-PICK-CHALLENGE-FULL-SLATE-V1"){card.construction_reviewed_at=revisionApproval.published_at;card.construction_revised_indices=revisionApproval.updated_indices;}
      requireCustomerPickPwin(card);
