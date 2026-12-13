@@ -125,13 +125,13 @@ assert.equal(data.editions.length,1);assert.equal(data.editions[0].candidates[0]
  checks+=6;
 
 // A valid editorial receipt must ALSO match the signed full-field source in R2.
-const mismatchProb=base();mismatchProb.pwin_exact=.2;mismatchProb.pwin_display=20;
+const mismatchProb=base();mismatchProb.revision=2;mismatchProb.generated_at='2026-11-23T03:16:00Z';mismatchProb.candidates[0].pwin_exact=.2;mismatchProb.candidates[0].pwin_display=20;mismatchProb.candidates[0].fair_odds_display='4/1';
 res=await handleAdminLongshotRadar(req("POST",mismatchProb),env);
 assert.equal(res.status,409);checks++; // impossible to substitute a different TRI probability
-const mismatchHorse=base();mismatchHorse.candidates[0].horse_name="Different Synthetic Runner";
+const mismatchHorse=base();mismatchHorse.revision=2;mismatchHorse.generated_at="2026-11-23T03:16:00Z";mismatchHorse.candidates[0].horse_name="Different Synthetic Runner";
 res=await handleAdminLongshotRadar(req("POST",mismatchHorse),env);
 assert.equal(res.status,409);checks++; // no unverified source identity allowed
-const mismatchMl=base();mismatchMl.candidates[0].original_morning_line="9/1";
+const mismatchMl=base();mismatchMl.revision=2;mismatchMl.generated_at="2026-11-23T03:16:00Z";mismatchMl.candidates[0].original_morning_line="9/1";
 res=await handleAdminLongshotRadar(req("POST",mismatchMl),env);
 assert.equal(res.status,409);checks++; // no changed morning line even if price gate passes
 const matchingZero=base();matchingZero.race_date="2026-11-24";matchingZero.candidates=[];
