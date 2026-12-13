@@ -28,6 +28,8 @@ def main():
  need(dz.eof and not dz.unused_data and len(raw)<2000001 and sha(raw)==a['raw_sha256'],'Packet identity')
  p=json.loads(raw);N=p['track'];q=p['proof'];s=q['ssre'];n=p['notice'];tr=json.loads(p['tri_receipt_raw']);fr=json.loads(p['f4_receipt_raw'])
  core_only=a.get('release_lane')=='SCRATCH_CORE_ONLY_V1'
+ explicit_core=core_only
+ automatic_core_eligible=bool(re.fullmatch('[a-f0-9]{64}',p.get('prior_canonical_sha256','')) and q.get('evidence_policy')!='OWNER_SUPPLIED_TEXT_AMENDMENT')
  need(core_only==(p.get('release_lane')=='SCRATCH_CORE_ONLY_V1'),'Core-only sealed scope mismatch')
  if core_only:need(re.fullmatch('[a-f0-9]{64}',p.get('prior_canonical_sha256','')) and p.get('finished_pick') is None and p.get('competitive_scratch') is None,'Core-only scope and exact parent required')
  need(p['date']==D and p['slug']==T and q['race_date']==D and q['track']==N and n['race_date']==D and n['track']==N,'Date/track')
@@ -111,29 +113,40 @@ def main():
   need(morning and conditional,'Immutable morning roster authority missing')
   ae=roster_gate(json.loads(morning['raw']),json.loads(conditional['raw']),q,n,p['races'])
   print('FULL_SOURCE_RESERVE_ROSTER_PASS',T,ae,flush=True)
- # Finished tickets must have been constructed and validated in the private workspace.
+ # Full packet may independently release its certified core if only Pick
+ # validation fails. No exception is permitted for the shared source gates.
  finished=p.get('finished_pick')
  competitive=p.get('competitive_scratch')
+ health_cache=None
+ def live_health():
+  nonlocal health_cache
+  if health_cache is None:
+   req=urllib.request.Request('https://railandryeracing.com/api/health?qa=scratch-'+str(int(now.timestamp())),headers={'Cache-Control':'no-cache'})
+   with urllib.request.urlopen(req,timeout=15) as resp:
+    health_cache=json.loads(resp.read(65537))
+  return health_cache
+ def require_core_reader():
+  health=live_health()
+  need(health.get('scratch_core_independent')=='SCRATCH_CORE_ONLY_V1' and health.get('storage')=='connected' and health.get('database')=='bound','Independent core reader not deployed; no core writes')
+  print('LIVE_INDEPENDENT_CORE_READER_PASS',T,flush=True)
+ def check_pick():
+  if competitive is not None:
+   need(finished is None and isinstance(competitive,dict) and competitive.get('kind')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and competitive.get('scope')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and isinstance(a.get('competitive_pins'),dict) and a['competitive_pins'].get('scope')==competitive['scope'],'Separate sealed competitive scratch approval required')
+   health=live_health()
+   need(health.get('pick_competitive_scratch')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and health.get('pick_competitive_review')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and health.get('storage')=='connected' and health.get('database')=='bound','Competitive scratch reader not deployed; no Pick writes')
+   print('LIVE_COMPETITIVE_SCRATCH_READER_PASS',T,flush=True)
+  else:
+   need(isinstance(finished,dict) and finished.get('schema_version')==1 and finished.get('date')==D and finished.get('mode')=='scratch' and finished.get('policy') in ('CSF-1.4','RR-PICK-1.0-2026-12-05','RR-PICK-1.1-QUALITY-2026-12-05','RR-PICK-1.1-CORE-PASS-2026-12-06') and isinstance(finished.get('tracks'),list) and len(finished['tracks'])==1 and finished['tracks'][0].get('track')==N,'Private finished ticket payload required; no constructor fallback')
+ pick_error=None
  if core_only:
   need(finished is None and competitive is None,'Core lane cannot write Picks')
- elif competitive is not None:
-  need(finished is None and isinstance(competitive,dict) and competitive.get('kind')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and competitive.get('scope')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and isinstance(a.get('competitive_pins'),dict) and a['competitive_pins'].get('scope')==competitive['scope'],'Separate sealed competitive scratch approval required')
+  require_core_reader()
  else:
-  need(isinstance(finished,dict) and finished.get('schema_version')==1 and finished.get('date')==D and finished.get('mode')=='scratch' and finished.get('policy') in ('CSF-1.4','RR-PICK-1.0-2026-12-05','RR-PICK-1.1-QUALITY-2026-12-05','RR-PICK-1.1-CORE-PASS-2026-12-06') and isinstance(finished.get('tracks'),list) and len(finished['tracks'])==1 and finished['tracks'][0].get('track')==N,'Private finished ticket payload required; no constructor fallback')
- # Verify the actual deployed reader before any competitive scratch write.
- # Do not confuse the earlier pre-off competitive marker with full-day support.
- if competitive is not None:
-  req=urllib.request.Request('https://railandryeracing.com/api/health?qa=competitive-scratch-'+str(int(now.timestamp())),headers={'Cache-Control':'no-cache'})
-  with urllib.request.urlopen(req,timeout=15) as resp:
-   health=json.loads(resp.read(65537))
-  need(health.get('pick_competitive_scratch')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and health.get('pick_competitive_review')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and health.get('storage')=='connected' and health.get('database')=='bound','Competitive scratch reader not deployed; no product writes')
-  print('LIVE_COMPETITIVE_SCRATCH_READER_PASS',T,flush=True)
- if core_only:
-  req=urllib.request.Request('https://railandryeracing.com/api/health?qa=core-scratch-'+str(int(now.timestamp())),headers={'Cache-Control':'no-cache'})
-  with urllib.request.urlopen(req,timeout=15) as resp:
-   health=json.loads(resp.read(65537))
-  need(health.get('scratch_core_independent')=='SCRATCH_CORE_ONLY_V1' and health.get('storage')=='connected' and health.get('database')=='bound','Independent core reader not deployed; no writes')
-  print('LIVE_INDEPENDENT_CORE_READER_PASS',T,flush=True)
+  try:check_pick()
+  except Exception as error:
+   if not automatic_core_eligible:raise
+   pick_error=error
+   print('PICK_QUALIFICATION_HELD_CORE_REVIEW_CONTINUES',T,type(error).__name__,flush=True)
  # DFS consumes only official withdrawals, never model prices.
  dk='fantasy/scratches/'+D+'.json';prior=get(dk);old=json.loads(prior['raw']) if prior else None
  excluded=prior_excluded_dfs_withdrawals(N,json.loads(conditional['raw']) if conditional else {},json.loads(Path('public/fantasy/slate-'+D+'.json').read_text()))
@@ -164,7 +177,21 @@ def main():
  load('pick-tickets/construction-policy/'+D+'/rr-pick-1-0.json')
  load('pick-tickets/construction-policy/'+D+'/rr-pick-quality.json')
  load('pick-tickets/construction-policy/'+D+'/rr-pick-core-pass.json')
- if p.get('prior_canonical_sha256'):need(sha(original[ck]['raw'].encode())==p['prior_canonical_sha256'],'Canonical parent changed')
+ resumed_core=None
+ core_keys={ck,fk,qk,bk}
+ if p.get('prior_canonical_sha256') and sha(original[ck]['raw'].encode())!=p['prior_canonical_sha256']:
+  # Same authenticated packet may have committed its core earlier.
+  # Only exact, still-current core bytes and the archived original parent qualify.
+  need(not explicit_core and automatic_core_eligible,'Canonical parent changed')
+  saved_receipt=get(root+'core-receipts/'+a['raw_sha256']+'.json')
+  need(saved_receipt and saved_receipt['meta'].get('customer_publish_approved')=='true' and saved_receipt['meta'].get('content_sha256')==sha(saved_receipt['raw'].encode()),'Canonical parent changed without authenticated core receipt')
+  resumed_core=json.loads(saved_receipt['raw'])
+  need(resumed_core.get('schema_version')==1 and resumed_core.get('status')=='VERIFIED_SCRATCH_CORE_RELEASE' and (resumed_core.get('date'),resumed_core.get('slug'),resumed_core.get('packet_sha256'))==(D,T,a['raw_sha256']) and set(resumed_core.get('objects',{}))==core_keys,'Core receipt identity')
+  need(all(original[k] and original[k]['meta'].get('customer_publish_approved')=='true' and sha(original[k]['raw'].encode())==digest for k,digest in resumed_core['objects'].items()),'Core revision superseded')
+  archived=get(root+'previous/'+p['prior_canonical_sha256']+'.json')
+  need(archived and archived['meta'].get('customer_publish_approved')=='true' and sha(archived['raw'].encode())==p['prior_canonical_sha256'],'Original core parent archive unavailable')
+  c=json.loads(archived['raw'])
+  print('CORE_RECEIPT_REUSE',T,flush=True)
  need(c['track_name']==N and c['race_date']==D and original[ck]['meta']['customer_publish_approved']=='true','Current card identity')
  if priorproof:need(clock(priorproof['latest_notice_received_at'])<=clock(n['latest_notice_received_at']),'Newer official notice')
  cr=load('projections/qa/'+D+'/conditional-roster/'+T+'.json')
@@ -238,19 +265,44 @@ def main():
  q.update(dashboard_sha256=sha(compact(c)),ordered_sha256=sha(compact(f)),pulse_same_state={'status':'VERIFIED_SAME_STATE_PRESCRATCH','prescratch_pwin_sha256':s['prescratch_reference_output_sha256'],'tri_receipt_sha256':s['tri_receipt_sha256'],'dashboard_sha256':sha(compact(baseline))})
  propose(qk,q,meta|{'content_sha256':sha(compact(q))})
  # Owner policy: morning research editions are immutable during scratch processing.
- prior_card_raw=original[ck]['raw']
- if competitive is not None:
-  pk='racing-intelligence/product-tabs/pick-tickets/'+D+'/'+T+'.json'
-  issued=load(pk);need(issued is not None,'Actual issued Pick parent required')
-  issued_source=issued.get('source_input_sha256','')
-  need(re.fullmatch('[a-f0-9]{64}',issued_source),'Issued source identity')
-  if sha(prior_card_raw.encode())!=issued_source:
-   # Core may have been released while Pick construction was pending.
-   # Recover the exact archived source of the actual issued Pick, never reconstruct.
-   saved=get(root+'previous/'+issued_source+'.json')
-   need(saved and saved['meta'].get('customer_publish_approved')=='true' and sha(saved['raw'].encode())==issued_source,'Archived issued canonical parent absent')
-   prior_card_raw=saved['raw']
- result=node('scripts/publish_scratch_products.mjs',{'package':p,'objects':objects,'now':stamp,'mode':'core-only' if core_only else 'core-pulse',**({'prior_card_raw':prior_card_raw,'approved_competitive_pins':a['competitive_pins']} if competitive is not None else {})})
+ if resumed_core:
+  # Reconstruct and compare exact bytes, then retain original approved metadata
+  # to avoid a second write solely because the run timestamp changed.
+  for k in core_keys:
+   need(sha(updates[k]['raw'].encode())==resumed_core['objects'][k],'Reconstructed core differs '+k)
+   updates[k]={x:original[k][x] for x in ('raw','meta')};objects[k]=updates[k]
+ def core_result():
+  require_core_reader()
+  core_packet={k:v for k,v in p.items() if k not in ('finished_pick','competitive_scratch')}
+  core_packet['release_lane']='SCRATCH_CORE_ONLY_V1'
+  return node('scripts/publish_scratch_products.mjs',{'package':core_packet,'objects':objects,'now':stamp,'mode':'core-only'})
+ def full_result():
+  prior_card_raw=original[ck]['raw']
+  if competitive is not None:
+   pk='racing-intelligence/product-tabs/pick-tickets/'+D+'/'+T+'.json'
+   issued=load(pk);need(issued is not None,'Actual issued Pick parent required')
+   issued_source=issued.get('source_input_sha256','')
+   need(re.fullmatch('[a-f0-9]{64}',issued_source),'Issued source identity')
+   if sha(prior_card_raw.encode())!=issued_source:
+    saved=get(root+'previous/'+issued_source+'.json')
+    need(saved and saved['meta'].get('customer_publish_approved')=='true' and sha(saved['raw'].encode())==issued_source,'Archived issued canonical parent absent')
+    prior_card_raw=saved['raw']
+  return node('scripts/publish_scratch_products.mjs',{'package':p,'objects':objects,'now':stamp,'mode':'core-pulse',**({'prior_card_raw':prior_card_raw,'approved_competitive_pins':a['competitive_pins']} if competitive is not None else {})})
+ if core_only:
+  result=core_result()
+ else:
+  try:
+   if pick_error is not None:raise pick_error
+   result=full_result()
+  except Exception as error:
+   if not automatic_core_eligible:raise
+   # Independent receiver must pass all Race Card/Pulse gates before fallback.
+   result=core_result()
+   core_only=True
+   receiptkey=root+'core-receipts/'+a['raw_sha256']+'.json'
+   print('PICK_GATE_HELD_CORE_VALIDATED',T,type(error).__name__,flush=True)
+   if resumed_core:
+    raise SystemExit('Core already verified; Pick remains pending')
  for k,v in result.pop('objects').items():load(k);updates[k]=v
  print('ALL_CUSTOMER_READER_GATES_PASS',result,flush=True)
  # Public catalog network verification belongs to resumable delivery, not storage writes.
@@ -270,4 +322,5 @@ def main():
  latestkey=root+('latest-core.json' if core_only else 'latest.json')
  put(latestkey,rr,get(latestkey))
  print('VERIFIED_SCRATCH_CORE_RELEASE_PICK_PENDING' if core_only else 'VERIFIED_SCRATCH_RELEASE',D,T,s['races'],s['active_runners'],len(n['scratches']),result,flush=True)
+ if core_only and not explicit_core:raise SystemExit('Core release verified; Pick remains pending')
 if __name__=='__main__':main()
