@@ -17,7 +17,7 @@
  const toDate=v=>{const d=new Date(v+"T12:00:00Z");return Number.isNaN(d.valueOf())?v:new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(d)};
  const ticketLabel=role=>({LEAN:"Lean Ticket",FULL_COVERAGE:"Full Coverage",BEST_POSSIBLE:"Best Possible Ticket"}[role]||role);
  const titleKind=n=>({3:"Pick 3",4:"Pick 4",5:"Pick 5",6:"Pick 6"}[n]||"Pick "+n);
- const sequenceKey=s=>JSON.stringify([s.name,s.start_race,s.end_race,s.tickets?.[0]?.unit_cents,s.leg_races??null]);
+ const sequenceKey=s=>JSON.stringify(s.reference_state!==undefined?["EXPLICIT_POOL_V2",s.pool_id,s.leg_races??Array.from({length:s.end_race-s.start_race+1},(_,i)=>s.start_race+i),s.unit_cents]:[s.name,s.start_race,s.end_race,s.tickets?.[0]?.unit_cents,s.leg_races??null]);
  const raceLabel=s=>s.leg_races?.length?s.leg_races.join(", "):s.start_race+"–"+s.end_race;
  const numberFrom=seq=>seq.leg_races?.length??(seq.end_race-seq.start_race+1);
  const statusText=s=>({PLAY:"PLAY",PASS:"PASS",CONDITIONAL:"CONDITIONAL"}[s]||s);
@@ -48,6 +48,7 @@
    if(!Object.prototype.hasOwnProperty.call(source,p))return null;
    sum+=source[p];
   }
+  if(activeSeq.reference_state!==undefined){if(leg.programs.length===Object.keys(source).length)return 100;return sum<=100?sum:null;}
   return Math.min(100,sum);
  }
  const pwinText=n=>n===null?"—":n.toFixed(1)+"%";
@@ -191,10 +192,16 @@
   });
   return band;
  }
- const selectedTicket=()=>activeSeq?.tickets[activeTier]||activeSeq?.tickets[0]||null;
+ const selectedTicket=()=>activeSeq?.tickets?.[activeTier]||activeSeq?.tickets?.[0]||null;
+ const referenceFree=()=>activeSeq?.reference_state==="NO_REFERENCE"&&activeSeq.play_status==="PASS"&&Array.isArray(activeSeq.tickets)&&activeSeq.tickets.length===0;
+ function builderAllowed(){
+  if(activeSeq?.reference_state===undefined)return !!selectedTicket();
+  const b=activeSeq.builder,u=activeSeq.unit_cents,m=activeSeq.minimum_total_cents;
+  return (referenceFree()||activeSeq.reference_state==="RECTANGLE"&&!!selectedTicket())&&b?.enabled===true&&b.minimum_verified===true&&b.preview_only===false&&Number.isSafeInteger(u)&&u>0&&Number.isSafeInteger(m)&&m>=u&&m%u===0&&Array.isArray(activeSeq.race_fields)&&activeSeq.race_fields.length===numberFrom(activeSeq)&&activeSeq.race_fields.every(f=>!!racePwin(f.race_number));
+ }
  function resetBuilder(){
   const ticket=selectedTicket();
-  builderLegs=ticket?ticket.legs.map(l=>({race_number:l.race_number,programs:[...l.programs]})):[];
+  builderLegs=ticket?ticket.legs.map(l=>({race_number:l.race_number,programs:[...l.programs]})):referenceFree()&&builderAllowed()?activeSeq.race_fields.map(f=>({race_number:f.race_number,programs:[]})):[];
  }
  function scratchedInRace(race){
   const item=entries.find(x=>x.card.track===E.track.value&&x.card.date===E.date.value);
@@ -222,15 +229,17 @@
    .sort((a,b)=>Number.parseInt(a,10)-Number.parseInt(b,10)||a.localeCompare(b));
  }
  function builderTotals(){
-  const unit=selectedTicket()?.unit_cents||0;
+  const unit=activeSeq?.reference_state!==undefined?activeSeq.unit_cents:selectedTicket()?.unit_cents||0;
+  if(!builderLegs.length||!Number.isSafeInteger(unit)||unit<=0)return null;
   const combinations=builderLegs.reduce((n,l)=>n*l.programs.length,1);
   if(!Number.isSafeInteger(combinations)||!Number.isSafeInteger(combinations*unit))return null;
   return {combinations,unit_cents:unit,total_cents:unit*combinations,legs:builderLegs};
  }
  function matchingSourceTicket(){
   const selected=builderLegs.map(l=>[...l.programs].sort().join("|")).join("/");
+  const source=selectedTicket();if(!source)return null;
   return activeSeq.tickets.find(t=>t.legs.map(l=>[...l.programs].sort().join("|")).join("/")===selected
-   &&t.unit_cents===selectedTicket().unit_cents)||null;
+   &&t.unit_cents===source.unit_cents)||null;
  }
  function builder(){
   const area=node("div","rr-pt-builder");
@@ -304,10 +313,10 @@
   const body=node("tbody"),original=selectedTicket();
   const rowsData=[
    ["PROJECTED HIT",hitRate(original),activeSeq.review_probabilities?reviewHitRate(computed.legs):exact?hitRate(exact):"—"],
-   ["COMBINATIONS",String(original.combinations),String(computed.combinations)],
-   ["BASE WAGER",money(original.unit_cents),money(computed.unit_cents)],
-   ["TOTAL COST",money(original.total_cents),money(computed.total_cents)],
-   ["COST CHANGE","—",(computed.total_cents===original.total_cents?"$0.00":(computed.total_cents>original.total_cents?"+":"−")+money(Math.abs(computed.total_cents-original.total_cents)))]
+   ["COMBINATIONS",original?String(original.combinations):"—",String(computed.combinations)],
+   ["BASE WAGER",original?money(original.unit_cents):"—",money(computed.unit_cents)],
+   ["TOTAL COST",original?money(original.total_cents):"—",money(computed.total_cents)],
+   ["COST CHANGE","—",!original?"—":(computed.total_cents===original.total_cents?"$0.00":(computed.total_cents>original.total_cents?"+":"−")+money(Math.abs(computed.total_cents-original.total_cents)))]
   ];
   rowsData.forEach(cells=>{
    const line=node("tr");
@@ -316,7 +325,8 @@
   });
   table.append(body);comparison.append(table);area.append(comparison);
   if(!computed.combinations)area.append(node("p","rr-pt-builder-error","Choose at least one runner in every race."));
-  const reset=node("button","rr-pt-reset-button","Reset to Rail & Rye Selections");
+  if(computed.combinations&&activeSeq.reference_state!==undefined&&computed.total_cents<activeSeq.minimum_total_cents)area.append(node("p","rr-pt-builder-error","Below the official ticket minimum of "+money(activeSeq.minimum_total_cents)+"."));
+  const reset=node("button","rr-pt-reset-button",original?"Reset to Rail & Rye Selections":"Clear selections");
   reset.type="button";reset.addEventListener("click",()=>{resetBuilder();expandedRaceNumbers.clear();renderActive()});
   area.append(reset);return area;
  }
@@ -364,11 +374,12 @@
   const historical=activeSeq.historical_reference||pending;
    head.append(left,state(activeSeq.play_status));
   box.append(head);
-  if(historical)activeMode="rail";
+  if(historical||!builderAllowed())activeMode="rail";
   else box.append(modeControls());
   if(activeMode==="builder")box.append(builder());
   else{
    const chosen=selectedTicket();
+   if(!chosen){box.append(node("p","rr-pt-intake-warning",historical?"Selections are being updated.":referenceFree()?"PASS — No Rail & Rye ticket recommended for this sequence.":"Suggested ticket unavailable."));E.current.append(box);return;}
    if(activeSeq.tickets.length>1)box.append(tierPicker(activeSeq,activeTier,i=>{
     activeTier=i;resetBuilder();renderActive();
    }));
