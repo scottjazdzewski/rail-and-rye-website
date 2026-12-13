@@ -66,6 +66,21 @@ def receipt_state(m,get_receipt,minimum_scratches=0):
             or (r.get('date'),r.get('slug'),r.get('packet_sha256'))!=(m['date'],m['slug'],h)):
             raise ValueError('Invalid '+kind+' checkpoint')
         return r,hashlib.sha256(raw).hexdigest()
+    if m.get('release_lane')=='SCRATCH_CORE_ONLY_V1':
+        core=verified('core-receipts','VERIFIED_SCRATCH_CORE_RELEASE','content_sha256')
+        if core is None:return 'PENDING'
+        r,_=core
+        suffix=m['date']+'/'+m['slug']+'.json'
+        expected={'projections/dashboard/'+suffix,'projections/f4-ordered/'+suffix,'projections/qa/'+m['date']+'/final-fields/'+m['slug']+'.json','race-day-pulse/same-state/'+suffix}
+        if set(r.get('objects',{}))!=expected or not all(isinstance(v,str) and re.fullmatch('[a-f0-9]{64}',v) for v in r['objects'].values()):
+            raise ValueError('Core publication checkpoint incomplete')
+        if minimum_scratches and (not isinstance(r.get('scratches'),int) or r['scratches']<minimum_scratches):
+            raise ValueError('Core receipt does not cover expected withdrawals')
+        delivered=verified('core-delivery-receipts','VERIFIED_CORE_CUSTOMER_DELIVERY','sha256')
+        if delivered is not None:
+            if delivered[0].get('release_receipt_sha256')!=core[1]:raise ValueError('Core delivery hash mismatch')
+            return 'CORE_DELIVERED'
+        return 'CORE_PUBLISHED'
     delivered=verified('delivery-receipts','VERIFIED_CUSTOMER_DELIVERY','sha256')
     released=verified('receipts','VERIFIED_SCRATCH_RELEASE','content_sha256')
     if released is not None:
@@ -108,7 +123,18 @@ def plan_queue(records,date,expected):
     for slug,rows in groups.items():
         try:
             # A conflicting or corrupt track cannot hold any other track.
-            selected.extend(select(rows,date))
+            # A core packet and finished packet may legitimately share the
+            # same official notice. Newer notice supersedes both older lanes.
+            lane=lambda m:'core' if m.get('release_lane')=='SCRATCH_CORE_ONLY_V1' else 'full'
+            choices=[]
+            for kind in ('full','core'):
+                group=[(p,m) for p,m in rows if lane(m)==kind]
+                if group:choices.extend(select(group,date))
+            bypath=dict(rows)
+            order=lambda p:datetime.fromisoformat(bypath[p]['notice_at'].replace('Z','+00:00')).timestamp() if bypath[p].get('notice_at') else -1
+            if choices:
+                latest=max(map(order,choices))
+                selected.extend(p for p in choices if order(p)==latest)
         except (ValueError,TypeError,KeyError,AttributeError,OverflowError) as exc:
             issues[slug]=str(exc)
     lookup={p:m for p,m in records if isinstance(m,dict)}
@@ -120,7 +146,7 @@ def plan_queue(records,date,expected):
     for slug in gaps:issues.setdefault(slug,'Missing, stale, or unregistered packet')
     if 'EXPECTED_INTAKE_LEDGER' in issues:return [],issues
     selected=[p for p in selected if lookup[p]['slug'] not in issues]
-    selected.sort(key=lambda p:(datetime.fromisoformat(lookup[p]['notice_at'].replace('Z','+00:00')).timestamp() if lookup[p].get('notice_at') else -1,lookup[p]['slug']))
+    selected.sort(key=lambda p:(datetime.fromisoformat(lookup[p]['notice_at'].replace('Z','+00:00')).timestamp() if lookup[p].get('notice_at') else -1,lookup[p]['slug'],lookup[p].get('release_lane')=='SCRATCH_CORE_ONLY_V1'))
     return selected,issues
 
 def main():
@@ -157,12 +183,25 @@ def main():
             if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None
             raise
         return o['Body'].read(),o['Metadata']
-    failed=[]
+    failed=[];full_published=set();full_delivered=set()
     for p in jobs:
         m=json.loads(p.read_text());print('SCRATCH_QUEUE_TRACK',m['slug'],flush=True)
         try:
-            state=receipt_state(m,get_receipt,minimum.get(m['slug'],0))
+            track=m['slug'];core=m.get('release_lane')=='SCRATCH_CORE_ONLY_V1'
+            if core and track in full_published:continue
+            state=receipt_state(m,get_receipt,minimum.get(track,0))
+            if core:
+                if state=='PENDING':
+                    r=subprocess.run([sys.executable,'scripts/publish_scratch_release.py','--manifest',str(p),'--minimum-scratches',str(minimum.get(track,0))])
+                    if r.returncode:failed.append(track);continue
+                    state=receipt_state(m,get_receipt,minimum.get(track,0))
+                if state=='CORE_PUBLISHED':
+                    r=subprocess.run([sys.executable,'scripts/verify_scratch_release.py','--manifest',str(p)])
+                    if not r.returncode:state=receipt_state(m,get_receipt,minimum.get(track,0))
+                print('CORE_STATE',track,state,'PICK_PENDING',flush=True)
+                failed.append(track);continue
             if state=='DELIVERED':
+                full_published.add(track);full_delivered.add(track)
                 print('DELIVERY_ALREADY_VERIFIED',m['slug'],flush=True);continue
             if m.get('release_lane')=='OAKLAWN_20261211_SUPPLEMENT_DELTA_V1':
                 if (m['date'],m['slug'])!=('2026-12-11','oaklawn-park'):raise ValueError('Invalid supplemental delta authority')
@@ -170,18 +209,24 @@ def main():
                 if r.returncode or receipt_state(m,get_receipt,minimum.get(m['slug'],0))!='DELIVERED':failed.append(m['slug'])
                 continue
             if state=='PUBLISHED':
+                full_published.add(track)
                 print('PUBLICATION_ALREADY_VERIFIED_RESUME_DELIVERY_ONLY',m['slug'],flush=True)
             else:
                 r=subprocess.run([sys.executable,'scripts/publish_scratch_release.py','--manifest',str(p),'--minimum-scratches',str(minimum.get(m['slug'],0))])
-                if r.returncode:failed.append(m['slug']);continue
+                # A process can fail after committing a receipt; reconcile before fallback.
+                state=receipt_state(m,get_receipt,minimum.get(track,0))
+                if state in ('PUBLISHED','DELIVERED'):full_published.add(track)
+                if r.returncode and state not in ('PUBLISHED','DELIVERED'):failed.append(track);continue
+                if state=='DELIVERED':full_delivered.add(track);continue
             r=subprocess.run([sys.executable,'scripts/verify_scratch_release.py','--manifest',str(p)])
             if r.returncode:failed.append(m['slug'])
             elif receipt_state(m,get_receipt,minimum.get(m['slug'],0))!='DELIVERED':
                 failed.append(m['slug'])
+            else:full_delivered.add(track)
         except Exception as exc:
             failed.append(m['slug'])
             print('SCRATCH_QUEUE_TRACK_HELD',m['slug'],type(exc).__name__,str(exc)[:200],flush=True)
-    outstanding=sorted(set(failed+gaps))
+    outstanding=sorted((set(failed)-full_delivered)|set(gaps))
     print('SCRATCH_INTAKE_OUTSTANDING',len(outstanding),','.join(outstanding),flush=True)
     if outstanding:
         print('SCRATCH_QUEUE_INCOMPLETE',','.join(outstanding),flush=True)
