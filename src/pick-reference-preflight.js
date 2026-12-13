@@ -215,13 +215,30 @@ export function preflightReferenceShadowRevision(candidateRaw,control,context,pa
 // Unstarted same-field migration from actual legacy parent bytes. This is
 // qualification ONLY, not a production authorization or reconstructed V2 parent.
 const legacyMenuKey=s=>JSON.stringify([s.name,sequenceRaceNumbers(s),s.tickets?.[0]?.unit_cents??s.unit_cents]);
-async function preflightLegacyMigrationShadow(raw,control,context,parentRaw,source){
+async function preflightLegacyMigrationShadow(raw,control,context,parentRaw,source,legacyScratchCards=null){
  const r=await preflightCore(raw,control,context,true),c=JSON.parse(raw),p=JSON.parse(parentRaw),a=source.legacy_parent_authority;
- need(c.parent_schema_version===1&&source.parent_schema_version===1&&c.mode==='correction'&&c.locked_history_keys.length===0,'unstarted legacy migration only');
- need(await sha(parentRaw)===control.parent_sha256&&p.schema_version===1&&p.product_type==='pick_tickets'&&p.formula_version==='RR-PICK-1.1-CORE-PASS-2026-12-06'&&p.date===c.date&&p.track===c.track&&p.revision===c.revision-1&&['initial_current','scratch_updated'].includes(p.status)&&p.source_input_sha256===c.source_sha256,'actual legacy parent identity');
+ const scratch=c.mode==='scratch';
+ need(c.parent_schema_version===1&&source.parent_schema_version===1&&['correction','scratch'].includes(c.mode)&&c.locked_history_keys.length===0,'unstarted legacy migration only');
+ need(await sha(parentRaw)===control.parent_sha256&&p.schema_version===1&&p.product_type==='pick_tickets'&&p.formula_version==='RR-PICK-1.1-CORE-PASS-2026-12-06'&&p.date===c.date&&p.track===c.track&&p.revision===c.revision-1&&['initial_current','scratch_updated'].includes(p.status)&&(scratch?p.source_input_sha256===a?.prior_source_card_sha256:p.source_input_sha256===c.source_sha256),'actual legacy parent identity');
  need(a?.kind==='RR_PICK_LEGACY_PARENT_EXPECTATION_SHADOW'&&a.qualification_only===true&&a.release_eligible===false&&a.date===c.date&&a.track===c.track&&a.revision===p.revision&&a.parent_sha256===c.parent_sha256&&a.source_card_sha256===c.source_sha256&&a.notice_sha256===c.notice_sha256&&a.tri_sha256===c.tri_sha256&&a.f4_sha256===c.f4_sha256&&isHash(a.authority_file_sha256)&&Array.isArray(a.started_pool_ids)&&!a.started_pool_ids.length,'independent legacy authority');
  need(instant(a.checked_at_utc)&&Date.parse(a.checked_at_utc)<=context.now&&context.now-Date.parse(a.checked_at_utc)<=60000,'legacy authority freshness');
- if(p.source_receipt)need(p.source_receipt.sha256===c.f4_sha256,'legacy receipt');
+ let previousFields=null,currentFields=null;
+ if(scratch){
+  need(legacyScratchCards&&typeof legacyScratchCards.prior==='string'&&typeof legacyScratchCards.current==='string','actual changed-field source pair required');
+  const before=JSON.parse(legacyScratchCards.prior),after=JSON.parse(legacyScratchCards.current);
+  need(await sha(legacyScratchCards.prior)===p.source_input_sha256&&await sha(legacyScratchCards.current)===c.source_sha256&&p.source_input_sha256!==c.source_sha256,'actual prior/current canonical source hashes');
+  need([before,after].every(x=>x.race_date===c.date&&x.track_name===c.track&&Array.isArray(x.races))&&['prescratch','scratch_final'].includes(before.projection_status)&&after.projection_status==='scratch_final','changed-field canonical identity');
+  need(['tri_sha256','f4_sha256'].every(k=>isHash(before.model_receipts?.[k])&&before.model_receipts[k]===a['prior_'+k]&&after.model_receipts?.[k]===c[k]&&before.model_receipts[k]!==c[k]),'changed-field numerical receipt pair');
+  need(!Object.keys(before.coupled_interests??{}).length&&!Object.keys(after.coupled_interests??{}).length,'coupled scratch requires independent migration');
+  const fields=x=>{const m=new Map();for(const r of x.races){need(Number.isInteger(r.race_number)&&r.race_number>0&&!m.has(r.race_number)&&Array.isArray(r.entries)&&r.entries.length,'canonical race inventory');const v={};for(const h of r.entries){const k=h.program_number,n=Number(h.win_probability_exact),f=Number(h.f4_probabilities?.exact_p1);need(typeof k==='string'&&k&&!Object.hasOwn(v,k)&&Number.isFinite(n)&&n>=0&&n<=100&&Number.isFinite(f)&&Math.abs(n/100-f)<=1e-12,'canonical field probability');v[k]=n;}m.set(r.race_number,{v,geometry:['surface','distance','track_condition','temporary_rail_feet'].map(k=>r[k]??null)});}return m;};
+  previousFields=fields(before);currentFields=fields(after);
+  const affected=control.affected_races;
+  need(Array.isArray(affected)&&affected.length&&new Set(affected).size===affected.length&&affected.every(r=>Number.isInteger(r)&&currentFields.has(r))&&same([...affected].sort((a,b)=>a-b),[...(a.affected_races??[])].sort((a,b)=>a-b)),'official changed-race scope');
+  need(previousFields.size===currentFields.size&&[...previousFields.keys()].every(r=>currentFields.has(r)),'complete prior/current race inventory');
+  const changed=[...currentFields.keys()].filter(r=>!same(previousFields.get(r),currentFields.get(r)));
+  need(changed.length&&changed.every(r=>affected.includes(r)),'changed field outside official scope');
+ }
+ if(p.source_receipt)need(p.source_receipt.sha256===(scratch?a.prior_f4_sha256:c.f4_sha256),'legacy receipt');
  need(Array.isArray(p.sequences)&&p.sequences.length===c.sequences.length,'legacy complete menu');
  const old=new Map(p.sequences.map(s=>[legacyMenuKey(s),s]));
  need(old.size===p.sequences.length,'legacy duplicate menu');
@@ -233,7 +250,11 @@ async function preflightLegacyMigrationShadow(raw,control,context,parentRaw,sour
   need(Array.isArray(prior.race_fields)&&prior.race_fields.length===rr.length&&prior.review_probabilities&&Object.keys(prior.review_probabilities).length===rr.length,'legacy field inventory');
   for(const [i,race] of rr.entries()){
    const f=prior.race_fields[i],n=s.race_fields[i],v=prior.review_probabilities[String(race)],q=s.review_probabilities[String(race)];
-   need(f?.race_number===race&&Array.isArray(f.programs)&&new Set(f.programs).size===f.programs.length&&same([...f.programs].sort(),[...n.programs].sort())&&same(v,q),'legacy actual probability mirrors differ');
+   need(f?.race_number===race&&Array.isArray(f.programs)&&new Set(f.programs).size===f.programs.length,'legacy field roster');
+   if(scratch){
+    const old=previousFields.get(race)?.v,cur=currentFields.get(race)?.v;
+    need(old&&cur&&same([...f.programs].sort(),Object.keys(old).sort())&&same(v,old)&&same([...n.programs].sort(),Object.keys(cur).sort())&&same(q,cur),'actual changed-field probability mirrors differ');
+   }else need(same([...f.programs].sort(),[...n.programs].sort())&&same(v,q),'legacy actual probability mirrors differ');
   }
   old.delete(legacyMenuKey(s));
  }
@@ -245,7 +266,7 @@ async function preflightLegacyMigrationShadow(raw,control,context,parentRaw,sour
 // artifact built before ticket selection. The caller must supply its pin and
 // the independent replay audit pin from trusted private control, never from the
 // candidate. This cannot authenticate those inputs and grants no release rights.
-export async function preflightReferenceControllerShadow(candidateRaw,sourceRaw,pins,clock,parentRaw=null){
+export async function preflightReferenceControllerShadow(candidateRaw,sourceRaw,pins,clock,parentRaw=null,legacyScratchCards=null){
  need(typeof candidateRaw==='string'&&typeof sourceRaw==='string'&&pins&&clock,'controller inputs');
  for(const k of ['candidate_sha256','source_expectation_sha256','private_audit_sha256'])need(isHash(pins[k]),'external pin '+k);
  need(await sha(candidateRaw)===pins.candidate_sha256&&await sha(sourceRaw)===pins.source_expectation_sha256,'external raw pins');
@@ -257,7 +278,8 @@ export async function preflightReferenceControllerShadow(candidateRaw,sourceRaw,
  if(source.mode==='morning')need(parentRaw===null&&source.parent_sha256===null&&clock.unissued_morning_verified===true,'unissued shadow morning');
  else need(typeof parentRaw==='string'&&isHash(source.parent_sha256)&&await sha(parentRaw)===source.parent_sha256,'actual shadow parent pin');
  const legacy=source.parent_schema_version===1;
- if(legacy)need(source.mode==='correction'&&parent?.schema_version===1,'legacy correction scope');
+ if(legacy)need(['correction','scratch'].includes(source.mode)&&parent?.schema_version===1,'legacy migration scope');
+ if(legacyScratchCards)need(legacy&&source.mode==='scratch','unexpected changed-field source pair');
  const old=new Map((parent?.sequences??[]).map(s=>[legacy?legacyMenuKey(s):key(s),s]));
  const rows=new Map((candidate.sequences??[]).map(s=>[key(s),s]));
  const expected=[];
@@ -274,6 +296,6 @@ export async function preflightReferenceControllerShadow(candidateRaw,sourceRaw,
  const control={kind:'RR_PICK_V2_SHADOW_CONTROL',publication_qualified:false,private_replay_verified:true,date:source.date,track:source.track,revision:source.revision,mode:source.mode,policy:source.policy,policy_sha256:source.policy_sha256,source_sha256:source.source?.card_sha256,notice_sha256:source.source?.notice_sha256,tri_sha256:source.source?.tri_sha256,f4_sha256:source.source?.f4_sha256,private_audit_sha256:pins.private_audit_sha256,candidate_sha256:pins.candidate_sha256,parent_sha256:source.parent_sha256,parent_revision:source.parent_revision,affected_races:source.affected_races,expected_sequences:expected,checked_at:clock.checked_at,valid_until:clock.valid_until,unissued_morning_verified:clock.unissued_morning_verified===true};
  need(instant(clock.now),'qualification clock');
  const context={date:source.date,track:source.track,revision:source.revision,now:Date.parse(clock.now)};
- const result=source.mode==='morning'?await preflightReferenceShadow(candidateRaw,control,context):legacy?await preflightLegacyMigrationShadow(candidateRaw,control,context,parentRaw,source):await preflightReferenceShadowRevision(candidateRaw,control,context,parentRaw);
+ const result=source.mode==='morning'?await preflightReferenceShadow(candidateRaw,control,context):legacy?await preflightLegacyMigrationShadow(candidateRaw,control,context,parentRaw,source,legacyScratchCards):await preflightReferenceShadowRevision(candidateRaw,control,context,parentRaw);
  return {...result,source_expectation_sha256:pins.source_expectation_sha256,private_audit_sha256:pins.private_audit_sha256};
 }

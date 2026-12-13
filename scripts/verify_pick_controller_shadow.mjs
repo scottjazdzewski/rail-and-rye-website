@@ -27,6 +27,7 @@ export async function verifyControllerHandoff(jobPath,jobSha){
  }
  const wire=pinned(j.candidate),source=pinned(j.source_expectation),audit=pinned(j.private_audit);
  const parent=j.parent?pinned(j.parent):null;
+ const legacyScratchCards=j.legacy_scratch_cards?{prior:pinned(j.legacy_scratch_cards.prior),current:pinned(j.legacy_scratch_cards.current)}:null;
  // Python atomic() emits exact compact audit JSON followed by one LF. Pin both
  // the actual file and the original compact payload used in the wire.
  need(audit.endsWith('\n')&&!audit.endsWith('\n\n')&&isHash(j.private_audit_sha256)&&sha(audit.slice(0,-1))===j.private_audit_sha256,'private replay audit binding');
@@ -45,7 +46,7 @@ export async function verifyControllerHandoff(jobPath,jobSha){
   const q=r.house_ticket,t=s.tickets?.[0];
   need(q&&t&&q.combinations===t.combinations&&q.cost_cents===t.total_cents&&same(q.programs,t.legs?.map(l=>l.programs)),'private selected rectangle mismatch');
  }
- const result=await preflightReferenceControllerShadow(wire,source,{candidate_sha256:j.candidate.sha256,source_expectation_sha256:j.source_expectation.sha256,private_audit_sha256:j.private_audit_sha256},j.clock,parent);
+ const result=await preflightReferenceControllerShadow(wire,source,{candidate_sha256:j.candidate.sha256,source_expectation_sha256:j.source_expectation.sha256,private_audit_sha256:j.private_audit_sha256},j.clock,parent,legacyScratchCards);
  need(result.publication_eligible===false&&result.qualification_only===true,'qualification result');
  return {...result,job_sha256:jobSha,audit_file_sha256:j.private_audit.sha256,private_audit_bound:true};
 }
