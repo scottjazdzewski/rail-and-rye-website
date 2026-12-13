@@ -40,7 +40,36 @@ function checkFields(s,rr){
  }
  return exact;
 }
-function checkSequence(s,e,{shadow=false}={}){
+// Feasibility only, not a constructor or merit optimizer. The competitive
+// policy must display a valid reference whenever one exists, including PASS.
+// The maximum admissible width in each field maximizes both combinations
+// and joint-single safety. If that rectangle is ALL/ALL, test each one-leg
+// maximal proper prefix; any feasible nontrivial rectangle is bounded by one.
+const competitiveFormula=p=>p==='RR-PICK-COMPETITIVE-INTEGRATION-QUAL-V2';
+function hasNontrivialReference(exact,rr,unit,minimum){
+ const L=rr.length,[min,gap]={3:[40n,12n],4:[45n,15n],5:[50n,20n],6:[50n,20n]}[L];
+ const lists=rr.map(r=>{
+  const p=[...exact.get(r).values()].sort((a,b)=>a>b?-1:a<b?1:0),rows=[];let sum=0n;
+  for(let i=0;i<p.length&&p[i]>0n;i++){
+   sum+=p[i];const k=i+1,full=k===p.length,m=full?WHOLE:sum,single=k===1&&!full;
+   if(m<(L>=5&&k>1?50n:40n)*SCALE||m>WHOLE)continue;
+   if(single&&(m<min*SCALE||m-p[1]<gap*SCALE))continue;
+   rows.push({k,full,m,single});
+  }
+  return rows;
+ });
+ if(lists.some(x=>!x.length))return false;
+ const largest=lists.map(x=>x.at(-1));
+ const valid=rows=>{
+  let n=1n,j=1n,d=1n;
+  for(const a of rows){n*=BigInt(a.k);if(a.single){j*=a.m;d*=WHOLE;}}
+  return rows.some(x=>!x.full)&&n*BigInt(unit)>=BigInt(minimum)&&(L<5||5n*j>=2n*d);
+ };
+ if(valid(largest))return true;
+ if(largest.some(x=>!x.full))return false;
+ return lists.some((x,i)=>x.length>1&&valid(largest.map((v,j)=>i===j?x.at(-2):v)));
+}
+function checkSequence(s,e,{shadow=false,competitive=false}={}){
  const rr=sequenceRaceNumbers(s);
  need(key(s)===key(e)&&same(s.race_fields,e.race_fields)&&same(s.review_probabilities,e.review_probabilities)&&same(s.exact_review_probabilities,e.exact_review_probabilities),'independent menu/field mismatch');
  need(s.currency===e.currency&&['USD','CAD'].includes(s.currency)&&s.minimum_total_cents===e.minimum_total_cents&&Number.isSafeInteger(s.minimum_total_cents)&&s.minimum_total_cents>=s.unit_cents&&s.minimum_total_cents%s.unit_cents===0,'denomination/minimum/currency');
@@ -49,7 +78,11 @@ function checkSequence(s,e,{shadow=false}={}){
  need(!s.reference_rebuilt&&!s.historical_reference,'unauthorized reference fallback');
  const exact=checkFields(s,rr);
  need(s.builder?.enabled===true&&s.builder?.minimum_verified===true&&s.builder?.preview_only===shadow,'builder authority');
- if(s.reference_state==='NO_REFERENCE'){verifyReferenceFreeShape(s,rr,{preview:shadow});return;}
+ if(s.reference_state==='NO_REFERENCE'){
+  verifyReferenceFreeShape(s,rr,{preview:shadow});
+  if(competitive)need(s.reference_reason==='NO_LEGAL_NONTRIVIAL_RECTANGLE'&&!hasNontrivialReference(exact,rr,s.unit_cents,s.minimum_total_cents),'competitive reference omitted despite legal construction');
+  return;
+ }
  // A PASS is a recommendation status, not a prohibition on displaying a compliant reference.
  need(s.reference_state==='RECTANGLE'&&Array.isArray(s.tickets)&&s.tickets.length===1,'reference state');
  const t=s.tickets[0];need(t.role==='BEST_POSSIBLE'&&t.unit_cents===s.unit_cents&&Array.isArray(t.legs)&&t.legs.length===rr.length,'rectangle');
@@ -90,7 +123,7 @@ async function preflightCore(raw,control,{date,track,revision,now=Date.now()},sh
  need(Array.isArray(c.locked_history_keys)&&new Set(c.locked_history_keys).size===c.locked_history_keys.length,'explicit history inventory');
  for(const s of c.sequences){
   const k=key(s),e=expected.get(k);need(e&&!seen.has(k),'duplicate or unknown pool');seen.add(k);
-  checkSequence(s,e,{shadow});need(easternDate(s.post_time_utc)===date,'post date');
+  checkSequence(s,e,{shadow,competitive:competitiveFormula(c.formula_version)});need(easternDate(s.post_time_utc)===date,'post date');
   need(['CURRENT','ISSUED_HISTORY'].includes(e.field_state),'independent field state');
   if(c.mode==='morning')need(e.field_state==='CURRENT'&&Date.parse(s.post_time_utc)-now>=60000,'morning post guard');
   else if(e.change_allowed!==true)need(isHash(e.prior_sequence_sha256)&&await sha(stable(s))===e.prior_sequence_sha256,'locked sequence changed');
