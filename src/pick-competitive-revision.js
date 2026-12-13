@@ -31,11 +31,11 @@ export async function competitiveProjection(parentRaw,parent,review,publishedAt)
  const changed=[],sequences=parent.sequences.map((p,i)=>{
   const s=byKey.get(key(p));need(s&&s.reference_state==='RECTANGLE'&&s.tickets?.length===1&&rank[s.play_status]<=rank[p.play_status],'feasible reference and prior label');
   need(Date.parse(s.post_time_utc)>now+120000,'started or imminent sequence');
-  const old=p.tickets[0],t=s.tickets[0];
-  if(eq(old.legs,t.legs)&&old.total_cents===t.total_cents&&s.play_status===p.play_status)return p;
+  const old=p.tickets[0],t=s.tickets[0],legs=t.legs.map(l=>({race_number:l.race_number,programs:l.programs}));
+  if(eq(old.legs,legs)&&old.total_cents===t.total_cents&&s.play_status===p.play_status)return p;
   changed.push(i);
   const hit=t.hit_rate_display,rec=s.play_status==='PASS'?'Pass. Reference only.':s.play_status==='CONDITIONAL'?'Conditional.':'Play.';
-  return verifyFinishedSequence({...p,play_status:s.play_status,hit_rate_display:hit,recommendation:rec,tickets:[{...old,legs:t.legs,combinations:t.combinations,total_cents:t.total_cents,hit_rate_display:hit,notes:t.combinations+' combinations; '+hit+' modeled hit.'}]},p);
+  return verifyFinishedSequence({...p,play_status:s.play_status,hit_rate_display:hit,recommendation:rec,tickets:[{...old,legs,combinations:t.combinations,total_cents:t.total_cents,hit_rate_display:hit,notes:t.combinations+' combinations; '+hit+' modeled hit.'}]},p);
  });
  need(changed.length>0,'no changed sequences');
  return {sequences,changed,proof};
