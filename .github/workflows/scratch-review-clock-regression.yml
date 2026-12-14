@@ -1,0 +1,37 @@
+name: Scratch queue-safe review regression
+on:
+  pull_request:
+    paths:
+      - 'src/pick-competitive-scratch.js'
+      - 'scripts/publish_scratch_release.py'
+      - 'test-pick-scratch-queue-clock.mjs'
+      - 'test-pick-controller-handoff.mjs'
+      - '.github/workflows/scratch-review-clock-regression.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify complete scratch receiver and unchanged morning gate
+        run: |
+          node test-pick-scratch-queue-clock.mjs
+          node test-pick-controller-handoff.mjs
+          node test-pick-morning-queue-clock.mjs
+          node test-pick-reference-preflight.mjs
+          node test-pick-competitive-release.mjs
+          python -m py_compile scripts/publish_scratch_release.py
+          python scripts/test_scratch_queue.py
+          python scripts/test_scratch_queue_resume.py
+          python scripts/test_scratch_release_inventory.py
+          python scripts/test_scratch_release_hardening.py
