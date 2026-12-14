@@ -118,6 +118,27 @@ const expected=parent.sequences.map((s,i)=>({...s,race_fields:w.sequences[i].rac
 const args={review,approvedPins,parentRaw:f.parent,parentMetadata:{customer_publish_approved:'true',content_sha256:sha(f.parent)},priorCardRaw:changedFixture.prior_card,currentCardRaw:changedFixture.current_card,proof:{dashboard_sha256:w.source_sha256,official_changes_sha256:notice.official_changes_sha256,races:current.races.map(r=>({race_number:r.race_number,coupled_interests:[]}))},expected,pciMetadata:{pci_parent_sha256:w.source_sha256,pci_levels:pciLevels,pci_levels_sha256:sha(pciLevels)},publishedAt:f.clock.now};
 const accepted=await acceptCompetitiveScratch(args);assert.equal(accepted.sequences.length,2);assert.equal(accepted.parentSha256,w.parent_sha256);assert.ok(accepted.sequences.every(s=>!s.race_fields.find(z=>z.race_number===3).programs.includes('3')));
 for(const bad of [{...args,parentRaw:args.parentRaw+' '},{...args,approvedPins:{...approvedPins,official_changes_sha256:'0'.repeat(64)}},{...args,review:{...review,official_menu_raw:rawMenu+' '}},{...args,pciMetadata:{...args.pciMetadata,pci_levels_sha256:'0'.repeat(64)}},{...args,publishedAt:'2026-11-30T18:03:00Z'},{...args,review:{...review,scope:'WRONG'}}])await assert.rejects(()=>acceptCompetitiveScratch(bad));
+// Queue-safe scratch approval must preserve the exact qualified ticket bytes
+// and all source, audit, parent, minimum and PCI gates after transport.
+const sortedClock=x=>Array.isArray(x)?x.map(sortedClock):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,sortedClock(x[k])])):x;
+const pinnedClock=sha(JSON.stringify(sortedClock(review.clock)));
+const queueProof={...args.proof,verified_at:review.clock.now,latest_notice_received_at:'2026-11-30T18:00:00Z'};
+const queueArgs={...args,approvedPins:{...approvedPins,review_clock_sha256:pinnedClock},proof:queueProof,publishedAt:'2026-11-30T18:16:00Z'};
+assert.deepEqual(await acceptCompetitiveScratch(queueArgs),accepted);
+for(const a of [
+ {...queueArgs,approvedPins},
+ {...queueArgs,approvedPins:{...queueArgs.approvedPins,review_clock_sha256:'0'.repeat(64)}},
+ {...queueArgs,review:{...review,clock:{...review.clock,checked_at:'2026-11-30T18:00:59Z'}}},
+ {...queueArgs,parentRaw:args.parentRaw+' '},
+ {...queueArgs,proof:{...queueProof,official_changes_sha256:'0'.repeat(64)}},
+ {...queueArgs,proof:{...queueProof,verified_at:'2026-11-30T17:44:00Z'}},
+ {...queueArgs,proof:{...queueProof,latest_notice_received_at:'2026-11-30T18:02:00Z'}},
+ {...queueArgs,publishedAt:'2026-11-30T18:31:01Z'},
+ {...queueArgs,publishedAt:'2026-11-30T18:00:59Z'},
+ {...queueArgs,review:{...review,official_notice_raw:rawNotice+' '}},
+ {...queueArgs,pciMetadata:{...args.pciMetadata,pci_levels_sha256:'0'.repeat(64)}}
+])await assert.rejects(()=>acceptCompetitiveScratch(a));
+console.log('QUEUE_SAFE_SCRATCH_FULL_RECEIVER_PASS identical tickets after 15 minutes; 11 faults rejected');
 const customer={...parent,revision:w.revision,formula_version:COMPETITIVE_SCRATCH_POLICY,status:'scratch_updated',publication_mode:'owner-approved-gpt',source_input_sha256:w.source_sha256,sequences:accepted.sequences};const customerRaw=JSON.stringify(customer),md={pick_competitive_scratch_policy:COMPETITIVE_SCRATCH_SCOPE,pick_competitive_scratch_review_sha256:accepted.reviewSha256,pick_competitive_parent_sha256:accepted.parentSha256,content_sha256:sha(customerRaw),source_sha256:w.source_sha256,revision:String(w.revision),published_at:args.publishedAt};assert.equal(await verifyCompetitiveScratchSeal(customer,customerRaw,md),true);await assert.rejects(()=>verifyCompetitiveScratchSeal(customer,customerRaw,{...md,content_sha256:'0'.repeat(64)}));
 // A subsequent scratch edition may consume an already approved competitive v1 parent.
 const later=structuredClone(fullDay),laterParent=JSON.parse(later.parent);laterParent.formula_version=COMPETITIVE_SCRATCH_POLICY;later.parent=JSON.stringify(laterParent);
