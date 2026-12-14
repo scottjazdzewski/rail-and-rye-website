@@ -1,0 +1,51 @@
+name: Permanent issued parent recovery
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/rr-parent-recovery-request.json'
+  pull_request:
+    paths:
+      - 'scripts/recover_current_parent.py'
+      - 'scripts/test_recover_current_parent.py'
+      - '.github/workflows/issued-parent-recovery.yml'
+      - '.github/workflows/verify-daily-release-1212.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install cryptography==46.0.4
+      - run: python scripts/test_recover_current_parent.py
+  recover:
+    if: github.event_name == 'push' && github.repository == 'scottjazdzewski/rail-and-rye-website' && github.ref == 'refs/heads/main' && github.actor == 'scottjazdzewski' && github.event.sender.login == 'scottjazdzewski'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3==1.40.36 pynacl==1.5.0 cryptography==46.0.4
+      - name: Seal exact issued parents, read only
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/recover_current_parent.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rr-current-parent-sealed
+          path: /tmp/rr-current-parent.sealed
+          retention-days: 1
+          if-no-files-found: error

@@ -78,7 +78,7 @@ jobs:
               assert raw
               records[k]={'raw_b64':base64.b64encode(raw).decode(),'metadata':m,'sha256':hashlib.sha256(raw).hexdigest()}
           assert sum(k.startswith('racing-intelligence/') for k in records)==len(tracks)
-          assert sum(k.startswith('projections/dashboard/') for k in records)==9
+          assert sum(k.startswith('projections/dashboard/') for k in records)==len(tracks)
           data=json.dumps({'date':D,'run_id':os.environ['GITHUB_RUN_ID'],'commit':os.environ['GITHUB_SHA'],'retrieved_at':datetime.now(timezone.utc).isoformat(),'objects':records},separators=(',',':')).encode()
           key=AESGCM.generate_key(bit_length=256); nonce=os.urandom(12)
           public=serialization.load_der_public_key(base64.b64decode(os.environ['RR_RECOVERY_PUBLIC_KEY']))
