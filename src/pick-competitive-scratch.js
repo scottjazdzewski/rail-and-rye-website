@@ -15,6 +15,25 @@ const sha=async raw=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-2
 const stable=x=>Array.isArray(x)?x.map(stable):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
 const same=(a,b)=>JSON.stringify(stable(a))===JSON.stringify(stable(b));
 const key=s=>JSON.stringify([s.name,sequenceRaceNumbers(s),s.tickets?.[0]?.unit_cents??s.unit_cents]);
+// Freshness is established at the original independent qualification. Only a
+// separately pinned, immutable clock can survive queue transport, and only
+// inside the existing same-day 30-minute official-evidence window.
+const utc=x=>typeof x==='string'&&x.endsWith('Z')&&Number.isFinite(Date.parse(x));
+const eastern=x=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(x)).map(z=>[z.type,z.value]));return p.year+'-'+p.month+'-'+p.day;};
+export async function verifyCompetitiveScratchClock({clock,approvedPins,date,publishedAt,proof}){
+ const t=Date.parse(publishedAt),c=Date.parse(clock?.now);
+ need(Number.isFinite(t)&&Number.isFinite(c)&&c<=t,'fresh real qualification clock');
+ if(approvedPins.review_clock_sha256===undefined){
+  need(t-c<=60000&&t<Date.parse(clock.valid_until),'fresh real qualification clock');
+  return true;
+ }
+ need(hash(approvedPins.review_clock_sha256)&&await sha(JSON.stringify(stable(clock)))===approvedPins.review_clock_sha256,'independent immutable scratch review clock');
+ need(utc(publishedAt)&&utc(clock.now)&&utc(clock.checked_at)&&utc(clock.valid_until)&&Date.parse(clock.checked_at)<=c&&c-Date.parse(clock.checked_at)<=60000&&c<Date.parse(clock.valid_until),'fresh original independent scratch qualification clock');
+ const verified=Date.parse(proof?.verified_at),notice=Date.parse(proof?.latest_notice_received_at);
+ need(utc(proof?.verified_at)&&Number.isFinite(notice)&&notice<=c&&notice<=verified&&verified<=t&&t-verified<=1800000&&t-c<=1800000,'current official evidence and scratch review queue cutoff');
+ need(eastern(c)===date&&eastern(t)===date&&eastern(verified)===date&&eastern(notice)===date,'current scratch racing date');
+ return true;
+}
 export async function acceptCompetitiveScratch({review,approvedPins,parentRaw,parentMetadata,priorCardRaw,currentCardRaw,proof,expected,pciMetadata,publishedAt,initialStage,normalizeInitial}){
  const currency=JSON.parse(currentCardRaw).track_name==='Woodbine'?'CAD':'USD',policy=currency==='CAD'?NATIVE_CAD_POLICY_SHA256:COMPETITIVE_POLICY_SHA256;
  need(review?.kind===COMPETITIVE_SCRATCH_POLICY&&review.scope===COMPETITIVE_SCRATCH_SCOPE&&review.policy_sha256===policy,'explicit competitive scratch policy');
@@ -29,8 +48,7 @@ export async function acceptCompetitiveScratch({review,approvedPins,parentRaw,pa
  need(wire.revision===parent.revision+1&&wire.source_sha256===proof.dashboard_sha256&&wire.parent_sha256===await sha(parentRaw)&&wire.source_sha256===await sha(currentCardRaw)&&parent.source_input_sha256===await sha(priorCardRaw),'exact actual current/parent source');
  need(approvedPins.parent_sha256===wire.parent_sha256&&approvedPins.prior_source_card_sha256===parent.source_input_sha256&&approvedPins.source_card_sha256===wire.source_sha256&&approvedPins.official_changes_sha256===proof.official_changes_sha256&&hash(proof.official_changes_sha256),'approved field and notice identity');
  need(['tri_sha256','f4_sha256'].every(k=>wire[k]===card.model_receipts?.[k]&&approvedPins[k]===wire[k]),'actual frozen receipt pair');
- const t=Date.parse(publishedAt),c=Date.parse(review.clock?.now);
- need(Number.isFinite(t)&&Number.isFinite(c)&&c<=t&&t-c<=60000&&t<Date.parse(review.clock.valid_until),'fresh real qualification clock');
+ await verifyCompetitiveScratchClock({clock:review.clock,approvedPins,date:card.race_date,publishedAt,proof});
  for(const [rawKey,pinKey,sourceKey] of [['official_menu_raw','menu_sha256','menu_sha256'],['official_notice_raw','notice_sha256','notice_sha256'],['confidence_raw','pci_sha256','pci_sha256']]){
   need(typeof review[rawKey]==='string'&&hash(approvedPins[pinKey])&&await sha(review[rawKey])===approvedPins[pinKey]&&approvedPins[pinKey]===source.source?.[sourceKey],'independent '+rawKey);
  }
