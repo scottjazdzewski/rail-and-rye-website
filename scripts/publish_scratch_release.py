@@ -233,7 +233,11 @@ def main():
   if same_object(prior,v):continue
   if prior:immutable(root+'previous/'+sha(prior['raw'].encode())+'.json',prior)
   immutable(root+'prepared/'+a['raw_sha256']+'/'+k,v|{'meta':v['meta']|{'customer_publish_approved':'false'}})
- need((datetime.now(timezone.utc)-clock(q['verified_at'])).total_seconds()<=1800,'Official evidence freshness cutoff')
+ commit_now=datetime.now(timezone.utc)
+ need(0<=(commit_now-clock(q['verified_at'])).total_seconds()<=1800,'Official evidence freshness cutoff')
+ if competitive is not None and 'review_clock_sha256' in a['competitive_pins']:
+  reviewed=clock(competitive['clock']['now'])
+  need(0<=(commit_now-reviewed).total_seconds()<=1800 and commit_now.astimezone(ZoneInfo('America/New_York')).date().isoformat()==D,'Scratch review queue cutoff before write')
  publish_verified_updates(updates,original,write,verify,rollback)
  receipt={'schema_version':1,'status':'VERIFIED_SCRATCH_RELEASE','date':D,'track':N,'slug':T,'packet_sha256':a['raw_sha256'],'races':s['races'],'runners':s['active_runners'],'scratches':len(n['scratches']),'results':result,'pci':pci_report,'dfs_revision':dfs['revision'],'objects':{k:sha(v['raw'].encode()) for k,v in updates.items()},'published_at':stamp}
  rr=obj(receipt,{'customer_publish_approved':'true','content_sha256':sha(compact(receipt))})
