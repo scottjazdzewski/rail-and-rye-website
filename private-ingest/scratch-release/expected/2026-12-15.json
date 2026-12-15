@@ -3,8 +3,12 @@
   "date": "2026-12-15",
   "tracks": {
     "mahoning-valley": {
-      "notice_at": "2026-12-15T14:20:00Z",
-      "minimum_scratches": 3
+      "notice_at": "2026-12-15T15:18:52Z",
+      "minimum_scratches": 6
+    },
+    "parx-racing": {
+      "notice_at": "2026-12-15T15:18:52Z",
+      "minimum_scratches": 5
     }
   }
 }
