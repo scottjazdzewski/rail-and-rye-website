@@ -1,3 +1,4 @@
+import {isCanceledTrack} from './official-track-cancellations.js';
 import {applyPredictionConfidence} from "./pci-card-overlay.js";
 import {requiresFinishedDelivery,LEGACY_FORWARD_HOLD} from "./production-delivery-policy.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
@@ -47,7 +48,7 @@ async function readDashboardCards(env,products=[],onlyCurrent=false){
    const prior=await readHistoricalRaceSnapshot(env,raw);
    if(prior){if(!verifyCertifiedScratchFinalTrack(prior.base,prior.source))throw Error("Original forecast certification");raw.races=raw.races.map(r=>({...r,retrospective_recalculation:prior.numbers.has(r.race_number)}));}
    const card=enrichRaceInformation(normalizeCard(restoreVerifiedDailyDoubleMetadata(raw)));
-   if(onlyCurrent&&!currentProjection(card))return null;
+   if(onlyCurrent&&(!currentProjection(card)||isCanceledTrack(card.race_date,card.track_name)))return null;
    const matched=productForCard(card,products);
    return {product_id:matched?.id||null,title:matched?.title||card.track_name,track:matched?.track||card.track_name,race_date:card.race_date,pdf_expires_at:matched?.pdf_expires_at||null,uploaded_at:file.customMetadata?.uploaded_at||null,card};
   }catch(e){
@@ -442,7 +443,7 @@ async function readProjectionCards(env,products,onlyCurrent=false){
    const file=await env.CARDS_BUCKET.get(projectionKey(item.id));
    if(!file)return null;
    const card=enrichRaceInformation(normalizeCard(restoreVerifiedDailyDoubleMetadata(JSON.parse(await file.text()))));
-   if(onlyCurrent&&!currentProjection(card))return null;
+   if(onlyCurrent&&(!currentProjection(card)||isCanceledTrack(card.race_date,card.track_name)))return null;
    return {product_id:item.id,title:item.title,track:item.track||card.track_name,race_date:item.race_date||card.race_date,pdf_expires_at:item.pdf_expires_at,uploaded_at:file.customMetadata?.uploaded_at||null,card};
   }catch(e){
    console.warn("Skipping unreadable projection data for one publication",String(e).slice(0,100));
