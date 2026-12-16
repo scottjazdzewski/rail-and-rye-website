@@ -1,0 +1,39 @@
+name: Verify Charles Town live readiness and resume exact delivery
+on:
+  push:
+    branches: [main]
+    paths: ['src/ct1216-readiness.js']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36
+      - name: Verify deployed source-aware reader, then resume exact stored edition
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          python - <<'PY'
+          import json,time,urllib.request
+          for i in range(20):
+              try:
+                  req=urllib.request.Request('https://railandryeracing.com/api/health?qa=ct1216-source-readiness&attempt='+str(i),headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+                  with urllib.request.urlopen(req,timeout=15) as res: r=json.load(res)
+                  if r.get('revision')=='CT1216_SOURCE_READINESS_V1':
+                      print('CT_ACTUAL_WORKER_READINESS',json.dumps(r),flush=True)
+                      break
+              except Exception as e:print('CT_READINESS_RETRY',type(e).__name__,flush=True)
+              time.sleep(4)
+          else:raise RuntimeError('Exact deployed reader not verified')
+          PY
+          python scripts/verify_scratch_release.py --manifest private-ingest/scratch-release/queue/2026-12-16/charles-town-34d89afb483c.json

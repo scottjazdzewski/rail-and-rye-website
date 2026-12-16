@@ -306,17 +306,17 @@ async function attachCustomerRaceTitles(env,cards){
   }catch(e){console.warn("Pick race title metadata unavailable",String(e?.name||"source error"));}
  }
 }
-export async function readPublishedPickTicketCards(env,raceDate){
+export async function readPublishedPickTicketCards(env,raceDate,{onlyTrack=null,onHold=null}={}){
  if(!env.CARDS_BUCKET)return [];
  if(raceDate&&!validDate(raceDate))return [];
- const prefix=CUSTOMER_PREFIX+(raceDate?raceDate+"/":"");
+ const prefix=CUSTOMER_PREFIX+(raceDate?raceDate+"/":"")+(onlyTrack&&raceDate?slug(onlyTrack)+".json":"");
  const listed=await env.CARDS_BUCKET.list({prefix,limit:1000});
  const cards=[],stageReader=createPickStageReader(env.CARDS_BUCKET);
  const migrated=new Map();
  const required=async date=>{if(requiresPickQuality(date))return qualityPolicyForDate(date);if(!migrated.has(date)){const q=await env.CARDS_BUCKET.get("pick-tickets/construction-policy/"+date+"/rr-pick-quality.json");const m=q?.customMetadata?.customer_publish_approved==="true"?null:await env.CARDS_BUCKET.get("pick-tickets/construction-policy/"+date+"/rr-pick-1-0.json");migrated.set(date,q?.customMetadata?.customer_publish_approved==="true"?PICK_QUALITY_POLICY:m?.customMetadata?.customer_publish_approved==="true"?RR_PICK_POLICY:null);}return migrated.get(date);};
  for(const object of listed.objects||[]){
   const match=/^racing-intelligence\/product-tabs\/pick-tickets\/(\d{4}-\d{2}-\d{2})\/([a-z0-9-]+)\.json$/.exec(object.key);
-  if(!match||(raceDate&&match[1]!==raceDate))continue;
+  if(!match||(raceDate&&match[1]!==raceDate)||(onlyTrack&&match[2]!==slug(onlyTrack)))continue;
   const file=await readListedJsonObject(env.CARDS_BUCKET,object);
   if(!file||file.customMetadata?.customer_publish_approved!=="true")continue;
   try{
@@ -405,6 +405,7 @@ export async function readPublishedPickTicketCards(env,raceDate){
    // A read failure must not erase an already-issued daily menu. Restore only
    // the exact approved, released morning stage, never claim it is a fresh pick.
    console.warn("Current Pick Tickets edition unavailable; attempting issued reference",object.key,String(error).slice(0,100));
+   if(typeof onHold==="function")onHold(match[2],error);
    try{
     if(!raceDate||!requiresFinalPickField(raceDate)||await required(raceDate))continue;
     const stage=await stageReader.read(mainPickStageKey(raceDate),raceDate);
