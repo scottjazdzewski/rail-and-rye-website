@@ -1,0 +1,85 @@
+name: December 16 read-only delivery and retained wagering terms
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-dec16-release-terms.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.actor == 'scottjazdzewski' && github.event.sender.login == 'scottjazdzewski'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - name: Verify exact dated objects and approved retained wagering metadata only
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: |
+          PYTHONPATH=scripts python - <<'PY'
+          import json,hashlib,urllib.request
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          from daily_release import Storage
+          D='2026-12-16'
+          assert datetime.now(ZoneInfo('America/New_York')).date().isoformat()==D
+          s=Storage(False)
+          def get(k):
+              b,m=s.get(k)
+              return b,m,json.loads(b) if b else {}
+          def sha(b):
+              return hashlib.sha256(b).hexdigest()
+          def emit(k,x):
+              print(k,json.dumps(x,separators=(',',':')),flush=True)
+          # Only public wagering terms, counts, hash and approval metadata are logged.
+          for d,src in [('2026-12-11','b06e7ee771ce80e27998c2a46f988a0c6386cd04a812757efe6f972e2765048b'),('2026-12-10','269e5861b503c5208e9ee34e0420c9b2094c5316eaa43a6e6208c67a5c15e530')]:
+              b,m,v=get('pick-tickets/staging/'+d+'/revision-0001.json')
+              if not b:
+                  emit('RETAINED_STAGE_MISSING',{'date':d})
+                  continue
+              assert m.get('sha256')==sha(b) and m.get('stage_only')=='true' and m.get('source_sha256')==src and v.get('date')==d
+              rows=[t for t in v['tracks'] if t['card']['track']=='Delta Downs']
+              if not rows:
+                  emit('RETAINED_TRACK_MISSING',{'date':d})
+                  continue
+              assert len(rows)==1
+              rules={}
+              for q in rows[0]['card']['sequences']:
+                  n=q['end_race']-q['start_race']+1
+                  units=sorted(set(t['unit_cents'] for t in q['tickets']))
+                  if not units and q.get('unit_cents') is not None: units=[q['unit_cents']]
+                  key=(n,tuple(units),q.get('minimum_total_cents'),q.get('currency'))
+                  rules[key]=rules.get(key,0)+1
+              emit('AUTHENTICATED_RETAINED_TERMS',{'date':d,'track':'Delta Downs','stage_sha256':sha(b),'source_sha256':src,'policy':v.get('finished_output_authority'),'rules':[{'legs':k[0],'units':k[1],'minimum_total_cents':k[2],'currency':k[3],'pools':count} for k,count in rules.items()]})
+          tracks=['charles-town','delta-downs','mahoning-valley','parx-racing','remington-park','tampa-bay-downs','turf-paradise','turfway-park']
+          for t in tracks:
+              suf=D+'/'+t+'.json'
+              cb,cm,c=get('projections/dashboard/'+suf)
+              fb,fm,f=get('projections/f4-ordered/'+suf)
+              pb,pm,p=get('race-day-pulse/prescratch/'+suf)
+              kb,km,k=get('racing-intelligence/product-tabs/pick-tickets/'+suf)
+              emit('CURRENT_TRACK_READBACK',{'slug':t,'card_approved':bool(cb and cm.get('customer_publish_approved')=='true'),'races':len(c.get('races',[])),'card_sha256':sha(cb) if cb else None,'f4_approved':bool(fb and fm.get('customer_publish_approved')=='true'),'pulse_baseline_matches':bool(pb and cb and pm.get('original_source_sha256')==sha(pb)),'pick_approved':bool(kb and km.get('customer_publish_approved')=='true'),'pick_sequences':len(k.get('sequences',[]))})
+          for name,field in [('longshot-radar','candidates'),('target-list','targets')]:
+              b,m,j=get('racing-intelligence/product-tabs/'+name+'/'+D+'.json')
+              emit('CURRENT_EDITORIAL_READBACK',{'product':name,'approved':bool(b and m.get('customer_publish_approved')=='true' and m.get('content_sha256')==sha(b)),'count':len(j.get(field,[]))})
+          b,m,j=get('pick-tickets/staging/'+D+'/revision-0001.json')
+          emit('CURRENT_PICK_STAGE',{'exists':bool(b),'hash_matches':bool(b and m.get('sha256')==sha(b)),'tracks':len(j.get('tracks',[]))})
+          with open('public/fantasy/slate-'+D+'.json') as f: dfs=json.load(f)
+          emit('CURRENT_DFS_REPOSITORY',{'date':dfs['date'],'complete':dfs['complete'],'races':len(dfs['races']),'listed':sum(len(r['horses']) for r in dfs['races'])})
+          try:
+              req=urllib.request.Request('https://railandryeracing.com/api/health?qa=20261216-readback',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
+              with urllib.request.urlopen(req,timeout=15) as r: h=json.load(r)
+              emit('CURRENT_HEALTH',{'storage':h.get('storage'),'database':h.get('database'),'competitive':h.get('pick_competitive_review')})
+          except Exception as e:
+              emit('CURRENT_HEALTH_UNAVAILABLE',{'error':type(e).__name__})
+          assert s.writes==0
+          emit('READ_ONLY_COMPLETE',{'date':D,'reads':s.reads,'writes':s.writes})
+          PY
