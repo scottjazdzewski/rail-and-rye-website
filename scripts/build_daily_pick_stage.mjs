@@ -1,4 +1,4 @@
-import {acceptCompetitiveMorning,COMPETITIVE_MORNING_SCOPE,COMPETITIVE_MORNING_AUTHORITY} from '../src/pick-competitive-morning.js';
+import {acceptCompetitiveMorning,COMPETITIVE_MORNING_SCOPE,COMPETITIVE_MORNING_AUTHORITY,LATE_INITIAL_PICK_MODE} from '../src/pick-competitive-morning.js';
 import {sequenceMenu,sequenceRaceNumbers} from '../src/pick-sequence-legs.js';
 import {PICK_QUALITY_POLICY,qualityPolicyForDate,isPickQualityPolicy,requiresPickQuality,verifyFinalPickRelease} from '../src/pick-quality-gate.js';
 import fs from 'node:fs';
@@ -42,9 +42,11 @@ const competitive=control.finished_pick?.policy===COMPETITIVE_MORNING_AUTHORITY;
 if(competitive){
  if(control.competitive_morning_scope!==COMPETITIVE_MORNING_SCOPE||!canonical_raws||Object.keys(control.competitive_morning_pins??{}).length!==cards.length||Object.keys(canonical_raws).length!==cards.length||finished?.scope!==COMPETITIVE_MORNING_SCOPE||finished?.mode!=='morning'||finished?.date!==D||finished?.schema_version!==1||new Set(finished.tracks?.map(t=>t.track)).size!==cards.length)throw Error('Explicit complete competitive morning control required');
 }
+const lateInitial=control.mode===LATE_INITIAL_PICK_MODE;
+if(lateInitial&&!competitive)throw Error('Late initial requires competitive authority');
 const authority=competitive?COMPETITIVE_MORNING_AUTHORITY:requiresPickQuality(D)?qualityPolicyForDate(D):FINISHED_PICK_AUTHORITY;
 if(!finished||finished.policy!==authority||finished.tracks?.length!==cards.length)throw Error('Private finished Pick output required');
-const batch={finished_output_authority:authority,schema_version:1,product_type:'pick_tickets_scheduled_stage',date:D,release_at:m.release_at,prescratch:true,revision:1,source_archive_sha256:m.source_sha256,tracks:[]};
+const batch={finished_output_authority:authority,schema_version:1,product_type:'pick_tickets_scheduled_stage',date:D,release_at:m.release_at,prescratch:true,revision:1,source_archive_sha256:m.source_sha256,tracks:[],...(lateInitial?{initial_release_mode:LATE_INITIAL_PICK_MODE}:{})};
 const idx=indexCanonical(cards,D);
 for(const c of cards){
  const pr=proofs.find(p=>p.track.name===c.track_name),t=pr.track,r=pr.receipt,f=pr.f4;
@@ -77,7 +79,7 @@ for(const c of cards){
  const advertised=control.explicit_pick_specs?.[c.track_name]??[];
  if(JSON.stringify(explicit)!==JSON.stringify(advertised))throw Error('Official explicit pool inventory differs '+c.track_name);
  seq.sort((a,b)=>a.start_race-b.start_race||a.end_race-b.end_race||a.name.localeCompare(b.name));
- const competitiveResult=competitive?await acceptCompetitiveMorning({review:finished.tracks.find(x=>x.track===c.track_name)?.review,approvedPins:control.competitive_morning_pins[t.slug],cardRaw:canonical_raws[t.slug],expected:seq,ledger:pci?.tracks?.[t.slug],coupled,stagingAt:staging_at,releaseAt:m.release_at}):null;
+ const competitiveResult=competitive?await acceptCompetitiveMorning({review:finished.tracks.find(x=>x.track===c.track_name)?.review,approvedPins:control.competitive_morning_pins[t.slug],cardRaw:canonical_raws[t.slug],expected:seq,ledger:pci?.tracks?.[t.slug],coupled,stagingAt:staging_at,releaseAt:m.release_at,lateInitial}):null;
  if(competitive&&competitiveResult.witness.source_card_sha256!==t.dashboard_sha256)throw Error('Competitive card manifest binding');
  const card={schema_version:1,product_type:'pick_tickets',date:D,track:c.track_name,revision:1,status:'initial_current',formula_version:competitive||isPickQualityPolicy(authority)?authority:PICK_V34_ENGINE,source_input_sha256:t.dashboard_sha256,model_receipts:c.model_receipts,source_receipt:{reference:'CERTIFIED-TRI-F4-'+D+'-'+t.slug,sha256:c.model_receipts.f4_sha256},post_times_by_race:Object.fromEntries(c.races.map(r=>[String(r.race_number),r.post_time_et])),sequences:competitive?competitiveResult.sequences:acceptFinishedPickTrack(finished,{date:D,mode:'morning',track:c.track_name,sourceHash:t.dashboard_sha256,sourceReceipts:c.model_receipts,expected:seq,authority})};
  const qualityAudit=finished.tracks.find(t=>t.track===c.track_name)?.audit;
