@@ -1,4 +1,4 @@
-import {isCanceledTrack} from './official-track-cancellations.js';
+import {isCanceledRace} from './official-track-cancellations.js';
 import {requireCurrentEditorialPublication} from './editorial-voice-gate.js';
 import {assertCurrentProductParity} from "./production-parity.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
@@ -328,7 +328,7 @@ export async function readTargetListEdition(env,raceDate){
  const edition=gptRelease&&(!certified||gptRelease.revision>certified.revision)?gptRelease:certified;
  if(!edition)return null;
  const facts=await targetOriginalRaceFacts(env,raceDate);
- return {...edition,targets:edition.targets.filter(entry=>!isCanceledTrack(raceDate,entry.track)).map(entry=>enrichTargetRace(entry,facts))};
+ return {...edition,targets:edition.targets.filter(entry=>!isCanceledRace(raceDate,entry.track,entry.race_number)).map(entry=>enrichTargetRace(entry,facts))};
 }
 
 const targetTrackKey=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")

@@ -1,4 +1,4 @@
-import {isCanceledTrack} from './official-track-cancellations.js';
+import {isCanceledTrack,isCanceledRace} from './official-track-cancellations.js';
 import '../public/assets/rr-race-titles.js';
 import {verifyFinalFieldReceipt,digest} from './pick-final-field-gate.js';
 import {requireSSRERelease,SSRE_VERSION} from './ssre-release-gate.js';
@@ -691,7 +691,7 @@ export async function readRaceDayPulse(env,now=Date.now()){
     }while(next);
   }
   items.sort((a,b)=>b.priority-a.priority||a.track.localeCompare(b.track)||a.race_number-b.race_number);
-  const publicItems=orderPulseByTrackAndRace(choosePulseInsights(items)).map(({priority,...rest})=>rest);
+  const publicItems=orderPulseByTrackAndRace(choosePulseInsights(items.filter(x=>!isCanceledRace(date,x.track,x.race_number)))).map(({priority,...rest})=>rest);
   // Save only facts we ALREADY exposed through this approved public API. This
   // lets old shared links remain useful after 3AM rollover or source pruning.
   // Never archive the private cards, runner matrices or F4 receipts.
