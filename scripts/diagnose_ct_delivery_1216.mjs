@@ -1,0 +1,23 @@
+import fs from 'node:fs';
+import {webcrypto} from 'node:crypto';
+import {readPublishedPickTicketCards,normalizePickTickets} from '../src/pick-tickets.js';
+import {readMemberProjectionCards} from '../src/projections.js';
+import {readyProductTabProductIds,publicPick} from '../src/product-tab-content.js';
+import {assertCurrentProductParity} from '../src/production-parity.js';
+globalThis.crypto??=webcrypto;
+const {date,objects}=JSON.parse(fs.readFileSync(0,'utf8'));
+const track='Charles Town',slug='charles-town',suffix=date+'/'+slug+'.json';
+const bucket={get:async k=>objects[k]?{text:async()=>objects[k].raw,json:async()=>JSON.parse(objects[k].raw),customMetadata:objects[k].md,arrayBuffer:async()=>new TextEncoder().encode(objects[k].raw).buffer}:null,list:async({prefix})=>({objects:Object.keys(objects).filter(k=>k.startsWith(prefix)).map(key=>({key})),truncated:false})};
+const env={CARDS_BUCKET:bucket,STORE_DB:{}};
+const prepared=JSON.parse(objects['pick-tickets/staging/'+date+'/prepared-0001.json'].raw).tracks.find(x=>x.track===track);
+const rc=JSON.parse(objects['projections/qa/'+date+'/staged-catalog-receipt.json'].raw).tracks.find(x=>x.track===track);
+const products=[{id:rc.id,category:'Race Cards',track,race_date:date,title:track},{id:prepared.product_id,category:'Pick Tickets',track,race_date:date,title:track}];
+console.log('CT_CATALOG_REGISTRATION_RECEIPTS',!!rc.id,!!prepared.product_id);
+const c=normalizePickTickets(JSON.parse(objects['racing-intelligence/product-tabs/pick-tickets/'+suffix].raw));
+try{await assertCurrentProductParity(env,date,'Pick Tickets',c,{}, {expectedSourceHash:c.source_input_sha256});console.log('CT_PARITY_PASS');}catch(e){console.log('CT_PARITY_HOLD',String(e.message).slice(0,500));}
+const cards=await readPublishedPickTicketCards(env,date);
+console.log('CT_PICK_READER',JSON.stringify(cards.map(x=>({track:x.track,revision:x.revision,sequences:x.sequences.length,publicReady:!!publicPick(x)}))));
+const projections=await readMemberProjectionCards(env,[products[0]]);
+console.log('CT_CARD_READER',JSON.stringify(projections.map(x=>({track:x.track,races:x.card.races.length}))));
+const ready=await readyProductTabProductIds(env,products);
+console.log('CT_READY_CATEGORIES',JSON.stringify(products.filter(x=>ready.has(x.id)).map(x=>x.category)));
