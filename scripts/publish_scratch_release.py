@@ -192,6 +192,9 @@ def main():
    warning='Official change: No Superfecta Wagering.'
    prior_summary=str(nr.get('summary') or '')
    if warning not in prior_summary:nr['summary']=(warning+' '+prior_summary).strip()[:1000]
+  if q.get('roster_derivation',{}).get('kind')=='OWNER_TIMEFORM_ORDERED_AE_V1' and i in {x['race'] for x in n['draw_ins']}:
+   warning='AE field derived from supplied Timeform order and official scratch notice; check subsequent changes.'
+   nr['summary']=(warning+' '+str(nr.get('summary') or '')).strip()[:1000]
   newr.append(nr)
   b=next(v for v in p['same_state'] if v['race_number']==i)
   base.append({k:nr.get(k) for k in ('race_number','surface','distance','track_condition','temporary_rail_feet','pace','post_time_et')}|{'entries':b['entries']})

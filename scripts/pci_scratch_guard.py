@@ -53,9 +53,12 @@ def verified_draw_in_overlay(track, conditional_roster, packet, manifest):
     from pci_card_overlay import rowmap, h64
     raw=packet.get('reserve_pci_receipt_raw')
     if raw is None:return track
-    need(packet['date']=='2026-12-13' and packet['slug']=='turfway-park',
-         'Unqualified draw-in confidence scope')
-    need(hashlib.sha256(raw.encode()).hexdigest()=='bda3aad68f9daf66f597dcaa5f7453a10a31396db2024017493deb61d7709d6f' and
+    authorized={('2026-12-13','turfway-park'):('bda3aad68f9daf66f597dcaa5f7453a10a31396db2024017493deb61d7709d6f',3),('2026-12-16','charles-town'):('5f112d58fcae7dd2ffef10bec737209ac7b0181ce157c33f936eda5872239c7b',2)}
+    pin=authorized.get((packet['date'],packet['slug']))
+    need(pin is not None,'Unqualified draw-in confidence scope')
+    if packet['date']=='2026-12-16':
+        need(packet['proof'].get('roster_derivation',{}).get('kind')=='OWNER_TIMEFORM_ORDERED_AE_V1' and packet['proof']['ssre'].get('exact_source_derived_roster') is True,'Source-derived admission authority')
+    need(hashlib.sha256(raw.encode()).hexdigest()==pin[0] and
          manifest.get('reserve_pci_receipt_sha256')==hashlib.sha256(raw.encode()).hexdigest(),
          'Independent certified draw-in PCI receipt')
     r=json.loads(raw);tr=json.loads(packet['tri_receipt_raw'])
@@ -65,5 +68,5 @@ def verified_draw_in_overlay(track, conditional_roster, packet, manifest):
     draws={(x['race'],str(x['program'])):x['horse'] for x in packet['notice']['draw_ins']}
     official={(x['race_number'],z['program']):z['horse'] for x in packet['proof']['races'] for z in x['official'] if z['status']=='ACTIVE'}
     existing=rowmap(track); rows=r['rows']; keys={(n,p) for n,p,h,l in rows}
-    need(len(rows)==len(keys)==3 and keys==set(draws) and not keys.intersection(existing) and all(reserves.get((n,p))==draws[(n,p)]==official.get((n,p))==h and l in ('H','M','L') for n,p,h,l in rows),'Certified admitted runner identity')
+    need(len(rows)==len(keys)==pin[1] and keys==set(draws) and not keys.intersection(existing) and all(reserves.get((n,p))==draws[(n,p)]==official.get((n,p))==h and l in ('H','M','L') for n,p,h,l in rows),'Certified admitted runner identity')
     view=deepcopy(track);view['rows'].extend(rows);rowmap(view);return view

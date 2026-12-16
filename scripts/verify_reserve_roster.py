@@ -51,6 +51,10 @@ def roster_gate(morning,conditional,proof,notice,packet_races):
  # of every reserve, plus independently supplied TVG active-interest evidence.
  # Never infer admission from vacancy count or from a filtered score input.
  composite={};ev=notice.get('reserve_disposition_evidence') or {}
+ derived=None
+ if ev.get('kind')=='OWNER_TIMEFORM_ORDERED_AE_V1':
+  from verify_owner_timeform_roster import verify
+  derived,_=verify(morning,conditional,proof,notice)
  def keyed(items):
   return {(int(x['race']),str(x['program'])):name(x['horse']) for x in items}
  if ev and morning['race_date']=='2026-12-10':
@@ -65,7 +69,7 @@ def roster_gate(morning,conditional,proof,notice,packet_races):
    need(ev.get('kind')=='OWNER_OFFICIAL_ALL_RESERVES_SCRATCHED' and ev.get('screenshot_sha256')==notice['notice_image_sha256']=='2b2faf2cbb9ca8d49e21df825bfd5ceb31c99446e31e8f83d1fd59c26f3894cf' and ev.get('received_at')==notice['latest_notice_received_at']=='2026-12-10T18:49:10.613000Z','DED evidence binding')
    need(keyed(ev['confirmed_scratched'])==expected and {k:v for k,v in keyed(notice['scratches']).items() if k[0] in (1,2)}==expected and not notice['draw_ins'] and {(r,p):v for r,ps in reserves.items() for p,v in ps.items()}==expected,'DED all original reserves explicitly scratched')
    composite={1:{'11':'SCRATCHED','12':'SCRATCHED'},2:{'11':'SCRATCHED'}}
- need(set(reserves)<=set(wmap)|set(composite),'full official entry roster required for every reserve race')
+ need(set(reserves)<=set(wmap)|set(composite)|set(derived or {}),'full official entry roster required for every reserve race')
  now=datetime.fromisoformat(proof['verified_at'].replace('Z','+00:00'))
  cutoff=datetime.fromisoformat(notice['latest_notice_received_at'].replace('Z','+00:00'))
  admissions=[]
@@ -78,6 +82,10 @@ def roster_gate(morning,conditional,proof,notice,packet_races):
   need(index([x for x in official if x['status']=='ACTIVE'])==index([{'program':e['program_number'],'horse':e['horse_name']} for e in out['entries']]),'active field mismatch R'+str(n))
   need(index([x for x in official if x['status']=='SCRATCHED'])==index([{'program':e['program_number'],'horse':e['horse_name']} for e in out['scratches']]),'scratch field mismatch R'+str(n))
   if n not in reserves:continue
+  if derived is not None:
+   need(statuses==derived[n],'source-derived roster differs')
+   admissions.extend((n,p) for p in reserves[n] if statuses[p]=='ACTIVE')
+   continue
   if n in composite:
    need(set(composite[n])==set(reserves[n]) and all(statuses[p]==v for p,v in composite[n].items()),'explicit reserve disposition differs')
    withdrawn={str(x['program']) for x in notice['scratches'] if int(x['race'])==n}
