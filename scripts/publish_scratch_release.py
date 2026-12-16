@@ -148,6 +148,12 @@ def main():
  load('pick-tickets/construction-policy/'+D+'/rr-pick-quality.json')
  load('pick-tickets/construction-policy/'+D+'/rr-pick-core-pass.json')
  if p.get('prior_canonical_sha256'):need(sha(original[ck]['raw'].encode())==p['prior_canonical_sha256'],'Canonical parent changed')
+ # Dec16 Turfway's original receipt was recovered from its sealed morning
+ # intake; membership was checked against both the authenticated issued card
+ # and the sealed morning card, not an invented original runner CSV.
+ if q.get('authenticated_parent_roster'):
+  ar=q['authenticated_parent_roster'];oldcard=json.loads(original[ck]['raw'])
+  need(D=='2026-12-16' and T=='turfway-park' and ar['status']=='EXACT_ISSUED_ROSTER_EQUIVALENT_PARENT_MEMBERSHIP' and ar['original_runner_csv_available'] is False and ar['issued_card_sha256']==p['prior_canonical_sha256']==sha(original[ck]['raw'].encode()) and ar['original_receipt_sha256']==oldcard['model_receipts']['f4_sha256']==fr['parent_prescratch_receipt_sha256'] and ar['roster_size']==sum(len(r['entries']) for r in oldcard['races'])==97 and ar['active_size']==s['active_runners']==91,'Authenticated Turfway parent receipt/roster binding')
  need(c['track_name']==N and c['race_date']==D and original[ck]['meta']['customer_publish_approved']=='true','Current card identity')
  if priorproof:need(clock(priorproof['latest_notice_received_at'])<=clock(n['latest_notice_received_at']),'Newer official notice')
  cr=load('projections/qa/'+D+'/conditional-roster/'+T+'.json')

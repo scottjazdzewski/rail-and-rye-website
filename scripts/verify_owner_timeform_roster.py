@@ -12,6 +12,7 @@ POLICY='OWNER_TIMEFORM_ORDERED_AE_V1'
 # Initial date-scoped release: exact owner screenshots and original source PDFs.
 # Other dates/tracks continue to use the existing independent entry table gate.
 AUTHORITY={
+ ('2026-12-16','Turfway Park'):('e01f642ed5a7ac3c6ae32a8534e313525417bda84a51b89db1fc3db1a7636d21','cfcaa9ec86a5a00aafdb62ff89c9ae537e0206f39dfa5a7d627ab78a8f8bcd3a','2026-12-16T15:21:00-05:00'),
  ('2026-12-16','Charles Town'):('6faa9a5ef788efce254f408bb95cd44f5f297704ed8cf6ce9f6168e657cc4ee4','740fc196cea887a53ef744e25d5e57fb8de7d558997f226f64562a3080586a6b','2026-12-16T11:20:12-05:00'),
  ('2026-12-16','Tampa Bay Downs'):('9ef192c68e27beac198e8c0f6bdbebdf017f344e288a385c07a48129b1ad5f24','295c863c5f0695138b8045fd94a6711d70bd0497135f476b6af2674a9b6f1b30','2026-12-16T11:20:32-05:00'),
 }
