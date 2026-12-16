@@ -53,7 +53,7 @@ def verified_draw_in_overlay(track, conditional_roster, packet, manifest):
     from pci_card_overlay import rowmap, h64
     raw=packet.get('reserve_pci_receipt_raw')
     if raw is None:return track
-    authorized={('2026-12-13','turfway-park'):('bda3aad68f9daf66f597dcaa5f7453a10a31396db2024017493deb61d7709d6f',3),('2026-12-16','charles-town'):('5f112d58fcae7dd2ffef10bec737209ac7b0181ce157c33f936eda5872239c7b',2)}
+    authorized={('2026-12-13','turfway-park'):('bda3aad68f9daf66f597dcaa5f7453a10a31396db2024017493deb61d7709d6f',3),('2026-12-16','charles-town'):('5f112d58fcae7dd2ffef10bec737209ac7b0181ce157c33f936eda5872239c7b',2),('2026-12-16','tampa-bay-downs'):('904f4a60b27b8df45219f3d4068a7262e950eb37a1405ef26df8a15feed9b28f',4)}
     pin=authorized.get((packet['date'],packet['slug']))
     need(pin is not None,'Unqualified draw-in confidence scope')
     if packet['date']=='2026-12-16':
