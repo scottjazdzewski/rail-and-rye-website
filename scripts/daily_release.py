@@ -70,8 +70,83 @@ def commit_pick_plan(storage,plan):
   now=datetime.now(timezone.utc)
   need(all(datetime.fromisoformat(r["competitive_morning_witness"]["first_post_utc"].replace("Z","+00:00"))-now>=timedelta(seconds=120) for r in batch["tracks"]),"Late initial safe post window closed before write")
  else:need(datetime.now(timezone.utc)<datetime.fromisoformat(meta["release_at"].replace("Z","+00:00")),"Competitive morning staging window closed before write")
+ # A full-slate stage must never compete with an already accepted per-track stage.
+ if key.endswith("/revision-0001.json"):
+  for row in batch["tracks"]:
+   slug=row["canonical_source"]["key"].rsplit("/",1)[1].removesuffix(".json")
+   need(not storage.get("pick-tickets/staging/"+batch["date"]+"/supplements/"+slug+".json")[0],"Independent stage exists; use scoped release "+slug)
  storage.put(key,body,meta)
  print("DAILY_PICK_STAGE_PASS",counts["tracks"],counts["sequences"],flush=True)
+
+INDEPENDENT_PICK_MODES={"independent_pick_only","late_independent_pick_only"}
+INDEPENDENT_PICK_SOURCE_KIND="OWNER_APPROVED_CANONICAL_TRACK_V1"
+
+def independent_pick_release(control,m,mb,cards,proofs,storage,pci):
+ # The core manifest remains a complete, immutable slate. A release request
+ # contains only independently reviewed tracks, each with its own immutable
+ # stage and receipt. Never write another product or replace an issued parent.
+ D=control["date"];DUE=control["release_at"];SRC=control["source_sha256"]
+ selected=control.get("pick_release_tracks")
+ byslug={t["slug"]:t for t in m["tracks"]}
+ need(isinstance(selected,dict) and selected and set(selected)<=set(byslug) and all(type(v) is int and v>0 for v in selected.values()),"Independent Pick track/count scope")
+ need(sum(selected.values())==control["counts"]["sequences"],"Independent Pick sequence total")
+ names={byslug[k]["name"] for k in selected}
+ packet=control.get("finished_pick",{})
+ need(packet.get("policy")=="RR-PICK-COMPETITIVE-OWNER-REVIEW-V1" and control.get("competitive_morning_scope")=="OWNER_AUTHORIZED_INITIAL_MORNING_V1","Independent Pick authority")
+ need(set(control.get("competitive_morning_pins",{}))==set(selected) and set(control.get("pick_specs",{}))==names,"Independent Pick review scope")
+ stored,md=storage.get("projections/qa/"+D+"/staged-release.json")
+ need(stored==mb and md.get("customer_publish_approved")=="true" and md.get("release_at")==DUE,"Independent Pick exact core manifest required")
+ enc=(Path("private-ingest")/D.replace("-","")/"finished-picks.enc.txt").read_bytes().strip()
+ finished=open_sealed(enc,packet["cipher_sha256"],packet["raw_sha256"],4000000)
+ need(isinstance(finished.get("tracks"),list) and len(finished["tracks"])==len(names) and {t["track"] for t in finished["tracks"]}==names,"Independent finished track inventory")
+ need(finished.get("date")==D and finished.get("mode")=="morning" and finished.get("schema_version")==1 and finished.get("scope")==control["competitive_morning_scope"] and finished.get("policy")==packet["policy"],"Independent finished packet identity")
+ main,mainmeta=storage.get("pick-tickets/staging/"+D+"/revision-0001.json")
+ main_names=set()
+ if main:
+  need(mainmeta.get("stage_only")=="true" and mainmeta.get("sha256")==sha(main),"Existing main Pick stage identity")
+  main_names={r["card"]["track"] for r in json.loads(main)["tracks"]}
+ complete=[];held=[]
+ for slug,n in selected.items():
+  try:
+   t=byslug[slug];name=t["name"]
+   need(name not in main_names,"Track already covered by immutable main stage")
+   c=next(c for c in cards if c["track_name"]==name)
+   pr=next(p for p in proofs if p["track"]["name"]==name)
+   need(sha(compact(c))==t["dashboard_sha256"],"Independent canonical input hash")
+   raw,cm=storage.get("projections/dashboard/"+D+"/"+slug+".json")
+   need(raw==compact(c) and cm.get("customer_publish_approved")=="true" and cm.get("release_at")==DUE,"Independent approved canonical input")
+   sc=dict(control)
+   sc["mode"]=LATE_INITIAL_PICK_MODE if control["mode"]=="late_independent_pick_only" else "independent_pick_only"
+   sc["competitive_morning_pins"]={slug:control["competitive_morning_pins"][slug]}
+   sc["pick_specs"]={name:control["pick_specs"][name]}
+   for field in ("explicit_pick_specs","coupled_interests","non_participating_races"):
+    if field in sc:sc[field]={name:sc[field][name]} if name in sc[field] else {}
+   row=next(t for t in finished["tracks"] if t["track"]==name)
+   f={**finished,"tracks":[row]}
+   pin=sha(compact({"manifest_sha256":sha(mb),"date":D,"release_at":DUE,"source":SRC,"slug":slug,"count":n,"mode":sc["mode"],"scope":sc["competitive_morning_scope"],"pins":sc["competitive_morning_pins"],"specs":sc["pick_specs"],"explicit":sc.get("explicit_pick_specs",{}),"coupled":sc.get("coupled_interests",{}),"nonparticipating":sc.get("non_participating_races",{}),"menu_text_recovery":sc.get("menu_text_recovery",[]),"finished":f}))
+   key="pick-tickets/staging/"+D+"/supplements/"+slug+".json"
+   extras={"source_kind":INDEPENDENT_PICK_SOURCE_KIND,"canonical_manifest_sha256":sha(mb),"competitive_morning_scope":sc["competitive_morning_scope"],"competitive_morning_control_sha256":pin}
+   if sc["mode"]==LATE_INITIAL_PICK_MODE:extras["late_initial_manifest_sha256"]=sha(mb)
+   old,om=storage.get(key)
+   if old is not None:
+    prior=json.loads(old)
+    need(om.get("stage_only")=="true" and om.get("customer_publish_approved")=="false" and om.get("sha256")==sha(old) and om.get("release_at")==DUE and om.get("source_sha256")==SRC and all(om.get(k)==v for k,v in extras.items()) and prior.get("date")==D and prior.get("finished_output_authority")==packet["policy"] and len(prior["tracks"])==1 and prior["tracks"][0]["card"]["track"]==name and len(prior["tracks"][0]["card"]["sequences"])==n,"Existing independent stage differs")
+    complete.append(slug);print("DAILY_PICK_TRACK_REUSE",slug,n,flush=True);continue
+   need(not storage.get("projections/qa/"+D+"/final-fields/"+slug+".json")[0],"Independent final field already changed")
+   need(not storage.get("racing-intelligence/product-tabs/pick-tickets/"+D+"/"+slug+".json")[0],"Independent issued parent exists")
+   x={"manifest":{**m,"tracks":[t]},"cards":[c],"proofs":[pr],"control":sc,"finished":f,"pci":pci,"canonical_raws":{slug:compact(c).decode()},"staging_at":datetime.now(timezone.utc).isoformat().replace("+00:00","Z")}
+   p=subprocess.run(["node","scripts/build_daily_pick_stage.mjs"],input=compact(x),capture_output=True)
+   need(p.returncode==0,"Independent Pick validation failed: "+next((v.strip() for v in p.stderr.decode(errors="replace").splitlines() if v.startswith("Error: ")),"receiver rejected track"))
+   batch=json.loads(p.stdout)
+   need(len(batch["tracks"])==1 and batch["tracks"][0]["card"]["track"]==name and len(batch["tracks"][0]["card"]["sequences"])==n,"Independent Pick output inventory")
+   plan=(key,p.stdout,{"stage_only":"true","sha256":sha(p.stdout),"release_at":DUE,"source_sha256":SRC,"customer_publish_approved":"false",**extras},{"tracks":1,"sequences":n})
+   commit_pick_plan(storage,plan)
+   complete.append(slug);print("DAILY_PICK_TRACK_STAGE_PASS",slug,n,flush=True)
+  except Exception as exc:
+   held.append(slug);print("DAILY_PICK_TRACK_HELD",slug,type(exc).__name__,str(exc)[:250],flush=True)
+ print("INDEPENDENT_PICK_RELEASE_SUMMARY",json.dumps({"date":D,"requested":sorted(selected),"staged":complete,"held":held,"not_requested":sorted(set(byslug)-set(selected)),"reads":storage.reads,"writes":storage.writes}),flush=True)
+ need(not held,"Independent Pick tracks held: "+",".join(held))
+
 def product(mode,control,m,mb,cards,proofs,e,storage,pci=None,*,defer_pick=False):
  D=control["date"];DUE=control["release_at"];SRC=control["source_sha256"];counts=control["counts"]
  def put(k,b,extra=None):
@@ -164,12 +239,14 @@ def main():
  recovery=not a.verify_only and control.get("mode")=="late_partial_cards"
  late_initial=not a.verify_only and control.get("mode")=="late_initial_20261212"
  late_pick=not a.verify_only and control.get("mode")==LATE_INITIAL_PICK_MODE
+ independent_pick=not a.verify_only and control.get("mode") in INDEPENDENT_PICK_MODES
  if recovery:
   need(D=="2026-12-05" and SRC=="68f85a6b3ff3426bee04dec69a731a3228b7684446633b302c617ae49b0c96dd" and now.date()==day and now.astimezone(timezone.utc)>=due and "expected_regression_sha256" not in control,"Outside authorized December 5 card recovery window")
   need(control.get("missing_source_tracks")==["Charles Town","Gulfstream Park","Los Alamitos Race Course"] and counts["tracks"]==10 and counts["races"]==88 and counts["active"]==782,"Exact recovery scope")
  elif late_initial:
   # Explicit owner-authorized December 12 initial edition; no historical or other-date exception.
   need(D=="2026-12-12" and SRC=="a07b41377da72626d5e7bd46639fa6652a0b7aeac3a4621b172f50898401899d" and now.date()==day and now.astimezone(timezone.utc)>=due and "expected_regression_sha256" not in control,"Outside authorized December 12 initial release window")
+ elif independent_pick and control["mode"]=="late_independent_pick_only":need(now.date()==day and now.astimezone(timezone.utc)>=due and "expected_regression_sha256" not in control,"Independent late Pick same-day authority")
  elif late_pick:need(now.date()==day and now.astimezone(timezone.utc)>=due and control.get("finished_pick",{}).get("policy")=="RR-PICK-COMPETITIVE-OWNER-REVIEW-V1" and "expected_regression_sha256" not in control,"Late Pick same-day authority")
  elif not a.verify_only:need(now.astimezone(timezone.utc)<due and day in (now.date(),now.date()+timedelta(days=1)) and "expected_regression_sha256" not in control,"Outside authorized staging window")
  need(all(type(counts[k]) is int and counts[k]>=0 for k in ("tracks","races","active","listed","dd","sequences","decisions","radar","target")) and 1<=counts["tracks"]<=25 and counts["races"]>0 and counts["active"]>0 and counts["listed"]>=counts["active"],"Inventory invalid")
@@ -238,6 +315,10 @@ def main():
  if pci_holds:m['pci_status']='PARTIAL_CONFIDENCE_HELD';m['pci_held_fields']=pci_holds
  mb=compact(m)
  storage=Storage(a.verify_only);fail=['pci'] if pci_holds else []
+ if independent_pick:
+  need(not pci_holds,"Independent Pick requires complete confidence")
+  independent_pick_release(control,m,mb,cards,proofs,storage,pci)
+  return
  if late_pick:
   # Exact prior core, confidence and baseline stage required. No other writes.
   need(not pci_holds,"Late initial requires complete confidence")
