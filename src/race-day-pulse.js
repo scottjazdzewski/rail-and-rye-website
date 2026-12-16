@@ -1,3 +1,4 @@
+import {isCanceledTrack} from './official-track-cancellations.js';
 import '../public/assets/rr-race-titles.js';
 import {verifyFinalFieldReceipt,digest} from './pick-final-field-gate.js';
 import {requireSSRERelease,SSRE_VERSION} from './ssre-release-gate.js';
@@ -597,7 +598,7 @@ export async function readRaceDayPulse(env,now=Date.now()){
     if(object.customMetadata?.customer_publish_approved!=='true'&&String(object.customMetadata?.stage||'').toUpperCase()!=='SCRATCH_FINAL')continue;
     let current,original;
     try{current=await object.json();}catch{continue;}
-    if(current?.race_date!==date)continue;
+    if(current?.race_date!==date||isCanceledTrack(date,current.track_name))continue;
     if(!verifiedFinal(current))continue;
     const priorEdition=date===priorEditionDay&&current.ssre_version===PRIOR_VERSION;
     if(date>=PULSE_SSRE_CUTOVER&&!priorEdition){

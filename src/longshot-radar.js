@@ -1,3 +1,4 @@
+import {isCanceledTrack} from './official-track-cancellations.js';
 import {requireCurrentEditorialPublication} from './editorial-voice-gate.js';
 import {assertCurrentProductParity} from "./production-parity.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
@@ -230,7 +231,7 @@ export async function readLongshotRadarEdition(env,raceDate){
     return null;
   }
   const raceFacts=await readOriginalRaceFacts(env,raceDate);
-  return {...edition,candidates:edition.candidates.map(candidate=>{
+  return {...edition,candidates:edition.candidates.filter(candidate=>!isCanceledTrack(raceDate,candidate.track)).map(candidate=>{
     const matched=raceFacts.get(sourceTrackName(candidate.track)+"|"+candidate.race_number);
     const horse=candidate.program_number.trim().toUpperCase()+"|"+sourceHorseName(candidate.horse_name);
     return matched?.horses.has(horse)?{...candidate,...matched.facts}:candidate;
