@@ -18,12 +18,23 @@ const same=(a,b)=>JSON.stringify(stable(a))===JSON.stringify(stable(b));
 const key=s=>JSON.stringify([s.name,sequenceRaceNumbers(s),s.tickets?.[0]?.unit_cents??s.unit_cents]);
 const sorted=x=>[...x].sort();
 const utc=x=>typeof x==='string'&&x.endsWith('Z')&&Number.isFinite(Date.parse(x));
-export async function verifyCompetitiveMorningClock({clock,approvedPins,date,stagingAt,releaseAt}){
+export const LATE_INITIAL_PICK_MODE='late_initial_pick_only';
+// The date's 03:00 ET rollover has the same UTC offset as all subsequent
+// scheduled posts on that racing date (US DST changes before 03:00 ET).
+export function lateInitialFirstPost(postTimes,releaseAt){
+ const due=Date.parse(releaseAt);need(utc(releaseAt)&&Object.keys(postTimes??{}).length>0,'late initial post inventory');
+ const posts=Object.values(postTimes).map(v=>{const m=typeof v==='string'&&v.match(/^(1[0-2]|[1-9]):([0-5][0-9]) (AM|PM) ET$/);need(m,'late initial canonical post time');const minutes=(Number(m[1])%12+(m[3]==='PM'?12:0))*60+Number(m[2]);need(minutes>=180,'late initial same-day post');return due+(minutes-180)*60000;});
+ return Math.min(...posts);
+}
+export function lateInitialBeforePost(postTimes,releaseAt,at){return Number.isFinite(at)&&at>=Date.parse(releaseAt)&&at+120000<=lateInitialFirstPost(postTimes,releaseAt);}
+export async function verifyCompetitiveMorningClock({clock,approvedPins,date,stagingAt,releaseAt,lateInitial=false,postTimes}){
  // The short review validity window is a requirement at review time, not
  // a GitHub queue SLA. An independently pinned immutable morning clock can
  // survive transport delay; scratch and correction clocks are untouched.
  const reviewed=Date.parse(clock?.now),staged=Date.parse(stagingAt),due=Date.parse(releaseAt);
- need(utc(stagingAt)&&utc(releaseAt)&&utc(clock?.now)&&reviewed<=staged&&staged<due,'current pre-rollover staging clock');
+ need(utc(stagingAt)&&utc(releaseAt)&&utc(clock?.now)&&reviewed<=staged,'genuine review and staging clock');
+ if(lateInitial){need(approvedPins.late_initial_recovery===true&&hash(approvedPins.review_clock_sha256)&&reviewed>=due&&lateInitialBeforePost(postTimes,releaseAt,staged),'explicit same-day late initial approval and pre-post window');}
+ else need(staged<due&&approvedPins.late_initial_recovery!==true,'current pre-rollover staging clock');
  if(approvedPins.review_clock_sha256!==undefined){
   need(hash(approvedPins.review_clock_sha256)&&await sha(JSON.stringify(stable(clock)))===approvedPins.review_clock_sha256,'independent immutable review clock');
   const eastern=x=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(x)).map(z=>[z.type,z.value]));return p.year+'-'+p.month+'-'+p.day;};
@@ -33,7 +44,7 @@ export async function verifyCompetitiveMorningClock({clock,approvedPins,date,sta
  }else need(staged-reviewed<=60000&&staged<Date.parse(clock.valid_until),'current pre-rollover qualification clock');
  return true;
 }
-export async function acceptCompetitiveMorning({review,approvedPins,cardRaw,expected,ledger,coupled={},stagingAt,releaseAt}){
+export async function acceptCompetitiveMorning({review,approvedPins,cardRaw,expected,ledger,coupled={},stagingAt,releaseAt,lateInitial=false}){
  const currency=currencyFor(JSON.parse(cardRaw).track_name),policy=policyFor(JSON.parse(cardRaw).track_name);
  need(review?.kind===COMPETITIVE_MORNING_AUTHORITY&&review.scope===COMPETITIVE_MORNING_SCOPE&&review.policy_sha256===policy,'explicit reviewed initial authority');
  need(approvedPins?.scope===COMPETITIVE_MORNING_SCOPE&&approvedPins.policy_sha256===policy&&approvedPins.parent_sha256===null,'independent initial approval');
@@ -42,7 +53,8 @@ export async function acceptCompetitiveMorning({review,approvedPins,cardRaw,expe
  need(wire.mode==='morning'&&wire.revision===1&&wire.parent_sha256===null&&wire.formula_version===COMPETITIVE_WIRE_POLICY&&wire.policy_sha256===policy&&source.mode==='morning'&&source.policy_sha256===policy,'initial-only wire and source');
  need(card.projection_status==='prescratch'&&wire.date===card.race_date&&wire.track===card.track_name&&source.date===wire.date&&source.track===wire.track&&cardHash===wire.source_sha256&&approvedPins.source_card_sha256===cardHash,'exact prescratch canonical identity');
  need(['tri_sha256','f4_sha256'].every(k=>hash(card.model_receipts?.[k])&&wire[k]===card.model_receipts[k]&&approvedPins[k]===wire[k]&&source.source?.[k]===wire[k]),'frozen receipt pair');
- await verifyCompetitiveMorningClock({clock:review.clock,approvedPins,date:wire.date,stagingAt,releaseAt});
+ const postTimes=Object.fromEntries(card.races.map(r=>[String(r.race_number),r.post_time_et]));
+ await verifyCompetitiveMorningClock({clock:review.clock,approvedPins,date:wire.date,stagingAt,releaseAt,lateInitial,postTimes});
  for(const [rawKey,pinKey] of [['official_menu_raw','menu_sha256'],['official_notice_raw','notice_sha256'],['confidence_raw','pci_sha256']]){
   need(typeof review[rawKey]==='string'&&hash(approvedPins[pinKey])&&await sha(review[rawKey])===approvedPins[pinKey]&&approvedPins[pinKey]===source.source?.[pinKey],'independent '+rawKey);
  }
@@ -86,7 +98,7 @@ export async function acceptCompetitiveMorning({review,approvedPins,cardRaw,expe
  });
  // This witness contains no private selection audit. It is generated only
  // after exact independent review of the sealed artifacts by this receiver.
- return {sequences,witness:{kind:COMPETITIVE_MORNING_SCOPE,policy_sha256:policy,source_card_sha256:cardHash,tri_sha256:wire.tri_sha256,f4_sha256:wire.f4_sha256,candidate_sha256:approvedPins.candidate_sha256,source_expectation_sha256:approvedPins.source_expectation_sha256,audit_file_sha256:approvedPins.audit_file_sha256,menu_sha256:approvedPins.menu_sha256,notice_sha256:approvedPins.notice_sha256,pci_sha256:approvedPins.pci_sha256,sequence_count:sequences.length,verified_at:review.clock.now}};
+ return {sequences,witness:{kind:COMPETITIVE_MORNING_SCOPE,policy_sha256:policy,source_card_sha256:cardHash,tri_sha256:wire.tri_sha256,f4_sha256:wire.f4_sha256,candidate_sha256:approvedPins.candidate_sha256,source_expectation_sha256:approvedPins.source_expectation_sha256,audit_file_sha256:approvedPins.audit_file_sha256,menu_sha256:approvedPins.menu_sha256,notice_sha256:approvedPins.notice_sha256,pci_sha256:approvedPins.pci_sha256,sequence_count:sequences.length,verified_at:review.clock.now,...(lateInitial?{late_initial_recovery:true,staged_at:stagingAt,first_post_utc:new Date(lateInitialFirstPost(postTimes,releaseAt)).toISOString()}: {})}};
 }
 
 // The immutable private stage is authenticated by the existing stage checksum.
@@ -95,7 +107,9 @@ export function verifyCompetitiveMorningWitness(row,batch){
  const w=row.competitive_morning_witness,c=row.card,policy=policyFor(c.track);
  need(batch.finished_output_authority===COMPETITIVE_MORNING_AUTHORITY&&c.formula_version===COMPETITIVE_MORNING_AUTHORITY&&c.status==='initial_current'&&c.revision===1&&w?.kind===COMPETITIVE_MORNING_SCOPE&&w.policy_sha256===policy,'verified initial stage witness');
  need(row.canonical_source&&w.source_card_sha256===row.canonical_source.sha256&&w.source_card_sha256===c.source_input_sha256&&w.tri_sha256===row.canonical_source.tri_sha256&&w.f4_sha256===row.canonical_source.f4_sha256,'witness canonical lineage');
- need(['candidate_sha256','source_expectation_sha256','audit_file_sha256','menu_sha256','notice_sha256','pci_sha256'].every(k=>hash(w[k]))&&w.sequence_count===c.sequences.length&&utc(w.verified_at)&&Date.parse(w.verified_at)<Date.parse(batch.release_at),'complete initial review witness');
+ need(['candidate_sha256','source_expectation_sha256','audit_file_sha256','menu_sha256','notice_sha256','pci_sha256'].every(k=>hash(w[k]))&&w.sequence_count===c.sequences.length&&utc(w.verified_at),'complete initial review witness');
+ if(batch.initial_release_mode===LATE_INITIAL_PICK_MODE){need(w.late_initial_recovery===true&&utc(w.staged_at)&&Date.parse(w.verified_at)>=Date.parse(batch.release_at)&&Date.parse(w.verified_at)<=Date.parse(w.staged_at)&&w.first_post_utc===new Date(lateInitialFirstPost(c.post_times_by_race,batch.release_at)).toISOString()&&lateInitialBeforePost(c.post_times_by_race,batch.release_at,Date.parse(w.staged_at)),'late initial witness clock');}
+ else need(batch.initial_release_mode===undefined&&w.late_initial_recovery===undefined&&Date.parse(w.verified_at)<Date.parse(batch.release_at),'normal initial witness clock');
  for(const s of c.sequences){need(s.currency===currencyFor(c.track)&&Number.isSafeInteger(s.minimum_total_cents)&&s.minimum_total_cents>=s.tickets[0].unit_cents&&s.minimum_total_cents%s.tickets[0].unit_cents===0&&s.tickets.every(t=>t.total_cents>=s.minimum_total_cents),'verified official minimum');verifyFinishedSequence(s,s);assertTicketFloor(s);}
  return true;
 }

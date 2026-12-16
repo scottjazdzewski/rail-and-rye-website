@@ -1,0 +1,30 @@
+name: Same-day initial Pick recovery tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/daily_release.py'
+      - 'scripts/build_daily_pick_stage.mjs'
+      - 'src/pick-competitive-morning.js'
+      - 'src/pick-tickets-staging.js'
+      - 'test-late-initial-pick.mjs'
+      - 'test-late-initial-pick-guard.py'
+      - '.github/workflows/late-initial-pick-tests.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node test-late-initial-pick.mjs
+      - run: python test-late-initial-pick-guard.py
+      - run: python -m py_compile scripts/daily_release.py

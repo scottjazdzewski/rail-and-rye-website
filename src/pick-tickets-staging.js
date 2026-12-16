@@ -1,4 +1,4 @@
-import {COMPETITIVE_MORNING_AUTHORITY,COMPETITIVE_MORNING_SCOPE,verifyCompetitiveMorningWitness} from './pick-competitive-morning.js';
+import {COMPETITIVE_MORNING_AUTHORITY,COMPETITIVE_MORNING_SCOPE,verifyCompetitiveMorningWitness,LATE_INITIAL_PICK_MODE,lateInitialBeforePost} from './pick-competitive-morning.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,isPickQualityPolicy,qualityPolicyForDate,requiresPickQuality,verifyQualityTrack,verifyFinalPickRelease,requiresFinalTicketReview} from './pick-quality-gate.js';
 import {requiresFinishedDelivery} from "./production-delivery-policy.js";
 import {assertCurrentProductParity} from "./production-parity.js";
@@ -200,8 +200,14 @@ export async function prepareScheduledPickStages(env,now=Date.now()){
     storedCard=requireCustomerPickPwin(normalizePickTickets(JSON.parse(await prior.text())));
     check(storedCard.track===card.track&&storedCard.date===date&&storedCard.sequences.every(s=>s.review_probabilities),"Existing edition incomplete; hold");
    }else{
+    // A late initial stage must never introduce a new prescratch edition after its first post.
+    if(batch.initial_release_mode===LATE_INITIAL_PICK_MODE){
+     check(lateInitialBeforePost(card.post_times_by_race,batch.release_at,Math.max(now,Date.now())),"Late initial customer release past safe post window");
+     check(!(await env.CARDS_BUCKET.get("projections/qa/"+date+"/final-fields/"+slug(card.track)+".json")),"Late initial field changed");
+    }
     await assertCurrentProductParity(env,date,"Pick Tickets",card,batch.tracks.find(r=>r.card.track===card.track)?.coupled_interests??{});
     const content=JSON.stringify(card);
+    if(batch.initial_release_mode===LATE_INITIAL_PICK_MODE)check(lateInitialBeforePost(card.post_times_by_race,batch.release_at,Math.max(now,Date.now())),"Late initial customer write past safe post window");
     await env.CARDS_BUCKET.put(target,content,{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"},customMetadata:{customer_publish_approved:"true",...(card.publication_mode==="owner-approved-gpt"?{publication_mode:card.publication_mode}:{}),revision:String(card.revision),source_sha256:card.source_input_sha256,content_sha256:await sha(content),staged_release_at:batch.release_at,initial_stage_sha256:digest}});
     const confirm=await env.CARDS_BUCKET.get(target);
     check(confirm&&await confirm.text()===content,"Stage write/readback conflict");

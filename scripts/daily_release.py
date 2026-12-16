@@ -45,11 +45,31 @@ class Storage:
   self.writes+=1
   rb,rm=self.get(k);need(rb==b and all(rm.get(a)==v for a,v in md.items()),"Readback failure "+k)
   print("VERIFIED_STAGE",k,sha(b),flush=True)
+LATE_INITIAL_PICK_MODE="late_initial_pick_only"
+def late_pick_guard(storage,batch,now,manifest_sha):
+ D=batch["date"];DUE=batch["release_at"];tz=ZoneInfo("America/New_York")
+ need(batch.get("initial_release_mode")==LATE_INITIAL_PICK_MODE and now.astimezone(tz).date().isoformat()==D and now>=datetime.fromisoformat(DUE.replace("Z","+00:00")),"Late Pick date/window")
+ manifest,mm=storage.get("projections/qa/"+D+"/staged-release.json")
+ need(manifest and h64(manifest_sha) and sha(manifest)==manifest_sha and mm.get("customer_publish_approved")=="true" and mm.get("release_at")==DUE,"Late initial canonical manifest changed")
+ for row in batch["tracks"]:
+  c=row["card"];src=row["canonical_source"];slug=src["key"].rsplit("/",1)[1].removesuffix(".json")
+  first=min(datetime.combine(date.fromisoformat(D),datetime.strptime(v,"%I:%M %p ET").time(),tz) for v in c["post_times_by_race"].values())
+  need(first-now>=timedelta(seconds=120),"Late initial before first post required "+slug)
+  b,md=storage.get(src["key"]);need(b and sha(b)==src["sha256"] and md.get("customer_publish_approved")=="true" and md.get("release_at")==DUE,"Late initial canonical source changed "+slug)
+  need(not storage.get("projections/qa/"+D+"/final-fields/"+slug+".json")[0],"Late initial final field exists "+slug)
+  need(not storage.get("racing-intelligence/product-tabs/pick-tickets/"+D+"/"+slug+".json")[0],"Late initial issued parent exists "+slug)
+
 def commit_pick_plan(storage,plan):
  # Recheck the actual release boundary after canonical storage. The initial
  # plan never writes a customer or stage object until the exact source exists.
  key,body,meta,counts=plan
- need(datetime.now(timezone.utc)<datetime.fromisoformat(meta["release_at"].replace("Z","+00:00")),"Competitive morning staging window closed before write")
+ batch=json.loads(body)
+ if batch.get("initial_release_mode")==LATE_INITIAL_PICK_MODE:
+  late_pick_guard(storage,batch,datetime.now(timezone.utc),meta.get("late_initial_manifest_sha256"))
+  # Recheck the time after the remote source reads, not only at preparation.
+  now=datetime.now(timezone.utc)
+  need(all(datetime.fromisoformat(r["competitive_morning_witness"]["first_post_utc"].replace("Z","+00:00"))-now>=timedelta(seconds=120) for r in batch["tracks"]),"Late initial safe post window closed before write")
+ else:need(datetime.now(timezone.utc)<datetime.fromisoformat(meta["release_at"].replace("Z","+00:00")),"Competitive morning staging window closed before write")
  storage.put(key,body,meta)
  print("DAILY_PICK_STAGE_PASS",counts["tracks"],counts["sequences"],flush=True)
 def product(mode,control,m,mb,cards,proofs,e,storage,pci=None,*,defer_pick=False):
@@ -72,6 +92,7 @@ def product(mode,control,m,mb,cards,proofs,e,storage,pci=None,*,defer_pick=False
    # qualification clock expires, without opening the scoring or review lanes.
    control_hash=sha(compact({"control":control,"manifest_sha256":sha(mb)}))
    extras={"competitive_morning_scope":control["competitive_morning_scope"],"competitive_morning_control_sha256":control_hash}
+   if control.get("mode")==LATE_INITIAL_PICK_MODE:extras["late_initial_manifest_sha256"]=sha(mb)
    old,md=storage.get(stage_key)
    if old is not None:
     need(md.get("stage_only")=="true" and md.get("customer_publish_approved")=="false" and md.get("sha256")==sha(old) and md.get("release_at")==DUE and md.get("source_sha256")==SRC and all(md.get(k)==v for k,v in extras.items()),"Existing competitive stage differs from approved control")
@@ -142,12 +163,14 @@ def main():
  now=datetime.now(tz)
  recovery=not a.verify_only and control.get("mode")=="late_partial_cards"
  late_initial=not a.verify_only and control.get("mode")=="late_initial_20261212"
+ late_pick=not a.verify_only and control.get("mode")==LATE_INITIAL_PICK_MODE
  if recovery:
   need(D=="2026-12-05" and SRC=="68f85a6b3ff3426bee04dec69a731a3228b7684446633b302c617ae49b0c96dd" and now.date()==day and now.astimezone(timezone.utc)>=due and "expected_regression_sha256" not in control,"Outside authorized December 5 card recovery window")
   need(control.get("missing_source_tracks")==["Charles Town","Gulfstream Park","Los Alamitos Race Course"] and counts["tracks"]==10 and counts["races"]==88 and counts["active"]==782,"Exact recovery scope")
  elif late_initial:
   # Explicit owner-authorized December 12 initial edition; no historical or other-date exception.
   need(D=="2026-12-12" and SRC=="a07b41377da72626d5e7bd46639fa6652a0b7aeac3a4621b172f50898401899d" and now.date()==day and now.astimezone(timezone.utc)>=due and "expected_regression_sha256" not in control,"Outside authorized December 12 initial release window")
+ elif late_pick:need(now.date()==day and now.astimezone(timezone.utc)>=due and control.get("finished_pick",{}).get("policy")=="RR-PICK-COMPETITIVE-OWNER-REVIEW-V1" and "expected_regression_sha256" not in control,"Late Pick same-day authority")
  elif not a.verify_only:need(now.astimezone(timezone.utc)<due and day in (now.date(),now.date()+timedelta(days=1)) and "expected_regression_sha256" not in control,"Outside authorized staging window")
  need(all(type(counts[k]) is int and counts[k]>=0 for k in ("tracks","races","active","listed","dd","sequences","decisions","radar","target")) and 1<=counts["tracks"]<=25 and counts["races"]>0 and counts["active"]>0 and counts["listed"]>=counts["active"],"Inventory invalid")
  P=Path("private-ingest")/D.replace("-","")
@@ -172,7 +195,7 @@ def main():
    nr=json.loads(d["tri_receipt_raw"])["rating_resolution_gate"]
    need(nr["status"]=="PASS" and nr["unresolved_fields"]==0 and nr["score_input_changes"].get("jockey_availability_neutralized",0)>=len(pending),"Unassigned rider neutral proof")
   validate(c,f,pending,t,local)
-  if recovery or late_initial:
+  if recovery or late_initial or late_pick:
    first=min(datetime.combine(day,datetime.strptime(r["post_time_et"].replace(" ET",""),"%I:%M %p").time(),tz) for r in c["races"])
    need(first-datetime.now(tz)>=timedelta(seconds=60),"Recovery before first post required "+t["slug"])
   need(h64(d["original_pdf_sha256"]) and h64(d["scoring_pdf_sha256"]),"Missing source identity")
@@ -215,6 +238,17 @@ def main():
  if pci_holds:m['pci_status']='PARTIAL_CONFIDENCE_HELD';m['pci_held_fields']=pci_holds
  mb=compact(m)
  storage=Storage(a.verify_only);fail=['pci'] if pci_holds else []
+ if late_pick:
+  # Exact prior core, confidence and baseline stage required. No other writes.
+  need(not pci_holds,"Late initial requires complete confidence")
+  stored,md=storage.get("projections/qa/"+D+"/staged-release.json")
+  need(stored==mb and md.get("customer_publish_approved")=="true" and md.get("release_at")==DUE,"Late initial existing manifest differs")
+  for k,b,expected in objects:
+   old,om=storage.get(k);need(old==b and all(om.get(a)==v for a,v in expected.items()),"Late initial existing source differs "+k)
+  plan=product('pick',control,m,mb,cards,proofs,None,storage,pci,defer_pick=True)
+  if plan is not None:commit_pick_plan(storage,plan)
+  print("LATE_INITIAL_PICK_ONLY_COMPLETE",D,counts["tracks"],counts["sequences"],"reads",storage.reads,"writes",storage.writes,flush=True)
+  return
  # Prepare the exact reviewed Pick stage once before the track storage loop.
  # An invalid Pick packet does not stop independent core/editorial products.
  early_pick=not recovery and control.get('finished_pick',{}).get('policy')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1'
