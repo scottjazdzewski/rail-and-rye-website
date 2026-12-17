@@ -1,7 +1,11 @@
 import os,json,hashlib,urllib.request
 import boto3
 BUCKET="rail-and-rye-private-cards"
-date="2026-12-05";due=date+"T08:00:00Z"
+from pathlib import Path
+from datetime import date as calendar_date,timedelta
+control=json.loads(Path("private-ingest/daily-release/verify-customer.json").read_text());date=control["race_date"];due=date+"T08:00:00Z"
+assert date in ("2026-12-05","2026-12-17") and control["mode"]=="approved_catalog_recovery"
+expiry=(calendar_date.fromisoformat(date)+timedelta(days=1)).isoformat()+" 08:00:00"
 s=boto3.client("s3",region_name="auto",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"]+".r2.cloudflarestorage.com",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"],aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"])
 def get(k):
  o=s.get_object(Bucket=BUCKET,Key=k);return o["Body"].read(),o.get("Metadata",{})
@@ -14,11 +18,13 @@ for t in m["tracks"]:
  assert sha(c)==t["dashboard_sha256"] and sha(f)==t["ordered_sha256"] and cm.get("release_at")==due and fm.get("release_at")==due
  names.add(t["name"]);print("STORAGE_PASS",t["name"],t["races"],t["runners"],flush=True)
 import uuid,re,datetime,urllib.error
-assert sha(raw)=="211978ce0ecc4a05c5be7116c84bc4f33edc9385d4a6acd835f7b54f71983cdf"
-assert len(names)==10 and m["scope"]=="VERIFIED_PARTIAL_SLATE"
-assert datetime.datetime(2026,12,5,8,tzinfo=datetime.timezone.utc)<=datetime.datetime.now(datetime.timezone.utc)<datetime.datetime(2026,12,6,8,tzinfo=datetime.timezone.utc)
+expected={"2026-12-05":("211978ce0ecc4a05c5be7116c84bc4f33edc9385d4a6acd835f7b54f71983cdf",10),"2026-12-17":("6434bf8a1a567fb3e29735f4fd4d6e2a21c8c0d1fa4c7c966e073c16c7c746e4",4)}[date]
+assert sha(raw)==expected[0] and len(names)==expected[1]==control["expected_verified_tracks"] and m["scope"]=="VERIFIED_PARTIAL_SLATE"
+if date=="2026-12-17":
+ assert names=={"Fair Grounds","Gulfstream Park","Penn National","Turfway Park"} and set(m["missing_source_tracks"])=={"Belmont Park","Charles Town","Delta Downs","Remington Park"}
+start=datetime.datetime.fromisoformat(due.replace("Z","+00:00"));assert start<=datetime.datetime.now(datetime.timezone.utc)<start+datetime.timedelta(days=1)
 def public():
- req=urllib.request.Request("https://railandryeracing.com/api/products?qa=dec05-recovery",headers={"Cache-Control":"no-cache","User-Agent":"RailRyeReleaseQA/1"})
+ req=urllib.request.Request("https://railandryeracing.com/api/products?qa="+date+"-core-recovery",headers={"Cache-Control":"no-cache","User-Agent":"RailRyeReleaseQA/1"})
  with urllib.request.urlopen(req,timeout=25) as response:products=json.load(response)["products"]
  return products+[item for p in products for item in p.get("included_products",[])]
 rows=public()
@@ -44,9 +50,9 @@ if missing:
   if not found:
    uid=bytearray(hashlib.sha256(("rr-gpt-product-v1|Race Cards|"+date+"|"+name.lower()).encode()).digest()[:16]);uid[6]=(uid[6]&15)|80;uid[8]=(uid[8]&63)|128
    pid=str(uuid.UUID(bytes=bytes(uid)));title=name+" — "+date+" Race Card";slug=re.sub("[^a-z0-9]+","-",title.lower()).strip("-")[:70]+"-"+pid[:8]
-   query("INSERT INTO products (id,title,slug,category,race_date,track,description,price_cents,pdf_key,image_url,status,pdf_expires_at) SELECT ?,?,?,'Race Cards',?,?,?,?,NULL,NULL,'published',? WHERE NOT EXISTS (SELECT 1 FROM products WHERE category='Race Cards' AND race_date=? AND LOWER(TRIM(track))=? AND status<>'archived') ON CONFLICT(id) DO NOTHING",[pid,title,slug,date,name,"Digital access to the published Race Cards for "+name+" edition dated "+date+". Open it in the Rail & Rye Racing Intelligence Hub.",price[0]["price_cents"],"2026-12-06 08:00:00",date,name.lower()])
+   query("INSERT INTO products (id,title,slug,category,race_date,track,description,price_cents,pdf_key,image_url,status,pdf_expires_at) SELECT ?,?,?,'Race Cards',?,?,?,?,NULL,NULL,'published',? WHERE NOT EXISTS (SELECT 1 FROM products WHERE category='Race Cards' AND race_date=? AND LOWER(TRIM(track))=? AND status<>'archived') ON CONFLICT(id) DO NOTHING",[pid,title,slug,date,name,"Digital access to the published Race Cards for "+name+" edition dated "+date+". Open it in the Rail & Rye Racing Intelligence Hub.",price[0]["price_cents"],expiry,date,name.lower()])
   found=query(select,[date,name.lower()])
-  assert len(found)==1 and found[0]["status"]=="published" and found[0]["pdf_expires_at"]=="2026-12-06 08:00:00" and (not found[0]["release_at"] or found[0]["release_at"]<="2026-12-05 08:00:00"),"Existing catalog differs; no overwrite"
+  assert len(found)==1 and found[0]["status"]=="published" and found[0]["pdf_expires_at"]==expiry and (not found[0]["release_at"] or found[0]["release_at"]<=date+" 08:00:00"),"Existing catalog differs; no overwrite"
   print("CATALOG_REGISTERED",name,flush=True)
 rows=public()
 visible={p.get("track") for p in rows if p.get("category")=="Race Cards" and p.get("race_date")==date}
@@ -54,4 +60,4 @@ print("CUSTOMER_VISIBLE",sorted(visible),flush=True)
 assert names<=visible,"Catalog still incomplete"
 from collections import Counter
 print("LIVE_CATEGORIES",dict(Counter(x.get("category") for x in rows if x.get("race_date")==date)),flush=True)
-print("DEC05_LIVE_CATALOG_PASS",len(names),flush=True)
+print("LIVE_CATALOG_PASS",date,len(names),flush=True)
