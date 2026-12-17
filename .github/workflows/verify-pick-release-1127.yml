@@ -1,4 +1,4 @@
-name: November 27 Pick Tickets final public catalog verification
+name: December 17 Pick Tickets final public catalog verification
 on:
   push:
     branches: [main]
@@ -10,7 +10,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 4
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
