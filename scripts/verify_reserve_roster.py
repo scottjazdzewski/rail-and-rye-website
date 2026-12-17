@@ -69,6 +69,16 @@ def roster_gate(morning,conditional,proof,notice,packet_races,manifest_authority
    need(ev.get('kind')=='OWNER_OFFICIAL_ALL_RESERVES_SCRATCHED' and ev.get('screenshot_sha256')==notice['notice_image_sha256']=='2b2faf2cbb9ca8d49e21df825bfd5ceb31c99446e31e8f83d1fd59c26f3894cf' and ev.get('received_at')==notice['latest_notice_received_at']=='2026-12-10T18:49:10.613000Z','DED evidence binding')
    need(keyed(ev['confirmed_scratched'])==expected and {k:v for k,v in keyed(notice['scratches']).items() if k[0] in (1,2)}==expected and not notice['draw_ins'] and {(r,p):v for r,ps in reserves.items() for p,v in ps.items()}==expected,'DED all original reserves explicitly scratched')
    composite={1:{'11':'SCRATCHED','12':'SCRATCHED'},2:{'11':'SCRATCHED'}}
+ # Dec17 CT: all 13 immutable reserve identities are explicitly withdrawn in the three owner-supplied notice screenshots. No inference of admissions, no independent full-entry-table claim.
+ if morning['race_date']=='2026-12-17' and morning['track_name']=='Charles Town' and ev.get('kind')=='OWNER_OFFICIAL_ALL_RESERVES_SCRATCHED':
+  expected={(2,'11'):'goldenbossman',(2,'12'):'wishfulthoughts',(3,'11'):'halovow',(3,'12'):'criminalsabound',(3,'13'):'halodanzig',(4,'11'):'fungofungo',(5,'11'):'shehadasecret',(6,'11'):'foreverhustlin',(6,'12'):'keepitsafe',(9,'11'):'ridiculous',(9,'12'):'misterjt',(9,'13'):'gabrielseven',(9,'14'):'blackpowder'}
+  active_withdrawals={(2,'8'):'kvellion',(7,'8'):'rozayontap',(8,'4'):'pinboy',(8,'6'):'dewysbeast',(8,'7'):'toodleswasmyname'}
+  need(ev.get('source_pdf_sha256')==conditional['original_pdf_sha256']=='1bc7850c18007ecb35f3904435acb00b31f12d884c51d696b285a83f45d3599a' and ev.get('conditional_sha256')=='8f6c7d0a7af86063a3d6b9b0fb27c264a449cda504a59dea68e57c95a482f285','CT original source and retained ledger identity')
+  need(ev.get('screenshot_sha256')==notice['notice_image_sha256']==proof['latest_notice_sha256']=='675c155474ff0827c2d162e1fd7ef8c3150b897ee67ed0e9a6a7b4e3b58c8462' and ev.get('received_at')==notice['latest_notice_received_at']==proof['official_snapshot_at']=='2026-12-17T17:09:41.604Z','CT exact owner screenshot composite and source time')
+  need(ev.get('source_images')==[{'file':'IMG_6583.png','sha256':'a2b44b9a764ac2321dcb5222a59e2ea4f819b972834b091115bb54e030b21957'},{'file':'IMG_6584.png','sha256':'7eda3460bf9b54cfb9fd03a714bea1c2ef26e2f741e0f61f17688d7d7b8db90c'},{'file':'IMG_6585.png','sha256':'0144a9c5d163a915f71852eddf6a773a653462fa18218d1da630ab1e81647247'}],'CT original screenshot identities')
+  need(keyed(ev['confirmed_scratched'])==expected and len(ev['confirmed_scratched'])==len(expected)==13 and {(r,p):v for r,ps in reserves.items() for p,v in ps.items()}==expected and not notice['draw_ins'],'CT all original reserves explicitly withdrawn')
+  need(keyed(notice['scratches'])=={**expected,**active_withdrawals} and len(notice['scratches'])==18,'CT complete supplied withdrawal inventory')
+  composite={r:{p:'SCRATCHED' for p in ps} for r,ps in reserves.items()}
  need(set(reserves)<=set(wmap)|set(composite)|set(derived or {}),'full official entry roster required for every reserve race')
  now=datetime.fromisoformat(proof['verified_at'].replace('Z','+00:00'))
  cutoff=datetime.fromisoformat(notice['latest_notice_received_at'].replace('Z','+00:00'))
