@@ -179,6 +179,7 @@ def main():
  recovery=late_core or (not a.verify_only and control.get("mode")=="late_partial_cards")
  late_initial=not a.verify_only and control.get("mode")=="late_initial_20261212"
  late_pick=not a.verify_only and control.get("mode")==LATE_INITIAL_PICK_MODE
+ late_editorial=not a.verify_only and control.get("mode")=="late_editorial_only_20261217"
  if late_core:
   need(now.date()==day and now.astimezone(timezone.utc)>=due and "expected_regression_sha256" not in control,"Outside owner-authorized same-day core recovery window")
   need(control.get("release_scope")=="CORE_ONLY_PENDING_PICK_EDITORIAL_V1" and control.get("held_products")==["dfs","pick","radar","target"] and all(counts[k]==0 for k in ("sequences","decisions","radar","target")),"Core-only recovery scope")
@@ -189,6 +190,7 @@ def main():
  elif late_initial:
   # Explicit owner-authorized December 12 initial edition; no historical or other-date exception.
   need(D=="2026-12-12" and SRC=="a07b41377da72626d5e7bd46639fa6652a0b7aeac3a4621b172f50898401899d" and now.date()==day and now.astimezone(timezone.utc)>=due and "expected_regression_sha256" not in control,"Outside authorized December 12 initial release window")
+ elif late_editorial:need(D=="2026-12-17" and now.date()==day and now.astimezone(timezone.utc)>=due and counts["tracks"]==8 and counts["races"]==68 and counts["active"]==591 and counts["sequences"]==0 and control.get("core_manifest_sha256")=="0e361865334490393a1c57c8d349d8287606d9f68755117be2606fe8f40de3f5" and "expected_regression_sha256" not in control and "finished_pick" not in control,"Exact same-day editorial-only authority")
  elif late_pick:need(now.date()==day and now.astimezone(timezone.utc)>=due and control.get("finished_pick",{}).get("policy")=="RR-PICK-COMPETITIVE-OWNER-REVIEW-V1" and "expected_regression_sha256" not in control,"Late Pick same-day authority")
  elif not a.verify_only:need(now.astimezone(timezone.utc)<due and day in (now.date(),now.date()+timedelta(days=1)) and "expected_regression_sha256" not in control,"Outside authorized staging window")
  need(all(type(counts[k]) is int and counts[k]>=0 for k in ("tracks","races","active","listed","dd","sequences","decisions","radar","target")) and 1<=counts["tracks"]<=25 and counts["races"]>0 and counts["active"]>0 and counts["listed"]>=counts["active"],"Inventory invalid")
@@ -204,7 +206,7 @@ def main():
  encrypted={slug:(P/(slug+".txt")).read_text().strip() for slug in slugs}
  need(sha(compact({"manifest":local,"encrypted":encrypted}))==control["bundle_sha256"],"Bundle hash")
  pci=None; pci_holds=[]; pci_rated=0
- if not a.verify_only and D>='2026-12-05':
+ if not a.verify_only and not late_editorial and D>='2026-12-05':
   pci,pm=load_bundle(D,open_sealed)
   need(pm['source_sha256']==SRC and pm['tracks']==counts['tracks'] and pm['runners']==counts['active'] and pm['races']==counts['races'] and set(pci['tracks'])==set(slugs),'Mandatory PCI morning inventory')
   if pci['schema_version']==2:
@@ -219,7 +221,7 @@ def main():
    nr=json.loads(d["tri_receipt_raw"])["rating_resolution_gate"]
    need(nr["status"]=="PASS" and nr["unresolved_fields"]==0 and nr["score_input_changes"].get("jockey_availability_neutralized",0)>=len(pending),"Unassigned rider neutral proof")
   validate(c,f,pending,t,local)
-  if recovery or late_initial or late_pick:
+  if recovery or late_initial or late_pick or late_editorial:
    first=min(datetime.combine(day,datetime.strptime(r["post_time_et"].replace(" ET",""),"%I:%M %p").time(),tz) for r in c["races"])
    need(first-datetime.now(tz)>=timedelta(seconds=60),"Recovery before first post required "+t["slug"])
   need(h64(d["original_pdf_sha256"]) and h64(d["scoring_pdf_sha256"]),"Missing source identity")
@@ -275,6 +277,16 @@ def main():
   all_names={t["name"] for t in all_tracks.values()};need(len(all_names)==len(all_tracks) and all_names<=expected_names,"Recovery track union differs")
   m["tracks"]=sorted(all_tracks.values(),key=lambda t:t["slug"]);m["missing_source_tracks"]=sorted(expected_names-all_names);m["scope"]="VERIFIED_PARTIAL_SLATE" if m["missing_source_tracks"] else "VERIFIED_COMPLETE_SLATE"
  mb=compact(m)
+ if late_editorial:
+  stored,md=storage.get(manifest_key)
+  need(stored==mb and sha(stored)==control["core_manifest_sha256"] and md.get("customer_publish_approved")=="true" and md.get("release_at")==DUE,"Editorial exact complete prior manifest")
+  for k,b,expected in objects:
+   old,om=storage.get(k);need(old==b and all(om.get(a)==v for a,v in expected.items()),"Editorial existing source differs "+k)
+  ed=control["editorial"];need(type(ed["parts"]) is int and 1<=ed["parts"]<=40,"Editorial parts")
+  enc=b"".join((P/("editorial-part%02d.txt"%i)).read_bytes().strip() for i in range(ed["parts"]))
+  e=open_sealed(enc,ed["cipher_sha256"],ed["raw_sha256"],1000000)
+  for mode in ("radar","target"):product(mode,control,m,mb,cards,proofs,e,storage)
+  print("LATE_EDITORIAL_ONLY_COMPLETE",D,counts["radar"],counts["target"],flush=True);return
  if late_pick:
   # Exact prior core, confidence and baseline stage required. No other writes.
   need(not pci_holds,"Late initial requires complete confidence")
