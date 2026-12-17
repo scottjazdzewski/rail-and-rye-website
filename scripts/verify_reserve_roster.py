@@ -37,7 +37,7 @@ def inventory(morning,conditional):
   all_rows[n]=index(rows)
  need(all(x['race'] in all_rows for x in conditional['conditional_roster']),'conditional race absent')
  return all_rows,reserves
-def roster_gate(morning,conditional,proof,notice,packet_races):
+def roster_gate(morning,conditional,proof,notice,packet_races,manifest_authority=None):
  all_rows,reserves=inventory(morning,conditional)
  need(len(proof['races'])==len(all_rows) and {r['race_number'] for r in proof['races']}==set(all_rows),'incomplete track proof')
  needs={r['race_number']:r for r in packet_races}
@@ -54,7 +54,7 @@ def roster_gate(morning,conditional,proof,notice,packet_races):
  derived=None
  if ev.get('kind')=='OWNER_TIMEFORM_ORDERED_AE_V1':
   from verify_owner_timeform_roster import verify
-  derived,_=verify(morning,conditional,proof,notice)
+  derived,_=verify(morning,conditional,proof,notice,manifest_authority)
  def keyed(items):
   return {(int(x['race']),str(x['program'])):name(x['horse']) for x in items}
  if ev and morning['race_date']=='2026-12-10':
