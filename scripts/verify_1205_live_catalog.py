@@ -18,10 +18,10 @@ for t in m["tracks"]:
  assert sha(c)==t["dashboard_sha256"] and sha(f)==t["ordered_sha256"] and cm.get("release_at")==due and fm.get("release_at")==due
  names.add(t["name"]);print("STORAGE_PASS",t["name"],t["races"],t["runners"],flush=True)
 import uuid,re,datetime,urllib.error
-expected={"2026-12-05":("211978ce0ecc4a05c5be7116c84bc4f33edc9385d4a6acd835f7b54f71983cdf",10),"2026-12-17":("6434bf8a1a567fb3e29735f4fd4d6e2a21c8c0d1fa4c7c966e073c16c7c746e4",4)}[date]
-assert sha(raw)==expected[0] and len(names)==expected[1]==control["expected_verified_tracks"] and m["scope"]=="VERIFIED_PARTIAL_SLATE"
+expected={"2026-12-05":("211978ce0ecc4a05c5be7116c84bc4f33edc9385d4a6acd835f7b54f71983cdf",10),"2026-12-17":("0e361865334490393a1c57c8d349d8287606d9f68755117be2606fe8f40de3f5",8)}[date]
+assert sha(raw)==expected[0] and len(names)==expected[1]==control["expected_verified_tracks"] and m["scope"]==("VERIFIED_COMPLETE_SLATE" if date=="2026-12-17" else "VERIFIED_PARTIAL_SLATE")
 if date=="2026-12-17":
- assert names=={"Fair Grounds","Gulfstream Park","Penn National","Turfway Park"} and set(m["missing_source_tracks"])=={"Belmont Park","Charles Town","Delta Downs","Remington Park"}
+ assert names=={"Fair Grounds","Gulfstream Park","Penn National","Turfway Park","Belmont Park","Charles Town","Delta Downs","Remington Park"} and not m["missing_source_tracks"]
 start=datetime.datetime.fromisoformat(due.replace("Z","+00:00"));assert start<=datetime.datetime.now(datetime.timezone.utc)<start+datetime.timedelta(days=1)
 def public():
  req=urllib.request.Request("https://railandryeracing.com/api/products?qa="+date+"-core-recovery",headers={"Cache-Control":"no-cache","User-Agent":"RailRyeReleaseQA/1"})
