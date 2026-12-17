@@ -17,6 +17,8 @@ jobs:
       - run: |
           python -m py_compile scripts/publish_scratch_release.py
           python scripts/test_reserve_roster.py
+          python scripts/test_timeform_authority.py
+          python scripts/test_timeform_authority_integration.py
       - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
       - name: Read-only actual reserve inventory
         env:

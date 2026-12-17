@@ -100,7 +100,17 @@ def main():
   morning=get('race-day-pulse/prescratch/'+D+'/'+T+'.json')
   conditional=get('projections/qa/'+D+'/conditional-roster/'+T+'.json')
   need(morning and conditional,'Immutable morning roster authority missing')
-  ae=roster_gate(json.loads(morning['raw']),json.loads(conditional['raw']),q,n,p['races'])
+  ae_authority=a.get('owner_timeform_roster_authority')
+  if ae_authority is not None:
+   from timeform_authority import validate as validate_ae_authority
+   need(q.get('evidence_policy')=='OWNER_SUPPLIED_NOTICE_AS_OF' and (n.get('reserve_disposition_evidence') or {}).get('kind')=='OWNER_TIMEFORM_ORDERED_AE_V1','Manifest AE authority requires genuine source-derived screenshot policy')
+   validate_ae_authority(morning['raw'],conditional['raw'],n,ae_authority)
+   stage=get('projections/qa/'+D+'/staged-release.json')
+   need(stage and stage['meta'].get('customer_publish_approved')=='true','Approved original stage required for source-derived roster')
+   st=json.loads(stage['raw']);rows=[v for v in st['tracks'] if v['slug']==T]
+   need(st['schema_version']==1 and st['status']=='VERIFIED_STAGED' and st['race_date']==D and len(rows)==1 and rows[0]['name']==N and rows[0]['dashboard_sha256']==ae_authority['morning_sha256'] and stage['meta'].get('release_at')==st['release_at'],'Source-derived roster stage identity')
+   need(conditional['meta'].get('customer_publish_approved')=='true' and conditional['meta'].get('source_sha256')==st['source_sha256'] and conditional['meta'].get('release_at')==st['release_at'],'Source-derived conditional authority')
+  ae=roster_gate(json.loads(morning['raw']),json.loads(conditional['raw']),q,n,p['races'],ae_authority)
   print('FULL_SOURCE_RESERVE_ROSTER_PASS',T,ae,flush=True)
  # Finished tickets must have been constructed and validated in the private workspace.
  finished=p.get('finished_pick')

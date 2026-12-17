@@ -28,11 +28,15 @@ def identity(rows):
         d[k]=h
     return d
 
-def derive(morning,conditional,notice):
+def derive(morning,conditional,notice,manifest_authority=None):
     date,track=morning['race_date'],morning['track_name']
-    pin=AUTHORITY.get((date,track))
-    require(pin is not None,'unqualified date/track')
-    pdf,image,received=pin
+    if manifest_authority is not None:
+        from timeform_authority import pin as manifest_pin
+        pdf,image,received=manifest_pin(morning,conditional,notice,manifest_authority)
+    else:
+        pin=AUTHORITY.get((date,track))
+        require(pin is not None,'unqualified date/track; independent manifest authority required')
+        pdf,image,received=pin
     e=notice.get('reserve_disposition_evidence') or {}
     require(e=={'kind':POLICY,'source_pdf_sha256':pdf,'notice_image_sha256':image,'received_at':received,'basis':'SOURCE_ORDER_CAPACITY_AND_OWNER_OFFICIAL_WITHDRAWALS','independent_entry_table_verified':False},'source authority')
     require(conditional['race_date']==date==notice['race_date'] and conditional['track']==track==notice['track'] and conditional['original_pdf_sha256']==pdf,'immutable source identity')
@@ -77,8 +81,8 @@ def derive(morning,conditional,notice):
     for k,h in original.items(): states[k[0]][k[1]]='SCRATCHED' if k in removed else 'ACTIVE' if k in body_keys or k in admits else 'NOT_DRAWN'
     return states,declared
 
-def verify(morning,conditional,proof,notice):
-    states,draws=derive(morning,conditional,notice);ev=notice['reserve_disposition_evidence']
+def verify(morning,conditional,proof,notice,manifest_authority=None):
+    states,draws=derive(morning,conditional,notice,manifest_authority);ev=notice['reserve_disposition_evidence']
     require(proof.get('roster_derivation')==ev and proof.get('evidence_policy')=='OWNER_SUPPLIED_NOTICE_AS_OF' and proof['ssre'].get('exact_official_roster') is False and proof['ssre'].get('exact_source_derived_roster') is True,'explicit derived evidence contract')
     require(proof['latest_notice_sha256']==ev['notice_image_sha256'] and proof['official_snapshot_at']==proof['latest_notice_received_at']==ev['received_at'],'proof source clock')
     require(len(proof['races'])==len(states) and {r['race_number'] for r in proof['races']}==set(states),'full proof scope')
