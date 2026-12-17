@@ -45,20 +45,6 @@ class Storage:
   self.writes+=1
   rb,rm=self.get(k);need(rb==b and all(rm.get(a)==v for a,v in md.items()),"Readback failure "+k)
   print("VERIFIED_STAGE",k,sha(b),flush=True)
-LATE_INITIAL_PICK_MODE="late_initial_pick_only"
-def late_pick_guard(storage,batch,now,manifest_sha):
- D=batch["date"];DUE=batch["release_at"];tz=ZoneInfo("America/New_York")
- need(batch.get("initial_release_mode")==LATE_INITIAL_PICK_MODE and now.astimezone(tz).date().isoformat()==D and now>=datetime.fromisoformat(DUE.replace("Z","+00:00")),"Late Pick date/window")
- manifest,mm=storage.get("projections/qa/"+D+"/staged-release.json")
- need(manifest and h64(manifest_sha) and sha(manifest)==manifest_sha and mm.get("customer_publish_approved")=="true" and mm.get("release_at")==DUE,"Late initial canonical manifest changed")
- for row in batch["tracks"]:
-  c=row["card"];src=row["canonical_source"];slug=src["key"].rsplit("/",1)[1].removesuffix(".json")
-  first=min(datetime.combine(date.fromisoformat(D),datetime.strptime(v,"%I:%M %p ET").time(),tz) for v in c["post_times_by_race"].values())
-  need(first-now>=timedelta(seconds=120),"Late initial before first post required "+slug)
-  b,md=storage.get(src["key"]);need(b and sha(b)==src["sha256"] and md.get("customer_publish_approved")=="true" and md.get("release_at")==DUE,"Late initial canonical source changed "+slug)
-  need(not storage.get("projections/qa/"+D+"/final-fields/"+slug+".json")[0],"Late initial final field exists "+slug)
-  need(not storage.get("racing-intelligence/product-tabs/pick-tickets/"+D+"/"+slug+".json")[0],"Late initial issued parent exists "+slug)
-
  def put_recovery_manifest(self,k,b,md,old,old_meta):
   # Called only after the same-date, same-source, exact track union was validated.
   # Preserve accepted track bytes; never overwrite a competing manifest.
@@ -73,6 +59,20 @@ def late_pick_guard(storage,batch,now,manifest_sha):
   self.writes+=1
   rb,rm=self.get(k);need(rb==b and all(rm.get(a)==v for a,v in md.items()),"Manifest extension readback failure")
   print("VERIFIED_MONOTONE_STAGE_EXTENSION",k,sha(b),flush=True)
+LATE_INITIAL_PICK_MODE="late_initial_pick_only"
+def late_pick_guard(storage,batch,now,manifest_sha):
+ D=batch["date"];DUE=batch["release_at"];tz=ZoneInfo("America/New_York")
+ need(batch.get("initial_release_mode")==LATE_INITIAL_PICK_MODE and now.astimezone(tz).date().isoformat()==D and now>=datetime.fromisoformat(DUE.replace("Z","+00:00")),"Late Pick date/window")
+ manifest,mm=storage.get("projections/qa/"+D+"/staged-release.json")
+ need(manifest and h64(manifest_sha) and sha(manifest)==manifest_sha and mm.get("customer_publish_approved")=="true" and mm.get("release_at")==DUE,"Late initial canonical manifest changed")
+ for row in batch["tracks"]:
+  c=row["card"];src=row["canonical_source"];slug=src["key"].rsplit("/",1)[1].removesuffix(".json")
+  first=min(datetime.combine(date.fromisoformat(D),datetime.strptime(v,"%I:%M %p ET").time(),tz) for v in c["post_times_by_race"].values())
+  need(first-now>=timedelta(seconds=120),"Late initial before first post required "+slug)
+  b,md=storage.get(src["key"]);need(b and sha(b)==src["sha256"] and md.get("customer_publish_approved")=="true" and md.get("release_at")==DUE,"Late initial canonical source changed "+slug)
+  need(not storage.get("projections/qa/"+D+"/final-fields/"+slug+".json")[0],"Late initial final field exists "+slug)
+  need(not storage.get("racing-intelligence/product-tabs/pick-tickets/"+D+"/"+slug+".json")[0],"Late initial issued parent exists "+slug)
+
 def commit_pick_plan(storage,plan):
  # Recheck the actual release boundary after canonical storage. The initial
  # plan never writes a customer or stage object until the exact source exists.
