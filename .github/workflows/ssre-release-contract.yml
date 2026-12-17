@@ -8,6 +8,9 @@ on:
       - 'scripts/verify_pick_final_release.mjs'
       - 'test-ssre-release-gate.mjs'
       - '.github/workflows/ssre-release-contract.yml'
+  pull_request:
+    branches: [main]
+    paths: ['src/ssre-release-gate.js','scripts/publish_scratch_release.py','scripts/publish_scratch_products.mjs','src/pick-final-field-gate.js','src/production-parity.js','src/race-day-pulse.js','test-ssre-release-gate.mjs','.github/workflows/ssre-release-contract.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,5 +27,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: node test-ssre-release-gate.mjs && node test-pick-final-field-gate.mjs && node test-pick-initial-rollover.mjs
-      - run: python -m py_compile scripts/ssre_release_attest.py
+      - run: python -m py_compile scripts/ssre_release_attest.py scripts/publish_scratch_release.py
 

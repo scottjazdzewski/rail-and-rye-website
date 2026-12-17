@@ -1,7 +1,7 @@
 import {isCanceledTrack,isCanceledRace} from './official-track-cancellations.js';
 import '../public/assets/rr-race-titles.js';
 import {verifyFinalFieldReceipt,digest} from './pick-final-field-gate.js';
-import {requireSSRERelease,SSRE_VERSION} from './ssre-release-gate.js';
+import {requireSSRERelease,SSRE_VERSION,approvedSourceRosterAuthority} from './ssre-release-gate.js';
 import {requireSSRERelease as verifyPriorEdition,SSRE_VERSION as PRIOR_VERSION} from './pulse-prior-edition-gate.js';
 // Race-Day Pulse: release-safe public insights derived from private, certified
 // prescratch / scratch-final TRI + F4 cards. NO scoring engine or private API.
@@ -337,7 +337,7 @@ async function canonicalReplayReceipt(env,original,current,object,date,now,prior
     const originalHash=await digest(it);
     let stageBound=false;
     if(isSSRE&&current.ssre_version===requiredVersion){
-      verifyRelease(proof,current,orderedCard);
+      verifyRelease(proof,current,orderedCard,priorEdition?undefined:await approvedSourceRosterAuthority(proof,ct,cert.customMetadata));
       if(object.customMetadata?.engine_version!==requiredVersion||cert.customMetadata?.engine_version!==requiredVersion)return false;
       const stage=await env.CARDS_BUCKET.get(root+'staged-release.json');
       if(stage?.customMetadata?.customer_publish_approved==='true'){
@@ -366,7 +366,7 @@ async function canonicalReplayReceipt(env,original,current,object,date,now,prior
     if(isSSRE){
       // Current release requires the actual pinned engine and its final utility gate.
       // Older approved editions are ancestry only, never a new projection authority.
-      verifyRelease(proof,current,orderedCard);
+      verifyRelease(proof,current,orderedCard,priorEdition?undefined:await approvedSourceRosterAuthority(proof,ct,cert.customMetadata));
       if(current.ssre_version!==requiredVersion||object.customMetadata?.engine_version!==requiredVersion||cert.customMetadata?.engine_version!==requiredVersion)return false;
       if(!matchesOriginal(lineage)){
         const archives=[];
@@ -427,7 +427,7 @@ export async function certifiedSameState(env,current,object,date,now){
     if(await digest(bt)!==proof.dashboard_sha256||await digest(ft)!==proof.ordered_sha256)return null;
     if(cert.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE&&!(cert.customMetadata?.engine_version===undefined&&cert.customMetadata?.content_sha256===await digest(ct)))return null;
     verifyFinalFieldReceipt(proof,current,orderedCard,now);
-    requireSSRERelease(proof,current,orderedCard);
+    requireSSRERelease(proof,current,orderedCard,await approvedSourceRosterAuthority(proof,ct,cert.customMetadata));
     if(a.version!==PULSE_REQUIRED_SSRE||a.release_sha256!==PULSE_REQUIRED_RELEASE||a.guard_code_sha256!==PULSE_REQUIRED_GUARD)return null;
     // Recovery is allowed only when an independently executed, exact paired
     // SSRE replay reproduces the released PWIN, consumed matrix and active
@@ -495,7 +495,7 @@ export async function certifiedRaceReplay(env,current,object,date,now,diagnose=(
     const ch=await digest(ct),rh=await digest(rt);
     if(cert.customMetadata?.engine_version!==PULSE_REQUIRED_SSRE&&!(cert.customMetadata?.engine_version===undefined&&cert.customMetadata?.content_sha256===ch))return fail('canonical receipt metadata');
     if(await digest(bt)!==proof.dashboard_sha256||await digest(ft)!==proof.ordered_sha256)return fail('canonical dashboard and F4 hashes');
-    verifyFinalFieldReceipt(proof,current,f4,now);requireSSRERelease(proof,current,f4);
+    verifyFinalFieldReceipt(proof,current,f4,now);requireSSRERelease(proof,current,f4,await approvedSourceRosterAuthority(proof,ct,cert.customMetadata));
     if(a.version!==PULSE_REQUIRED_SSRE||a.release_sha256!==PULSE_REQUIRED_RELEASE||a.guard_code_sha256!==PULSE_REQUIRED_GUARD)return fail('SSRE authority');
     if(!cardValid(r)||r.status!=='VERIFIED_SAME_STATE_RACE_REPLAY'||r.projection_status!=='prescratch'||r.race_date!==date||r.track_name!==current.track_name||r.canonical_final_receipt_sha256!==ch||record.customMetadata?.canonical_final_receipt_sha256!==ch||record.customMetadata?.content_sha256!==rh||r.canonical_dashboard_sha256!==proof.dashboard_sha256||r.canonical_ordered_sha256!==proof.ordered_sha256||r.original_dashboard_sha256!==await digest(originalText)||!(original.model_receipts?.f4_sha256===current.model_receipts.prescratch_parent_sha256||(current.baseline_repair?.published_dashboard_sha256===await digest(originalText)&&current.baseline_repair?.published_f4_sha256===original.model_receipts?.f4_sha256&&current.baseline_repair?.published_tri_sha256===original.model_receipts?.tri_sha256&&current.baseline_repair?.reconstructed_f4_sha256===current.model_receipts.prescratch_parent_sha256))||r.tri_receipt_sha256!==a.tri_receipt_sha256||r.replay_active_roster_sha256!==a.active_roster_sha256||!['replay_tri_receipt_sha256','replay_pwin_sha256','replay_feature_sha256','prescratch_pwin_sha256'].every(k=>HASH.test(r[k]||'')))return fail('replay lineage or receipt hash');
     const seen=new Set(),valid=[];

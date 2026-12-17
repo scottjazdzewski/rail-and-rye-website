@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {requireSSRERelease,SSRE_PARENT,SSRE_RELEASE,SSRE_GUARD} from "./src/ssre-release-gate.js";
+import {requireSSRERelease,approvedSourceRosterAuthority,SSRE_PARENT,SSRE_RELEASE,SSRE_GUARD} from "./src/ssre-release-gate.js";
 const h=c=>c.repeat(64),base={model_receipts:{tri_sha256:h("a"),f4_sha256:h("b")},races:[{entries:[{},{}]}]},ordered={f4_receipt_sha256:h("b")};
 const s={version:"1.4.1",parent_sha256:SSRE_PARENT,release_sha256:SSRE_RELEASE,guard_code_sha256:SSRE_GUARD,status:"PASS",source_identity:"EXACT_VERIFIED_CURRENT_SOURCE",full_active_field_rerun:true,guard_status:"PASS",final_utility_status:"PASS_SCRATCH_FINAL_UTILITY_REBUILD",no_pace_survivor_drops:0,no_pace_survivors_checked:2,f4_status:"PASS",trainer_jockey_status:"PASS",tri_receipt_sha256:h("a"),f4_receipt_sha256:h("b"),pwin_sha256:h("c"),feature_sha256:h("d"),active_roster_sha256:h("e"),f4_positions_sha256:h("f"),f4_pwin_sha256:h("c"),f4_consumed_feature_sha256:h("d"),f4_pwin_receipt_sha256:h("a"),races:1,active_runners:2,exact_f4_roster:true,exact_official_roster:true,max_pwin_mass_error:1e-15,pace_recomputed_races:[],anchored_recomputed_feature_cells:2};
 assert.equal(requireSSRERelease({ssre:s},base,ordered),true);
@@ -7,3 +7,29 @@ const failures=[{version:"1.3.0"},{version:"1.3.1"},{version:"1.3.2"},{version:"
 for(const patch of failures)assert.throws(()=>requireSSRERelease({ssre:{...s,...patch}},base,ordered),/SSRE_RELEASE_HOLD/);
 assert.throws(()=>requireSSRERelease({},base,ordered),/SSRE_RELEASE_HOLD/);
 console.log("SSRE_RELEASE_GATE_PASS: 21 cases");
+
+ // Synthetic future-date test: no track/day-specific permission.
+const b={...base,race_date:'2027-01-21',track_name:'Example Track'},stamp='2027-01-21T15:00:00Z';
+const auth={kind:'OWNER_TIMEFORM_ORDERED_AE_MANIFEST_V1',date:b.race_date,track:b.track_name,source_pdf_sha256:h('1'),notice_image_sha256:h('2'),received_at:stamp,morning_sha256:h('3'),conditional_sha256:h('4')};
+const proof={race_date:b.race_date,track:b.track_name,ssre:{...s,exact_official_roster:false,exact_source_derived_roster:true},evidence_policy:'OWNER_SUPPLIED_NOTICE_AS_OF',roster_derivation:{kind:'OWNER_TIMEFORM_ORDERED_AE_V1',basis:'SOURCE_ORDER_CAPACITY_AND_OWNER_OFFICIAL_WITHDRAWALS',independent_entry_table_verified:false,source_pdf_sha256:auth.source_pdf_sha256,notice_image_sha256:auth.notice_image_sha256,received_at:stamp},latest_notice_sha256:auth.notice_image_sha256,latest_notice_received_at:stamp,official_snapshot_at:stamp,races:[{source_sha256:auth.source_pdf_sha256,official_evidence_sha256:auth.notice_image_sha256,official_retrieved_at:stamp,official_evidence_origin:'OWNER_SUPPLIED_OFFICIAL_SCREENSHOT'}]};
+const digest=async raw=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),x=>x.toString(16).padStart(2,'0')).join('');
+const raw=JSON.stringify(proof),metadata={customer_publish_approved:'true',engine_version:'1.4.1',content_sha256:await digest(raw),source_derived_roster_authority:JSON.stringify(auth)};
+const checked=await approvedSourceRosterAuthority(proof,raw,metadata);
+assert.equal(requireSSRERelease(proof,b,ordered,checked),true);
+assert.throws(()=>requireSSRERelease(proof,b,ordered),/SSRE_RELEASE_HOLD/);
+assert.throws(()=>requireSSRERelease(proof,b,ordered,auth),/SSRE_RELEASE_HOLD/);
+assert.throws(()=>requireSSRERelease(proof,{...b,track_name:'Other Track'},ordered,checked),/SSRE_RELEASE_HOLD/);
+assert.throws(()=>requireSSRERelease({...proof},b,ordered,checked),/SSRE_RELEASE_HOLD/);
+await assert.rejects(()=>approvedSourceRosterAuthority(proof,raw,{...metadata,customer_publish_approved:'false'}),/SSRE_RELEASE_HOLD/);
+await assert.rejects(()=>approvedSourceRosterAuthority(proof,raw+' ',metadata),/SSRE_RELEASE_HOLD/);
+await assert.rejects(()=>approvedSourceRosterAuthority({...proof,latest_notice_sha256:h('5')},raw,metadata),/SSRE_RELEASE_HOLD/);
+await assert.rejects(()=>approvedSourceRosterAuthority(proof,raw,{...metadata,source_derived_roster_authority:JSON.stringify({...auth,date:'2027-01-20'})}),/SSRE_RELEASE_HOLD/);
+await assert.rejects(()=>approvedSourceRosterAuthority(proof,raw,{...metadata,source_derived_roster_authority:JSON.stringify({...auth,morning_sha256:'bad'})}),/SSRE_RELEASE_HOLD/);
+const bad={...metadata,source_derived_roster_authority:JSON.stringify({...auth,notice_image_sha256:h('5')})};
+assert.throws(()=>requireSSRERelease(proof,b,ordered,auth),/SSRE_RELEASE_HOLD/);
+const mismatched=await approvedSourceRosterAuthority(proof,raw,bad);
+assert.throws(()=>requireSSRERelease(proof,b,ordered,mismatched),/SSRE_RELEASE_HOLD/);
+const noMass={...proof,ssre:{...proof.ssre,max_pwin_mass_error:0.1}},massRaw=JSON.stringify(noMass);
+const massAuth=await approvedSourceRosterAuthority(noMass,massRaw,{...metadata,content_sha256:await digest(massRaw)});
+assert.throws(()=>requireSSRERelease(noMass,b,ordered,massAuth),/SSRE_RELEASE_HOLD/);
+console.log('DATE_NEUTRAL_SOURCE_ROSTER_READER_PASS');
