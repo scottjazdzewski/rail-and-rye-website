@@ -4,6 +4,8 @@ Not an official notice, independent production approval or customer release.
 import json,unittest
 from timeform_authority import KIND,digest,validate,pci_pin
 from verify_owner_timeform_roster import derive,verify
+from verify_reserve_roster import roster_gate
+from pci_scratch_guard import verified_draw_in_overlay,verified_scratch_overlay
 
 class OrderedAdmission(unittest.TestCase):
     def setUp(self):
@@ -45,4 +47,26 @@ class OrderedAdmission(unittest.TestCase):
         p={'date':self.day,'track':self.track,'slug':'example-track','proof':self.q,'notice':self.n}
         self.run_gate();self.assertEqual(pci_pin(p,a,raw),(h,1))
         with self.assertRaisesRegex(ValueError,'receipt digest'):pci_pin(p,a,raw+'changed')
+    def full_gate(self):
+        self.q['verified_at']=self.day+'T11:03:00-05:00'
+        self.q['races'][0]['original']=[self.horse(i) for i in range(1,6)]
+        entry=lambda i:{'program_number':str(i),'horse_name':'Horse '+str(i)}
+        rows=[{'race_number':1,'entries':[entry(i) for i in (1,3,4)],'scratches':[entry(2)]}]
+        a=self.authority();validate(json.dumps(self.m),json.dumps(self.c),self.n,a)
+        return rows,roster_gate(self.m,self.c,self.q,self.n,rows,a)
+    def test_full_receiver_roster(self):
+        rows,r=self.full_gate();self.assertEqual(r,{'reserve_races':1,'reserves':2,'admissions':[(1,'4')]})
+        rows[0]['entries'][2]['horse_name']='Wrong Horse'
+        with self.assertRaisesRegex(ValueError,'active field mismatch'):roster_gate(self.m,self.c,self.q,self.n,rows,self.authority())
+    def test_full_receiver_pci(self):
+        rows,_=self.full_gate();track={'date':self.day,'track':self.track,'rules_sha256':'c'*64,'morning_card_sha256':'d'*64,'f4_sha256':'e'*64,'rows':[[1,str(i),'Horse '+str(i),'M'] for i in (1,2,3)]}
+        r={'status':'VERIFIED_FROZEN_PCI_DRAW_IN_BASELINE','date':self.day,'track':self.track,'all_fields_ready':True,'rules_sha256':'c'*64,'source_sha256':'f'*64,'hashes':{'pwin':'1'*64},'ledger_sha256':'2'*64,'rows':[[1,'4','Horse 4','H']]}
+        raw=json.dumps(r);h=digest(raw);a={'owner_timeform_roster_authority':self.authority(),'reserve_pci_receipt_sha256':h,'reserve_pci_authority':{'date':self.day,'slug':'example-track','receipt_sha256':h,'draw_count':1,'notice_image_sha256':'b'*64}}
+        p={'date':self.day,'track':self.track,'slug':'example-track','proof':self.q,'notice':self.n,'reserve_pci_receipt_raw':raw,'tri_receipt_raw':json.dumps({'full_source_input_hashes':{'source':'f'*64},'prescratch_reference_output_sha256':'1'*64})}
+        expanded=verified_draw_in_overlay(track,self.c['conditional_roster'],p,a)
+        self.assertEqual(len(track['rows']),3);self.assertEqual(len(expanded['rows']),4)
+        card={'race_date':self.day,'track_name':self.track,'projection_status':'scratch_final','model_receipts':{'prescratch_parent_sha256':'e'*64},'races':rows}
+        meta,report=verified_scratch_overlay(card,expanded,self.c['conditional_roster']);self.assertEqual(report['rated'],3);self.assertEqual(report['held_races'],[]);self.assertIn('1/4=H',meta['pci_levels'])
+        p['tri_receipt_raw']=json.dumps({'full_source_input_hashes':{'source':'9'*64},'prescratch_reference_output_sha256':'1'*64})
+        with self.assertRaisesRegex(ValueError,'Same verified expanded-field baseline'):verified_draw_in_overlay(track,self.c['conditional_roster'],p,a)
 if __name__=='__main__':unittest.main()
