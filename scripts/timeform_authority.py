@@ -17,7 +17,11 @@ def pin(morning,conditional,notice,authority):
     """Check scope, notice and original source identity against independent manifest."""
     require(isinstance(authority,dict),'independent manifest authority missing')
     date,track=morning['race_date'],morning['track_name']
-    require(set(authority)=={'kind','date','track','source_pdf_sha256','notice_image_sha256','received_at','morning_sha256','conditional_sha256'},'authority schema')
+    expected={'kind','date','track','source_pdf_sha256','notice_image_sha256','received_at','morning_sha256','conditional_sha256'}
+    if notice.get('reserve_source_supplement') is not None:
+        expected.add('reserve_supplement_sha256')
+        require(HEX.fullmatch(str(authority.get('reserve_supplement_sha256',''))) is not None and digest(json.dumps(notice['reserve_source_supplement'],separators=(',',':'),ensure_ascii=False,allow_nan=False))==authority['reserve_supplement_sha256'],'separately pinned reserve supplement')
+    require(set(authority)==expected,'authority schema')
     require(authority['kind']==KIND and authority['date']==date==conditional['race_date']==notice['race_date'] and authority['track']==track==conditional['track']==notice['track'],'authority scope')
     require(all(isinstance(authority[k],str) and HEX.fullmatch(authority[k]) for k in ('source_pdf_sha256','notice_image_sha256','morning_sha256','conditional_sha256')),'authority digests')
     pdf,image,received=(authority[k] for k in ('source_pdf_sha256','notice_image_sha256','received_at'))

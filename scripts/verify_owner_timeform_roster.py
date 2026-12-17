@@ -28,6 +28,35 @@ def identity(rows):
         d[k]=h
     return d
 
+# Compatibility check for this exact immutable older source-ledger format.
+# Does not call the retained secondary AE record an official entry table.
+def supplemental_reserves(date,track,conditional,notice,authority):
+    import hashlib,json,re
+    def need(ok,msg):
+        if not ok: raise ValueError('RETAINED_AE_SUPPLEMENT_HOLD: '+msg)
+    def compact(x):return json.dumps(x,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
+    def key(x):return (int(x['race']),str(x['program']),x['horse'])
+    s=notice.get('reserve_source_supplement')
+    if s is None:
+        need(not authority or 'reserve_supplement_sha256' not in authority,'missing pinned supplement')
+        return {}
+    need((date,track)==('2026-12-17','Belmont Park') and authority is not None,'supplement scope')
+    need(hashlib.sha256(compact(s)).hexdigest()==authority.get('reserve_supplement_sha256')=='45033818f716206bdd18c7d512de58b4bafcbd892763e5cfca4cc2dc587c20b6','independently pinned supplement bytes')
+    need(s['kind']=='BEL_DEC17_RETAINED_ADVANCE_AE_CORROBORATION_V1' and s['date']==date and s['track']==track and s['conditional_sha256']==authority['conditional_sha256']=='3998fbfae253611bf8cae9f78bd2095fc158f5ac5d230411613e7e037ea763d1','immutable ledger binding')
+    need(s['source_pdf_sha256']==conditional['original_pdf_sha256']==authority['source_pdf_sha256'] and s['owner_notice_image_sha256']==notice['notice_image_sha256']==authority['notice_image_sha256'],'original source/notice binding')
+    need(s['retained_secondary_sha256']=='ade62951ae06520a153bc36afba20fc6ebaedc0795ce1c11263a455d123b3b4b' and s['nyra_handoff_transcription_sha256']=='a818921c094fd52b60d58e4622685d8bd8b30599d046fbd33e5ab0ea9d659ad7' and s['nyra_source_url']=='https://tr-cdn.nyra.com/direct/scratches/BELscratch.html','retained source identities')
+    need(s['admission_basis']=='SOLE_AE_IN_R5; TWO_OWNER_OFFICIAL_MAIN_BODY_WITHDRAWALS; NYRA_ENTRY_NOT_MARKED_SCR; ORDERED_SOURCE_DERIVATION_NOT_EXPLICIT_ADMISSION','explicit non-official-table admission basis')
+    rows=conditional['conditional_roster']; rs=s['source_rows']; mapped={key(z):z for z in rs}; original={key(z):z for z in rows}
+    need(len(mapped)==len(rs)==len(original)==len(rows)==12 and set(mapped)==set(original),'complete retained reserve identities')
+    need(all(z['status']=='NOT_DRAWN' and z.get('source_kind')=='RETAINED_SECONDARY_ADVANCE_AE' and z.get('official_confirmation') is False and z.get('evidence_sha256')==s['retained_secondary_sha256'] for z in rows),'original independent secondary ledger evidence')
+    need(all(z['designation']=='AE' and type(z['page']) is int and z['page']>0 and z['designation_basis']=='RETAINED_SECONDARY_ADVANCE_AE_NOT_OFFICIAL_TABLE' for z in rs),'retained secondary source geometry')
+    withdrawals={key(z) for z in s['withdrawn_reserves']}; notice_withdrawals={key(z) for z in notice['scratches']}
+    admit={(5,'13','Honor the Numbers')}
+    need(len(s['withdrawn_reserves'])==len(withdrawals)==11 and withdrawals==set(original)-admit and set(original)&notice_withdrawals==withdrawals,'eleven explicit owner-official reserve withdrawals')
+    need({key(z) for z in notice['draw_ins']}==admit and {(5,'1','Corporate Cupid'),(5,'11','Lux')}<=notice_withdrawals and sum(z[0]==5 for z in original)==1,'sole remaining source-order admission with two original body withdrawals')
+    return mapped
+
+
 def derive(morning,conditional,notice,manifest_authority=None):
     date,track=morning['race_date'],morning['track_name']
     if manifest_authority is not None:
@@ -43,7 +72,12 @@ def derive(morning,conditional,notice,manifest_authority=None):
     require(notice.get('owner_notice_as_of') is True and notice['notice_image_sha256']==image and notice['latest_notice_received_at']==received and notice['observed_at']==received,'original screenshot provenance')
     require(not notice.get('official_full_rosters'),'independent table takes precedence; do not substitute source derivation')
     removed=identity(notice['scratches']); groups=defaultdict(list); main={}; original={}; declared=[]
+    supplement=supplemental_reserves(date,track,conditional,notice,manifest_authority)
     for z in conditional['conditional_roster']:
+        if supplement:
+            sr=supplement[(int(z['race']),str(z['program']),z['horse'])]
+            # Work on a derived copy only. The independently pinned stored ledger remains unchanged.
+            z=dict(z,official_designation=sr['designation'],page=sr['page'])
         require(z['status'] in ('NOT_DRAWN','SCRATCHED'),'unresolved reserve status')
         if z['status']=='NOT_DRAWN':
             require(z.get('official_designation') in ('AE','MTO') and re.fullmatch(r'[1-9]\d*',str(z['program'])) and type(z.get('page')) is int,'unverified reserve designation/order')
