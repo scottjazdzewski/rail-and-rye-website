@@ -1,4 +1,4 @@
-name: December 16 read-only delivery and retained wagering terms
+name: December 17 read-only delivery and retained wagering terms
 on:
   push:
     branches: [main]
@@ -26,10 +26,10 @@ jobs:
         run: |
           PYTHONPATH=scripts python - <<'PY'
           import json,hashlib,urllib.request
-          from datetime import datetime
+          from datetime import datetime,timezone
           from zoneinfo import ZoneInfo
           from daily_release import Storage
-          D='2026-12-16'
+          D='2026-12-17'
           assert datetime.now(ZoneInfo('America/New_York')).date().isoformat()==D
           s=Storage(False)
           def get(k):
@@ -39,47 +39,37 @@ jobs:
               return hashlib.sha256(b).hexdigest()
           def emit(k,x):
               print(k,json.dumps(x,separators=(',',':')),flush=True)
-          # Only public wagering terms, counts, hash and approval metadata are logged.
-          for d,src in [('2026-12-11','b06e7ee771ce80e27998c2a46f988a0c6386cd04a812757efe6f972e2765048b'),('2026-12-10','269e5861b503c5208e9ee34e0420c9b2094c5316eaa43a6e6208c67a5c15e530')]:
-              b,m,v=get('pick-tickets/staging/'+d+'/revision-0001.json')
-              if not b:
-                  emit('RETAINED_STAGE_MISSING',{'date':d})
-                  continue
-              assert m.get('sha256')==sha(b) and m.get('stage_only')=='true' and m.get('source_sha256')==src and v.get('date')==d
-              rows=[t for t in v['tracks'] if t['card']['track']=='Delta Downs']
-              if not rows:
-                  emit('RETAINED_TRACK_MISSING',{'date':d})
-                  continue
-              assert len(rows)==1
-              rules={}
-              for q in rows[0]['card']['sequences']:
-                  n=q['end_race']-q['start_race']+1
-                  units=sorted(set(t['unit_cents'] for t in q['tickets']))
-                  if not units and q.get('unit_cents') is not None: units=[q['unit_cents']]
-                  key=(n,tuple(units),q.get('minimum_total_cents'),q.get('currency'))
-                  rules[key]=rules.get(key,0)+1
-              emit('AUTHENTICATED_RETAINED_TERMS',{'date':d,'track':'Delta Downs','stage_sha256':sha(b),'source_sha256':src,'policy':v.get('finished_output_authority'),'rules':[{'legs':k[0],'units':k[1],'minimum_total_cents':k[2],'currency':k[3],'pools':count} for k,count in rules.items()]})
-          tracks=['charles-town','delta-downs','mahoning-valley','parx-racing','remington-park','tampa-bay-downs','turf-paradise','turfway-park']
-          for t in tracks:
-              suf=D+'/'+t+'.json'
-              cb,cm,c=get('projections/dashboard/'+suf)
-              fb,fm,f=get('projections/f4-ordered/'+suf)
-              pb,pm,p=get('race-day-pulse/prescratch/'+suf)
-              kb,km,k=get('racing-intelligence/product-tabs/pick-tickets/'+suf)
-              emit('CURRENT_TRACK_READBACK',{'slug':t,'card_approved':bool(cb and cm.get('customer_publish_approved')=='true'),'races':len(c.get('races',[])),'card_sha256':sha(cb) if cb else None,'f4_approved':bool(fb and fm.get('customer_publish_approved')=='true'),'pulse_baseline_matches':bool(pb and cb and pm.get('original_source_sha256')==sha(pb)),'pick_approved':bool(kb and km.get('customer_publish_approved')=='true'),'pick_sequences':len(k.get('sequences',[]))})
+          # Exact current source readback; no publication writes, no external research.
+          manifest,mm,m=get('projections/qa/'+D+'/staged-release.json')
+          assert sha(manifest)=='0e361865334490393a1c57c8d349d8287606d9f68755117be2606fe8f40de3f5' and mm.get('customer_publish_approved')=='true' and m['scope']=='VERIFIED_COMPLETE_SLATE'
+          hashes={}; customers={}
+          for t in m['tracks']:
+              slug=t['slug']; suffix=D+'/'+slug+'.json'
+              cb,cm,c=get('projections/dashboard/'+suffix)
+              assert cb and sha(cb)==t['dashboard_sha256'] and cm.get('customer_publish_approved')=='true'
+              hashes[slug]=sha(cb)
+              kb,km,k=get('racing-intelligence/product-tabs/pick-tickets/'+suffix)
+              final,fm,f=get('projections/qa/'+D+'/final-fields/'+slug+'.json')
+              customers[slug]={'pick_exists':bool(kb),'final_field_exists':bool(final)}
+          b,meta,j=get('pick-tickets/staging/'+D+'/revision-0001.json')
+          emit('CURRENT_PICK_READBACK',{'date':D,'source_sha256':m['source_sha256'],'manifest_sha256':sha(manifest),'card_sha256':hashes,'pick_stage_exists':bool(b),'customer_state':customers,'actual_readback':True,'checked_at':datetime.now(timezone.utc).isoformat().replace('+00:00','Z')})
           for name,field in [('longshot-radar','candidates'),('target-list','targets')]:
               b,m,j=get('racing-intelligence/product-tabs/'+name+'/'+D+'.json')
-              emit('CURRENT_EDITORIAL_READBACK',{'product':name,'approved':bool(b and m.get('customer_publish_approved')=='true' and m.get('content_sha256')==sha(b)),'count':len(j.get(field,[]))})
-          b,m,j=get('pick-tickets/staging/'+D+'/revision-0001.json')
-          emit('CURRENT_PICK_STAGE',{'exists':bool(b),'hash_matches':bool(b and m.get('sha256')==sha(b)),'tracks':len(j.get('tracks',[]))})
-          with open('public/fantasy/slate-'+D+'.json') as f: dfs=json.load(f)
-          emit('CURRENT_DFS_REPOSITORY',{'date':dfs['date'],'complete':dfs['complete'],'races':len(dfs['races']),'listed':sum(len(r['horses']) for r in dfs['races'])})
-          try:
-              req=urllib.request.Request('https://railandryeracing.com/api/health?qa=20261216-readback',headers={'Cache-Control':'no-cache','User-Agent':'RailRyeReleaseQA/1'})
-              with urllib.request.urlopen(req,timeout=15) as r: h=json.load(r)
-              emit('CURRENT_HEALTH',{'storage':h.get('storage'),'database':h.get('database'),'competitive':h.get('pick_competitive_review')})
-          except Exception as e:
-              emit('CURRENT_HEALTH_UNAVAILABLE',{'error':type(e).__name__})
+              emit('CURRENT_EDITORIAL_READBACK',{'product':name,'approved':bool(b and m.get('customer_publish_approved')=='true'),'count':len(j.get(field,[]))})
+          for d in ['2026-12-16','2026-12-15','2026-12-14','2026-12-13','2026-12-12']:
+              b,md,v=get('pick-tickets/staging/'+d+'/revision-0001.json')
+              if not b:continue
+              assert md.get('sha256')==sha(b) and md.get('stage_only')=='true' and v.get('date')==d
+              for t in v['tracks']:
+                  c=t['card'];name=c['track']
+                  if name not in ['Belmont Park','Charles Town','Delta Downs','Fair Grounds','Gulfstream Park','Penn National','Remington Park','Turfway Park']:continue
+                  terms=set()
+                  for q in c['sequences']:
+                      ts=q.get('tickets',[])
+                      u=ts[0]['unit_cents'] if ts else q.get('unit_cents')
+                      legs=len(q.get('leg_races',list(range(q['start_race'],q['end_race']+1))))
+                      terms.add((q['name'],legs,u,q.get('minimum_total_cents'),q.get('currency')))
+                  emit('RETAINED_TERMS',{'date':d,'track':name,'stage_sha256':sha(b),'terms':sorted(terms,key=str)})
           assert s.writes==0
           emit('READ_ONLY_COMPLETE',{'date':D,'reads':s.reads,'writes':s.writes})
           PY
