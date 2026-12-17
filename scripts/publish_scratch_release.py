@@ -213,13 +213,15 @@ def main():
   load(k);updates[k]=obj(v,m);objects[k]=updates[k]
  pci_meta={};pci_report={'rated':0,'held_races':[r['race_number'] for r in c['races']]}
  try:
-  bundle,_=load_bundle(D,open_sealed)
   if D>='2026-12-07':
-   pci_track=verified_draw_in_overlay(bundle['tracks'][T],(cr or {}).get('conditional_roster',[]),p,a)
+   from pci_issued_history import issued_track
+   issued_pci=issued_track(D,T,open_sealed,get,morning if D>='2026-12-09' else None)
+   pci_track=verified_draw_in_overlay(issued_pci,(cr or {}).get('conditional_roster',[]),p,a)
    pci_meta,pci_report=verified_scratch_overlay(c,pci_track,(cr or {}).get('conditional_roster',[]))
    readback=node('scripts/verify_pci_reader.mjs',{'raw':compact(c).decode(),'meta':meta|pci_meta,'ordered':compact(f).decode(),'track':N,'date':D})
    need(readback['rated']==pci_report['rated'],'Scratch customer PCI coverage')
   else:
+   bundle,_=load_bundle(D,open_sealed)
    pci_meta,pci_report=overlay(compact(c),bundle['tracks'][T])
   print('PCI_FROZEN_CARRY_FORWARD',T,pci_report,flush=True)
  except Exception as exc:

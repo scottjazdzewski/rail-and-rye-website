@@ -23,10 +23,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python scripts/test_scratch_queue.py && python scripts/test_scratch_queue_resume.py && python scripts/test_scratch_release_inventory.py && python scripts/test_scratch_release_hardening.py
+      - run: python scripts/test_scratch_queue.py && python scripts/test_scratch_queue_resume.py && python scripts/test_scratch_release_inventory.py && python scripts/test_scratch_release_hardening.py && python scripts/test_pci_issued_history.py
       - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
       - name: Process every queued track and verify delivery
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
           TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
           TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
