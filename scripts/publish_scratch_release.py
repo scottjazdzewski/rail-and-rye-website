@@ -100,7 +100,12 @@ def main():
   morning=get('race-day-pulse/prescratch/'+D+'/'+T+'.json')
   conditional=get('projections/qa/'+D+'/conditional-roster/'+T+'.json')
   need(morning and conditional,'Immutable morning roster authority missing')
-  ae=roster_gate(json.loads(morning['raw']),json.loads(conditional['raw']),q,n,p['races'])
+  ae_authority=a.get('owner_timeform_roster_authority')
+  if ae_authority is not None:
+   from timeform_authority import validate as validate_ae_authority
+   need(q.get('evidence_policy')=='OWNER_SUPPLIED_NOTICE_AS_OF' and (n.get('reserve_disposition_evidence') or {}).get('kind')=='OWNER_TIMEFORM_ORDERED_AE_V1','Manifest AE authority requires genuine source-derived screenshot policy')
+   validate_ae_authority(morning['raw'],conditional['raw'],n,ae_authority)
+  ae=roster_gate(json.loads(morning['raw']),json.loads(conditional['raw']),q,n,p['races'],ae_authority)
   print('FULL_SOURCE_RESERVE_ROSTER_PASS',T,ae,flush=True)
  # Finished tickets must have been constructed and validated in the private workspace.
  finished=p.get('finished_pick')
