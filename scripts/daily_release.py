@@ -246,7 +246,11 @@ def main():
     pci_holds.append({'track':t['name'],'races':pr['held_races'],'runners':missing})
    else:need(pr['rated']==t['runners'],'Mandatory complete morning PCI')
    meta=meta|pm
-   pcirec=compact({'schema_version':1,'status':'VERIFIED_PCI_DISPLAY_PARTIAL' if pr['held_races'] else 'VERIFIED_PCI_DISPLAY_REVISION','date':D,'slug':slug,'ledger_sha256':pci['ledger_sha256'],'rules_sha256':pci['rules_sha256'],'checkpoint_sha256':pt['checkpoint_sha256'],'tri_sha256':pt['tri_sha256'],'f4_sha256':pt['f4_sha256'],**pr})
+   issued_ledger=pci['ledger_sha256']
+   if late_pick and 'issued_pci_ledger_sha256_by_track' in control:
+    pins=control['issued_pci_ledger_sha256_by_track'];need(set(pins)==set(slugs) and all(h64(v) for v in pins.values()),'Issued PCI ledger pins')
+    issued_ledger=pins[slug]
+   pcirec=compact({'schema_version':1,'status':'VERIFIED_PCI_DISPLAY_PARTIAL' if pr['held_races'] else 'VERIFIED_PCI_DISPLAY_REVISION','date':D,'slug':slug,'ledger_sha256':issued_ledger,'rules_sha256':pci['rules_sha256'],'checkpoint_sha256':pt['checkpoint_sha256'],'tri_sha256':pt['tri_sha256'],'f4_sha256':pt['f4_sha256'],**pr})
    objects.append(('production/pci/'+D+'/'+slug+'/'+pr['rated_sha256']+'.json',pcirec,{'customer_publish_approved':'true','sha256':sha(pcirec)}))
    print('PCI_MORNING_FIELD_HOLD' if pr['held_races'] else 'PCI_MORNING_COMPLETE',slug,pr['rated'],pr['held_races'],flush=True)
   roster=compact({"race_date":D,"track":t["name"],"original_pdf_sha256":d["original_pdf_sha256"],"scoring_pdf_sha256":d["scoring_pdf_sha256"],"conditional_roster":exclusions,"pending_jockeys":pending})
