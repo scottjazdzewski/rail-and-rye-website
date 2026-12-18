@@ -59,6 +59,29 @@ class Storage:
   self.writes+=1
   rb,rm=self.get(k);need(rb==b and all(rm.get(a)==v for a,v in md.items()),"Manifest extension readback failure")
   print("VERIFIED_MONOTONE_STAGE_EXTENSION",k,sha(b),flush=True)
+def merge_core_pci_holds(prior, prior_tracks, incoming, new_tracks):
+ # Only authenticated, already validated whole-field holds are carried forward.
+ # Published track bytes and hold disposition are immutable, including retry.
+ def index(rows, tracks):
+  need(isinstance(rows,list),"PCI core hold list")
+  by_name={t["name"]:t for t in tracks.values()};out={}
+  for h in rows:
+   need(isinstance(h,dict) and set(h)=={"track","races","runners"},"PCI core hold shape")
+   name=h["track"];r=h["races"];n=h["runners"]
+   need(isinstance(name,str) and name in by_name and name not in out,"PCI core hold track")
+   t=by_name[name]
+   need(isinstance(r,list) and r and all(type(x) is int and x>0 for x in r) and r==sorted(set(r)) and len(r)<=t["races"] and type(n) is int and 3*len(r)<=n<=t["runners"],"PCI core hold inventory")
+   out[name]=h
+  return out
+ old=index(prior.get("pci_held_fields",[]),prior_tracks)
+ need((prior.get("pci_status")=="PARTIAL_CONFIDENCE_HELD" if old else "pci_status" not in prior),"Existing PCI hold status differs")
+ new=index(incoming,new_tracks)
+ overlap=set(prior_tracks)&set(new_tracks)
+ for slug in overlap:
+  name=prior_tracks[slug]["name"]
+  need(old.get(name)==new.get(name),"Never change existing core confidence hold")
+ return [h for _,h in sorted({**old,**new}.items())]
+
 LATE_INITIAL_PICK_MODE="late_initial_pick_only"
 def late_pick_guard(storage,batch,now,manifest_sha):
  D=batch["date"];DUE=batch["release_at"];tz=ZoneInfo("America/New_York")
@@ -267,17 +290,18 @@ def main():
   m["scope"]="VERIFIED_PARTIAL_SLATE"
   m["missing_source_tracks"]=control["missing_source_tracks"]
  if pci_holds:m['pci_status']='PARTIAL_CONFIDENCE_HELD';m['pci_held_fields']=pci_holds
- storage=Storage(a.verify_only);fail=['pci'] if pci_holds else []
+ storage=Storage(a.verify_only);fail=['pci'] if pci_holds and not late_core else []
  old_manifest=None;old_meta={};manifest_key="projections/qa/"+D+"/staged-release.json"
  if late_core:
-  need(not pci_holds,"Late core requires full PCI for the selected tracks")
   old_manifest,old_meta=storage.get(manifest_key)
-  new_tracks={t["slug"]:t for t in tracks};all_tracks=dict(new_tracks)
+  new_tracks={t["slug"]:t for t in tracks};all_tracks=dict(new_tracks);prior={};prior_tracks={}
   if old_manifest is not None:
    prior=json.loads(old_manifest);need(prior.get("schema_version")==1 and prior.get("status")=="VERIFIED_STAGED" and prior.get("scope") in ("VERIFIED_PARTIAL_SLATE","VERIFIED_COMPLETE_SLATE") and prior.get("race_date")==D and prior.get("release_at")==DUE and prior.get("source_sha256")==SRC and old_meta.get("customer_publish_approved")=="true" and old_meta.get("release_at")==DUE,"Existing stage authority differs")
-   prior_tracks={t["slug"]:t for t in prior["tracks"]};prior_names={t["name"] for t in prior_tracks.values()};need(len(prior_tracks)==len(prior["tracks"])==len(prior_names) and prior_names<=expected_names and set(prior["missing_source_tracks"])==expected_names-prior_names and (prior["scope"]=="VERIFIED_COMPLETE_SLATE")== (prior_names==expected_names) and not prior.get("pci_held_fields"),"Existing partial source inventory differs")
+   prior_tracks={t["slug"]:t for t in prior["tracks"]};prior_names={t["name"] for t in prior_tracks.values()};need(len(prior_tracks)==len(prior["tracks"])==len(prior_names) and prior_names<=expected_names and set(prior["missing_source_tracks"])==expected_names-prior_names and (prior["scope"]=="VERIFIED_COMPLETE_SLATE")== (prior_names==expected_names),"Existing partial source inventory differs")
    overlap=set(prior_tracks)&set(new_tracks);need(not overlap or (overlap==set(new_tracks) and all(prior_tracks[k]==new_tracks[k] for k in overlap)),"Never replace or mix existing core tracks with new tracks")
    all_tracks={**prior_tracks,**new_tracks}
+  combined_holds=merge_core_pci_holds(prior,prior_tracks,pci_holds,new_tracks)
+  if combined_holds:m["pci_status"]="PARTIAL_CONFIDENCE_HELD";m["pci_held_fields"]=combined_holds
   all_names={t["name"] for t in all_tracks.values()};need(len(all_names)==len(all_tracks) and all_names<=expected_names,"Recovery track union differs")
   m["tracks"]=sorted(all_tracks.values(),key=lambda t:t["slug"]);m["missing_source_tracks"]=sorted(expected_names-all_names);m["scope"]="VERIFIED_PARTIAL_SLATE" if m["missing_source_tracks"] else "VERIFIED_COMPLETE_SLATE"
  mb=compact(m)
@@ -320,6 +344,7 @@ def main():
  else:storage.put(manifest_key,mb,{"customer_publish_approved":"true","release_at":DUE})
  if recovery:
   need(not fail,"Pulse baseline write held")
+  if late_core and m.get("pci_held_fields"):print("LATE_CORE_CONFIDENCE_HOLDS_VERIFIED",json.dumps(m["pci_held_fields"]),flush=True)
   print("LATE_PARTIAL_CARD_STORAGE_VERIFIED",json.dumps({"date":D,"tracks":len(tracks),"races":counts["races"],"runners":counts["active"],"missing":m["missing_source_tracks"]}),flush=True)
   return
  # DFS uses only source morning lines/purses and the independent frozen salary engine.
