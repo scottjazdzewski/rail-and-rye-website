@@ -492,7 +492,10 @@ export default {
     const hour=Number(easternParts.hour),minute=Number(easternParts.minute);
     const rolloverWindow=hour===3&&minute<=20;
     const policy=catalogCyclePolicy(hour,minute);
-    const catalogDue=policy.catalogDue;
+    // Owner directive 2026-12-18: scheduled racing-product promotion is OFF.
+    // Preserve manual /api/admin/production-resume and all immutable stages.
+    // Other scheduled housekeeping remains unchanged.
+    const catalogDue=false;
     const hourlyDue=minute===40;
     const settlementDue=minute===50;
     const cleanupDue=minute===20&&[4,10,16,22].includes(hour);
