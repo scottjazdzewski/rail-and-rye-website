@@ -222,6 +222,11 @@ def main():
   from late_verified_pick_subset import run
   run(control);return
  D=control["date"];DUE=control["release_at"];SRC=control["source_sha256"];counts=control["counts"]
+ native_core=not a.verify_only and control.get("release_scope")=="OWNER_TIMEFORM_NATIVE_CORE_V1"
+ if native_core:
+  need(control.get("mode")=="native_timeform_initial_core_v1" and control.get("held_products")==["dfs","pick","radar","target"] and all(counts[k]==0 for k in ("sequences","decisions","radar","target")),"Native core exact scope")
+  need(not any(k in control for k in ("finished_pick","editorial","competitive_morning_pins","target_editorial","expected_regression_sha256")),"Native core contains unreviewed products")
+  need(control.get("owner_source_policy")=={"scope":"OWNER_TIMEFORM_NATIVE_CORE_V1","official_source_verified":False,"missing_purse_display":"UNAVAILABLE","post_time_basis":"TIMEFORM_PRINTED_TIME_ZONE_NOT_INDEPENDENTLY_VERIFIED"},"Native source owner control")
  day=date.fromisoformat(D);tz=ZoneInfo("America/New_York");due=datetime.combine(day,time(3),tz).astimezone(timezone.utc)
  need(control["schema_version"]==1 and due.isoformat().replace("+00:00","Z")==DUE and h64(SRC) and h64(control["bundle_sha256"]),"Control identity")
  now=datetime.now(tz)
@@ -250,10 +255,12 @@ def main():
  local=json.loads((P/"manifest.json").read_text())
  need(local["date"]==D and local["release_at"]==DUE and local["source_sha256"]==SRC and len(local["tracks"])==counts["tracks"],"Source manifest")
  slugs=[t["slug"] for t in local["tracks"]];need(len(set(slugs))==len(slugs) and all(re.fullmatch("[a-z0-9-]+",x) for x in slugs),"Track slug")
- if late_core:
+ if late_core or native_core:
   inventory=control.get("source_inventory");need(isinstance(inventory,dict) and counts["tracks"]<=len(inventory)<=25,"Original source inventory")
   need(all(re.fullmatch("[A-Z0-9]{2,5}",code) and isinstance(v,dict) and set(v)=={"name","original_pdf_sha256"} and isinstance(v["name"],str) and v["name"] and h64(v["original_pdf_sha256"]) for code,v in inventory.items()),"Original source member pins")
-  expected_names={v["name"] for v in inventory.values()};need(len(expected_names)==len(inventory) and len({t.get("track_code") for t in local["tracks"]})==counts["tracks"],"Duplicate source member")
+  expected_names={v["name"] for v in inventory.values()};
+  if native_core:need(counts["tracks"]==len(inventory),"Native source exact supplied track inventory")
+  need(len(expected_names)==len(inventory) and len({t.get("track_code") for t in local["tracks"]})==counts["tracks"],"Duplicate source member")
   need(all(inventory.get(t.get("track_code"))=={"name":t["name"],"original_pdf_sha256":t.get("original_pdf_sha256")} for t in local["tracks"]),"Core packet outside original source")
  encrypted={slug:(P/(slug+".txt")).read_text().strip() for slug in slugs}
  need(sha(compact({"manifest":local,"encrypted":encrypted}))==control["bundle_sha256"],"Bundle hash")
@@ -272,14 +279,15 @@ def main():
    need(t.get("original_pdf_sha256")==d["original_pdf_sha256"] and t.get("track_code")==f.get("track_code"),"Unassigned rider source identity")
    nr=json.loads(d["tri_receipt_raw"])["rating_resolution_gate"]
    need(nr["status"]=="PASS" and nr["unresolved_fields"]==0 and nr["score_input_changes"].get("jockey_availability_neutralized",0)>=len(pending),"Unassigned rider neutral proof")
-  validate(c,f,pending,t,local)
+  validate(c,f,pending,t,local,native_timeform=native_core)
   if recovery or late_initial or late_pick or late_editorial:
    first=min(datetime.combine(day,datetime.strptime(r["post_time_et"].replace(" ET",""),"%I:%M %p").time(),tz) for r in c["races"])
    # Single owner-authorized late initial, exact source and sealed scoring packet only.
    approved_late_belmont=(late_core and D=="2026-12-18" and SRC=="aad60ad4a622610af797655aff49943a3bc26ad9cd2da262d4dbc7672188028f" and slugs==["belmont-park"] and t["slug"]=="belmont-park" and t["raw_sha256"]=="b26fff4fd8d05397d95a875c3bed217910fe7bd05f01200bb5140c2310810c4c" and d["original_pdf_sha256"]=="c93cc34612c1aaf02eb499e5af2a69115c49cb2b9fbc7ec999d2989968bd7662" and control.get("owner_late_initial_override")=={"date":D,"track":"belmont-park","source_sha256":SRC,"packet_sha256":t["raw_sha256"],"scope":"INITIAL_PRESCRATCH_ONLY"})
    need(approved_late_belmont or first-datetime.now(tz)>=timedelta(seconds=60),"Recovery before first post required "+t["slug"])
   need(h64(d["original_pdf_sha256"]) and h64(d["scoring_pdf_sha256"]),"Missing source identity")
-  if late_core:need(d["original_pdf_sha256"]==t["original_pdf_sha256"],"Core original PDF pin")
+  if late_core or native_core:need(d["original_pdf_sha256"]==t["original_pdf_sha256"],"Core original PDF pin")
+  if native_core:need(d.get("source_metadata_kind")=="RR_OWNER_TIMEFORM_PRODUCT_METADATA_V1" and d.get("official_entry_verified") is False and d.get("release_approval") is False,"Native packet boundary")
   r=json.loads(d["tri_receipt_raw"]);fr=json.loads(d["f4_receipt_raw"])
   need(sha(d["tri_receipt_raw"].encode())==c["model_receipts"]["tri_sha256"] and sha(d["f4_receipt_raw"].encode())==c["model_receipts"]["f4_sha256"],"Receipt hash")
   need(r["status"]=="PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME" and r["frozen_runtime_archive_sha256"]=="bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b" and r["swd_interim_policy"]["gamma"]==.925 and r["rating_resolution_gate"]["unresolved_fields"]==0 and r["races"]==t["races"] and r["starters"]==t["runners"] and fr["status"]=="PASS" and fr["scratch_state"]=="PRESCRATCH" and fr["pwin_output_sha256"]==r["scored_pwin_output_sha256"] and fr["pwin_receipt_sha256"]==c["model_receipts"]["tri_sha256"] and fr["consumed_feature_matrix_sha256"]==r["scored_79_feature_matrix_sha256"] and fr["pwin_mutated"] is False,"Actual model proof")
@@ -288,6 +296,7 @@ def main():
   need(len(excluded)==len(exclusions) and not active&excluded and all(x["status"] in ("SCRATCHED","NOT_DRAWN") and x["horse"] for x in exclusions),"Conditional roster")
   cb,fb=compact(c),compact(f)
   meta={"source_sha256":SRC,"badge_sha256":f["badge_sha256"],"f4_receipt_sha256":f["f4_receipt_sha256"],"stage":"PRESCRATCH","customer_publish_approved":"true","release_at":DUE,"release_sha256":t["raw_sha256"]}
+  if native_core:meta["source_scope"]="OWNER_TIMEFORM_NATIVE_CORE_V1"
   if pci is not None:
    pt=pci['tracks'][slug];pm,pr=overlay(cb,pt,morning=True)
    pci_rated+=pr['rated']
@@ -316,6 +325,7 @@ def main():
   expected=control['pci_expected_hold'];need(pci_rated==expected['rated_runners'] and sum(h['runners'] for h in pci_holds)==expected['held_runners'] and sum(len(h['races']) for h in pci_holds)==expected['held_races'] and pci_rated+expected['held_runners']==counts['active'],'PCI verified hold inventory')
  else:need(not pci_holds,'Unapproved PCI field holds')
  m={"schema_version":1,"status":"VERIFIED_STAGED","scope":"VERIFIED_COMPLETE_SLATE","missing_source_tracks":[],"race_date":D,"release_at":DUE,"source_sha256":SRC,"tracks":tracks}
+ if native_core:m.update(scope="OWNER_TIMEFORM_NATIVE_CORE_V1",source_scope="OWNER_TIMEFORM_NATIVE_CORE_V1",held_products=control["held_products"])
  if recovery and not late_core:
   need(sorted([t["name"] for t in tracks]+control["missing_source_tracks"])==control["expected_tracks"] and len(set(control["expected_tracks"]))==13,"Recovery inventory")
   m["scope"]="VERIFIED_PARTIAL_SLATE"
@@ -369,6 +379,12 @@ def main():
  if early_pick:
   try:pick_plan=product('pick',control,m,mb,cards,proofs,None,storage,pci,defer_pick=True)
   except Exception as exc:fail.append('pick');print('DAILY_PRODUCT_HELD','pick',type(exc).__name__,str(exc)[:250],flush=True)
+ if native_core:
+  # Validate every destination before the first write; immutable races from any
+  # other edition are never overwritten. The store still checks on each write.
+  for k,b,md in objects+[(manifest_key,mb,{"customer_publish_approved":"true","release_at":DUE})]:
+   old,oldmd=storage.get(k)
+   need(old is None or (old==b and all(oldmd.get(a)==v for a,v in md.items())),"Native core immutable conflict "+k)
  for k,b,md in objects:
   try:storage.put(k,b,md)
   except Exception as exc:
@@ -378,6 +394,9 @@ def main():
   need(not fail,"Core objects not fully verified")
   storage.put_recovery_manifest(manifest_key,mb,{"customer_publish_approved":"true","release_at":DUE},old_manifest,old_meta)
  else:storage.put(manifest_key,mb,{"customer_publish_approved":"true","release_at":DUE})
+ if native_core:
+  need(not fail,"Native core stage incomplete")
+  print("NATIVE_TIMEFORM_CORE_STAGE_COMPLETE",D,counts["tracks"],counts["races"],counts["active"],flush=True);return
  if recovery:
   need(not fail,"Pulse baseline write held")
   if late_core and m.get("pci_held_fields"):print("LATE_CORE_CONFIDENCE_HOLDS_VERIFIED",json.dumps(m["pci_held_fields"]),flush=True)
