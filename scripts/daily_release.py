@@ -82,6 +82,19 @@ def merge_core_pci_holds(prior, prior_tracks, incoming, new_tracks):
   need(old.get(name)==new.get(name),"Never change existing core confidence hold")
  return [h for _,h in sorted({**old,**new}.items())]
 
+def core_editorial_manifest(prior,current):
+ # Review every published core card and never label a partial slate complete.
+ allowed={"schema_version","status","scope","missing_source_tracks","race_date","release_at","source_sha256","tracks","pci_status","pci_held_fields"}
+ if not isinstance(prior,dict) or set(prior)-allowed:return False
+ if any(prior.get(k)!=current.get(k) for k in ("schema_version","status","race_date","release_at","source_sha256","tracks")):return False
+ missing=prior.get("missing_source_tracks");scope=prior.get("scope")
+ if not isinstance(missing,list) or any(not isinstance(n,str) or not n for n in missing) or missing!=sorted(set(missing)):return False
+ if set(missing)&{t["name"] for t in current["tracks"]}:return False
+ if scope!=("VERIFIED_PARTIAL_SLATE" if missing else "VERIFIED_COMPLETE_SLATE"):return False
+ try:merge_core_pci_holds(prior,{t["slug"]:t for t in prior["tracks"]},[],{})
+ except (ValueError,TypeError,KeyError):return False
+ return True
+
 LATE_INITIAL_PICK_MODE="late_initial_pick_only"
 def late_pick_guard(storage,batch,now,manifest_sha):
  D=batch["date"];DUE=batch["release_at"];tz=ZoneInfo("America/New_York")
@@ -202,7 +215,8 @@ def main():
  recovery=late_core or (not a.verify_only and control.get("mode")=="late_partial_cards")
  late_initial=not a.verify_only and control.get("mode")=="late_initial_20261212"
  late_pick=not a.verify_only and control.get("mode")==LATE_INITIAL_PICK_MODE
- late_editorial=not a.verify_only and control.get("mode")=="late_editorial_only_20261217"
+ late_editorial_core=not a.verify_only and control.get("mode")=="late_editorial_current_core_v1"
+ late_editorial=late_editorial_core or (not a.verify_only and control.get("mode")=="late_editorial_only_20261217")
  if late_core:
   need(now.date()==day and now.astimezone(timezone.utc)>=due and "expected_regression_sha256" not in control,"Outside owner-authorized same-day core recovery window")
   need(control.get("release_scope")=="CORE_ONLY_PENDING_PICK_EDITORIAL_V1" and control.get("held_products")==["dfs","pick","radar","target"] and all(counts[k]==0 for k in ("sequences","decisions","radar","target")),"Core-only recovery scope")
@@ -213,6 +227,7 @@ def main():
  elif late_initial:
   # Explicit owner-authorized December 12 initial edition; no historical or other-date exception.
   need(D=="2026-12-12" and SRC=="a07b41377da72626d5e7bd46639fa6652a0b7aeac3a4621b172f50898401899d" and now.date()==day and now.astimezone(timezone.utc)>=due and "expected_regression_sha256" not in control,"Outside authorized December 12 initial release window")
+ elif late_editorial_core:need(now.date()==day and now.astimezone(timezone.utc)>=due and h64(control.get("core_manifest_sha256")) and counts["sequences"]==0 and "expected_regression_sha256" not in control and "finished_pick" not in control,"Same-day exact current-core editorial authority")
  elif late_editorial:need(D=="2026-12-17" and now.date()==day and now.astimezone(timezone.utc)>=due and counts["tracks"]==8 and counts["races"]==68 and counts["active"]==591 and counts["sequences"]==0 and control.get("core_manifest_sha256")=="0e361865334490393a1c57c8d349d8287606d9f68755117be2606fe8f40de3f5" and "expected_regression_sha256" not in control and "finished_pick" not in control,"Exact same-day editorial-only authority")
  elif late_pick:need(now.date()==day and now.astimezone(timezone.utc)>=due and control.get("finished_pick",{}).get("policy")=="RR-PICK-COMPETITIVE-OWNER-REVIEW-V1" and "expected_regression_sha256" not in control,"Late Pick same-day authority")
  elif not a.verify_only:need(now.astimezone(timezone.utc)<due and day in (now.date(),now.date()+timedelta(days=1)) and "expected_regression_sha256" not in control,"Outside authorized staging window")
@@ -307,7 +322,12 @@ def main():
  mb=compact(m)
  if late_editorial:
   stored,md=storage.get(manifest_key)
-  need(stored==mb and sha(stored)==control["core_manifest_sha256"] and md.get("customer_publish_approved")=="true" and md.get("release_at")==DUE,"Editorial exact complete prior manifest")
+  if late_editorial_core:
+   need(stored and sha(stored)==control["core_manifest_sha256"] and md.get("customer_publish_approved")=="true" and md.get("release_at")==DUE,"Editorial exact published core manifest")
+   prior=json.loads(stored)
+   need(core_editorial_manifest(prior,m),"Editorial scope differs from published core")
+   m=prior;mb=stored
+  else:need(stored==mb and sha(stored)==control["core_manifest_sha256"] and md.get("customer_publish_approved")=="true" and md.get("release_at")==DUE,"Editorial exact complete prior manifest")
   for k,b,expected in objects:
    old,om=storage.get(k);need(old==b and all(om.get(a)==v for a,v in expected.items()),"Editorial existing source differs "+k)
   ed=control["editorial"];need(type(ed["parts"]) is int and 1<=ed["parts"]<=40,"Editorial parts")
