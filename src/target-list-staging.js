@@ -37,6 +37,7 @@ export function verifiedTargetSourceScope(date,digest,packet,canonical,expected)
  if(canonical.scope==='VERIFIED_COMPLETE_SLATE')return true;
  // Owner-approved Friday 2026-12-18 partial edition, already immutable and
  // independently validated in protected staging. No broader scope exception.
+ // Historical receiver qualification uses its own fixed fixture date.
  const fridayMissing=['Belmont Park','Remington Park','Sam Houston Race Park'];
  if(date==='2026-12-18'&&digest==='20d6805e0503c824bde956992e0858791b719eb07bc8a357b0363de10c6fdfba'&&
     packet.source_manifest_sha256==='7fa73eb74d86cb8ef78eb1354274b3e1be547ecde64ec64e736ba6eb2ba1e9c1'&&
