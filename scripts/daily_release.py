@@ -271,7 +271,9 @@ def main():
   validate(c,f,pending,t,local)
   if recovery or late_initial or late_pick or late_editorial:
    first=min(datetime.combine(day,datetime.strptime(r["post_time_et"].replace(" ET",""),"%I:%M %p").time(),tz) for r in c["races"])
-   need(first-datetime.now(tz)>=timedelta(seconds=60),"Recovery before first post required "+t["slug"])
+   # Single owner-authorized late initial, exact source and sealed scoring packet only.
+   approved_late_belmont=(late_core and D=="2026-12-18" and SRC=="aad60ad4a622610af797655aff49943a3bc26ad9cd2da262d4dbc7672188028f" and slugs==["belmont-park"] and t["slug"]=="belmont-park" and t["raw_sha256"]=="b26fff4fd8d05397d95a875c3bed217910fe7bd05f01200bb5140c2310810c4c" and d["original_pdf_sha256"]=="c93cc34612c1aaf02eb499e5af2a69115c49cb2b9fbc7ec999d2989968bd7662" and control.get("owner_late_initial_override")=={"date":D,"track":"belmont-park","source_sha256":SRC,"packet_sha256":t["raw_sha256"],"scope":"INITIAL_PRESCRATCH_ONLY"})
+   need(approved_late_belmont or first-datetime.now(tz)>=timedelta(seconds=60),"Recovery before first post required "+t["slug"])
   need(h64(d["original_pdf_sha256"]) and h64(d["scoring_pdf_sha256"]),"Missing source identity")
   if late_core:need(d["original_pdf_sha256"]==t["original_pdf_sha256"],"Core original PDF pin")
   r=json.loads(d["tri_receipt_raw"]);fr=json.loads(d["f4_receipt_raw"])
