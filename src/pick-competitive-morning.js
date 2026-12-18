@@ -4,6 +4,7 @@ import {COMPETITIVE_REVISION_AUTHORITY,COMPETITIVE_WIRE_POLICY,COMPETITIVE_POLIC
 import {preflightReferenceControllerShadow} from './pick-reference-preflight.js';
 import {verifyFinishedSequence} from './finished-pick-delivery.js';
 import {sequenceRaceNumbers} from './pick-sequence-legs.js';
+import {approvedLowField,OWNER_LOW_CONFIDENCE_FALLBACK} from './pci-owner-low-fallback.js';
 import {assertTicketFloor} from './pick-ticket-hard-floor.js';
 export const COMPETITIVE_MORNING_SCOPE='OWNER_AUTHORIZED_INITIAL_MORNING_V1';
 export const COMPETITIVE_MORNING_AUTHORITY=COMPETITIVE_REVISION_AUTHORITY;
@@ -64,7 +65,12 @@ export async function acceptCompetitiveMorning({review,approvedPins,cardRaw,expe
  need(menu.status==='VERIFIED_MENU'&&notice.status==='VERIFIED_ROSTER'&&confidence.status==='VERIFIED_CONFIDENCE'&&wire.notice_sha256===approvedPins.notice_sha256&&same(confidence.model_receipts,card.model_receipts),'source status/lineage');
  // Same exact runner-level identities as the frozen PCI overlay; a held field
  // is never assigned an invented rating for compatibility with the selector.
- need(ledger?.morning_card_sha256===cardHash&&ledger.tri_sha256===wire.tri_sha256&&ledger.f4_sha256===wire.f4_sha256&&!(ledger.held_fields?.length),'full frozen PCI source required');
+ need(ledger?.morning_card_sha256===cardHash&&ledger.tri_sha256===wire.tri_sha256&&ledger.f4_sha256===wire.f4_sha256,'frozen PCI source required');
+ const fallback=ledger.held_fields??[];
+ if(fallback.length){
+  const field=approvedLowField(card,cardHash);
+  need(lateInitial&&field&&approvedPins.fallback_policy===OWNER_LOW_CONFIDENCE_FALLBACK&&confidence.fallback_policy===OWNER_LOW_CONFIDENCE_FALLBACK&&same(fallback,confidence.fallback_fields)&&same(fallback,field.entries.map(e=>[3,e.program_number,e.horse_name])),'explicit exact owner Low fallback');
+ }else need(!approvedPins.fallback_policy&&!confidence.fallback_policy,'unexpected fallback policy');
  const byRunner=new Map(),ratingRows=new Map();
  for(const r of card.races){
   const k=String(r.race_number),programs=r.entries.map(e=>e.program_number),values=confidence.ratings?.[k];
@@ -74,6 +80,7 @@ export async function acceptCompetitiveMorning({review,approvedPins,cardRaw,expe
  need(Object.keys(notice.active_programs).length===card.races.length&&Object.keys(confidence.ratings).length===card.races.length,'complete track scope');
  const seen=new Set();
  for(const [r,p,h,l] of ledger.rows){const k=r+'/'+p;need(!seen.has(k)&&byRunner.get(k)===h&&ratingRows.get(k)===l,'exact frozen PCI runner');seen.add(k);}
+ for(const [r,p,h] of fallback){const k=r+'/'+p;need(!seen.has(k)&&byRunner.get(k)===h&&ratingRows.get(k)==='L','exact held runner Low fallback');seen.add(k);}
  need(seen.size===byRunner.size,'PCI coverage');
  const groups=menu.coupled_interests??{};
  const members=g=>Object.fromEntries(Object.entries(g).map(([r,a])=>[r,a.map(v=>({program:v.program,members:sorted(v.members.map(m=>typeof m==='string'?m:m.program))}))]));
@@ -93,12 +100,13 @@ export async function acceptCompetitiveMorning({review,approvedPins,cardRaw,expe
    need(f.race_number===r&&g.race_number===r&&same(sorted(f.programs),sorted(g.programs))&&Object.keys(p).length===Object.keys(q).length&&f.programs.every(k=>typeof q[k]==='number'&&Math.abs(q[k]-p[k])<1e-9),'exact canonical PWIN field');
   }
   const t=s.tickets[0],hit=t.hit_rate_display;
+  if(fallback.length)need(t.legs.every(l=>l.race_number!==3||l.programs.length>=2),'no single in Low fallback field');
   const out={...e,minimum_total_cents:s.minimum_total_cents,currency:s.currency,play_status:s.play_status,hit_rate_display:hit,recommendation:s.play_status==='PASS'?'Pass. Reference only.':s.play_status==='CONDITIONAL'?'Conditional.':'Play.',tickets:[{...e.tickets[0],legs:t.legs,combinations:t.combinations,total_cents:t.total_cents,hit_rate_display:hit,notes:t.combinations+' combinations; '+hit+' modeled hit.'}]};
   need(t.total_cents>=s.minimum_total_cents,'official minimum');verifyFinishedSequence(out,e);assertTicketFloor(out);return out;
  });
  // This witness contains no private selection audit. It is generated only
  // after exact independent review of the sealed artifacts by this receiver.
- return {sequences,witness:{kind:COMPETITIVE_MORNING_SCOPE,policy_sha256:policy,source_card_sha256:cardHash,tri_sha256:wire.tri_sha256,f4_sha256:wire.f4_sha256,candidate_sha256:approvedPins.candidate_sha256,source_expectation_sha256:approvedPins.source_expectation_sha256,audit_file_sha256:approvedPins.audit_file_sha256,menu_sha256:approvedPins.menu_sha256,notice_sha256:approvedPins.notice_sha256,pci_sha256:approvedPins.pci_sha256,sequence_count:sequences.length,verified_at:review.clock.now,...(lateInitial?{late_initial_recovery:true,staged_at:stagingAt,first_post_utc:new Date(lateInitialFirstPost(postTimes,releaseAt)).toISOString()}: {})}};
+ return {sequences,witness:{kind:COMPETITIVE_MORNING_SCOPE,policy_sha256:policy,source_card_sha256:cardHash,tri_sha256:wire.tri_sha256,f4_sha256:wire.f4_sha256,candidate_sha256:approvedPins.candidate_sha256,source_expectation_sha256:approvedPins.source_expectation_sha256,audit_file_sha256:approvedPins.audit_file_sha256,menu_sha256:approvedPins.menu_sha256,notice_sha256:approvedPins.notice_sha256,pci_sha256:approvedPins.pci_sha256,sequence_count:sequences.length,...(fallback.length?{confidence_fallback:OWNER_LOW_CONFIDENCE_FALLBACK,confidence_fallback_races:[3]}:{}),verified_at:review.clock.now,...(lateInitial?{late_initial_recovery:true,staged_at:stagingAt,first_post_utc:new Date(lateInitialFirstPost(postTimes,releaseAt)).toISOString()}: {})}};
 }
 
 // The immutable private stage is authenticated by the existing stage checksum.
@@ -113,3 +121,4 @@ export function verifyCompetitiveMorningWitness(row,batch){
  for(const s of c.sequences){need(s.currency===currencyFor(c.track)&&Number.isSafeInteger(s.minimum_total_cents)&&s.minimum_total_cents>=s.tickets[0].unit_cents&&s.minimum_total_cents%s.tickets[0].unit_cents===0&&s.tickets.every(t=>t.total_cents>=s.minimum_total_cents),'verified official minimum');verifyFinishedSequence(s,s);assertTicketFloor(s);}
  return true;
 }
+
