@@ -1,5 +1,5 @@
 import {approvedLowField,OWNER_LOW_CONFIDENCE_FALLBACK} from './pci-owner-low-fallback.js';
-import {COMPETITIVE_MORNING_AUTHORITY,COMPETITIVE_MORNING_SCOPE,verifyCompetitiveMorningWitness,LATE_INITIAL_PICK_MODE,lateInitialBeforePost} from './pick-competitive-morning.js';
+import {COMPETITIVE_MORNING_AUTHORITY,COMPETITIVE_MORNING_SCOPE,verifyCompetitiveMorningWitness,LATE_INITIAL_PICK_MODE,lateInitialBeforePost,ownerLateBelmontInitial} from './pick-competitive-morning.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,isPickQualityPolicy,qualityPolicyForDate,requiresPickQuality,verifyQualityTrack,verifyFinalPickRelease,requiresFinalTicketReview} from './pick-quality-gate.js';
 import {requiresFinishedDelivery} from "./production-delivery-policy.js";
 import {assertCurrentProductParity} from "./production-parity.js";
@@ -251,11 +251,14 @@ export async function prepareSupplementalPickStages(env,now=Date.now()){
   const row=extra.batch.tracks[0];
   const recovery=date==="2026-12-05"&&extra.batch.finished_output_authority===FINISHED_PICK_AUTHORITY&&row.canonical_source&&!row.independent_source&&["Charles Town","Gulfstream Park","Los Alamitos Race Course"].includes(row.card.track);
   const lowFallback=["Delta Downs","Gulfstream Park"].includes(row.card.track)&&row.competitive_morning_witness?.confidence_fallback===OWNER_LOW_CONFIDENCE_FALLBACK&&equal(row.competitive_morning_witness?.confidence_fallback_races,[3]);
-  const verifiedMorning=date==="2026-12-18"&&(row.card.track==="Oaklawn Park"||lowFallback)&&extra.batch.finished_output_authority===COMPETITIVE_MORNING_AUTHORITY&&extra.batch.initial_release_mode===LATE_INITIAL_PICK_MODE&&row.canonical_source&&!row.independent_source&&extra.file.customMetadata?.late_initial_manifest_sha256==="7fa73eb74d86cb8ef78eb1354274b3e1be547ecde64ec64e736ba6eb2ba1e9c1";
+  const belmontOverride=date==="2026-12-18"&&row.card.track==="Belmont Park"&&row.canonical_source?.sha256==="f853e2d60fc821fcb1abf25869e6a8cb8efbb171950121551e65730abab71e79"&&extra.file.customMetadata?.late_initial_manifest_sha256==="79f3610e0860ff717f1c829634936be37f8bef10b5ea6047bac1c4972d3391be";
+  const priorApproved=date==="2026-12-18"&&(row.card.track==="Oaklawn Park"||lowFallback)&&extra.file.customMetadata?.late_initial_manifest_sha256==="7fa73eb74d86cb8ef78eb1354274b3e1be547ecde64ec64e736ba6eb2ba1e9c1";
+  const verifiedMorning=(priorApproved||belmontOverride)&&extra.batch.finished_output_authority===COMPETITIVE_MORNING_AUTHORITY&&extra.batch.initial_release_mode===LATE_INITIAL_PICK_MODE&&row.canonical_source&&!row.independent_source;
   check(!main.batch.tracks.some(r=>r.card.track===row.card.track)&&(verifiedMorning||recovery||row.independent_source&&!row.canonical_source),"Duplicate or nonindependent late track");
   if(verifiedMorning){
    const mf=await b.get("projections/qa/"+date+"/staged-release.json");
-   check(mf&&mf.customMetadata?.customer_publish_approved==="true"&&await sha(await mf.text())===extra.file.customMetadata.late_initial_manifest_sha256,"Exact supplemental canonical authority");
+   const liveManifestHash=mf&&await sha(await mf.text());
+   check(mf&&mf.customMetadata?.customer_publish_approved==="true"&&(liveManifestHash===extra.file.customMetadata.late_initial_manifest_sha256||(priorApproved&&liveManifestHash==="79f3610e0860ff717f1c829634936be37f8bef10b5ea6047bac1c4972d3391be")),"Exact supplemental canonical authority");
    await verifyCanonicalBatch(env,date,extra.batch);
   }
   if(recovery){
@@ -274,11 +277,11 @@ export async function prepareSupplementalPickStages(env,now=Date.now()){
   let current=await b.get(target);
   if(!current){
    if(verifiedMorning){
-    check(lateInitialBeforePost(card.post_times_by_race,extra.batch.release_at,Math.max(now,Date.now())),"Late supplemental post window");
+    check((lateInitialBeforePost(card.post_times_by_race,extra.batch.release_at,Math.max(now,Date.now()))||(belmontOverride&&ownerLateBelmontInitial(date,row.canonical_source.sha256,extra.batch.release_at,Math.max(now,Date.now())))),"Late supplemental post window");
     check(!(await b.get("projections/qa/"+date+"/final-fields/"+slug(card.track)+".json")),"Late supplemental field changed");
    }
    await assertCurrentProductParity(env,date,"Pick Tickets",card,row.coupled_interests??{});
-   if(verifiedMorning)check(lateInitialBeforePost(card.post_times_by_race,extra.batch.release_at,Math.max(now,Date.now())),"Late supplemental post window");
+   if(verifiedMorning)check((lateInitialBeforePost(card.post_times_by_race,extra.batch.release_at,Math.max(now,Date.now()))||(belmontOverride&&ownerLateBelmontInitial(date,row.canonical_source.sha256,extra.batch.release_at,Math.max(now,Date.now())))),"Late supplemental post window");
    await b.put(target,content,{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"},customMetadata:{customer_publish_approved:"true",...(card.publication_mode?{publication_mode:card.publication_mode}:{}),revision:String(card.revision),source_sha256:card.source_input_sha256,content_sha256:await sha(content),staged_release_at:extra.batch.release_at,initial_stage_sha256:extra.sha,published_at:new Date(now).toISOString()}});
    current=await b.get(target);
   }

@@ -28,13 +28,16 @@ export function lateInitialFirstPost(postTimes,releaseAt){
  return Math.min(...posts);
 }
 export function lateInitialBeforePost(postTimes,releaseAt,at){return Number.isFinite(at)&&at>=Date.parse(releaseAt)&&at+120000<=lateInitialFirstPost(postTimes,releaseAt);}
+
+// Owner-authorized Dec 18 Belmont initial edition only; all other deadlines unchanged.
+export function ownerLateBelmontInitial(date,sourceHash,releaseAt,at){return date==='2026-12-18'&&sourceHash==='f853e2d60fc821fcb1abf25869e6a8cb8efbb171950121551e65730abab71e79'&&releaseAt==='2026-12-18T08:00:00Z'&&Number.isFinite(at)&&at>=Date.parse(releaseAt)&&at<Date.parse('2026-12-19T05:00:00Z');}
 export async function verifyCompetitiveMorningClock({clock,approvedPins,date,stagingAt,releaseAt,lateInitial=false,postTimes}){
  // The short review validity window is a requirement at review time, not
  // a GitHub queue SLA. An independently pinned immutable morning clock can
  // survive transport delay; scratch and correction clocks are untouched.
  const reviewed=Date.parse(clock?.now),staged=Date.parse(stagingAt),due=Date.parse(releaseAt);
  need(utc(stagingAt)&&utc(releaseAt)&&utc(clock?.now)&&reviewed<=staged,'genuine review and staging clock');
- if(lateInitial){need(approvedPins.late_initial_recovery===true&&hash(approvedPins.review_clock_sha256)&&reviewed>=due&&lateInitialBeforePost(postTimes,releaseAt,staged),'explicit same-day late initial approval and pre-post window');}
+ if(lateInitial){need(approvedPins.late_initial_recovery===true&&hash(approvedPins.review_clock_sha256)&&reviewed>=due&&(lateInitialBeforePost(postTimes,releaseAt,staged)||ownerLateBelmontInitial(date,approvedPins.source_card_sha256,releaseAt,staged)),'explicit same-day late initial approval and pre-post window');}
  else need(staged<due&&approvedPins.late_initial_recovery!==true,'current pre-rollover staging clock');
  if(approvedPins.review_clock_sha256!==undefined){
   need(hash(approvedPins.review_clock_sha256)&&await sha(JSON.stringify(stable(clock)))===approvedPins.review_clock_sha256,'independent immutable review clock');
@@ -116,7 +119,7 @@ export function verifyCompetitiveMorningWitness(row,batch){
  need(batch.finished_output_authority===COMPETITIVE_MORNING_AUTHORITY&&c.formula_version===COMPETITIVE_MORNING_AUTHORITY&&c.status==='initial_current'&&c.revision===1&&w?.kind===COMPETITIVE_MORNING_SCOPE&&w.policy_sha256===policy,'verified initial stage witness');
  need(row.canonical_source&&w.source_card_sha256===row.canonical_source.sha256&&w.source_card_sha256===c.source_input_sha256&&w.tri_sha256===row.canonical_source.tri_sha256&&w.f4_sha256===row.canonical_source.f4_sha256,'witness canonical lineage');
  need(['candidate_sha256','source_expectation_sha256','audit_file_sha256','menu_sha256','notice_sha256','pci_sha256'].every(k=>hash(w[k]))&&w.sequence_count===c.sequences.length&&utc(w.verified_at),'complete initial review witness');
- if(batch.initial_release_mode===LATE_INITIAL_PICK_MODE){need(w.late_initial_recovery===true&&utc(w.staged_at)&&Date.parse(w.verified_at)>=Date.parse(batch.release_at)&&Date.parse(w.verified_at)<=Date.parse(w.staged_at)&&w.first_post_utc===new Date(lateInitialFirstPost(c.post_times_by_race,batch.release_at)).toISOString()&&lateInitialBeforePost(c.post_times_by_race,batch.release_at,Date.parse(w.staged_at)),'late initial witness clock');}
+ if(batch.initial_release_mode===LATE_INITIAL_PICK_MODE){need(w.late_initial_recovery===true&&utc(w.staged_at)&&Date.parse(w.verified_at)>=Date.parse(batch.release_at)&&Date.parse(w.verified_at)<=Date.parse(w.staged_at)&&w.first_post_utc===new Date(lateInitialFirstPost(c.post_times_by_race,batch.release_at)).toISOString()&&(lateInitialBeforePost(c.post_times_by_race,batch.release_at,Date.parse(w.staged_at))||ownerLateBelmontInitial(batch.date,w.source_card_sha256,batch.release_at,Date.parse(w.staged_at))),'late initial witness clock');}
  else need(batch.initial_release_mode===undefined&&w.late_initial_recovery===undefined&&Date.parse(w.verified_at)<Date.parse(batch.release_at),'normal initial witness clock');
  for(const s of c.sequences){need(s.currency===currencyFor(c.track)&&Number.isSafeInteger(s.minimum_total_cents)&&s.minimum_total_cents>=s.tickets[0].unit_cents&&s.minimum_total_cents%s.tickets[0].unit_cents===0&&s.tickets.every(t=>t.total_cents>=s.minimum_total_cents),'verified official minimum');verifyFinishedSequence(s,s);assertTicketFloor(s);}
  return true;
