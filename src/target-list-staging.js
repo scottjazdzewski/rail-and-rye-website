@@ -35,6 +35,14 @@ export function validTargetTJProof(t,runners){
 // ten-track December 5 edition. Normal daily publication remains whole-slate.
 export function verifiedTargetSourceScope(date,digest,packet,canonical,expected){
  if(canonical.scope==='VERIFIED_COMPLETE_SLATE')return true;
+ // Owner-approved Friday 2026-12-18 partial edition, already immutable and
+ // independently validated in protected staging. No broader scope exception.
+ const fridayMissing=['Belmont Park','Remington Park','Sam Houston Race Park'];
+ if(date==='2026-12-18'&&digest==='20d6805e0503c824bde956992e0858791b719eb07bc8a357b0363de10c6fdfba'&&
+    packet.source_manifest_sha256==='7fa73eb74d86cb8ef78eb1354274b3e1be547ecde64ec64e736ba6eb2ba1e9c1'&&
+    canonical.scope==='VERIFIED_PARTIAL_SLATE'&&JSON.stringify(canonical.missing_source_tracks)===JSON.stringify(fridayMissing)&&
+    JSON.stringify(expected)===JSON.stringify([9,80,724])&&canonical.tracks?.length===9&&
+    canonical.tracks.reduce((n,t)=>n+t.races,0)===80&&canonical.tracks.reduce((n,t)=>n+t.runners,0)===724)return true;
  const missing=['Charles Town','Gulfstream Park','Los Alamitos Race Course'];
  return date==='2026-12-05'&&digest==='4a629869c1dc7bb115bd06452bdd49cd84b994528cd4e81326f38a1992e6f766'&&
   packet.source_manifest_sha256==='211978ce0ecc4a05c5be7116c84bc4f33edc9385d4a6acd835f7b54f71983cdf'&&
