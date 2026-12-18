@@ -1,3 +1,4 @@
+import {approvedLowField,OWNER_LOW_CONFIDENCE_FALLBACK} from './pci-owner-low-fallback.js';
 import {COMPETITIVE_MORNING_AUTHORITY,COMPETITIVE_MORNING_SCOPE,verifyCompetitiveMorningWitness,LATE_INITIAL_PICK_MODE,lateInitialBeforePost} from './pick-competitive-morning.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,isPickQualityPolicy,qualityPolicyForDate,requiresPickQuality,verifyQualityTrack,verifyFinalPickRelease,requiresFinalTicketReview} from './pick-quality-gate.js';
 import {requiresFinishedDelivery} from "./production-delivery-policy.js";
@@ -153,6 +154,11 @@ async function verifyCanonicalBatch(env,date,batch){
     const txt=await obj.text();check(await sha(txt)===c.sha256,"Canonical source hash mismatch");
     const projection=JSON.parse(txt);
     check(projection.race_date===date&&projection.track_name===row.card.track&&projection.projection_status==="prescratch"&&projection.model_receipts?.tri_sha256===c.tri_sha256&&projection.model_receipts?.f4_sha256===c.f4_sha256,"Canonical source identity mismatch");
+    if(row.competitive_morning_witness?.confidence_fallback!==undefined){
+     const w=row.competitive_morning_witness,held=manifest.pci_held_fields?.find(x=>x.track===row.card.track);
+     check(w.confidence_fallback===OWNER_LOW_CONFIDENCE_FALLBACK&&equal(w.confidence_fallback_races,[3])&&approvedLowField(projection,c.sha256)&&held?.runners===7&&equal(held.races,[3]),"Exact owner Low fallback canonical authority");
+     check(row.card.sequences.every(q=>q.tickets.every(t=>t.legs.every(l=>l.race_number!==3||l.programs.length>=2))),"No single in owner Low fallback field");
+    }
     const fields=new Map();
     const omitted=new Map((row.non_participating_races??[]).map(m=>[m.race_number,m]));
     const normalizedWager=v=>String(v??"").replace(/^Wagers:\\s*/i,"").replace(/\\s+/g," ").trim().toLowerCase();
@@ -244,7 +250,8 @@ export async function prepareSupplementalPickStages(env,now=Date.now()){
   check(extra&&extra.batch.release_at===main.batch.release_at,"Supplemental stage rollover mismatch");
   const row=extra.batch.tracks[0];
   const recovery=date==="2026-12-05"&&extra.batch.finished_output_authority===FINISHED_PICK_AUTHORITY&&row.canonical_source&&!row.independent_source&&["Charles Town","Gulfstream Park","Los Alamitos Race Course"].includes(row.card.track);
-  const verifiedMorning=date==="2026-12-18"&&row.card.track==="Oaklawn Park"&&extra.batch.finished_output_authority===COMPETITIVE_MORNING_AUTHORITY&&extra.batch.initial_release_mode===LATE_INITIAL_PICK_MODE&&row.canonical_source&&!row.independent_source&&extra.file.customMetadata?.late_initial_manifest_sha256==="7fa73eb74d86cb8ef78eb1354274b3e1be547ecde64ec64e736ba6eb2ba1e9c1";
+  const lowFallback=["Delta Downs","Gulfstream Park"].includes(row.card.track)&&row.competitive_morning_witness?.confidence_fallback===OWNER_LOW_CONFIDENCE_FALLBACK&&equal(row.competitive_morning_witness?.confidence_fallback_races,[3]);
+  const verifiedMorning=date==="2026-12-18"&&(row.card.track==="Oaklawn Park"||lowFallback)&&extra.batch.finished_output_authority===COMPETITIVE_MORNING_AUTHORITY&&extra.batch.initial_release_mode===LATE_INITIAL_PICK_MODE&&row.canonical_source&&!row.independent_source&&extra.file.customMetadata?.late_initial_manifest_sha256==="7fa73eb74d86cb8ef78eb1354274b3e1be547ecde64ec64e736ba6eb2ba1e9c1";
   check(!main.batch.tracks.some(r=>r.card.track===row.card.track)&&(verifiedMorning||recovery||row.independent_source&&!row.canonical_source),"Duplicate or nonindependent late track");
   if(verifiedMorning){
    const mf=await b.get("projections/qa/"+date+"/staged-release.json");
@@ -288,3 +295,4 @@ export async function prepareSupplementalPickStages(env,now=Date.now()){
  }
  return {prepared};
 }
+
