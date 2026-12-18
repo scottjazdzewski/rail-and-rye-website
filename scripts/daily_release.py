@@ -207,7 +207,11 @@ def main():
  parser=argparse.ArgumentParser();parser.add_argument("--verify-only",action="store_true");a=parser.parse_args()
  need(os.environ["GITHUB_REPOSITORY"]==REPO and os.environ["GITHUB_REF"]=="refs/heads/main","Unauthorized")
  cp=Path("tests/fixtures/daily-release-20261203.json" if a.verify_only else "private-ingest/daily-release/current.json")
- control=json.loads(cp.read_text());D=control["date"];DUE=control["release_at"];SRC=control["source_sha256"];counts=control["counts"]
+ control=json.loads(cp.read_text())
+ if not a.verify_only and control.get("mode")=="late_verified_pick_subset_v1":
+  from late_verified_pick_subset import run
+  run(control);return
+ D=control["date"];DUE=control["release_at"];SRC=control["source_sha256"];counts=control["counts"]
  day=date.fromisoformat(D);tz=ZoneInfo("America/New_York");due=datetime.combine(day,time(3),tz).astimezone(timezone.utc)
  need(control["schema_version"]==1 and due.isoformat().replace("+00:00","Z")==DUE and h64(SRC) and h64(control["bundle_sha256"]),"Control identity")
  now=datetime.now(tz)
