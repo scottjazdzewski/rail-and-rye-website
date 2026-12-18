@@ -138,25 +138,7 @@ function easternDates(now){
 // Prepare tomorrow's catalog while its existing release_at gate hides it;
 // also retry today's stage if a previous cron did not finish. Never overwrite
 // a newer customer edition or an already-updated scratch field.
-export async function prepareScheduledPickStages(env,now=Date.now()){
- if(!env?.CARDS_BUCKET||!env?.STORE_DB)return {prepared:0};
- let prepared=0;
- for(const date of easternDates(now)){
-  if(racePdfExpired(pdfExpiryFromRaceDate(date),now))continue;
-  const key=prefix+date+"/revision-0001.json",marker=prefix+date+"/prepared-0001.json";
-  // A completed stage is immutable; compare its current metadata to the verified marker before loading its large body.
-  const info=await env.CARDS_BUCKET.head(key);if(!info||info.customMetadata?.stage_only!=="true")continue;
-  check(hash(info.customMetadata.sha256),"Private stage checksum missing");
-  const done=await env.CARDS_BUCKET.get(marker);
-  if(done){const d=JSON.parse(await done.text());if(info.version&&d.date===date&&d.sha256===info.customMetadata.sha256&&d.storage_version===info.version&&Array.isArray(d.tracks)&&d.tracks.length>0)continue;}
-  const file=await env.CARDS_BUCKET.get(key);if(!file||file.customMetadata?.stage_only!=="true")continue;
-  const raw=await file.text(),digest=await sha(raw);check(digest===file.customMetadata.sha256&&digest===info.customMetadata.sha256,"Private stage checksum mismatch or concurrent update");
-  const batch=JSON.parse(raw);check(batch.date===date,"Staging date/key mismatch");
-  const cards=validateStagedPickBatch(batch);
-  // Owner-authorized initial edition: release the exact validated prescratch stage.
-  // Scratch revisions are separately gated; this never overwrites an existing edition.
-  // Before any write, independently verify the exact immutable approved
-  // upstream snapshot and its staging manifest. No alternate score is accepted.
+async function verifyCanonicalBatch(env,date,batch){
   if(batch.tracks.some(r=>r.canonical_source)){
    const mf=await env.CARDS_BUCKET.get("projections/qa/"+date+"/staged-release.json");
    check(mf,"Canonical stage manifest absent");
@@ -190,6 +172,27 @@ export async function prepareScheduledPickStages(env,now=Date.now()){
     for(const q of row.card.sequences)for(const f of q.race_fields){const p=fields.get(String(f.race_number)),v=q.review_probabilities[String(f.race_number)];check(p&&p.size===f.programs.length&&f.programs.every(k=>p.has(k)&&Math.abs(p.get(k)-v[k])<1e-9),"Canonical ticket field mismatch");}
    }
   }
+}
+export async function prepareScheduledPickStages(env,now=Date.now()){
+ if(!env?.CARDS_BUCKET||!env?.STORE_DB)return {prepared:0};
+ let prepared=0;
+ for(const date of easternDates(now)){
+  if(racePdfExpired(pdfExpiryFromRaceDate(date),now))continue;
+  const key=prefix+date+"/revision-0001.json",marker=prefix+date+"/prepared-0001.json";
+  // A completed stage is immutable; compare its current metadata to the verified marker before loading its large body.
+  const info=await env.CARDS_BUCKET.head(key);if(!info||info.customMetadata?.stage_only!=="true")continue;
+  check(hash(info.customMetadata.sha256),"Private stage checksum missing");
+  const done=await env.CARDS_BUCKET.get(marker);
+  if(done){const d=JSON.parse(await done.text());if(info.version&&d.date===date&&d.sha256===info.customMetadata.sha256&&d.storage_version===info.version&&Array.isArray(d.tracks)&&d.tracks.length>0)continue;}
+  const file=await env.CARDS_BUCKET.get(key);if(!file||file.customMetadata?.stage_only!=="true")continue;
+  const raw=await file.text(),digest=await sha(raw);check(digest===file.customMetadata.sha256&&digest===info.customMetadata.sha256,"Private stage checksum mismatch or concurrent update");
+  const batch=JSON.parse(raw);check(batch.date===date,"Staging date/key mismatch");
+  const cards=validateStagedPickBatch(batch);
+  // Owner-authorized initial edition: release the exact validated prescratch stage.
+  // Scratch revisions are separately gated; this never overwrites an existing edition.
+  // Before any write, independently verify the exact immutable approved
+  // upstream snapshot and its staging manifest. No alternate score is accepted.
+  await verifyCanonicalBatch(env,date,batch);
   const results=[];
   for(const card of cards){
    const target=customerPrefix+date+"/"+slug(card.track)+".json";
@@ -241,7 +244,13 @@ export async function prepareSupplementalPickStages(env,now=Date.now()){
   check(extra&&extra.batch.release_at===main.batch.release_at,"Supplemental stage rollover mismatch");
   const row=extra.batch.tracks[0];
   const recovery=date==="2026-12-05"&&extra.batch.finished_output_authority===FINISHED_PICK_AUTHORITY&&row.canonical_source&&!row.independent_source&&["Charles Town","Gulfstream Park","Los Alamitos Race Course"].includes(row.card.track);
-  check(!main.batch.tracks.some(r=>r.card.track===row.card.track)&&(recovery||row.independent_source&&!row.canonical_source),"Duplicate or nonindependent late track");
+  const verifiedMorning=date==="2026-12-18"&&row.card.track==="Oaklawn Park"&&extra.batch.finished_output_authority===COMPETITIVE_MORNING_AUTHORITY&&extra.batch.initial_release_mode===LATE_INITIAL_PICK_MODE&&row.canonical_source&&!row.independent_source&&extra.file.customMetadata?.late_initial_manifest_sha256==="7fa73eb74d86cb8ef78eb1354274b3e1be547ecde64ec64e736ba6eb2ba1e9c1";
+  check(!main.batch.tracks.some(r=>r.card.track===row.card.track)&&(verifiedMorning||recovery||row.independent_source&&!row.canonical_source),"Duplicate or nonindependent late track");
+  if(verifiedMorning){
+   const mf=await b.get("projections/qa/"+date+"/staged-release.json");
+   check(mf&&mf.customMetadata?.customer_publish_approved==="true"&&await sha(await mf.text())===extra.file.customMetadata.late_initial_manifest_sha256,"Exact supplemental canonical authority");
+   await verifyCanonicalBatch(env,date,extra.batch);
+  }
   if(recovery){
    const c=row.canonical_source,root="projections/qa/"+date+"/";
    const [po,mo,co]=await Promise.all([b.get(root+"supplemental-release/"+slug(row.card.track)+".json"),b.get(root+"staged-release.json"),b.get(c.key)]);
@@ -257,8 +266,13 @@ export async function prepareSupplementalPickStages(env,now=Date.now()){
   const [card]=validateStagedPickBatch(extra.batch),content=JSON.stringify(card),target=customerPrefix+date+"/"+slug(card.track)+".json";
   let current=await b.get(target);
   if(!current){
+   if(verifiedMorning){
+    check(lateInitialBeforePost(card.post_times_by_race,extra.batch.release_at,Math.max(now,Date.now())),"Late supplemental post window");
+    check(!(await b.get("projections/qa/"+date+"/final-fields/"+slug(card.track)+".json")),"Late supplemental field changed");
+   }
    await assertCurrentProductParity(env,date,"Pick Tickets",card,row.coupled_interests??{});
-   await b.put(target,content,{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"},customMetadata:{customer_publish_approved:"true",publication_mode:card.publication_mode,revision:String(card.revision),source_sha256:card.source_input_sha256,content_sha256:await sha(content),staged_release_at:extra.batch.release_at,initial_stage_sha256:extra.sha,published_at:new Date(now).toISOString()}});
+   if(verifiedMorning)check(lateInitialBeforePost(card.post_times_by_race,extra.batch.release_at,Math.max(now,Date.now())),"Late supplemental post window");
+   await b.put(target,content,{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"},customMetadata:{customer_publish_approved:"true",...(card.publication_mode?{publication_mode:card.publication_mode}:{}),revision:String(card.revision),source_sha256:card.source_input_sha256,content_sha256:await sha(content),staged_release_at:extra.batch.release_at,initial_stage_sha256:extra.sha,published_at:new Date(now).toISOString()}});
    current=await b.get(target);
   }
   check(current?.customMetadata?.customer_publish_approved==="true","Late-track customer object not approved");

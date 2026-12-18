@@ -208,6 +208,9 @@ def main():
  need(os.environ["GITHUB_REPOSITORY"]==REPO and os.environ["GITHUB_REF"]=="refs/heads/main","Unauthorized")
  cp=Path("tests/fixtures/daily-release-20261203.json" if a.verify_only else "private-ingest/daily-release/current.json")
  control=json.loads(cp.read_text())
+ if not a.verify_only and control.get("mode")=="late_verified_pick_supplement_v1":
+  from late_verified_pick_supplement import run
+  run(control);return
  if not a.verify_only and control.get("mode")=="late_verified_pick_subset_v1":
   from late_verified_pick_subset import run
   run(control);return
