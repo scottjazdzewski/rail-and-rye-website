@@ -1,3 +1,4 @@
+import {nativeTimeformView} from './native-timeform-view.js';
 import {isCanceledTrack,isCanceledRace} from './official-track-cancellations.js';
 import {applyPredictionConfidence} from "./pci-card-overlay.js";
 import {requiresFinishedDelivery,LEGACY_FORWARD_HOLD} from "./production-delivery-policy.js";
@@ -47,7 +48,7 @@ async function readDashboardCards(env,products=[],onlyCurrent=false){
    const raw=await applyPredictionConfidence(await file.text(),file.customMetadata);
    const prior=await readHistoricalRaceSnapshot(env,raw);
    if(prior){if(!verifyCertifiedScratchFinalTrack(prior.base,prior.source))throw Error("Original forecast certification");raw.races=raw.races.map(r=>({...r,retrospective_recalculation:prior.numbers.has(r.race_number)}));}
-   const card=enrichRaceInformation(normalizeCard(restoreVerifiedDailyDoubleMetadata(raw)));
+   const card=enrichRaceInformation(normalizeCard(restoreVerifiedDailyDoubleMetadata(nativeTimeformView(raw,file.customMetadata))));
    if(onlyCurrent&&(!currentProjection(card)||isCanceledTrack(card.race_date,card.track_name)))return null;
    if(onlyCurrent)card.races=card.races.filter(r=>!isCanceledRace(card.race_date,card.track_name,r.race_number));
    if(onlyCurrent&&!card.races.length)return null;
