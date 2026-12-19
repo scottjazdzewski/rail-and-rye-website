@@ -221,6 +221,9 @@ def main():
  if not a.verify_only and control.get("mode")=="late_verified_pick_subset_v1":
   from late_verified_pick_subset import run
   run(control);return
+ if not a.verify_only and control.get("mode")=="native_timeform_pick_reference_v1":
+  from native_pick_reference import run
+  run(control);return
  D=control["date"];DUE=control["release_at"];SRC=control["source_sha256"];counts=control["counts"]
  native_core=not a.verify_only and control.get("release_scope")=="OWNER_TIMEFORM_NATIVE_CORE_V1"
  native_editorial=native_core and control.get("mode")=="native_timeform_initial_editorial_v1"

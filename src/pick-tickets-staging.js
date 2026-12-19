@@ -1,3 +1,4 @@
+import {readNativeMinimumPickCards} from './native-minimum-pick.js';
 import {approvedLowField,OWNER_LOW_CONFIDENCE_FALLBACK} from './pci-owner-low-fallback.js';
 import {COMPETITIVE_MORNING_AUTHORITY,COMPETITIVE_MORNING_SCOPE,verifyCompetitiveMorningWitness,LATE_INITIAL_PICK_MODE,lateInitialBeforePost,ownerLateBelmontInitial} from './pick-competitive-morning.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,isPickQualityPolicy,qualityPolicyForDate,requiresPickQuality,verifyQualityTrack,verifyFinalPickRelease,requiresFinalTicketReview} from './pick-quality-gate.js';
@@ -233,7 +234,24 @@ export async function prepareScheduledPickStages(env,now=Date.now()){
   await env.CARDS_BUCKET.put(marker,JSON.stringify(receipt),{httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"}});
   prepared+=results.length;
  }
- const extra=await prepareSupplementalPickStages(env,now);return {prepared:prepared+extra.prepared};
+ const extra=await prepareSupplementalPickStages(env,now);
+ // Independent reference-only catalog; existing official publications are untouched.
+ let refs=0;
+ for(const date of easternDates(now)){
+  if(racePdfExpired(pdfExpiryFromRaceDate(date),now))continue;
+  try{
+   for(const card of await readNativeMinimumPickCards(env,date,{now,beforeRelease:true})){
+    const marker="pick-tickets/native-reference-catalog/"+date+"/"+slug(card.track)+".json";
+    if(await env.CARDS_BUCKET.head(marker))continue;
+    const listing=await publishGPTProductCatalogEntry(env,{category:"Pick Tickets",race_date:date,track:card.track,title:card.track+" — "+date+" Pick Ticket references (minimum unverified)"});
+    check(listing?.published,"Reference catalog staging failed");
+    const catalog=await env.STORE_DB.prepare("SELECT p.id,p.status,p.pdf_expires_at,s.release_at FROM products p LEFT JOIN product_release_schedule s ON p.id=s.product_id WHERE p.id=?").bind(listing.id).first();
+    check(catalog?.status==="published"&&catalog.pdf_expires_at===pdfExpiryFromRaceDate(date),"Reference catalog readback failed");
+    await env.CARDS_BUCKET.put(marker,JSON.stringify({date,track:card.track,product_id:listing.id}),{httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"}});refs++;
+   }
+  }catch(e){console.warn("Reference Pick catalog held",date,String(e).slice(0,120));}
+ }
+ return {prepared:prepared+extra.prepared+refs};
 }
 
 export async function prepareSupplementalPickStages(env,now=Date.now()){

@@ -1,3 +1,4 @@
+import {readNativeMinimumPickCards} from './native-minimum-pick.js';
 import {COMPETITIVE_SCRATCH_POLICY} from './pick-competitive-scratch.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,isPickQualityPolicy} from './pick-quality-gate.js';
 import {readMemberProjectionCards} from './projections.js';
@@ -117,6 +118,12 @@ export async function readProductTabEdition(env,category,raceDate,products=[]){
  if(category==='Pick Tickets'){
   const approved=(await readPublishedPickTicketCards(env,raceDate)).filter(card=>trackCovered(products,category,card.track));
   const cards=(await restoreDailyPickMenus(env,raceDate,approved)).map(publicPick).filter(Boolean);
+  // Distinct protected reference-only feed; never run legacy PASS rebuilding on it.
+  try{
+   const refs=await readNativeMinimumPickCards(env,raceDate);
+   for(const c of refs)if(trackCovered(products,category,c.track)&&!cards.some(x=>x.track===c.track))cards.push(c);
+  }catch(e){console.warn('Native Pick reference stage unavailable',String(e).slice(0,120));}
+
   return cards.length?{category,race_date:raceDate,cards}:null;
  }
  if(category==='Longshot Radar'){
