@@ -1,1 +1,73 @@
-{"schema_version":1,"date":"2026-12-20","release_at":"2026-12-20T08:00:00Z","source_sha256":"0c46aec4b03c372bc83ef5849c46033480405f43dcbabb07762f779d3d576229","bundle_sha256":"9db08b66409cbc2a1c8812a5011fb46e03e0a72ae31c6a668dfb65cbad185e8e","counts":{"tracks":6,"races":55,"active":545,"listed":545,"dd":0,"sequences":0,"decisions":0,"radar":0,"target":0},"mode":"native_timeform_initial_core_v1","release_scope":"OWNER_TIMEFORM_NATIVE_CORE_V1","held_products":["dfs","pick","radar","target"],"owner_source_policy":{"scope":"OWNER_TIMEFORM_NATIVE_CORE_V1","official_source_verified":false,"missing_purse_display":"UNAVAILABLE","post_time_basis":"TIMEFORM_PRINTED_TIME_ZONE_NOT_INDEPENDENTLY_VERIFIED"},"source_inventory":{"BEL":{"name":"Belmont Park","original_pdf_sha256":"688593e24b4873c817456dee5343c11a8c6fee46fc333421fc20ef87d24ae647"},"FG":{"name":"Fair Grounds","original_pdf_sha256":"4df539768b5ade61e0ad0684cab9b0f37de2bd61d9f504c4f84324d50a28099d"},"GP":{"name":"Gulfstream Park","original_pdf_sha256":"9b9e37ed915f6806f96c8dfcc7181652615cb7f838b3378b8cb0809688eee29c"},"LRL":{"name":"Laurel Park","original_pdf_sha256":"cbab5b5b59349d12575a04df9379a68f37b97c302d456b3a0ec849b48fae0fb6"},"OP":{"name":"Oaklawn Park","original_pdf_sha256":"357c6dbf231994c2a8f0731b5d72d9ae118b828524ab60a38aa4a04e3ecc2060"},"TP":{"name":"Turfway Park","original_pdf_sha256":"8452aeddca466cfbe8f3ae18d9ac69a5ecdd8ec49ed6982ba0106f06eab45349"}},"pci_hold_policy":"RR_PCI_V08_EXPLICIT_SOURCE_PACE_FIELD_HOLD_V1","pci_expected_hold":{"rated_runners":538,"held_runners":7,"held_races":1,"ledger_sha256":"2db4863adf37eba4cde16e1d80c790c602c13af51176fcc710e47a151d78f257"},"reference":{"cipher_sha256":"6822e6c4e1f6e9f950164d0edaeccffdb872e04a7f5fc1bca811c4a049164b96","raw_sha256":"0beee05e603a48023b54186c21f808c2ea3900f3f9678f4132e53b50bb22a43c","tracks":6,"tickets":78,"edition":"OWNER_TIMEFORM_COMPETITIVE_PICK_V2","prior_raw_sha256":null}}
+{
+  "schema_version": 1,
+  "date": "2026-12-20",
+  "release_at": "2026-12-20T08:00:00Z",
+  "source_sha256": "0c46aec4b03c372bc83ef5849c46033480405f43dcbabb07762f779d3d576229",
+  "bundle_sha256": "9db08b66409cbc2a1c8812a5011fb46e03e0a72ae31c6a668dfb65cbad185e8e",
+  "counts": {
+    "tracks": 6,
+    "races": 55,
+    "active": 545,
+    "listed": 545,
+    "dd": 0,
+    "sequences": 0,
+    "decisions": 0,
+    "radar": 0,
+    "target": 0
+  },
+  "mode": "native_timeform_initial_core_v1",
+  "release_scope": "OWNER_TIMEFORM_NATIVE_CORE_V1",
+  "held_products": [
+    "dfs",
+    "pick",
+    "radar",
+    "target"
+  ],
+  "owner_source_policy": {
+    "scope": "OWNER_TIMEFORM_NATIVE_CORE_V1",
+    "official_source_verified": false,
+    "missing_purse_display": "UNAVAILABLE",
+    "post_time_basis": "TIMEFORM_PRINTED_TIME_ZONE_NOT_INDEPENDENTLY_VERIFIED"
+  },
+  "source_inventory": {
+    "BEL": {
+      "name": "Belmont Park",
+      "original_pdf_sha256": "688593e24b4873c817456dee5343c11a8c6fee46fc333421fc20ef87d24ae647"
+    },
+    "FG": {
+      "name": "Fair Grounds",
+      "original_pdf_sha256": "4df539768b5ade61e0ad0684cab9b0f37de2bd61d9f504c4f84324d50a28099d"
+    },
+    "GP": {
+      "name": "Gulfstream Park",
+      "original_pdf_sha256": "9b9e37ed915f6806f96c8dfcc7181652615cb7f838b3378b8cb0809688eee29c"
+    },
+    "LRL": {
+      "name": "Laurel Park",
+      "original_pdf_sha256": "cbab5b5b59349d12575a04df9379a68f37b97c302d456b3a0ec849b48fae0fb6"
+    },
+    "OP": {
+      "name": "Oaklawn Park",
+      "original_pdf_sha256": "357c6dbf231994c2a8f0731b5d72d9ae118b828524ab60a38aa4a04e3ecc2060"
+    },
+    "TP": {
+      "name": "Turfway Park",
+      "original_pdf_sha256": "8452aeddca466cfbe8f3ae18d9ac69a5ecdd8ec49ed6982ba0106f06eab45349"
+    }
+  },
+  "pci_hold_policy": "RR_PCI_V08_EXPLICIT_SOURCE_PACE_FIELD_HOLD_V1",
+  "pci_expected_hold": {
+    "rated_runners": 538,
+    "held_runners": 7,
+    "held_races": 1,
+    "ledger_sha256": "2db4863adf37eba4cde16e1d80c790c602c13af51176fcc710e47a151d78f257"
+  },
+  "reference": {
+    "cipher_sha256": "6822e6c4e1f6e9f950164d0edaeccffdb872e04a7f5fc1bca811c4a049164b96",
+    "raw_sha256": "0beee05e603a48023b54186c21f808c2ea3900f3f9678f4132e53b50bb22a43c",
+    "tracks": 6,
+    "tickets": 78,
+    "edition": "OWNER_TIMEFORM_COMPETITIVE_PICK_V2",
+    "prior_raw_sha256": null
+  }
+}
