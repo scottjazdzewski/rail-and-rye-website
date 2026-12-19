@@ -3,7 +3,7 @@ import {sequenceRaceNumbers} from './pick-sequence-legs.js';
 // Verified initial rollover editions use the separate stage-bound reader lane.
 // No model changes. Official evidence is supplied by the private Race Cards run.
 import {verifyCertifiedScratchFinalTrack} from "./f4-exotics.js";
-import {requireSSRERelease} from "./ssre-release-gate.js";
+import {requireSSRERelease,approvedSourceRosterAuthority} from "./ssre-release-gate.js";
 export const independentPickFieldKey=(date,track)=>"pick-tickets/certified-fields/"+date+"/"+slug(track)+".json";
 export const PICK_FINAL_FIELD_GATE_VERSION="2026-11-30-published-continuity-v3";
 export const requiresFinalPickField=date=>typeof date==="string"&&date>="2026-11-28";
@@ -118,7 +118,7 @@ export async function verifyEquivalentPublishedPickField(env,card,now=Date.now()
  const [ct,bt,ft]=await Promise.all([c.text(),b.text(),f.text()]);
  const p=JSON.parse(ct),base=JSON.parse(bt),ordered=JSON.parse(ft);
  need(base.race_date===card.date&&base.track_name===card.track&&await digest(bt)===p.dashboard_sha256&&await digest(ft)===p.ordered_sha256,"Equivalent field identity");
- const field=verifyFinalFieldReceipt(p,base,ordered,now);requireSSRERelease(p,base,ordered);
+ const field=verifyFinalFieldReceipt(p,base,ordered,now);requireSSRERelease(p,base,ordered,await approvedSourceRosterAuthority(p,ct,c.customMetadata));
  verifyPickAgainstFinalField(card,field);
  const again=await env.CARDS_BUCKET.get(key);
  need(again&&again.customMetadata?.customer_publish_approved==="true"&&await again.text()===ct,"Equivalent field changed");

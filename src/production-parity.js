@@ -1,5 +1,5 @@
 import {verifyFinalFieldReceipt} from "./pick-final-field-gate.js";
-import {requireSSRERelease} from "./ssre-release-gate.js";
+import {requireSSRERelease,approvedSourceRosterAuthority} from "./ssre-release-gate.js";
 // Shared release parity rules. Compare real fields, never infer missing scores.
 // All model probabilities in this module are percentage points (0..100).
 export const PARITY_POLICY="RR_CANONICAL_FIELD_PARITY_V1";
@@ -170,7 +170,7 @@ export async function assertCurrentProductParity(env,date,kind,edition,coupled={
    const fr=await f.text();
    if(await sha256(fr)!==proof.ordered_sha256)throw Error("Current scratch F4 checksum mismatch "+t);
    const ordered=JSON.parse(fr),field=verifyFinalFieldReceipt(proof,c,ordered);
-   requireSSRERelease(proof,c,ordered);
+   requireSSRERelease(proof,c,ordered,await approvedSourceRosterAuthority(proof,qr,q.customMetadata));
    bound.push([fk,proof.ordered_sha256,f.version]);
    if(kind==="Pick Tickets"){
     canonicalCoupled={};

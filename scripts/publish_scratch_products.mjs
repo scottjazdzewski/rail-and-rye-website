@@ -7,7 +7,7 @@ import {certifiedSameState,insightForRace} from '../src/race-day-pulse.js';
 import {createHash,webcrypto} from 'node:crypto';
 import {indexCanonical,auditPick,requireParity,assertCurrentProductParity} from '../src/production-parity.js';
 import {verifyFinalFieldReceipt,verifyPickAgainstFinalField,requireFinalPickField} from '../src/pick-final-field-gate.js';
-import {requireSSRERelease} from '../src/ssre-release-gate.js';
+import {requireSSRERelease,approvedSourceRosterAuthority} from '../src/ssre-release-gate.js';
 import {verifyCertifiedScratchFinalTrack} from '../src/f4-exotics.js';
 import {readMemberProjectionCards} from '../src/projections.js';
 import {requireProductionPurses,requireProductionStakesNames} from '../src/projection-race-information.js';
@@ -25,7 +25,7 @@ const ck='projections/dashboard/'+D+'/'+slug+'.json',fk='projections/f4-ordered/
 const card=JSON.parse(m.get(ck).raw),model=JSON.parse(m.get(fk).raw),proof=JSON.parse(m.get(qk).raw);
 need(card.track_name===name&&card.races.length===proof.ssre.races&&card.races.reduce((n,r)=>n+r.entries.length,0)===proof.ssre.active_runners&&card.races.reduce((n,r)=>n+r.scratches.length,0)===p.notice.scratches.length,'Exact field scope');
 need(sha(m.get(ck).raw)===proof.dashboard_sha256&&sha(m.get(fk).raw)===proof.ordered_sha256,'Exact final field checksum');
-const field=verifyFinalFieldReceipt(proof,card,model);requireSSRERelease(proof,card,model);need(verifyCertifiedScratchFinalTrack(card,model),'Certified F4');
+const field=verifyFinalFieldReceipt(proof,card,model);requireSSRERelease(proof,card,model,await approvedSourceRosterAuthority(proof,m.get(qk).raw,m.get(qk).meta));need(verifyCertifiedScratchFinalTrack(card,model),'Certified F4');
 requireProductionPurses(card);requireProductionStakesNames(card);
 const paired=await certifiedSameState(env,card,obj(ck),D,Date.parse(x.now));
 need(paired,'Actual Pulse same-state receipt gate');

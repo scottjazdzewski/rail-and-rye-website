@@ -94,7 +94,7 @@ def main():
  else:
   need(q.get('evidence_policy')!='OWNER_SUPPLIED_TEXT_AMENDMENT','Unknown amendment policy')
  # Complete source roster before any product writes, including DFS.
- conditional=None
+ conditional=None;ae_authority=None
  if D>='2026-12-09':
   from verify_reserve_roster import roster_gate
   morning=get('race-day-pulse/prescratch/'+D+'/'+T+'.json')
@@ -241,7 +241,12 @@ def main():
  baseline={'schema_version':1,'race_date':D,'track_name':N,'projection_status':'prescratch','factor_basis':'verified_prescratch','races':base}
  propose(bk,baseline,{'customer_publish_approved':'true','engine_version':'1.4.1','prescratch_pwin_sha256':s['prescratch_reference_output_sha256']})
  q.update(dashboard_sha256=sha(compact(c)),ordered_sha256=sha(compact(f)),pulse_same_state={'status':'VERIFIED_SAME_STATE_PRESCRATCH','prescratch_pwin_sha256':s['prescratch_reference_output_sha256'],'tri_receipt_sha256':s['tri_receipt_sha256'],'dashboard_sha256':sha(compact(baseline))})
- propose(qk,q,meta|{'content_sha256':sha(compact(q))})
+ # Only emit the existing independently approved manifest after the exact
+ # stored parent, source supplement and roster gates above passed.
+ field_meta={'content_sha256':sha(compact(q))}
+ if ae_authority is not None:
+  field_meta['source_derived_roster_authority']=compact(ae_authority).decode()
+ propose(qk,q,meta|field_meta)
  # Owner policy: morning research editions are immutable during scratch processing.
  result=node('scripts/publish_scratch_products.mjs',{'package':p,'objects':objects,'now':stamp,'mode':'core-pulse',**({'prior_card_raw':original[ck]['raw'],'approved_competitive_pins':a['competitive_pins']} if competitive is not None else {})})
  for k,v in result.pop('objects').items():load(k);updates[k]=v
