@@ -17,6 +17,14 @@ def compact(x):return json.dumps(x,separators=(',',':'),ensure_ascii=False,allow
 def need(v,m):
  if not v:raise RuntimeError(m)
 def clock(s):return datetime.fromisoformat(s.replace('Z','+00:00'))
+def evidence_current(date,notice,proof,now,native):
+ # Owner-provided evidence stays valid as of its original timestamp for the
+ # current racing day. Never extend the live official recheck authority.
+ if native is not None and proof.get('evidence_policy')=='OWNER_SUPPLIED_NOTICE_AS_OF':
+  try:
+   return owner_notice_valid(date,notice,proof,now) and clock(notice['posted_at'])<=clock(notice['latest_notice_received_at'])
+  except (KeyError,TypeError,ValueError,AttributeError):return False
+ return 0<=(now-clock(proof['verified_at'])).total_seconds()<=1800
 def main():
  now=datetime.now(timezone.utc);stamp=now.isoformat().replace('+00:00','Z')
  ap=argparse.ArgumentParser();ap.add_argument('--manifest',type=Path,default=Path('private-ingest/scratch-release/current.json'));args=ap.parse_args()
@@ -73,7 +81,7 @@ def main():
   r=json.loads(prior_release['raw'])
   need(prior_release['meta'].get('customer_publish_approved')=='true' and prior_release['meta'].get('content_sha256')==sha(prior_release['raw'].encode()) and r['status']=='VERIFIED_SCRATCH_RELEASE' and r['packet_sha256']==a['raw_sha256'] and r['date']==D and r['slug']==T,'Stored release receipt integrity')
   print('ALREADY_RELEASED_REUSE_VERIFIED_RECEIPT',D,T,flush=True);return
- need(0<=(now-clock(q['verified_at'])).total_seconds()<=1800,'Official recheck expired')
+ need(evidence_current(D,n,q,now,native),'Evidence outside its authorized racing day or recheck window')
  if q.get('evidence_policy')=='OWNER_SUPPLIED_NOTICE_AS_OF':
   need(owner_notice_valid(D,n,q,now),'Owner screenshot provenance mismatch')
  elif q.get('evidence_policy')=='OWNER_SUPPLIED_TEXT_AMENDMENT':
@@ -302,7 +310,7 @@ def main():
   if prior:immutable(root+'previous/'+sha(prior['raw'].encode())+'.json',prior)
   immutable(root+'prepared/'+a['raw_sha256']+'/'+k,v|{'meta':v['meta']|{'customer_publish_approved':'false'}})
  commit_now=datetime.now(timezone.utc)
- need(0<=(commit_now-clock(q['verified_at'])).total_seconds()<=1800,'Official evidence freshness cutoff')
+ need(evidence_current(D,n,q,commit_now,native),'Evidence outside its authorized racing day or recheck window at write')
  if competitive is not None and 'review_clock_sha256' in a['competitive_pins']:
   reviewed=clock(competitive['clock']['now'])
   need(0<=(commit_now-reviewed).total_seconds()<=1800 and commit_now.astimezone(ZoneInfo('America/New_York')).date().isoformat()==D,'Scratch review queue cutoff before write')
