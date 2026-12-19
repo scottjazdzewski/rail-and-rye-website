@@ -60,12 +60,19 @@ function renderRaceTimeSelect(card){
  const select=q("#rr-dash-race-time");if(!select)return;
  select.replaceChildren();
  for(const race of racesByPostTime(card)){
-  const time=race.post_time_et||race.post_time||race.postTime||"TIME TBA";
+  const time=timeLabel(race);
   option(select,String(race.race_number),time+" · RACE "+race.race_number);
  }
  if(activeRace!=null)select.value=String(activeRace);
 }
-function timeLabel(race){return race.post_time_et||race.post_time||race.postTime||"TIME TBA";}
+function timeLabel(race){
+ const raw=String(race.post_time_et||race.post_time||race.postTime||"").trim();
+ if(!raw)return "TIME TBA";
+ // Printed Timeform clock matches the prior ET schedule convention; retain the qualification until independently confirmed.
+ if(/\(TF; zone unverified\)$/i.test(raw))return raw.replace(/\s*\(TF; zone unverified\)$/i," ET (assumed)");
+ if(/^\d{1,2}:\d{2}\s*[AP]M$/i.test(raw))return raw+" ET";
+ return raw;
+}
 // Parse only the explicit purse field; never infer from claiming price or class.
 function purseAmount(value){
  const raw=String(value??"").trim();
@@ -99,13 +106,21 @@ function approvedRaceSaddle(raceNumber){
  }
  return makeNode("span","rr-race-saddle-fallback",String(raceNumber));
 }
+function expandedRaceClass(value){
+ const raw=String(value??"").trim();
+ const key=raw.toLowerCase().replace(/[.\s-]/g,"");
+ return ({clm:"Claiming",alw:"Allowance",mdclm:"Maiden Claiming",mdcl:"Maiden Claiming",mcl:"Maiden Claiming",msw:"Maiden Special Weight",maiden:"Maiden",stralw:"Starter Allowance",str:"Starter Allowance",soc:"Starter Optional Claiming",stroc:"Starter Optional Claiming",aoc:"Allowance Optional Claiming",oc:"Optional Claiming",moc:"Maiden Optional Claiming",roc:"Ratings Optional Claiming",rh:"Ratings Handicap",stakes:"Stakes",stk:"Stakes"})[key]||"";
+}
 function compactRaceTitle(value){
  const title=String(value||"").trim();
  const match=title.match(/^(Maiden Special Weight|Maiden Optional Claiming|Maiden Claiming|Maiden Allowance|Allowance Optional Claiming|Starter Optional Claiming|Starter Allowance|Starter Handicap|Optional Claiming|Allowance|Claiming|Maiden|Ratings Handicap)\s+\$\s*\d[\d,]*(?:\.\d+)?\s*[KM]?(?:\s*[-–—/]\s*\$?\s*\d[\d,]*(?:\.\d+)?\s*[KM]?)?$/i);
- return match?match[1]:title;
+ return match?match[1]:(expandedRaceClass(title)||title);
 }
 function editorialRacePresentation(race){
  const fromHelper=globalThis.RRRaceTitles?.describe?.(race);
+ // Preserve certified named stakes and grades; expand only exact source class tokens.
+ const sourceClass=expandedRaceClass(race.display_race_class||race.conditions);
+ if(sourceClass&&!race.stakes_name&&!race.race_name&&(!fromHelper||!fromHelper.grade))return {...(fromHelper||{}),title:sourceClass,stakes:sourceClass==="Stakes",grade:null};
  if(fromHelper&&typeof fromHelper.title==="string"&&fromHelper.title.trim()&&
     !/\b(?:S|Stk|Stks)\.$/i.test(fromHelper.title.trim()))return {...fromHelper,title:compactRaceTitle(fromHelper.title)};
  // Defensive display fallback: if the separate shared helper is blocked,
@@ -489,7 +504,7 @@ function raceBanner(race){
   missing.dataset.missing="true";details.append(missing);
  }else details.append(makeNode("p","rrp-race-head__purse rr-dash-race-purse",""));
  const time=makeNode("div","rrp-race-head__time rr-dash-post-time");
- time.append(makeNode("span","","POST TIME"),makeNode("strong","",race.post_time_et||race.post_time||race.postTime||"Not listed"));
+ time.append(makeNode("span","","POST TIME"),makeNode("strong","",timeLabel(race)));
  details.append(time);
  wrapper.append(titleRow,details);
  wrapper.append(scratchList(race));
