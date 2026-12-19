@@ -8,11 +8,11 @@ from daily_release import Storage, need, sha, h64, compact, open_sealed
 POLICY='OWNER_DEFAULT_MINIMUM_50_CENTS_V1'
 MODE='native_timeform_pick_reference_v1'
 
-def validate_row(row,fields):
+def validate_row(row,fields,allow_assumed_base=False):
     need(set(row)=={'name','races','unit_cents','unit_basis','minimum_total_cents','minimum_verified','ticket'},'Reference row shape')
     rs=row['races'];u=row['unit_cents'];t=row['ticket']
     need(isinstance(row['name'],str) and 0<len(row['name'])<=100 and len(rs) in (3,4,5,6) and all(type(r) is int for r in rs) and rs==list(range(rs[0],rs[0]+len(rs))),'Reference pool')
-    need(type(u) is int and 0<u<=10000 and row['unit_basis'] in ('PRINTED_EXPLICIT','PINNED_EXISTING_TRACK_POOL_REGISTRY','PINNED_EXISTING_DECIMAL_CENT_NOTATION'),'Reference denomination')
+    need(type(u) is int and 0<u<=10000 and (row['unit_basis'] in ('PRINTED_EXPLICIT','PINNED_EXISTING_TRACK_POOL_REGISTRY','PINNED_EXISTING_DECIMAL_CENT_NOTATION') or (allow_assumed_base and row['unit_basis']=='OWNER_DEFAULT_BASE_50_CENTS' and u==50)),'Reference denomination')
     minimum=max(u,((50+u-1)//u)*u)
     need(row['minimum_total_cents']==minimum and row['minimum_verified'] is False,'Assumed minimum')
     need(set(t)=={'legs','combinations','cost_cents','projected_hit_rate'} and len(t['legs'])==len(rs),'Reference ticket shape')
@@ -25,6 +25,9 @@ def validate_row(row,fields):
         coverage.append(v);combos*=len(p)
     need(t['combinations']==combos and t['cost_cents']==combos*u and t['cost_cents']>=minimum and abs(math.prod(coverage)-Decimal(t['projected_hit_rate']))<Decimal('1e-10'),'Reference arithmetic')
 def run(control,storage=None,now=None):
+    if control.get("reference",{}).get("edition")=="OWNER_TIMEFORM_COMPETITIVE_PICK_V2":
+        from competitive_native_pick import run as competitive_run
+        return competitive_run(control,storage,now)
     storage=storage if storage is not None else Storage(False)
     day=control['date'];due=control['release_at'];src=control['source_sha256']
     need(control['mode']==MODE and control['release_scope']==POLICY and control['schema_version']==1 and h64(src),'Reference control')

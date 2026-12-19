@@ -7,7 +7,8 @@ const label="Assumed minimum; track minimum unverified";
 const money=c=>"$"+(c/100).toFixed(2);
 const close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-9;
 const basis=new Set(["PRINTED_EXPLICIT","PINNED_EXISTING_TRACK_POOL_REGISTRY","PINNED_EXISTING_DECIMAL_CENT_NOTATION"]);
-export function customerReference(tr,card,date){
+export const NATIVE_COMPETITIVE_EDITION="OWNER_TIMEFORM_COMPETITIVE_PICK_V2";
+export function customerReference(tr,card,date,competitive=false){
  need(card.track_name===tr.track&&card.race_date===date,"Reference canonical identity");
  const fields=new Map();
  for(const r of card.races){
@@ -18,7 +19,7 @@ export function customerReference(tr,card,date){
  const seen=new Set(),sequences=[];
  for(const row of tr.rows){
   const rs=row.races,u=row.unit_cents,t=row.ticket,min=Math.max(u,Math.ceil(50/u)*u);
-  need(typeof row.name==="string"&&row.name.length>0&&row.name.length<=100&&Number.isSafeInteger(u)&&u>0&&basis.has(row.unit_basis)&&row.minimum_total_cents===min&&row.minimum_verified===false,"Reference policy");
+  need(typeof row.name==="string"&&row.name.length>0&&row.name.length<=100&&Number.isSafeInteger(u)&&u>0&&(basis.has(row.unit_basis)||(competitive&&row.unit_basis==="OWNER_DEFAULT_BASE_50_CENTS"&&u===50))&&row.minimum_total_cents===min&&row.minimum_verified===false,"Reference policy");
   need([3,4,5,6].includes(rs.length)&&rs.every((r,i)=>Number.isSafeInteger(r)&&r===rs[0]+i)&&t.legs.length===rs.length,"Reference pool");
   const id=JSON.stringify([row.name,rs,u]);need(!seen.has(id),"Duplicate reference");seen.add(id);
   let combos=1,hit=1;
@@ -30,6 +31,15 @@ export function customerReference(tr,card,date){
   });
   need(Number.isSafeInteger(combos)&&combos===t.combinations&&combos*u===t.cost_cents&&t.cost_cents>=min&&close(hit,Number(t.projected_hit_rate)),"Reference arithmetic");
   const rate=(100*hit).toFixed(1)+"%",notice=label+" ("+money(min)+"). Confirm requirements before wagering.";
+  if(competitive){
+   need(["PLAY","CONDITIONAL","PASS"].includes(row.play_status),"Competitive classification");
+   const race_fields=rs.map(r=>({race_number:r,programs:[...fields.get(r).keys()]}));
+   const review_probabilities=Object.fromEntries(rs.map(r=>[String(r),Object.fromEntries([...fields.get(r)].map(([k,p])=>[k,p*100]))]));
+   const assumed=row.unit_basis==="OWNER_DEFAULT_BASE_50_CENTS";
+   const note=(assumed?"Base wager assumed $0.50. ":"")+"Minimum assumed "+money(min)+". Confirm track requirements.";
+   sequences.push({name:row.name,start_race:rs[0],end_race:rs.at(-1),leg_races:rs,play_status:row.play_status,hit_rate_display:rate,recommendation:(row.play_status==="PASS"?"Pass. ":"")+note,minimum_total_cents:min,minimum_verified:false,minimum_basis:NATIVE_REFERENCE_POLICY,base_wager_assumed:assumed,reference_only:true,race_fields,review_probabilities,builder:{enabled:true,minimum_verified:false},tickets:[{role:"LEAN",title:"Rail & Rye Ticket",unit_cents:u,combinations:combos,total_cents:t.cost_cents,hit_rate_display:rate,notes:note,legs}]});
+   continue;
+  }
   sequences.push({name:row.name+" — reference",start_race:rs[0],end_race:rs.at(-1),leg_races:rs,play_status:"CONDITIONAL",hit_rate_display:rate,recommendation:notice,minimum_total_cents:min,minimum_verified:false,minimum_basis:NATIVE_REFERENCE_POLICY,reference_only:true,builder:{enabled:false,minimum_verified:false},tickets:[{role:"LEAN",title:"Reference — minimum unverified",unit_cents:u,combinations:combos,total_cents:t.cost_cents,hit_rate_display:rate,notes:notice,legs}]});
  }
  need(sequences.length>0,"Empty reference track");
@@ -52,7 +62,9 @@ export async function readNativeMinimumPickCards(env,date,{now=Date.now(),before
    const mt=m.tracks.find(x=>x.slug===tr.slug);need(mt?.name===tr.track&&mt.dashboard_sha256===tr.source_card_sha256,"Reference track pin");
    const o=await b.get("projections/dashboard/"+date+"/"+tr.slug+".json");need(o&&o.customMetadata?.customer_publish_approved==="true"&&o.customMetadata?.release_at===packet.release_at,"Reference source approval");
    const c=await o.text();need(await sha(c)===tr.source_card_sha256,"Reference source changed");
-   out.push(customerReference(tr,JSON.parse(c),date));
+   const competitive=packet.edition===NATIVE_COMPETITIVE_EDITION;
+   need(competitive?md.edition===NATIVE_COMPETITIVE_EDITION:!packet.edition&&!md.edition,"Competitive edition seal");
+   out.push(customerReference(tr,JSON.parse(c),date,competitive));
   }catch(e){console.warn("Native Pick reference held",tr.slug,String(e).slice(0,100));}
  }
  return out;
