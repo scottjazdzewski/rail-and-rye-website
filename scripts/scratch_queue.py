@@ -5,6 +5,7 @@ from pathlib import Path
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 import json,re,sys,subprocess,os,hashlib
+from scratch_release_inventory import native_intake,release_object_keys,NATIVE_LANE
 ROOT=Path('private-ingest/scratch-release')
 def select(records,date):
     selected={}
@@ -14,6 +15,7 @@ def select(records,date):
         if not re.fullmatch(r'[a-z0-9-]+',slug) or not re.fullmatch(r'[a-f0-9]{64}',h) or not re.fullmatch(r'[a-f0-9]{64}',m.get('cipher_sha256','')):
             raise ValueError('Invalid queue identity')
         if not re.fullmatch(r'private-ingest/[a-zA-Z0-9/_-]+\.enc',m.get('path','')):raise ValueError('Invalid sealed path')
+        if m.get('release_lane')==NATIVE_LANE and not native_intake(m):raise ValueError('Invalid native scratch intake')
         stamp=m.get('notice_at')
         if stamp:
             t=datetime.fromisoformat(stamp.replace('Z','+00:00'))
@@ -46,9 +48,10 @@ def completion_gaps(date, records, expected):
     """A production intake is mandatory before a packet is sealed or published."""
     gaps=intake_gaps(date,records,expected)
     if date>='2026-12-12':
+        legacy=[m for m in records if not native_intake(m)]
         if expected is None or not expected.get('tracks'):
-            return sorted(set(gaps+['EXPECTED_INTAKE_LEDGER']))
-        gaps.extend(m['slug'] for m in records if m['slug'] not in expected['tracks'])
+            return sorted(set(gaps+(['EXPECTED_INTAKE_LEDGER'] if legacy or not records else [])))
+        gaps.extend(m['slug'] for m in legacy if m['slug'] not in expected['tracks'])
     return sorted(set(gaps))
 
 def receipt_state(m,get_receipt,minimum_scratches=0):
@@ -70,12 +73,10 @@ def receipt_state(m,get_receipt,minimum_scratches=0):
     released=verified('receipts','VERIFIED_SCRATCH_RELEASE','content_sha256')
     if released is not None:
         release,digest=released
-        expected={ 'projections/dashboard/'+m['date']+'/'+m['slug']+'.json',
-                   'projections/f4-ordered/'+m['date']+'/'+m['slug']+'.json',
-                   'projections/qa/'+m['date']+'/final-fields/'+m['slug']+'.json',
-                   'race-day-pulse/same-state/'+m['date']+'/'+m['slug']+'.json',
-                   'racing-intelligence/product-tabs/pick-tickets/'+m['date']+'/'+m['slug']+'.json',
-                   'production/supplements/'+m['date']+'/'+m['slug']+'/pick-menu.json' }
+        native=native_intake(m)
+        if native and (release.get('results',{}).get('native_pick_revision') is not True or release.get('notice_sha256')!=m['notice_sha256'] or release.get('scratches')!=m['minimum_scratches']):
+            raise ValueError('Native publication checkpoint authority')
+        expected=release_object_keys(m['date'],m['slug'],native)
         objects=release.get('objects',{})
         if set(objects)!=expected or not all(isinstance(v,str) and re.fullmatch(r'[a-f0-9]{64}',v) for v in objects.values()):
             raise ValueError('Publication checkpoint incomplete')

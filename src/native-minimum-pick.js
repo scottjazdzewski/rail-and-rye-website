@@ -3,6 +3,10 @@ export const NATIVE_REFERENCE_POLICY="OWNER_DEFAULT_MINIMUM_50_CENTS_V1";
 const need=(v,m)=>{if(!v)throw Error(m)};
 const sha=async x=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(x))),b=>b.toString(16).padStart(2,"0")).join("");
 const key=(d)=>"pick-tickets/native-reference-stage/"+d+".json";
+// The morning stage remains immutable. A scratch revision is readable only
+// after the existing atomic scratch receiver commits its complete receipt.
+const nativeScratchKey=(d,s)=>'pick-tickets/native-scratch-stage/'+d+'/'+s+'.json';
+const scratchReceiptRoot=(d,s)=>'production/scratch-release/'+d+'/'+s+'/';
 const label="Assumed minimum; track minimum unverified";
 const money=c=>"$"+(c/100).toFixed(2);
 const close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-9;
@@ -60,12 +64,30 @@ export async function readNativeMinimumPickCards(env,date,{now=Date.now(),before
    // Never replace or restore over an issued official edition.
    if(await b.head("racing-intelligence/product-tabs/pick-tickets/"+date+"/"+tr.slug+".json"))continue;
    const mt=m.tracks.find(x=>x.slug===tr.slug);need(mt?.name===tr.track&&mt.dashboard_sha256===tr.source_card_sha256,"Reference track pin");
-   const o=await b.get("projections/dashboard/"+date+"/"+tr.slug+".json");need(o&&o.customMetadata?.customer_publish_approved==="true"&&o.customMetadata?.release_at===packet.release_at,"Reference source approval");
-   const c=await o.text();need(await sha(c)===tr.source_card_sha256,"Reference source changed");
+   const ck="projections/dashboard/"+date+"/"+tr.slug+".json",o=await b.get(ck);need(o&&o.customMetadata?.customer_publish_approved==="true","Reference source approval");
+   const c=await o.text(),cardSha=await sha(c);
    const competitive=packet.edition===NATIVE_COMPETITIVE_EDITION;
    need(competitive?md.edition===NATIVE_COMPETITIVE_EDITION:!packet.edition&&!md.edition,"Competitive edition seal");
-   out.push(customerReference(tr,JSON.parse(c),date,competitive));
+   if(cardSha===tr.source_card_sha256){
+    need(o.customMetadata?.release_at===packet.release_at,"Reference morning release approval");
+    out.push(customerReference(tr,JSON.parse(c),date,competitive));continue;
+   }
+   need(competitive&&o.customMetadata?.stage==="SCRATCH_FINAL","Reference source changed");
+   const root=scratchReceiptRoot(date,tr.slug),latest=await b.get(root+"latest.json");
+   need(latest?.customMetadata?.customer_publish_approved==="true","Native scratch release not committed");
+   const rr=await latest.text(),release=JSON.parse(rr);
+   need(await sha(rr)===latest.customMetadata.content_sha256&&release.status==="VERIFIED_SCRATCH_RELEASE"&&release.date===date&&release.slug===tr.slug&&release.track===tr.track&&/^[a-f0-9]{64}$/.test(release.packet_sha256)&&release.objects?.[ck]===cardSha,"Native scratch release receipt identity");
+   const imm=await b.get(root+"receipts/"+release.packet_sha256+".json");
+   need(imm?.customMetadata?.customer_publish_approved==="true"&&imm.customMetadata.content_sha256===latest.customMetadata.content_sha256&&await imm.text()===rr,"Native scratch immutable receipt");
+   const sk=nativeScratchKey(date,tr.slug),rev=await b.get(sk);
+   need(rev?.customMetadata?.customer_publish_approved==="true","Native scratch stage approval");
+   const sr=await rev.text(),v=JSON.parse(sr),h=await sha(sr);
+   need(h===release.objects[sk]&&h===rev.customMetadata.content_sha256&&v.policy==="OWNER_TIMEFORM_NATIVE_SCRATCH_PICK_V1"&&v.date===date&&v.original_stage_sha256===md.sha256&&v.original_card_sha256===tr.source_card_sha256&&v.track.slug===tr.slug&&v.track.track===tr.track&&v.track.source_card_sha256===cardSha,"Native scratch stage binding");
+   const key=r=>JSON.stringify([r.name,r.races,r.unit_cents,r.unit_basis,r.minimum_total_cents,r.minimum_verified]);
+   need(v.track.rows.length===tr.rows.length&&v.track.rows.every((r,i)=>key(r)===key(tr.rows[i])),"Native scratch original menu closure");
+   out.push(customerReference(v.track,JSON.parse(c),date,true));
   }catch(e){console.warn("Native Pick reference held",tr.slug,String(e).slice(0,100));}
  }
  return out;
 }
+

@@ -11,7 +11,7 @@ from pick_private_score_bridge import private_key,BUCKET,REPO
 from pci_card_overlay import load_bundle,overlay
 from pci_scratch_guard import verified_scratch_overlay,verified_draw_in_overlay
 from daily_release import open_sealed
-from scratch_release_inventory import load_track_inventory,publish_verified_updates,same_object,owner_notice_valid,certified_scratch_inventory,prior_excluded_dfs_withdrawals
+from scratch_release_inventory import load_track_inventory,publish_verified_updates,same_object,owner_notice_valid,certified_scratch_inventory,prior_excluded_dfs_withdrawals,native_intake,NATIVE_LANE
 def sha(b):return hashlib.sha256(b).hexdigest()
 def compact(x):return json.dumps(x,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
 def need(v,m):
@@ -26,8 +26,11 @@ def main():
  enc=Path(a['path']).read_bytes().strip();need(sha(enc)==a['cipher_sha256'],'Cipher identity')
  dz=zlib.decompressobj();raw=dz.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),2000001)
  need(dz.eof and not dz.unused_data and len(raw)<2000001 and sha(raw)==a['raw_sha256'],'Packet identity')
- p=json.loads(raw);N=p['track'];q=p['proof'];s=q['ssre'];n=p['notice'];tr=json.loads(p['tri_receipt_raw']);fr=json.loads(p['f4_receipt_raw'])
+ p=json.loads(raw);N=p['track'];q=p['proof'];s=q['ssre'];n=p['notice'];tr=json.loads(p['tri_receipt_raw']);fr=json.loads(p['f4_receipt_raw']);native=p.get('native_pick_revision');q.pop('native_source_authority',None)
  need(p['date']==D and p['slug']==T and q['race_date']==D and q['track']==N and n['race_date']==D and n['track']==N,'Date/track')
+ if native is not None:
+  need(native_intake(a) and a['notice_sha256']==n['notice_image_sha256']==q['latest_notice_sha256'] and a['minimum_scratches']==len(n['scratches']),'Registered native intake identity')
+ else:need(a.get('release_lane')!=NATIVE_LANE,'Native intake cannot enter legacy lane')
  need(not a.get('notice_at') or a['notice_at']==n['latest_notice_received_at'],'Queue notice identity')
  need(sha(compact(n))==q['official_changes_sha256'] and sha(p['tri_receipt_raw'].encode())==s['tri_receipt_sha256'] and sha(p['f4_receipt_raw'].encode())==s['f4_receipt_sha256'],'Receipt hashes')
  need(tr['status']=='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME' and tr['source_to_consumed_model_score_parity']=='PASS' and tr['scratch_full_active_field_rerun'] and tr['scratch_feature_guard_receipt']['status']=='PASS' and tr['scratch_final_utility_receipt']['survivor_probability_drops_without_pace_change']==0 and tr['permanent_tj_v4_role_proof']['all_roles_complete'] and tr['permanent_tj_v4_role_proof']['exact_consumed_model_matrix_verified'] and tr['permanent_tj_v4_role_proof']['trainer_jockey_roles_proven']==2*s['active_runners'],'TRI gate')
@@ -110,12 +113,24 @@ def main():
    st=json.loads(stage['raw']);rows=[v for v in st['tracks'] if v['slug']==T]
    need(st['schema_version']==1 and st['status']=='VERIFIED_STAGED' and st['race_date']==D and len(rows)==1 and rows[0]['name']==N and rows[0]['dashboard_sha256']==ae_authority['morning_sha256'] and stage['meta'].get('release_at')==st['release_at'],'Source-derived roster stage identity')
    need(conditional['meta'].get('customer_publish_approved')=='true' and conditional['meta'].get('source_sha256')==st['source_sha256'] and conditional['meta'].get('release_at')==st['release_at'],'Source-derived conditional authority')
-  ae=roster_gate(json.loads(morning['raw']),json.loads(conditional['raw']),q,n,p['races'],ae_authority)
+  if native is not None:
+   from native_scratch_authority import verify as verify_native
+   q['native_source_authority']=verify_native(p,morning,conditional,get('projections/qa/'+D+'/staged-release.json'),get('pick-tickets/native-reference-stage/'+D+'.json'),tr,fr)
+   ae=q['native_source_authority']
+  else:ae=roster_gate(json.loads(morning['raw']),json.loads(conditional['raw']),q,n,p['races'],ae_authority)
   print('FULL_SOURCE_RESERVE_ROSTER_PASS',T,ae,flush=True)
  # Finished tickets must have been constructed and validated in the private workspace.
  finished=p.get('finished_pick')
  competitive=p.get('competitive_scratch')
- if competitive is not None:
+ native=p.get('native_pick_revision')
+ if native is not None:
+  # Separate native-only route; never substitute for an issued official Pick.
+  need(finished is None and competitive is None and isinstance(native,dict) and native.get('status')=='PRIVATE_NATIVE_SCRATCH_PICK_REVISION_NOT_APPROVED' and native.get('release_eligible') is False,'Native scratch Pick packet boundary')
+  sm=get('projections/qa/'+D+'/staged-release.json')
+  np=get('pick-tickets/native-reference-stage/'+D+'.json')
+  need(sm and np and sm['meta'].get('customer_publish_approved')=='true' and json.loads(sm['raw']).get('scope')=='OWNER_TIMEFORM_NATIVE_CORE_V1' and np['meta'].get('sha256')==sha(np['raw'].encode())==native['original_stage_sha256'],'Exact native stage required')
+  need(get('racing-intelligence/product-tabs/pick-tickets/'+D+'/'+T+'.json') is None,'Native route cannot replace issued official Pick')
+ elif competitive is not None:
   need(finished is None and isinstance(competitive,dict) and competitive.get('kind')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and competitive.get('scope')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and isinstance(a.get('competitive_pins'),dict) and a['competitive_pins'].get('scope')==competitive['scope'],'Separate sealed competitive scratch approval required')
  else:
   need(isinstance(finished,dict) and finished.get('schema_version')==1 and finished.get('date')==D and finished.get('mode')=='scratch' and finished.get('policy') in ('CSF-1.4','RR-PICK-1.0-2026-12-05','RR-PICK-1.1-QUALITY-2026-12-05','RR-PICK-1.1-CORE-PASS-2026-12-06') and isinstance(finished.get('tracks'),list) and len(finished['tracks'])==1 and finished['tracks'][0].get('track')==N,'Private finished ticket payload required; no constructor fallback')
@@ -127,6 +142,10 @@ def main():
    health=json.loads(resp.read(65537))
   need(health.get('pick_competitive_scratch')=='OWNER_AUTHORIZED_FULL_DAY_SCRATCH' and health.get('pick_competitive_review')=='RR-PICK-COMPETITIVE-OWNER-REVIEW-V1' and health.get('storage')=='connected' and health.get('database')=='bound','Competitive scratch reader not deployed; no product writes')
   print('LIVE_COMPETITIVE_SCRATCH_READER_PASS',T,flush=True)
+ if native is not None:
+  req=urllib.request.Request('https://railandryeracing.com/api/health?qa=native-scratch-'+str(int(now.timestamp())),headers={'Cache-Control':'no-cache','User-Agent':'RailRyeFamilyQA/1'})
+  with urllib.request.urlopen(req,timeout=15) as resp:health=json.loads(resp.read(65537))
+  need(health.get('native_scratch_reader')==NATIVE_LANE and health.get('storage')=='connected' and health.get('database')=='bound','Native scratch reader not deployed; no product writes')
  # DFS consumes only official withdrawals, never model prices.
  dk='fantasy/scratches/'+D+'.json';prior=get(dk);old=json.loads(prior['raw']) if prior else None
  excluded=prior_excluded_dfs_withdrawals(N,json.loads(conditional['raw']) if conditional else {},json.loads(Path('public/fantasy/slate-'+D+'.json').read_text()))
@@ -154,10 +173,24 @@ def main():
  print('RELEASE_INVENTORY_LOADED',len(original),flush=True)
  ck='projections/dashboard/'+D+'/'+T+'.json';fk='projections/f4-ordered/'+D+'/'+T+'.json';qk='projections/qa/'+D+'/final-fields/'+T+'.json';bk='race-day-pulse/same-state/'+D+'/'+T+'.json'
  c=load(ck);f=load(fk);priorproof=load(qk);load(bk)
+ if native is not None:
+  load('pick-tickets/native-reference-stage/'+D+'.json')
+  load('pick-tickets/native-scratch-stage/'+D+'/'+T+'.json')
+  latest=load(root+'latest.json')
+  if latest:
+   load(root+'receipts/'+latest['packet_sha256']+'.json')
+   load(root+'previous/'+native['original_card_sha256']+'.json')
  load('pick-tickets/construction-policy/'+D+'/rr-pick-1-0.json')
  load('pick-tickets/construction-policy/'+D+'/rr-pick-quality.json')
  load('pick-tickets/construction-policy/'+D+'/rr-pick-core-pass.json')
- if p.get('prior_canonical_sha256'):need(sha(original[ck]['raw'].encode())==p['prior_canonical_sha256'],'Canonical parent changed')
+ if native is not None:
+  if latest:
+   need(latest['status']=='VERIFIED_SCRATCH_RELEASE' and latest['date']==D and latest['slug']==T and latest['objects'][ck]==sha(original[ck]['raw'].encode()),'Current scratch parent receipt changed')
+   need(priorproof and clock(priorproof['latest_notice_received_at'])<=clock(n['latest_notice_received_at']),'Newer notice already published')
+   old_withdrawals={(r['race_number'],v['program'],v['horse']) for r in priorproof['races'] for v in r['official'] if v['status']=='SCRATCHED'}
+   need(old_withdrawals<={(v['race'],v['program'],v['horse']) for v in n['scratches']},'Cumulative notice omits prior withdrawal')
+  else:need(sha(original[ck]['raw'].encode())==native['original_card_sha256'],'Original native parent changed')
+ elif p.get('prior_canonical_sha256'):need(sha(original[ck]['raw'].encode())==p['prior_canonical_sha256'],'Canonical parent changed')
  # Dec16 Turfway's original receipt was recovered from its sealed morning
  # intake; membership was checked against both the authenticated issued card
  # and the sealed morning card, not an invented original runner CSV.
@@ -173,52 +206,64 @@ def main():
  first=min(datetime.combine(datetime.fromisoformat(D).date(),datetime.strptime(r['post_time_et'].replace(' ET','').strip().upper(),'%I:%M %p').time(),ZoneInfo('America/New_York')) for r in c['races'])
  # Scheduled first post is not a track-wide publication cutoff. DFS retains its own entry locks.
  newr=[];base=[]
- for r in p['races']:
-  i=r['race_number'];oldr=earlier[i];proofr=next(x for x in q['races'] if x['race_number']==i)
-  orig={str(z['program']):norm(z['horse']) for z in proofr['original']}
-  oldnames={str(z['program_number']):norm(z['horse_name']) for z in oldr['entries']+oldr.get('scratches',[])}
-  need(all(orig.get(k)==v for k,v in oldnames.items()) and set(orig)-set(oldnames)<={k for j,k in exclusions if j==i},'Prior original roster mismatch R'+str(i))
-  nr={**oldr,'entries':r['entries'],'scratches':r['scratches'],'scratch_count':len(r['scratches']),'pace':r['pace'],'track_condition':n.get('condition') or oldr.get('track_condition'),'surface':n.get('surface') or oldr.get('surface')}
-  if n.get('surface_by_race'):
-   state=n.get('scoring_final_state',{});digest=n.get('scoring_final_state_sha256')
-   need(digest==sha(compact(state))==tr.get('condition_receipt',{}).get('final_state_json_sha256') and digest in tr.get('full_source_input_hashes',{}).values(),'Race-specific state must match frozen scored input')
-   need(set(n['surface_by_race'])==set(map(str,n['surface_changes'])),'Mixed surface race scope')
-   if str(i) in n['surface_by_race']:
-    v=n['surface_by_race'][str(i)]
-    match=[x for k,x in state.items() if k.split('|')[-1]==str(i)]
-    need(len(match)==1 and v in ('All Weather','Dirt','Turf') and match[0].get('surface_family')=={'All Weather':'synthetic','Dirt':'dirt','Turf':'turf'}[v],'Race-specific surface mismatch')
-    nr['surface']=v
-    nr['track_condition']=None
-    if str(i) in n['distance_changes']:
-     import math
-     dist=n['distance_changes'][str(i)]
-     if dist in ('1 MILE 40 YARDS','1 MILE 70 YARDS'):need(math.isclose(match[0].get('target_dist_f',0),8+int(dist.split()[2])/220,abs_tol=1e-10),'Race-specific distance mismatch')
-     else:raise RuntimeError('Unverified mixed-surface distance format')
-  if str(i) in n['distance_changes']:nr['distance']=n['distance_changes'][str(i)]
-  if str(i) in n.get('condition_by_race',{}):
-   condition=n['condition_by_race'][str(i)]
-   need(condition in ({'Firm','Good','Yielding','Soft','Heavy'} if str(nr.get('surface','')).lower()=='turf' else {'Fast','Good','Wet Fast','Muddy','Sloppy','Sloppy (Sealed)','Muddy (Sealed)'}),'Official condition/surface mismatch')
-   nr['track_condition']=condition
-  if i in n['surface_changes']:nr['temporary_rail_feet']=None
-  if str(i) in n.get('temporary_rail_feet_by_race',{}):nr['temporary_rail_feet']=n['temporary_rail_feet_by_race'][str(i)]
-  changes=[v for v in n.get('wagering_changes',[]) if v['race']==i]
-  if changes:
-   need(len(changes)==1 and changes[0]['type']=='SUPERFECTA_CANCELED' and clock(changes[0]['posted_at'])<=clock(n['latest_notice_received_at']),'Unsupported official wagering change')
-   nr['official_wagering_changes']=changes
-   warning='Official change: No Superfecta Wagering.'
-   prior_summary=str(nr.get('summary') or '')
-   if warning not in prior_summary:nr['summary']=(warning+' '+prior_summary).strip()[:1000]
-  if q.get('roster_derivation',{}).get('kind')=='OWNER_TIMEFORM_ORDERED_AE_V1' and i in {x['race'] for x in n['draw_ins']}:
-   warning='AE field derived from supplied Timeform order and official scratch notice; check subsequent changes.'
-   nr['summary']=(warning+' '+str(nr.get('summary') or '')).strip()[:1000]
-  newr.append(nr)
-  b=next(v for v in p['same_state'] if v['race_number']==i)
-  base.append({k:nr.get(k) for k in ('race_number','surface','distance','track_condition','temporary_rail_feet','pace','post_time_et')}|{'entries':b['entries']})
+ if native is not None:
+  newr=[{**r,'scratch_count':len(r['scratches'])} for r in p['native_card_candidate']['races']]
+  for nr in newr:
+   b=next(v for v in p['same_state'] if v['race_number']==nr['race_number'])
+   base.append({k:nr.get(k) for k in ('race_number','surface','distance','track_condition','temporary_rail_feet','pace','post_time_et')}|{'entries':b['entries']})
+ else:
+  for r in p['races']:
+   i=r['race_number'];oldr=earlier[i];proofr=next(x for x in q['races'] if x['race_number']==i)
+   orig={str(z['program']):norm(z['horse']) for z in proofr['original']}
+   oldnames={str(z['program_number']):norm(z['horse_name']) for z in oldr['entries']+oldr.get('scratches',[])}
+   need(all(orig.get(k)==v for k,v in oldnames.items()) and set(orig)-set(oldnames)<={k for j,k in exclusions if j==i},'Prior original roster mismatch R'+str(i))
+   nr={**oldr,'entries':r['entries'],'scratches':r['scratches'],'scratch_count':len(r['scratches']),'pace':r['pace'],'track_condition':n.get('condition') or oldr.get('track_condition'),'surface':n.get('surface') or oldr.get('surface')}
+   if n.get('surface_by_race'):
+    state=n.get('scoring_final_state',{});digest=n.get('scoring_final_state_sha256')
+    need(digest==sha(compact(state))==tr.get('condition_receipt',{}).get('final_state_json_sha256') and digest in tr.get('full_source_input_hashes',{}).values(),'Race-specific state must match frozen scored input')
+    need(set(n['surface_by_race'])==set(map(str,n['surface_changes'])),'Mixed surface race scope')
+    if str(i) in n['surface_by_race']:
+     v=n['surface_by_race'][str(i)]
+     match=[x for k,x in state.items() if k.split('|')[-1]==str(i)]
+     need(len(match)==1 and v in ('All Weather','Dirt','Turf') and match[0].get('surface_family')=={'All Weather':'synthetic','Dirt':'dirt','Turf':'turf'}[v],'Race-specific surface mismatch')
+     nr['surface']=v
+     nr['track_condition']=None
+     if str(i) in n['distance_changes']:
+      import math
+      dist=n['distance_changes'][str(i)]
+      if dist in ('1 MILE 40 YARDS','1 MILE 70 YARDS'):need(math.isclose(match[0].get('target_dist_f',0),8+int(dist.split()[2])/220,abs_tol=1e-10),'Race-specific distance mismatch')
+      else:raise RuntimeError('Unverified mixed-surface distance format')
+   if str(i) in n['distance_changes']:nr['distance']=n['distance_changes'][str(i)]
+   if str(i) in n.get('condition_by_race',{}):
+    condition=n['condition_by_race'][str(i)]
+    need(condition in ({'Firm','Good','Yielding','Soft','Heavy'} if str(nr.get('surface','')).lower()=='turf' else {'Fast','Good','Wet Fast','Muddy','Sloppy','Sloppy (Sealed)','Muddy (Sealed)'}),'Official condition/surface mismatch')
+    nr['track_condition']=condition
+   if i in n['surface_changes']:nr['temporary_rail_feet']=None
+   if str(i) in n.get('temporary_rail_feet_by_race',{}):nr['temporary_rail_feet']=n['temporary_rail_feet_by_race'][str(i)]
+   changes=[v for v in n.get('wagering_changes',[]) if v['race']==i]
+   if changes:
+    need(len(changes)==1 and changes[0]['type']=='SUPERFECTA_CANCELED' and clock(changes[0]['posted_at'])<=clock(n['latest_notice_received_at']),'Unsupported official wagering change')
+    nr['official_wagering_changes']=changes
+    warning='Official change: No Superfecta Wagering.'
+    prior_summary=str(nr.get('summary') or '')
+    if warning not in prior_summary:nr['summary']=(warning+' '+prior_summary).strip()[:1000]
+   if q.get('roster_derivation',{}).get('kind')=='OWNER_TIMEFORM_ORDERED_AE_V1' and i in {x['race'] for x in n['draw_ins']}:
+    warning='AE field derived from supplied Timeform order and official scratch notice; check subsequent changes.'
+    nr['summary']=(warning+' '+str(nr.get('summary') or '')).strip()[:1000]
+   newr.append(nr)
+   b=next(v for v in p['same_state'] if v['race_number']==i)
+   base.append({k:nr.get(k) for k in ('race_number','surface','distance','track_condition','temporary_rail_feet','pace','post_time_et')}|{'entries':b['entries']})
  lineage={'tri_sha256':s['tri_receipt_sha256'],'f4_sha256':s['f4_receipt_sha256'],'prescratch_parent_sha256':fr['parent_prescratch_receipt_sha256'],'official_changes_sha256':q['official_changes_sha256']}
  certified_scratch_inventory({'races':newr},q,n)
+ if native is not None:
+  c=p['native_card_candidate'].copy()
+  f=p['native_model_candidate'].copy()
  c.update(races=newr,projection_status='scratch_final',factor_basis='verified_scratch_final',ssre_version='1.4.1',track_condition=n.get('condition') or c.get('track_condition'),model_receipts=lineage,swd_interim_policy=s['swd_interim_policy'])
  f.update(races=[r['model'] for r in p['races']],scratch_state='SCRATCH_FINAL',f4_receipt_sha256=s['f4_receipt_sha256'],prefix_file_sha256=p['prefix_file_sha256'],badge_sha256=p['badge_sha256'],source_sha256=p['source_pdf_sha256'],dashboard_receipts=lineage,swd_interim_policy=s['swd_interim_policy'])
  meta={'customer_publish_approved':'true','source_sha256':p['source_pdf_sha256'],'badge_sha256':p['badge_sha256'],'f4_receipt_sha256':s['f4_receipt_sha256'],'uploaded_at':stamp,'stage':'SCRATCH_FINAL','engine_version':'1.4.1','official_changes_sha256':q['official_changes_sha256']}
+ if native is not None:
+  meta['source_scope']='OWNER_TIMEFORM_NATIVE_CORE_V1'
+  meta['release_at']=original[ck]['meta']['release_at']
  def propose(k,v,m):
   load(k);updates[k]=obj(v,m);objects[k]=updates[k]
  pci_meta={};pci_report={'rated':0,'held_races':[r['race_number'] for r in c['races']]}
@@ -243,11 +288,13 @@ def main():
  q.update(dashboard_sha256=sha(compact(c)),ordered_sha256=sha(compact(f)),pulse_same_state={'status':'VERIFIED_SAME_STATE_PRESCRATCH','prescratch_pwin_sha256':s['prescratch_reference_output_sha256'],'tri_receipt_sha256':s['tri_receipt_sha256'],'dashboard_sha256':sha(compact(baseline))})
  propose(qk,q,meta|{'content_sha256':sha(compact(q))})
  # Owner policy: morning research editions are immutable during scratch processing.
- result=node('scripts/publish_scratch_products.mjs',{'package':p,'objects':objects,'now':stamp,'mode':'core-pulse',**({'prior_card_raw':original[ck]['raw'],'approved_competitive_pins':a['competitive_pins']} if competitive is not None else {})})
+ result=node('scripts/publish_scratch_products.mjs',{'package':p,'objects':objects,'now':stamp,'mode':'core-pulse',**({'prior_card_raw':original[ck]['raw'],'approved_competitive_pins':a['competitive_pins']} if competitive is not None else {'prior_card_raw':original[ck]['raw']} if native is not None else {})})
  for k,v in result.pop('objects').items():load(k);updates[k]=v
  print('ALL_CUSTOMER_READER_GATES_PASS',result,flush=True)
  # Public catalog network verification belongs to resumable delivery, not storage writes.
- allowed={ck,fk,qk,bk,'racing-intelligence/product-tabs/pick-tickets/'+D+'/'+T+'.json','production/supplements/'+D+'/'+T+'/pick-menu.json'}
+ allowed={ck,fk,qk,bk}
+ if native is not None:allowed.add('pick-tickets/native-scratch-stage/'+D+'/'+T+'.json')
+ else:allowed.update(('racing-intelligence/product-tabs/pick-tickets/'+D+'/'+T+'.json','production/supplements/'+D+'/'+T+'/pick-menu.json'))
  need(set(updates)==allowed,'Scratch write scope must be Race Cards, Pick Tickets and Pulse only')
  for k,v in updates.items():
   prior=original[k];cur=head(k);need((cur or {}).get('ETag')==(prior or {}).get('etag'),'Concurrent change '+k)
@@ -261,7 +308,9 @@ def main():
   need(0<=(commit_now-reviewed).total_seconds()<=1800 and commit_now.astimezone(ZoneInfo('America/New_York')).date().isoformat()==D,'Scratch review queue cutoff before write')
  publish_verified_updates(updates,original,write,verify,rollback)
  receipt={'schema_version':1,'status':'VERIFIED_SCRATCH_RELEASE','date':D,'track':N,'slug':T,'packet_sha256':a['raw_sha256'],'races':s['races'],'runners':s['active_runners'],'scratches':len(n['scratches']),'results':result,'pci':pci_report,'dfs_revision':dfs['revision'],'objects':{k:sha(v['raw'].encode()) for k,v in updates.items()},'published_at':stamp}
+ if native is not None:receipt['notice_sha256']=n['notice_image_sha256']
  rr=obj(receipt,{'customer_publish_approved':'true','content_sha256':sha(compact(receipt))})
  immutable(receiptkey,rr);put(root+'latest.json',rr,get(root+'latest.json'))
  print('VERIFIED_SCRATCH_RELEASE',D,T,s['races'],s['active_runners'],len(n['scratches']),result,flush=True)
 if __name__=='__main__':main()
+

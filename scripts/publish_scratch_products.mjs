@@ -1,3 +1,5 @@
+import {prepareNativeScratchPick} from './native-pick-scratch-stage.mjs';
+import {customerReference} from '../src/native-minimum-pick.js';
 import {acceptCompetitiveScratch,COMPETITIVE_SCRATCH_SCOPE,COMPETITIVE_SCRATCH_POLICY} from '../src/pick-competitive-scratch.js';
 import {sequenceRaceNumbers,sequenceMenu,sequenceKey} from '../src/pick-sequence-legs.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,isPickQualityPolicy,qualityPolicyForDate,requiresPickQuality,verifyQualityTrack,verifyReasonablenessTrack,WHOLE_SEQUENCE_REVISION_POLICY,verifyWholeSequenceRevision,verifyFinalPickRelease,requiresFinalTicketReview,FINAL_PICK_REVIEW_POLICY} from '../src/pick-quality-gate.js';
@@ -26,13 +28,26 @@ const card=JSON.parse(m.get(ck).raw),model=JSON.parse(m.get(fk).raw),proof=JSON.
 need(card.track_name===name&&card.races.length===proof.ssre.races&&card.races.reduce((n,r)=>n+r.entries.length,0)===proof.ssre.active_runners&&card.races.reduce((n,r)=>n+r.scratches.length,0)===p.notice.scratches.length,'Exact field scope');
 need(sha(m.get(ck).raw)===proof.dashboard_sha256&&sha(m.get(fk).raw)===proof.ordered_sha256,'Exact final field checksum');
 const field=verifyFinalFieldReceipt(proof,card,model);requireSSRERelease(proof,card,model);need(verifyCertifiedScratchFinalTrack(card,model),'Certified F4');
-requireProductionPurses(card);requireProductionStakesNames(card);
+if(p.native_pick_revision){
+ need(proof.native_source_authority?.status==='VERIFIED_NATIVE_SOURCE_DERIVED_ROSTER'&&card.source_metadata_kind==='RR_OWNER_TIMEFORM_PRODUCT_METADATA_V1'&&card.official_entry_verified===false&&m.get(ck).meta.source_scope==='OWNER_TIMEFORM_NATIVE_CORE_V1','Native source authority required');
+ // Existing owner-approved native source policy displays unavailable purse and
+ // unverified printed zone; the receiver checked all original facts unchanged.
+}else{requireProductionPurses(card);requireProductionStakesNames(card);}
 const paired=await certifiedSameState(env,card,obj(ck),D,Date.parse(x.now));
 need(paired,'Actual Pulse same-state receipt gate');
 const pulseCount=card.races.filter(r=>insightForRace(D,name,paired.original.races.find(v=>v.race_number===r.race_number),r,x.now,proof.dashboard_sha256,true)).length;
 
 const member=(await readMemberProjectionCards(env,[{id:'mvr-qa',category:'Race Cards',race_date:D,track:name}])).filter(v=>v.product_id==='mvr-qa'&&v.card.track_name===name&&v.race_date===D);
 need(member.length===1&&member[0].card.races.length===proof.ssre.races&&member[0].card.races.reduce((n,r)=>n+r.entries.length,0)===proof.ssre.active_runners,'Actual Race Card customer reader');
+if(p.native_pick_revision){
+ need(!m.get(pk)&&!p.finished_pick&&!p.competitive_scratch,'Native scratch must not replace prior official tickets');
+ const rev=prepareNativeScratchPick({date:D,slug,track:name,objects:Object.fromEntries(m),priorCardRaw:x.prior_card_raw,finalCardRaw:m.get(ck).raw,revision:p.native_pick_revision,customerReference});
+ for(const sequence of rev.display.sequences)assertTicketFloor(sequence);
+ const display={...rev.display,status:'scratch_updated',scratches_by_race:Object.fromEntries(card.races.filter(r=>r.scratches.length).map(r=>[String(r.race_number),r.scratches.map(s=>s.program_number)]))};
+ verifyPickAgainstFinalField(display,field);
+ save(rev.key,rev.object.raw,rev.object.meta);
+ process.stdout.write(JSON.stringify({objects:out,pick_sequences:rev.sequences,pulse_qualified_races:pulseCount,research_edition_policy:'MORNING_ONLY_UNCHANGED',native_pick_revision:true}));
+}else{
 const previous=normalizePickTickets(JSON.parse(m.get(pk).raw)),approvedStage=await approvedPickStageForTrack(b,D,name),initial=approvedStage?.batch.tracks.find(v=>v.card.track===name);
 need(approvedStage&&Date.parse(approvedStage.batch.release_at)<=Date.parse(x.now),'Original verified Pick stage unavailable');
 if(previous.status==='initial_current')need(m.get(pk).meta.initial_stage_sha256===approvedStage.sha,'Issued stage binding mismatch');
@@ -128,3 +143,6 @@ save(mk,menuRaw,{customer_publish_approved:'true',sha256:sha(menuRaw)});
 if(x.mode==='core-pulse'){process.stdout.write(JSON.stringify({objects:out,pick_sequences:pick.sequences.length,pulse_qualified_races:pulseCount,research_edition_policy:'MORNING_ONLY_UNCHANGED'}));}
 else if(x.mode==='base'){process.stdout.write(JSON.stringify({objects:out,tracks:1,races:proof.ssre.races,runners:proof.ssre.active_runners,sequences:pick.sequences.length}));}
 else{throw Error('Unsupported scratch publication mode; morning research editions are not writable');}
+
+
+}

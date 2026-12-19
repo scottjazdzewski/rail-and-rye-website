@@ -125,3 +125,22 @@ def prior_excluded_dfs_withdrawals(track,conditional,slate):
         if not any(str(e["program"])==p for e in races[r]["horses"]):
             result.add((r,p,h.casefold()))
     return result
+
+
+NATIVE_LANE="OWNER_TIMEFORM_NATIVE_SCRATCH_V1"
+
+def native_intake(m):
+    """Immutable owner-publisher manifest registers exact notice and count."""
+    import re
+    return (m.get("release_lane")==NATIVE_LANE and type(m.get("minimum_scratches")) is int
+            and m["minimum_scratches"]>0 and bool(re.fullmatch(r"[a-f0-9]{64}",m.get("notice_sha256","")))
+            and bool(m.get("notice_at")))
+
+def release_object_keys(date,slug,native=False):
+    suffix=date+"/"+slug+".json"
+    keys={"projections/dashboard/"+suffix,"projections/f4-ordered/"+suffix,
+          "projections/qa/"+date+"/final-fields/"+slug+".json","race-day-pulse/same-state/"+suffix}
+    if native:keys.add("pick-tickets/native-scratch-stage/"+suffix)
+    else:keys.update(("racing-intelligence/product-tabs/pick-tickets/"+suffix,
+                      "production/supplements/"+date+"/"+slug+"/pick-menu.json"))
+    return keys

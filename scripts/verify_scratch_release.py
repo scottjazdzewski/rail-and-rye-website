@@ -1,6 +1,6 @@
 """One delivery check for the retained release; no racing-data searches."""
 import os,json,hashlib,urllib.request,argparse,time
-from scratch_release_inventory import live_catalog_has_track,prior_excluded_dfs_withdrawals
+from scratch_release_inventory import live_catalog_has_track,prior_excluded_dfs_withdrawals,native_intake,release_object_keys
 from pathlib import Path
 import boto3
 from pick_private_score_bridge import BUCKET
@@ -14,8 +14,19 @@ def get(k):
  o=s.get_object(Bucket=BUCKET,Key=k);return o['Body'].read(),o
 raw,o=get('production/scratch-release/'+d+'/'+t+'/receipts/'+a['raw_sha256']+'.json');r=json.loads(raw)
 need(o['Metadata'].get('content_sha256')==sha(raw) and r['status']=='VERIFIED_SCRATCH_RELEASE' and r['packet_sha256']==a['raw_sha256'],'Release receipt integrity')
-for k in ('projections/dashboard/'+d+'/'+t+'.json','projections/f4-ordered/'+d+'/'+t+'.json','projections/qa/'+d+'/final-fields/'+t+'.json','racing-intelligence/product-tabs/pick-tickets/'+d+'/'+t+'.json','race-day-pulse/same-state/'+d+'/'+t+'.json','production/supplements/'+d+'/'+t+'/pick-menu.json'):
+native=native_intake(a)
+need(o['Metadata'].get('customer_publish_approved')=='true' and (r['date'],r['slug'])==(d,t),'Exact approved release receipt')
+if native:
+ need(r.get('results',{}).get('native_pick_revision') is True and r.get('notice_sha256')==a['notice_sha256'] and r['scratches']==a['minimum_scratches'],'Native registered release authority')
+ latest,lm=get('production/scratch-release/'+d+'/'+t+'/latest.json')
+ need(latest==raw and lm['Metadata'].get('customer_publish_approved')=='true' and lm['Metadata'].get('content_sha256')==sha(latest),'Native latest receipt binding')
+keys=release_object_keys(d,t,native)
+need(set(r['objects'])==keys,'Exact release object scope')
+for k in sorted(keys):
  b,m=get(k);need(sha(b)==r['objects'][k] and m['Metadata'].get('customer_publish_approved')=='true','Current revision changed '+k)
+ if native and k.startswith('pick-tickets/native-scratch-stage/'):
+  stage=json.loads(b)
+  need(stage['policy']=='OWNER_TIMEFORM_NATIVE_SCRATCH_PICK_V1' and stage['date']==d and stage['track']['slug']==t and stage['track']['source_card_sha256']==r['objects']['projections/dashboard/'+d+'/'+t+'.json'] and m['Metadata'].get('content_sha256')==sha(b),'Native Pick current reader binding')
 proof=json.loads(get('projections/qa/'+d+'/final-fields/'+t+'.json')[0])
 expected={(x['race_number'],v['program'],v['horse'].casefold()) for x in proof['races'] for v in x['official'] if v['status']=='SCRATCHED'}
 conditional=json.loads(get('projections/qa/'+d+'/conditional-roster/'+t+'.json')[0]) if d>='2026-12-09' else {}
