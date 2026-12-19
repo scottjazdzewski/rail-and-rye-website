@@ -523,6 +523,41 @@ export default {
     }).then(out=>{
       if(out.changed||out.failures.length)console.info('Production catalog cycle',JSON.stringify(out));
     }).catch(e=>console.warn('Production catalog cycle deferred',String(e.message||e).slice(0,130))));
+    // Native local-engine stages only: register verified products, never obtain or score racing data.
+    // Keep the old scheduled production/recovery sweep disabled. Each approved stage is reconciled
+    // independently, and publication markers prevent repeated catalog work after successful promotion.
+    if(env.CARDS_BUCKET&&env.STORE_DB)ctx.waitUntil((async()=>{
+      const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(controller.scheduledTime));
+      const days=[today,new Date(Date.parse(today+'T00:00:00Z')+86400000).toISOString().slice(0,10)];
+      const native=[];
+      for(const date of days){
+        const f=await env.CARDS_BUCKET.get('projections/qa/'+date+'/staged-release.json');
+        if(!f||f.customMetadata?.customer_publish_approved!=='true')continue;
+        const m=await f.json();
+        // The existing publishers scan today and tomorrow. Do not invoke them on a mixed legacy slate.
+        if(m.scope!=='OWNER_TIMEFORM_NATIVE_CORE_V1'||m.source_scope!=='OWNER_TIMEFORM_NATIVE_CORE_V1'||m.status!=='VERIFIED_STAGED'||m.race_date!==date)return;
+        native.push(date);
+      }
+      if(!native.length)return;
+      const tasks=new Set();
+      for(const date of native){
+        const b=env.CARDS_BUCKET;
+        if(!await b.head('projections/qa/'+date+'/staged-catalog-receipt.json'))tasks.add('cards');
+        const ref=await b.get('pick-tickets/native-reference-stage/'+date+'.json');
+        if(ref&&ref.customMetadata?.reference_policy==='OWNER_DEFAULT_MINIMUM_50_CENTS_V1'){
+          const packet=await ref.json();
+          for(const t of packet.tracks||[]){
+            if(/^[a-z0-9-]+$/.test(t.slug)&&!await b.head('pick-tickets/native-reference-catalog/'+date+'/'+t.slug+'.json')&&!await b.head('racing-intelligence/product-tabs/pick-tickets/'+date+'/'+t.slug+'.json')){tasks.add('pick');break;}
+          }
+        }
+        if(await b.head('intelligence/longshot-radar/staging/'+date+'/revision-0001.json')&&!await b.head('intelligence/longshot-radar/staging/'+date+'/prepared-0001.json'))tasks.add('radar');
+        if(await b.head('intelligence/target-list/staging/'+date+'/revision-0001.json')&&!await b.head('intelligence/target-list/staging/'+date+'/prepared-0001.json'))tasks.add('target');
+      }
+      if(!tasks.size)return;
+      const actions={cards:()=>syncStagedRaceCardCatalog(env,controller.scheduledTime),pick:()=>prepareScheduledPickStages(env,controller.scheduledTime),radar:()=>prepareScheduledRadarStages(env,controller.scheduledTime),target:()=>prepareScheduledTargetStages(env,controller.scheduledTime)};
+      for(const name of tasks){try{console.info('Native catalog '+name,JSON.stringify(await actions[name]()));}catch(e){console.warn('Native catalog '+name+' held',String(e?.message||e).slice(0,200));}}
+      await syncDailyBundles(env);
+    })().catch(e=>console.warn('Native catalog reconciliation held',String(e?.message||e).slice(0,200))));
     // Racing Wire intentionally disabled: no background ingestion or API calls.
     ctx.waitUntil(publishScheduledJournalArticles(env).catch(e=>console.warn('Scheduled Journal publication deferred',String(e).slice(0,160))));
     ctx.waitUntil(sendQueuedEmails(env,8));

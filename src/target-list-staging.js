@@ -35,6 +35,12 @@ export function validTargetTJProof(t,runners){
 // ten-track December 5 edition. Normal daily publication remains whole-slate.
 export function verifiedTargetSourceScope(date,digest,packet,canonical,expected){
  if(canonical.scope==='VERIFIED_COMPLETE_SLATE')return true;
+ // The owner supplied Timeform-only core is a distinct, fully enumerated native source.
+ // Retain every existing trainer/jockey, frozen score, source hash and selected-field gate.
+ if(canonical.scope==='OWNER_TIMEFORM_NATIVE_CORE_V1'&&canonical.source_scope==='OWNER_TIMEFORM_NATIVE_CORE_V1'&&
+    canonical.race_date===date&&canonical.status==='VERIFIED_STAGED'&&canonical.release_at===packet.release_at&&canonical.source_sha256===packet.source_zip_sha256&&
+    canonical.missing_source_tracks?.length===0&&Array.isArray(expected)&&expected.length===3&&canonical.tracks?.length===expected[0]&&
+    new Set(canonical.tracks.map(t=>t.slug)).size===expected[0]&&canonical.tracks.reduce((n,t)=>n+t.races,0)===expected[1]&&canonical.tracks.reduce((n,t)=>n+t.runners,0)===expected[2])return true;
  // Owner-approved Friday 2026-12-18 partial edition, already immutable and
  // independently validated in protected staging. No broader scope exception.
  // Historical receiver qualification uses its own fixed fixture date.
