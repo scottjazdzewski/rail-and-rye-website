@@ -17,6 +17,14 @@ def compact(x):return json.dumps(x,separators=(',',':'),ensure_ascii=False,allow
 def need(v,m):
  if not v:raise RuntimeError(m)
 def clock(s):return datetime.fromisoformat(s.replace('Z','+00:00'))
+def exact_receipt_text(raw,digest,native):
+ # Older Windows native senders used universal-newline text reads. Recover
+ # the original bytes only if the independently pinned SHA-256 matches.
+ if sha(raw.encode())==digest:return raw
+ if native is not None and '\r' not in raw:
+  candidate=raw.replace('\n','\r\n')
+  if sha(candidate.encode())==digest:return candidate
+ raise RuntimeError('Receipt byte integrity mismatch')
 def evidence_current(date,notice,proof,now,native):
  # Owner-provided evidence stays valid as of its original timestamp for the
  # current racing day. Never extend the live official recheck authority.
@@ -40,7 +48,13 @@ def main():
   need(native_intake(a) and a['notice_sha256']==n['notice_image_sha256']==q['latest_notice_sha256'] and a['minimum_scratches']==len(n['scratches']),'Registered native intake identity')
  else:need(a.get('release_lane')!=NATIVE_LANE,'Native intake cannot enter legacy lane')
  need(not a.get('notice_at') or a['notice_at']==n['latest_notice_received_at'],'Queue notice identity')
- need(sha(compact(n))==q['official_changes_sha256'] and sha(p['tri_receipt_raw'].encode())==s['tri_receipt_sha256'] and sha(p['f4_receipt_raw'].encode())==s['f4_receipt_sha256'],'Receipt hashes')
+ need(sha(compact(n))==q['official_changes_sha256'],'Notice receipt hash')
+ for key in ('tri','f4'):
+  original=exact_receipt_text(p[key+'_receipt_raw'],s[key+'_receipt_sha256'],native)
+  need(json.loads(original)==(tr if key=='tri' else fr),'Receipt content changed')
+ if native is not None:
+  state_raw=exact_receipt_text(n['scoring_final_state_raw'],n['scoring_final_state_sha256'],native)
+  need(json.loads(state_raw)==n['scoring_final_state'],'Scored state content changed')
  need(tr['status']=='PASS_TRI_TJ_V4_PERMANENT_FORWARD_RUNTIME' and tr['source_to_consumed_model_score_parity']=='PASS' and tr['scratch_full_active_field_rerun'] and tr['scratch_feature_guard_receipt']['status']=='PASS' and tr['scratch_final_utility_receipt']['survivor_probability_drops_without_pace_change']==0 and tr['permanent_tj_v4_role_proof']['all_roles_complete'] and tr['permanent_tj_v4_role_proof']['exact_consumed_model_matrix_verified'] and tr['permanent_tj_v4_role_proof']['trainer_jockey_roles_proven']==2*s['active_runners'],'TRI gate')
  need(fr['status']=='PASS' and fr['official_scratches_verified'] and not fr['pwin_mutated'] and fr['pwin_output_sha256']==s['pwin_sha256']==tr['scored_pwin_output_sha256'] and fr['consumed_feature_matrix_sha256']==s['feature_sha256']==tr['scored_79_feature_matrix_sha256'] and fr['pwin_receipt_sha256']==s['tri_receipt_sha256'] and fr['starter_rows']==s['active_runners'] and tr['prescratch_reference_output_sha256']==s['prescratch_reference_output_sha256'],'F4 gate')
  need(p['factor_evaluator_sha256']=='26d720690875a06cef9cf0bb3db4a699e7ca56aa5ed1ca4997717f3c2bfeadac','Factor authority')
@@ -123,7 +137,7 @@ def main():
    need(conditional['meta'].get('customer_publish_approved')=='true' and conditional['meta'].get('source_sha256')==st['source_sha256'] and conditional['meta'].get('release_at')==st['release_at'],'Source-derived conditional authority')
   if native is not None:
    from native_scratch_authority import verify as verify_native
-   q['native_source_authority']=verify_native(p,morning,conditional,get('projections/qa/'+D+'/staged-release.json'),get('pick-tickets/native-reference-stage/'+D+'.json'),tr,fr)
+   q['native_source_authority']=verify_native(p|{'notice':n|{'scoring_final_state_raw':state_raw}},morning,conditional,get('projections/qa/'+D+'/staged-release.json'),get('pick-tickets/native-reference-stage/'+D+'.json'),tr,fr)
    ae=q['native_source_authority']
   else:ae=roster_gate(json.loads(morning['raw']),json.loads(conditional['raw']),q,n,p['races'],ae_authority)
   print('FULL_SOURCE_RESERVE_ROSTER_PASS',T,ae,flush=True)
