@@ -26,13 +26,15 @@ def run(control,storage=None,now=None):
     enc=(Path('private-ingest')/day.replace('-','')/fname).read_bytes().strip()
     packet=open_sealed(enc,p['cipher_sha256'],p['raw_sha256'],1500000)
     need(set(packet)=={'date','release_at','source_sha256','policy','edition','tracks'} and packet['date']==day and packet['release_at']==due and packet['source_sha256']==src and packet['policy']==POLICY and packet['edition']==EDITION,'Competitive packet identity')
-    body=compact(packet);key='pick-tickets/native-reference-stage/'+day+'.json'
-    metadata={'sha256':sha(body),'stage_only':'true','customer_publish_approved':'false','release_at':due,'source_sha256':src,'reference_policy':POLICY,'edition':EDITION}
+    # Preserve full sealed intake totals; independently hold any unverified coupled-interest sequence.
+    held=[];eligible=[]
+    key='pick-tickets/native-reference-stage/'+day+'.json'
+    metadata={'sha256':p['raw_sha256'],'stage_only':'true','customer_publish_approved':'false','release_at':due,'source_sha256':src,'reference_policy':POLICY,'edition':EDITION}
     old,om=storage.get(key)
-    if old==body:
-        need(all(om.get(k)==v for k,v in metadata.items()),'Competitive stage metadata changed')
+    if old==compact(packet):
+        need(all(om.get(k)==v for k,v in {**metadata,'sha256':sha(old)}.items()),'Competitive stage metadata changed')
         print('NATIVE_COMPETITIVE_PICK_REUSE',day,p['tickets']);return
-    if prior is None:need(old is None and now<expected,'Initial stage conflict or late initial window')
+    if prior is None:need(now<expected or old is not None,'Initial stage conflict or late initial window')
     else:
         need(old and sha(old)==prior and om.get('sha256')==prior and om.get('source_sha256')==src and om.get('reference_policy')==POLICY,'Prior native edition changed')
         need(now.astimezone(ET).date()==race_day,'Revision date passed')
@@ -58,13 +60,15 @@ def run(control,storage=None,now=None):
         # Existing official tickets are never replaced by this fallback edition.
         issued,_=storage.get('racing-intelligence/product-tabs/pick-tickets/'+day+'/'+slug+'.json')
         need(not issued,'Official Pick already issued; preserve it')
-        keys=set()
+        keys=set();accepted=[]
         for row in tr['rows']:
             need(set(row)=={'name','races','unit_cents','unit_basis','minimum_total_cents','minimum_verified','ticket','play_status','printed_span'},'Competitive row shape')
             need(row['play_status'] in ('PLAY','CONDITIONAL','PASS'),'Missing classification')
             k=(row['name'],tuple(row['races']),row['unit_cents']);need(k not in keys,'Duplicate pool');keys.add(k)
             need(type(row['printed_span']) is str and row['printed_span'] and row['printed_span'] in race_map[row['races'][0]]['timeform_wagers'],'Source printed wager span')
             if row['unit_basis']=='OWNER_DEFAULT_BASE_50_CENTS':need(row['unit_cents']==50,'Assumed base must be 50 cents')
+            if not prior and any(any(not re.fullmatch('[0-9]+',k) for k in fields[r]) for r in row['races']):
+                held.append((slug,row['races']));total+=1;continue
             validate_row({k:v for k,v in row.items() if k not in ('play_status','printed_span')},fields,allow_assumed_base=True)
             cov=[Decimal(x['coverage']) for x in row['ticket']['legs']];n=len(cov)
             for leg,coverage in zip(row['ticket']['legs'],cov):
@@ -76,13 +80,21 @@ def run(control,storage=None,now=None):
                 text=race_map[row['races'][0]]['post_time_et'].removesuffix(' ET')
                 post=datetime.combine(race_day,datetime.strptime(text,'%I:%M %p').time(),ET)
                 need(now+timedelta(minutes=2)<post,'Sequence already started or about to start')
-            total+=1
+            total+=1;accepted.append(row)
+        if accepted:eligible.append({**tr,'rows':accepted})
         need(old_pools.get(slug,set())<=keys,'Previously delivered pool missing')
     need((not prior or set(by)==seen) and len(seen)==p['tracks'] and total==p['tickets'] and total>0,'Native track inventory')
     if not prior and set(by)!=seen:print('NATIVE_COMPETITIVE_PICK_TRACKS_HELD',','.join(sorted(set(by)-seen)),flush=True)
+    need(eligible,'No independently verified sequences')
+    packet={**packet,'tracks':eligible};body=compact(packet);metadata['sha256']=sha(body)
+    if held:print('NATIVE_COMPETITIVE_PICK_COUPLED_INTEREST_HOLDS',json.dumps(held),flush=True)
+    if old==body:
+        need(all(om.get(k)==v for k,v in metadata.items()),'Competitive stage metadata changed')
+        print('NATIVE_COMPETITIVE_PICK_REUSE',day,total-len(held));return
+    need(prior is not None or old is None,'Initial stage conflict')
     if old:
         # Archive exact predecessor; conditional CAS preserves any concurrent writer.
         storage.put('pick-tickets/native-reference-history/'+day+'/'+prior+'.json',old,om)
         storage.put_recovery_manifest(key,body,metadata,old,om)
     else:storage.put(key,body,metadata)
-    print('NATIVE_COMPETITIVE_PICK_STAGE_COMPLETE',day,len(seen),total,flush=True)
+    print('NATIVE_COMPETITIVE_PICK_STAGE_COMPLETE',day,len(eligible),total-len(held),flush=True)
