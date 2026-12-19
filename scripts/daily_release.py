@@ -223,9 +223,10 @@ def main():
   run(control);return
  D=control["date"];DUE=control["release_at"];SRC=control["source_sha256"];counts=control["counts"]
  native_core=not a.verify_only and control.get("release_scope")=="OWNER_TIMEFORM_NATIVE_CORE_V1"
+ native_editorial=native_core and control.get("mode")=="native_timeform_initial_editorial_v1"
  if native_core:
-  need(control.get("mode")=="native_timeform_initial_core_v1" and control.get("held_products")==["dfs","pick","radar","target"] and all(counts[k]==0 for k in ("sequences","decisions","radar","target")),"Native core exact scope")
-  need(not any(k in control for k in ("finished_pick","editorial","competitive_morning_pins","target_editorial","expected_regression_sha256")),"Native core contains unreviewed products")
+  need(control.get("held_products")==["dfs","pick","radar","target"] and (native_editorial and counts["sequences"]==0 or control.get("mode")=="native_timeform_initial_core_v1" and all(counts[k]==0 for k in ("sequences","decisions","radar","target"))),"Native core exact scope")
+  need(not any(k in control for k in ("finished_pick","competitive_morning_pins","target_editorial","expected_regression_sha256")) and ("editorial" in control)==native_editorial,"Native core contains unreviewed products")
   need(control.get("owner_source_policy")=={"scope":"OWNER_TIMEFORM_NATIVE_CORE_V1","official_source_verified":False,"missing_purse_display":"UNAVAILABLE","post_time_basis":"TIMEFORM_PRINTED_TIME_ZONE_NOT_INDEPENDENTLY_VERIFIED"},"Native source owner control")
  day=date.fromisoformat(D);tz=ZoneInfo("America/New_York");due=datetime.combine(day,time(3),tz).astimezone(timezone.utc)
  need(control["schema_version"]==1 and due.isoformat().replace("+00:00","Z")==DUE and h64(SRC) and h64(control["bundle_sha256"]),"Control identity")
@@ -371,6 +372,21 @@ def main():
   plan=product('pick',control,m,mb,cards,proofs,None,storage,pci,defer_pick=True)
   if plan is not None:commit_pick_plan(storage,plan)
   print("LATE_INITIAL_PICK_ONLY_COMPLETE",D,counts["tracks"],counts["sequences"],"reads",storage.reads,"writes",storage.writes,flush=True)
+  return
+ if native_editorial:
+  # A supplement is allowed only against the already accepted native core, not a
+  # replacement edition. All core objects are read-only and byte checked.
+  stored,md=storage.get(manifest_key)
+  need(stored==mb and md.get("customer_publish_approved")=="true" and md.get("release_at")==DUE,"Native editorial exact prior core manifest")
+  for k,b,expected in objects:
+   old,om=storage.get(k)
+   need(old==b and all(om.get(a)==v for a,v in expected.items()),"Native editorial existing source differs "+k)
+  ed=control["editorial"]
+  need(type(ed["parts"]) is int and 1<=ed["parts"]<=40,"Native editorial parts")
+  enc=b"".join((P/("editorial-part%02d.txt"%i)).read_bytes().strip() for i in range(ed["parts"]))
+  e=open_sealed(enc,ed["cipher_sha256"],ed["raw_sha256"],1000000)
+  for mode in ("radar","target"):product(mode,control,m,mb,cards,proofs,e,storage)
+  print("NATIVE_TIMEFORM_EDITORIAL_STAGE_COMPLETE",D,counts["radar"],counts["target"],flush=True)
   return
  # Prepare the exact reviewed Pick stage once before the track storage loop.
  # An invalid Pick packet does not stop independent core/editorial products.
