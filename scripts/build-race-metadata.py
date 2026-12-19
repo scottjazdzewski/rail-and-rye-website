@@ -24,7 +24,7 @@ for path in sorted(n for n in z.namelist() if n.endswith('/transport-packet.json
   stakes=r['conditions'].lower() in ('stakes','stk') or bool(re.search(r'\b(?:S|H)\.$',cls))
   title=re.sub(r'\bS\.$','Stakes',cls);title=re.sub(r'\bH\.$','Handicap',title)
   source=f'https://www.equibase.com/static/entry/RaceCardIndex{code}{datetime.date.fromisoformat(date):%m%d%y}USA-EQB.html'
-  meta.append(dict(track=name,race=num,purse=purse,title=title,stakes=stakes,post=eastern+' ET',originalPost=original,distance=r['distance'],surface=r['surface'],source=source))
+  meta.append(dict(track=name,race=num,purse=purse,title=title,stakes=stakes,post=eastern+' ET',originalPost=original,distance=r['distance'],surface=r['surface'],source="official-entry-index"))
   horses=[dict(program=h['program_number'],name=h['horse_name'],ml=h['morning_line'],jockey=h.get('jockey') or '',trainer=h.get('trainer') or '') for h in r['entries']]
   races.append(dict(track=dfsname,num=num,post=int(dt.timestamp()*1000),time=eastern,purse=purse,currency='USD',condition=title,grade=r.get('stakes_grade') or '',surface=r['surface'],distance=r['distance'],horses=horses))
 assert len(dates)==len(hashes)==1 and len(tracks)==len(o)

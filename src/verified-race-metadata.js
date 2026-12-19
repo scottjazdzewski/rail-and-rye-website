@@ -8,7 +8,7 @@ export function verifiedRaceIndex(data,date){
  const index=new Map();
  for(const r of data.races){
   const k=normTrack(r.track)+'|'+r.race;
-  if(!normTrack(r.track)||!Number.isInteger(r.race)||r.race<1||!Number.isSafeInteger(r.purse)||r.purse<=0||typeof r.title!=='string'||!r.title.trim()||r.title.length>200||typeof r.stakes!=='boolean'||!/^\d{1,2}:\d{2} [AP]M ET$/.test(r.post)||!clock(r.originalPost)||typeof r.surface!=='string'||typeof r.distance!=='string'||!/^https:\/\/www\.equibase\.com\/static\/entry\/RaceCardIndex[A-Z]+\d{6}USA-EQB\.html$/.test(r.source)||index.has(k))return new Map();
+  if(!normTrack(r.track)||!Number.isInteger(r.race)||r.race<1||!Number.isSafeInteger(r.purse)||r.purse<=0||typeof r.title!=='string'||!r.title.trim()||r.title.length>200||typeof r.stakes!=='boolean'||!/^\d{1,2}:\d{2} [AP]M ET$/.test(r.post)||!clock(r.originalPost)||typeof r.surface!=='string'||typeof r.distance!=='string'||r.source!=='official-entry-index'||index.has(k))return new Map();
   index.set(k,r);
  }
  return index;

@@ -68,7 +68,7 @@ function renderRaceTimeSelect(card){
 function timeLabel(race){
  const raw=String(race.post_time_et||race.post_time||race.postTime||"").trim();
  if(!raw)return "TIME TBA";
- // Printed Timeform clock matches the prior ET schedule convention; retain the qualification until independently confirmed.
+ // Printed source clock matches the prior ET schedule convention; retain the qualification until independently confirmed.
  if(/\(TF; zone unverified\)$/i.test(raw))return raw.replace(/\s*\(TF; zone unverified\)$/i," ET (assumed)");
  if(/^\d{1,2}:\d{2}\s*[AP]M$/i.test(raw))return raw+" ET";
  return raw;
@@ -671,3 +671,4 @@ async function init(){
 q("#rr-dash-horse-close").addEventListener("click",()=>q("#rr-dash-horse-dialog").close());
 init();
 })();
+
