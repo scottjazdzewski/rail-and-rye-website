@@ -415,7 +415,12 @@ def main():
  else:storage.put(manifest_key,mb,{"customer_publish_approved":"true","release_at":DUE})
  if native_core:
   need(not fail,"Native core stage incomplete")
-  print("NATIVE_TIMEFORM_CORE_STAGE_COMPLETE",D,counts["tracks"],counts["races"],counts["active"],flush=True);return
+  print("NATIVE_TIMEFORM_CORE_STAGE_COMPLETE",D,counts["tracks"],counts["races"],counts["active"],flush=True)
+  if "reference" in control:
+   need(control["mode"]=="native_timeform_initial_core_v1" and not native_editorial,"Reference supplement must accompany initial core")
+   from native_pick_reference import run as reference_stage, POLICY as reference_policy, MODE as reference_mode
+   reference_stage(dict(schema_version=1,date=D,release_at=DUE,source_sha256=SRC,mode=reference_mode,release_scope=reference_policy,reference=control["reference"]),storage)
+  return
  if recovery:
   need(not fail,"Pulse baseline write held")
   if late_core and m.get("pci_held_fields"):print("LATE_CORE_CONFIDENCE_HOLDS_VERIFIED",json.dumps(m["pci_held_fields"]),flush=True)
