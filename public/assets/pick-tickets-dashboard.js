@@ -18,7 +18,12 @@
  const ticketLabel=role=>({LEAN:"Lean Ticket",FULL_COVERAGE:"Full Coverage",BEST_POSSIBLE:"Best Possible Ticket"}[role]||role);
  const titleKind=n=>({3:"Pick 3",4:"Pick 4",5:"Pick 5",6:"Pick 6"}[n]||"Pick "+n);
  const sequenceKey=s=>JSON.stringify(s.reference_state!==undefined?["EXPLICIT_POOL_V2",s.pool_id,s.leg_races??Array.from({length:s.end_race-s.start_race+1},(_,i)=>s.start_race+i),s.unit_cents]:[s.name,s.start_race,s.end_race,s.tickets?.[0]?.unit_cents,s.leg_races??null]);
- const raceLabel=s=>s.leg_races?.length?s.leg_races.join(", "):s.start_race+"–"+s.end_race;
+ const raceLabel=s=>{
+  const races=s.leg_races;
+  if(!races?.length)return s.start_race===s.end_race?String(s.start_race):s.start_race+"–"+s.end_race;
+  if(races.length===1)return String(races[0]);
+  return races.every((r,i)=>Number.isInteger(r)&&r===races[0]+i)?races[0]+"–"+races[races.length-1]:races.join(", ");
+ };
  const numberFrom=seq=>seq.leg_races?.length??(seq.end_race-seq.start_race+1);
  const statusText=s=>({PLAY:"PLAY",PASS:"PASS",CONDITIONAL:"CONDITIONAL"}[s]||s);
  const option=(select,key,label)=>{const o=node("option","",label);o.value=key;select.append(o)};
