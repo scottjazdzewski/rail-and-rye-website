@@ -432,7 +432,7 @@
    button.type="button";button.dataset.sequenceKey=sequenceKey(s);
    button.setAttribute("aria-pressed",String(s===selected));
    button.setAttribute("aria-label",s.name+" Races "+raceLabel(s)+" "+statusText(s.play_status));
-   button.append(node("span","rr-pt-seq-range","Races "+raceLabel(s)+(s.leg_races?" · "+s.name:"")),state(s.play_status));
+   button.append(node("span","rr-pt-seq-range","Races "+raceLabel(s)+(s.leg_races&&s.name.trim().toLowerCase()!==titleKind(numberFrom(s)).toLowerCase()?" · "+s.name:"")),state(s.play_status));
    button.addEventListener("click",()=>selectSequence(s));
    E.sequences.append(button);
   });
