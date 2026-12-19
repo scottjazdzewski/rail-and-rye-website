@@ -335,7 +335,10 @@ def main():
   m["scope"]="VERIFIED_PARTIAL_SLATE"
   m["missing_source_tracks"]=control["missing_source_tracks"]
  if pci_holds:m['pci_status']='PARTIAL_CONFIDENCE_HELD';m['pci_held_fields']=pci_holds
- storage=Storage(a.verify_only);fail=['pci'] if pci_holds and not late_core else []
+ # A native morning PCI field hold has already passed the exact inventory and
+ # approved field-hold policy checks above. Keep it visible in the manifest;
+ # do not block independent core/reference staging for the remaining fields.
+ storage=Storage(a.verify_only);fail=['pci'] if pci_holds and not (late_core or native_core) else []
  old_manifest=None;old_meta={};manifest_key="projections/qa/"+D+"/staged-release.json"
  if late_core:
   old_manifest,old_meta=storage.get(manifest_key)
