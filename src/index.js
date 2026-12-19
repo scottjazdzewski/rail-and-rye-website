@@ -1,3 +1,4 @@
+import {withVerifiedRaceMetadata} from './verified-race-metadata.js';
 import {COMPETITIVE_MORNING_SCOPE} from "./pick-competitive-morning.js";
 import {handleProductionStatus} from "./production-control.js";
 import {formatCatalog,formatDefinition,multiFormatEnabled,formatPrice,settleFormat,settleRecentFormats} from "./fantasy-formats.js";
@@ -467,7 +468,7 @@ export default {
       const pulseRoute=path.match(/^\/pulse\/(\d{4}-\d{2}-\d{2})\/([a-z0-9-]+)\/?$/);
       if(pulseRoute)return handlePulsePage(request,env,pulseRoute);
       if(path==="/api/racing-wire"||path.startsWith("/api/preview/racing-wire-")||path.startsWith("/preview/racing-wire-"))return new Response(request.method==="HEAD"?null:"Racing Wire is disabled",{status:410,headers:{...textHeaders,"Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow, noarchive"}});
-      if(path.startsWith("/api/product-tabs/"))return handleProductTabs(request,env,url);
+      if(path.startsWith("/api/product-tabs/"))return withVerifiedRaceMetadata(await handleProductTabs(request,env,url),env,url);
       if(path.startsWith("/api/race-card-alerts/"))return handleRaceCardAlerts(request,env,url);
       if(path.startsWith("/api/membership/"))return handleMembershipApi(request,env,url);
        // Checkout retains the schedule guard. Scheduled/admin publication owns catalog repair; a public browse is not a production trigger.
@@ -569,3 +570,4 @@ export default {
     }).catch(e=>console.warn('Stale racing staging cleanup deferred',String(e).slice(0,140))));
   }
 };
+
