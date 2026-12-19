@@ -78,7 +78,8 @@ def run(control,storage=None,now=None):
                 need(now+timedelta(minutes=2)<post,'Sequence already started or about to start')
             total+=1
         need(old_pools.get(slug,set())<=keys,'Previously delivered pool missing')
-    need(set(by)==seen and len(seen)==p['tracks'] and total==p['tickets'] and total>0,'Complete native track inventory')
+    need((not prior or set(by)==seen) and len(seen)==p['tracks'] and total==p['tickets'] and total>0,'Native track inventory')
+    if not prior and set(by)!=seen:print('NATIVE_COMPETITIVE_PICK_TRACKS_HELD',','.join(sorted(set(by)-seen)),flush=True)
     if old:
         # Archive exact predecessor; conditional CAS preserves any concurrent writer.
         storage.put('pick-tickets/native-reference-history/'+day+'/'+prior+'.json',old,om)
