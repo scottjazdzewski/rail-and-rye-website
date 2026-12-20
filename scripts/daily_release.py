@@ -226,9 +226,10 @@ def main():
   run(control);return
  D=control["date"];DUE=control["release_at"];SRC=control["source_sha256"];counts=control["counts"]
  native_core=not a.verify_only and control.get("release_scope")=="OWNER_TIMEFORM_NATIVE_CORE_V1"
+ native_supplement=native_core and control.get("mode")=="native_timeform_supplement_core_v1"
  native_editorial=native_core and control.get("mode")=="native_timeform_initial_editorial_v1"
  if native_core:
-  need(control.get("held_products")==["dfs","pick","radar","target"] and (native_editorial and counts["sequences"]==0 or control.get("mode")=="native_timeform_initial_core_v1" and all(counts[k]==0 for k in ("sequences","decisions","radar","target"))),"Native core exact scope")
+  need(control.get("held_products")==["dfs","pick","radar","target"] and (native_editorial and counts["sequences"]==0 or (control.get("mode")=="native_timeform_initial_core_v1" or native_supplement and counts["tracks"]==1) and all(counts[k]==0 for k in ("sequences","decisions","radar","target"))),"Native core exact scope")
   need(not any(k in control for k in ("finished_pick","competitive_morning_pins","target_editorial","expected_regression_sha256")) and ("editorial" in control)==native_editorial,"Native core contains unreviewed products")
   need(control.get("owner_source_policy")=={"scope":"OWNER_TIMEFORM_NATIVE_CORE_V1","official_source_verified":False,"missing_purse_display":"UNAVAILABLE","post_time_basis":"TIMEFORM_PRINTED_TIME_ZONE_NOT_INDEPENDENTLY_VERIFIED"},"Native source owner control")
  day=date.fromisoformat(D);tz=ZoneInfo("America/New_York");due=datetime.combine(day,time(3),tz).astimezone(timezone.utc)
@@ -240,7 +241,9 @@ def main():
  late_pick=not a.verify_only and control.get("mode")==LATE_INITIAL_PICK_MODE
  late_editorial_core=not a.verify_only and control.get("mode")=="late_editorial_current_core_v1"
  late_editorial=late_editorial_core or (not a.verify_only and control.get("mode")=="late_editorial_only_20261217")
- if late_core:
+ if native_supplement:
+  need(now.date()==day and now.astimezone(timezone.utc)>=due,"Outside same-day supplemental window")
+ elif late_core:
   need(now.date()==day and now.astimezone(timezone.utc)>=due and "expected_regression_sha256" not in control,"Outside owner-authorized same-day core recovery window")
   need(control.get("release_scope")=="CORE_ONLY_PENDING_PICK_EDITORIAL_V1" and control.get("held_products")==["dfs","pick","radar","target"] and all(counts[k]==0 for k in ("sequences","decisions","radar","target")),"Core-only recovery scope")
   need(not any(k in control for k in ("finished_pick","editorial","competitive_morning_pins","target_editorial")),"Unreviewed product in core recovery")
@@ -284,7 +287,7 @@ def main():
    nr=json.loads(d["tri_receipt_raw"])["rating_resolution_gate"]
    need(nr["status"]=="PASS" and nr["unresolved_fields"]==0 and nr["score_input_changes"].get("jockey_availability_neutralized",0)>=len(pending),"Unassigned rider neutral proof")
   validate(c,f,pending,t,local,native_timeform=native_core)
-  if recovery or late_initial or late_pick or late_editorial:
+  if recovery or late_initial or late_pick or late_editorial or native_supplement:
    first=min(datetime.combine(day,datetime.strptime(r["post_time_et"].replace(" ET",""),"%I:%M %p").time(),tz) for r in c["races"])
    # Single owner-authorized late initial, exact source and sealed scoring packet only.
    approved_late_belmont=(late_core and D=="2026-12-18" and SRC=="aad60ad4a622610af797655aff49943a3bc26ad9cd2da262d4dbc7672188028f" and slugs==["belmont-park"] and t["slug"]=="belmont-park" and t["raw_sha256"]=="b26fff4fd8d05397d95a875c3bed217910fe7bd05f01200bb5140c2310810c4c" and d["original_pdf_sha256"]=="c93cc34612c1aaf02eb499e5af2a69115c49cb2b9fbc7ec999d2989968bd7662" and control.get("owner_late_initial_override")=={"date":D,"track":"belmont-park","source_sha256":SRC,"packet_sha256":t["raw_sha256"],"scope":"INITIAL_PRESCRATCH_ONLY"})
@@ -339,6 +342,9 @@ def main():
  # approved field-hold policy checks above. Keep it visible in the manifest;
  # do not block independent core/reference staging for the remaining fields.
  storage=Storage(a.verify_only);fail=['pci'] if pci_holds and not (late_core or native_core) else []
+ if native_supplement:
+  from native_supplement_scope import ScopedStorage
+  storage=ScopedStorage(storage,D,slugs[0])
  old_manifest=None;old_meta={};manifest_key="projections/qa/"+D+"/staged-release.json"
  if late_core:
   old_manifest,old_meta=storage.get(manifest_key)
@@ -420,9 +426,13 @@ def main():
   need(not fail,"Native core stage incomplete")
   print("NATIVE_TIMEFORM_CORE_STAGE_COMPLETE",D,counts["tracks"],counts["races"],counts["active"],flush=True)
   if "reference" in control:
-   need(control["mode"]=="native_timeform_initial_core_v1" and not native_editorial,"Reference supplement must accompany initial core")
+   need((control["mode"]=="native_timeform_initial_core_v1" or native_supplement) and not native_editorial,"Reference supplement must accompany initial core")
    from native_pick_reference import run as reference_stage, POLICY as reference_policy, MODE as reference_mode
-   reference_stage(dict(schema_version=1,date=D,release_at=DUE,source_sha256=SRC,mode=reference_mode,release_scope=reference_policy,reference=control["reference"]),storage)
+   rc=dict(schema_version=1,date=D,release_at=DUE,source_sha256=SRC,mode=reference_mode,release_scope=reference_policy,reference=control["reference"])
+   if native_supplement:
+    from competitive_native_pick import run as competitive_reference
+    competitive_reference(rc,storage,supplement=True)
+   else:reference_stage(rc,storage)
   return
  if recovery:
   need(not fail,"Pulse baseline write held")
