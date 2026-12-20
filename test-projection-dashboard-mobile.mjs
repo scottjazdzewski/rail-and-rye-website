@@ -257,7 +257,7 @@ assert.equal(els.get("rr-dash-app").dataset.mode,"all");
 assert.equal(els.get("rr-dash-global-timeline").hidden,false);
 assert.deepEqual(els.get("rr-dash-all-races").children.map(option=>option.textContent),[
  "4:30 PM ET · Zia Park · Race 2",
- "6:00 PM · Del Mar · Race 6",
+ "6:00 PM ET · Del Mar · Race 6",
  "8:05 PM ET · Del Mar · Race 4"
 ],"Full-day timeline must sort races across all returned tracks by real post times");
 assert.equal(els.get("rr-dash-all-races").value,"1","Current selected race remains in its true timeline position");
