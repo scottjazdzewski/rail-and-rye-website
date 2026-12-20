@@ -7,7 +7,10 @@ const need=(ok,msg)=>{if(!ok)throw Error(msg)};
 const parse=o=>JSON.parse(o.raw);
 const approved=o=>o?.meta?.customer_publish_approved==='true';
 export function prepareNativeScratchPick({date,slug,track,objects,priorCardRaw,finalCardRaw,revision,customerReference}){
- const get=k=>objects[k],sr=get('pick-tickets/native-reference-stage/'+date+'.json'),manifest=get('projections/qa/'+date+'/staged-release.json');
+ const get=k=>objects[k],primary=get('projections/qa/'+date+'/staged-release.json');
+ const initial=primary&&parse(primary).tracks.some(t=>t.slug===slug);
+ const manifest=initial?primary:get('projections/qa/'+date+'/supplements/'+slug+'/staged-release.json');
+ const sr=get('pick-tickets/native-reference-stage/'+date+(initial?'':'/'+slug)+'.json');
  need(sr&&approved(manifest),'Original native stage or manifest absent');
  const s=parse(sr),m=parse(manifest),pin=sha(sr.raw);
  need(sr.meta.stage_only==='true'&&sr.meta.customer_publish_approved==='false'&&sr.meta.sha256===pin&&sr.meta.reference_policy===s.policy&&sr.meta.edition===s.edition&&sr.meta.release_at===s.release_at&&sr.meta.source_sha256===s.source_sha256&&manifest.meta.release_at===s.release_at&&m.scope==='OWNER_TIMEFORM_NATIVE_CORE_V1'&&m.status==='VERIFIED_STAGED'&&m.race_date===date&&s.date===date&&m.source_sha256===s.source_sha256&&m.release_at===s.release_at,'Original approved native stage binding');
