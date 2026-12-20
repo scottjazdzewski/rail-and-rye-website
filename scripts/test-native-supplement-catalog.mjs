@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {qualifySupplement} from "../src/native-supplement-catalog.js";
+import {releaseAt3amEastern} from "../src/publication-schedule.js";
+const sha=s=>createHash("sha256").update(s).digest("hex");
+const day="2026-12-20",slug="mahoning-valley",track="Mahoning Valley",due=releaseAt3amEastern(day,0).replace(" ","T")+"Z",root="projections/qa/"+day,scope="OWNER_TIMEFORM_NATIVE_CORE_V1",ap={customer_publish_approved:"true",release_at:due};
+const ck="projections/dashboard/"+day+"/"+slug+".json",fk="projections/f4-ordered/"+day+"/"+slug+".json",bk="race-day-pulse/prescratch/"+day+"/"+slug+".json";
+const db=new Map(),b={get:async k=>db.get(k)||null};
+function put(k,o,md={}){const raw=JSON.stringify(o);db.set(k,{customMetadata:md,json:async()=>JSON.parse(raw),text:async()=>raw});return sha(raw)}
+const old={race_date:day,track_name:track,projection_status:"prescratch",races:[{entries:[{},{}]}],model_receipts:{f4_sha256:"a"}},oldf={date:day,track_name:track,f4_receipt_sha256:"a"};
+const ch=put(ck,old,ap),fh=put(fk,oldf,ap);
+put(bk,old,{stage:"PRESCRATCH_PULSE_BASE",original_source_sha256:ch});
+const m={scope,status:"VERIFIED_STAGED",race_date:day,release_at:due,tracks:[{slug,name:track,races:1,runners:2,dashboard_sha256:ch,ordered_sha256:fh}]};
+put(root+"/staged-release.json",{...m,tracks:[{slug:"other"}]},ap);
+put(root+"/supplements/"+slug+"/staged-release.json",m,ap);
+const delivery={date:day,slug,status:"STORAGE_READBACK_VERIFIED"};
+put("production/native-supplements/"+day+"/"+slug+"/delivery.json",delivery,{...ap,sha256:sha(JSON.stringify(delivery))});
+assert.deepEqual(await qualifySupplement(b,day,slug,Date.parse(due)),{track,slug});
+const scratch={...old,projection_status:"scratch_final",races:[{entries:[{}]}],model_receipts:{f4_sha256:"b"}},fs={...oldf,f4_receipt_sha256:"b"};
+const c2=put(ck,scratch,{...ap,stage:"SCRATCH_FINAL"}),f2=put(fk,fs,ap);
+await assert.rejects(qualifySupplement(b,day,slug,Date.parse(due)),/Scratch supplement approval/);
+const r={status:"VERIFIED_SCRATCH_RELEASE",date:day,slug,track,packet_sha256:"a".repeat(64),objects:{[ck]:c2,[fk]:f2}};
+const dir="production/scratch-release/"+day+"/"+slug+"/",md={...ap,content_sha256:sha(JSON.stringify(r))};
+put(dir+"latest.json",r,md);put(dir+"receipts/"+r.packet_sha256+".json",r,md);
+assert.deepEqual(await qualifySupplement(b,day,slug,Date.parse(due)),{track,slug});
+put(fk,{...fs,f4_receipt_sha256:"c"},ap);
+await assert.rejects(qualifySupplement(b,day,slug,Date.parse(due)));
+console.log("Native supplement catalog authority tests passed");

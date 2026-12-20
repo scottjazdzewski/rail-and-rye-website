@@ -19,6 +19,7 @@ import { handleCommerce, sendQueuedEmails, checkoutReadiness, publicProductForSh
 import {handleAdminBundles,BUNDLE_KEY} from './bundles.js';
 import {syncDailyBundles,ensureUpcomingProductReleaseSchedules} from './daily-bundles.js';
 import {repairNovember30Universal} from './nov30-universal-repair.js';
+import {syncNativeSupplementCatalog} from "./native-supplement-catalog.js";
 import {syncStagedRaceCardCatalog,releaseNovember30CardsEarly,syncDecember1MvrSupplement,syncDecember2MvrSupplement,syncDecember11OaklawnSupplement} from './staged-race-card-catalog.js';
 import {prepareScheduledRadarStages} from './longshot-radar-staging.js';
 import {prepareScheduledTargetStages,registerVerifiedNovember30Target,registerVerifiedDecember4Target,registerVerifiedDecember10Target} from './target-list-staging.js';
@@ -554,7 +555,8 @@ export default {
         if(await b.head('intelligence/longshot-radar/staging/'+date+'/revision-0001.json')&&!await b.head('intelligence/longshot-radar/staging/'+date+'/prepared-0001.json'))tasks.add('radar');
         if(await b.head('intelligence/target-list/staging/'+date+'/revision-0001.json')&&!await b.head('intelligence/target-list/staging/'+date+'/prepared-0001.json'))tasks.add('target');
       }
-      if(!tasks.size)return;
+      const supplement=await syncNativeSupplementCatalog(env,controller.scheduledTime);
+      if(!tasks.size&&!supplement.registered)return;
       const actions={cards:()=>syncStagedRaceCardCatalog(env,controller.scheduledTime),pick:()=>prepareScheduledPickStages(env,controller.scheduledTime),radar:()=>prepareScheduledRadarStages(env,controller.scheduledTime),target:()=>prepareScheduledTargetStages(env,controller.scheduledTime)};
       for(const name of tasks){try{console.info('Native catalog '+name,JSON.stringify(await actions[name]()));}catch(e){console.warn('Native catalog '+name+' held',String(e?.message||e).slice(0,200));}}
       await syncDailyBundles(env);
