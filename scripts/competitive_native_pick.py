@@ -12,7 +12,7 @@ from native_pick_reference import POLICY, MODE, validate_row
 EDITION='OWNER_TIMEFORM_COMPETITIVE_PICK_V2'
 ET=ZoneInfo('America/New_York')
 
-def run(control,storage=None,now=None,*,supplement=False):
+def run(control,storage=None,now=None,*,supplement=False,source_dir=None):
     storage=storage if storage is not None else Storage(False)
     day,due,src=control['date'],control['release_at'],control['source_sha256']
     p=control['reference'];prior=p.get('prior_raw_sha256')
@@ -23,7 +23,7 @@ def run(control,storage=None,now=None,*,supplement=False):
     expected=datetime.combine(race_day,time(3),ET).astimezone(timezone.utc)
     need(due==expected.isoformat().replace('+00:00','Z'),'Release time')
     fname='native-pick-competitive-revision.enc.txt' if prior else 'native-pick-reference.enc.txt'
-    enc=(Path('private-ingest')/day.replace('-','')/fname).read_bytes().strip()
+    enc=((Path(source_dir) if source_dir else Path('private-ingest')/day.replace('-',''))/fname).read_bytes().strip()
     packet=open_sealed(enc,p['cipher_sha256'],p['raw_sha256'],1500000)
     need(set(packet)=={'date','release_at','source_sha256','policy','edition','tracks'} and packet['date']==day and packet['release_at']==due and packet['source_sha256']==src and packet['policy']==POLICY and packet['edition']==EDITION,'Competitive packet identity')
     # Preserve full sealed intake totals; independently hold any unverified coupled-interest sequence.
