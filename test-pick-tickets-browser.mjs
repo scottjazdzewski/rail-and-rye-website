@@ -39,6 +39,10 @@ const synthetic={cards:fixture.cards.map(x=>({...x,card:{
    }]
   };
  }
+ // Native source terminology must never leak into plain sequence labels.
+ const nativeAlias=synthetic.cards[0].card.sequences[0];
+ nativeAlias.name="Bet 3";
+ nativeAlias.leg_races=nativeAlias.tickets[0].legs.map(l=>l.race_number);
  synthetic.cards[0].card.source_receipt.reference="CI-RIDER_CHANGES_PENDING";
  synthetic.cards[0].card.score_verification_status="CURRENT_FIELD_COMPLETE_SCORING_AND_MANIFEST_PENDING";
  synthetic.cards[0].card.sequences[0].tickets[0].title="Rail & Rye Interim Focused Ticket";
@@ -91,6 +95,7 @@ try{
   assert.equal(await page.locator("#rr-pt-mock, #rr-pt-file, #rr-pt-upload").count(),0,"No staging controls.");
   assert.equal(await page.locator(".rr-pt-sequence-tab").count(),3,"one Pick 3 tab per available sequence");
   assert.equal(await page.locator(".rr-pt-seq-range").allTextContents().then(x=>x.join("|")),"Races 1–3|Races 4–6|Races 7–9");
+  assert.equal(await page.locator(".rr-pt-ticket-header h2").innerText(),"Pick 3 · Races 1–3","Native Bet 3 is displayed as Pick 3");
   assert.equal(await page.locator(".rr-pt-race-row").count(),3,"Pick 3 has three complete race legs");
   assert.deepEqual(await page.locator(".rr-pt-pwin-value").allTextContents(),["—","—","—"],"missing PWIN is not fabricated");
   assert.equal(await page.locator(".rr-pt-interim-model-label").count(),0,"scratch-day status banner is not customer-facing");

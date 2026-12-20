@@ -25,6 +25,18 @@
   return races.every((r,i)=>Number.isInteger(r)&&r===races[0]+i)?races[0]+"–"+races[races.length-1]:races.join(", ");
  };
  const numberFrom=seq=>seq.leg_races?.length??(seq.end_race-seq.start_race+1);
+ // Source aliases are presentation only: keep the original pool name and key for selection.
+ const displaySequenceName=s=>{
+  const raw=String(s.name||"").trim(),count=numberFrom(s);
+  return (raw.replace(/\b(?:bet|pick)\s*([3-6])\b/gi,(match,n)=>Number(n)===count?titleKind(count):match)||titleKind(count));
+ };
+ const sequenceQualifier=s=>displaySequenceName(s)
+  .replace(new RegExp("\\bPick\\s+"+numberFrom(s)+"\\b","i"),"")
+  .replace(/^[\s·–—-]+|[\s·–—-]+$/g,"").replace(/\s{2,}/g," ").trim();
+ const sequenceTabLabel=s=>{
+  const qualifier=sequenceQualifier(s);
+  return "Races "+raceLabel(s)+(qualifier?" · "+qualifier:"");
+ };
  const statusText=s=>({PLAY:"PLAY",PASS:"PASS",CONDITIONAL:"CONDITIONAL"}[s]||s);
  const option=(select,key,label)=>{const o=node("option","",label);o.value=key;select.append(o)};
  const setMessage=(text,visible=true)=>{E.status.hidden=!visible;E.status.textContent=text;};
@@ -378,7 +390,7 @@
   const box=node("section","rr-pt-ticket-screen");
   const head=node("div","rr-pt-ticket-header"),left=node("div","rr-pt-ticket-title");
   left.append(node("span","rr-pt-kicker","RAIL & RYE PICK TICKETS"));
-  left.append(node("h2","",activeSeq.name+" · Races "+raceLabel(activeSeq)));
+  left.append(node("h2","",displaySequenceName(activeSeq)+" · Races "+raceLabel(activeSeq)));
   const post=item.post_times_by_race?.[String(activeSeq.start_race)];
   if(post)left.append(node("span","rr-pt-sequence-post","POST TIME · "+post));
   const pending=card.last_published_reference?.status==="UPDATE_PENDING";
@@ -431,8 +443,8 @@
    const button=node("button","rr-pt-sequence-tab");
    button.type="button";button.dataset.sequenceKey=sequenceKey(s);
    button.setAttribute("aria-pressed",String(s===selected));
-   button.setAttribute("aria-label",s.name+" Races "+raceLabel(s)+" "+statusText(s.play_status));
-   button.append(node("span","rr-pt-seq-range","Races "+raceLabel(s)+(s.leg_races&&s.name.trim().toLowerCase()!==titleKind(numberFrom(s)).toLowerCase()?" · "+s.name:"")),state(s.play_status));
+   button.setAttribute("aria-label",displaySequenceName(s)+" Races "+raceLabel(s)+" "+statusText(s.play_status));
+   button.append(node("span","rr-pt-seq-range",sequenceTabLabel(s)),state(s.play_status));
    button.addEventListener("click",()=>selectSequence(s));
    E.sequences.append(button);
   });
