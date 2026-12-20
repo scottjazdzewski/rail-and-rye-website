@@ -110,15 +110,15 @@ function approvedRaceSaddle(raceNumber){
  }
  return makeNode("span","rr-race-saddle-fallback",String(raceNumber));
 }
-function expandedRaceClass(value){
- const raw=String(value??"").trim();
- const key=raw.toLowerCase().replace(/[.\s-]/g,"");
- return ({clm:"Claiming",alw:"Allowance",mdclm:"Maiden Claiming",mdcl:"Maiden Claiming",mcl:"Maiden Claiming",msw:"Maiden Special Weight",maiden:"Maiden",stralw:"Starter Allowance",str:"Starter Allowance",soc:"Starter Optional Claiming",stroc:"Starter Optional Claiming",aoc:"Allowance Optional Claiming",oc:"Optional Claiming",moc:"Maiden Optional Claiming",roc:"Ratings Optional Claiming",rh:"Ratings Handicap",stakes:"Stakes",stk:"Stakes"})[key]||"";
-}
 function compactRaceTitle(value){
  const title=String(value||"").trim();
  const match=title.match(/^(Maiden Special Weight|Maiden Optional Claiming|Maiden Claiming|Maiden Allowance|Allowance Optional Claiming|Starter Optional Claiming|Starter Allowance|Starter Handicap|Optional Claiming|Allowance|Claiming|Maiden|Ratings Handicap)\s+\$\s*\d[\d,]*(?:\.\d+)?\s*[KM]?(?:\s*[-–—/]\s*\$?\s*\d[\d,]*(?:\.\d+)?\s*[KM]?)?$/i);
  return match?match[1]:(expandedRaceClass(title)||title);
+}
+function expandedRaceClass(value){
+ const raw=String(value??"").trim();
+ const key=raw.toLowerCase().replace(/[.\s-]/g,"");
+ return ({clm:"Claiming",alw:"Allowance",mdclm:"Maiden Claiming",mdcl:"Maiden Claiming",mcl:"Maiden Claiming",msw:"Maiden Special Weight",maiden:"Maiden",stralw:"Starter Allowance",str:"Starter Allowance",soc:"Starter Optional Claiming",stroc:"Starter Optional Claiming",aoc:"Allowance Optional Claiming",oc:"Optional Claiming",moc:"Maiden Optional Claiming",roc:"Ratings Optional Claiming",rh:"Ratings Handicap",stakes:"Stakes",stk:"Stakes"})[key]||"";
 }
 function editorialRacePresentation(race){
  const fromHelper=globalThis.RRRaceTitles?.describe?.(race);
