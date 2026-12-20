@@ -212,6 +212,8 @@ def main():
   need(not a.verify_only,"Supplement is not a fixture")
   cp=a.supplement_control
  control=json.loads(cp.read_text())
+ if a.supplement_control:
+  need(control.get("mode")=="native_timeform_supplement_core_v1" and control.get("release_scope")=="OWNER_TIMEFORM_NATIVE_CORE_V1","Supplement control must be native only")
  if not a.verify_only and control.get("mode")=="late_verified_pick_low_fallback_v1":
   from late_verified_pick_low_fallback import run
   run(control);return
