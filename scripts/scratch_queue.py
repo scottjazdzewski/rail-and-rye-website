@@ -7,8 +7,8 @@ from zoneinfo import ZoneInfo
 import json,re,sys,subprocess,os,hashlib
 from scratch_release_inventory import native_intake,release_object_keys,NATIVE_LANE
 ROOT=Path('private-ingest/scratch-release')
-def select(records,date):
-    selected={}
+def select(records,date,conflicts=None):
+    selected={};latest_conflicts=set()
     for p,m in records:
         if m.get('date')!=date:continue
         slug=m.get('slug','');h=m.get('raw_sha256','')
@@ -24,9 +24,12 @@ def select(records,date):
         elif p.name=='current.json':order=-1
         else:raise ValueError('Immutable intake requires notice_at')
         old=selected.get(slug)
-        if old and old[0]==order and old[2]['raw_sha256']!=h:raise ValueError('Conflicting packets at identical notice revision: '+slug)
-        if not old or order>old[0]:selected[slug]=(order,p,m)
-    return [x[1] for x in sorted(selected.values(),key=lambda x:(x[0],x[2]['slug']))]
+        if not old or order>old[0]:
+            selected[slug]=(order,p,m);latest_conflicts.discard(slug)
+        elif old[0]==order and old[2]['raw_sha256']!=h:latest_conflicts.add(slug)
+    if conflicts is None and latest_conflicts:raise ValueError('Conflicting packets at identical notice revision: '+','.join(sorted(latest_conflicts)))
+    if conflicts is not None:conflicts.extend(sorted(latest_conflicts))
+    return [x[1] for x in sorted(selected.values(),key=lambda x:(x[0],x[2]['slug'])) if x[2]['slug'] not in latest_conflicts]
 def intake_gaps(date, records, expected):
     """A supplied notice remains open until its track has a current sealed packet."""
     if expected is None:return []
@@ -97,7 +100,8 @@ def main():
     # Legacy pointer is fallback only. Immutable queue supersedes it.
     if not any(json.loads(p.read_text()).get('date')==date for p in paths) and (ROOT/'current.json').is_file():paths.append(ROOT/'current.json')
     records=[(p,json.loads(p.read_text())) for p in paths]
-    jobs=select(records,date)
+    conflicts=[];jobs=select(records,date,conflicts)
+    for slug in conflicts:print('SCRATCH_QUEUE_TRACK_HELD',slug,'Conflicting packets at identical newest notice revision',flush=True)
     ledger=ROOT/'expected'/ (date+'.json')
     expected=json.loads(ledger.read_text()) if ledger.is_file() else None
     gaps=completion_gaps(date,[json.loads(p.read_text()) for p in jobs],expected)
@@ -113,7 +117,7 @@ def main():
             if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None
             raise
         return o['Body'].read(),o['Metadata']
-    failed=[]
+    failed=list(conflicts)
     for p in jobs:
         m=json.loads(p.read_text());print('SCRATCH_QUEUE_TRACK',m['slug'],flush=True)
         try:
