@@ -28,6 +28,23 @@ def history(date):
         yield ref,manifest,lambda prefix=prefix:read(prefix+path.rsplit('/',1)[0]+'/pci.enc.txt',public,1000000).strip()
 
 def issued_track(date,slug,open_sealed,get,morning,history_source=history,current_loader=load_bundle):
+    from pathlib import Path
+    from native_supplement_scope import select_keys,primary_keys
+    stage_key,_=select_keys(get,date,slug)
+    if stage_key!=primary_keys(date)[0]:
+        folder=Path('private-ingest/native-supplement')/date/slug
+        b,m=load_bundle(date,open_sealed,folder=folder)
+        t=b['tracks'].get(slug)
+        staged=get(stage_key)
+        stage=json.loads(staged['raw'])
+        need(m['source_sha256']==stage['source_sha256'] and t is not None and morning,'Supplement PCI scope')
+        raw=morning['raw'].encode();card=json.loads(raw)
+        need(t['morning_card_sha256']==sha(raw)==stage['tracks'][0]['dashboard_sha256'] and t['f4_sha256']==card['model_receipts']['f4_sha256'],'Supplement PCI original card')
+        _,pr=overlay(raw,t,morning=True)
+        key='production/pci/'+date+'/'+slug+'/'+pr['rated_sha256']+'.json';receipt=get(key)
+        expected={'schema_version':1,'status':'VERIFIED_PCI_DISPLAY_PARTIAL' if pr['held_races'] else 'VERIFIED_PCI_DISPLAY_REVISION','date':date,'slug':slug,'ledger_sha256':b['ledger_sha256'],'rules_sha256':b['rules_sha256'],'checkpoint_sha256':t['checkpoint_sha256'],'tri_sha256':t['tri_sha256'],'f4_sha256':t['f4_sha256'],**pr}
+        need(receipt and receipt['meta'].get('customer_publish_approved')=='true' and receipt['meta'].get('sha256')==sha(receipt['raw'].encode()) and json.loads(receipt['raw'])==expected,'Supplement PCI issued receipt')
+        return t
     bundle,manifest=current_loader(date,open_sealed)
     if slug in bundle['tracks']:return bundle['tracks'][slug]
     # Normal complete-slate publication makes no history request or extra read.

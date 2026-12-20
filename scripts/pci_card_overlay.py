@@ -57,9 +57,9 @@ def overlay(raw,t,*,morning=False):
  mapping=','.join(levels)
  md={'pci_policy':'RR_PCI_V08_MORNING_FROZEN','pci_parent_sha256':sha(raw),'pci_levels':mapping,'pci_levels_sha256':sha(mapping.encode()),'pci_rated_sha256':sha(revised),'pci_morning_sha256':t['morning_card_sha256']}
  return md,{'rated':rated,'held_races':held,'rated_sha256':sha(revised),'parent_sha256':sha(raw)}
-def load_bundle(date,open_sealed):
+def load_bundle(date,open_sealed,folder=None):
  from pathlib import Path
- p=Path('private-ingest')/date.replace('-','');m=json.loads((p/'pci-manifest.json').read_text())
+ p=Path(folder) if folder else Path('private-ingest')/date.replace('-','');m=json.loads((p/'pci-manifest.json').read_text())
  need(m['date']==date,'PCI manifest date')
  enc=(p/'pci.enc.txt').read_bytes().strip()
  return validate_ledger(open_sealed(enc,m['cipher_sha256'],m['raw_sha256'],500000),m),m

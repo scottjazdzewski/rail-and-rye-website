@@ -118,6 +118,8 @@ def main():
   need(all(r['official_evidence_origin']=='OWNER_SUPPLIED_TEXT_AMENDMENT' and r['official_evidence_sha256']==q['latest_notice_sha256'] and r['official_retrieved_at']==q['official_snapshot_at'] for r in q['races']),'Owner amendment provenance')
  else:
   need(q.get('evidence_policy')!='OWNER_SUPPLIED_TEXT_AMENDMENT','Unknown amendment policy')
+ from native_supplement_scope import select_keys
+ stage_key,pick_key=select_keys(get,D,T)
  # Complete source roster before any product writes, including DFS.
  conditional=None
  if D>='2026-12-09':
@@ -130,14 +132,14 @@ def main():
    from timeform_authority import validate as validate_ae_authority
    need(q.get('evidence_policy')=='OWNER_SUPPLIED_NOTICE_AS_OF' and (n.get('reserve_disposition_evidence') or {}).get('kind')=='OWNER_TIMEFORM_ORDERED_AE_V1','Manifest AE authority requires genuine source-derived screenshot policy')
    validate_ae_authority(morning['raw'],conditional['raw'],n,ae_authority)
-   stage=get('projections/qa/'+D+'/staged-release.json')
+   stage=get(stage_key)
    need(stage and stage['meta'].get('customer_publish_approved')=='true','Approved original stage required for source-derived roster')
    st=json.loads(stage['raw']);rows=[v for v in st['tracks'] if v['slug']==T]
    need(st['schema_version']==1 and st['status']=='VERIFIED_STAGED' and st['race_date']==D and len(rows)==1 and rows[0]['name']==N and rows[0]['dashboard_sha256']==ae_authority['morning_sha256'] and stage['meta'].get('release_at')==st['release_at'],'Source-derived roster stage identity')
    need(conditional['meta'].get('customer_publish_approved')=='true' and conditional['meta'].get('source_sha256')==st['source_sha256'] and conditional['meta'].get('release_at')==st['release_at'],'Source-derived conditional authority')
   if native is not None:
    from native_scratch_authority import verify as verify_native
-   q['native_source_authority']=verify_native(p|{'notice':n|{'scoring_final_state_raw':state_raw}},morning,conditional,get('projections/qa/'+D+'/staged-release.json'),get('pick-tickets/native-reference-stage/'+D+'.json'),tr,fr)
+   q['native_source_authority']=verify_native(p|{'notice':n|{'scoring_final_state_raw':state_raw}},morning,conditional,get(stage_key),get(pick_key),tr,fr)
    ae=q['native_source_authority']
   else:ae=roster_gate(json.loads(morning['raw']),json.loads(conditional['raw']),q,n,p['races'],ae_authority)
   print('FULL_SOURCE_RESERVE_ROSTER_PASS',T,ae,flush=True)
@@ -148,8 +150,8 @@ def main():
  if native is not None:
   # Separate native-only route; never substitute for an issued official Pick.
   need(finished is None and competitive is None and isinstance(native,dict) and native.get('status')=='PRIVATE_NATIVE_SCRATCH_PICK_REVISION_NOT_APPROVED' and native.get('release_eligible') is False,'Native scratch Pick packet boundary')
-  sm=get('projections/qa/'+D+'/staged-release.json')
-  np=get('pick-tickets/native-reference-stage/'+D+'.json')
+  sm=get(stage_key)
+  np=get(pick_key)
   need(sm and np and sm['meta'].get('customer_publish_approved')=='true' and json.loads(sm['raw']).get('scope')=='OWNER_TIMEFORM_NATIVE_CORE_V1' and np['meta'].get('sha256')==sha(np['raw'].encode())==native['original_stage_sha256'],'Exact native stage required')
   need(get('racing-intelligence/product-tabs/pick-tickets/'+D+'/'+T+'.json') is None,'Native route cannot replace issued official Pick')
  elif competitive is not None:
@@ -169,16 +171,24 @@ def main():
   with urllib.request.urlopen(req,timeout=15) as resp:health=json.loads(resp.read(65537))
   need(health.get('native_scratch_reader')==NATIVE_LANE and health.get('storage')=='connected' and health.get('database')=='bound','Native scratch reader not deployed; no product writes')
  # DFS consumes only official withdrawals, never model prices.
- dk='fantasy/scratches/'+D+'.json';prior=get(dk);old=json.loads(prior['raw']) if prior else None
- excluded=prior_excluded_dfs_withdrawals(N,json.loads(conditional['raw']) if conditional else {},json.loads(Path('public/fantasy/slate-'+D+'.json').read_text()))
- notices=[{'track':N,'race':x['race'],'program':x['program'],'horse':x['horse'],'observed_at':clock(n['latest_notice_received_at']).astimezone(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z'),'source':'OWNER_SUPPLIED_OFFICIAL_NOTICE' if q.get('evidence_policy') in ('OWNER_SUPPLIED_NOTICE_AS_OF','OWNER_SUPPLIED_TEXT_AMENDMENT') else n['official_url']} for x in n['scratches'] if (x['race'],x['program'],x['horse'].casefold()) not in excluded]
- if excluded:print('DFS_ALREADY_EXCLUDED_FROM_FROZEN_SALARY_SLATE',len(excluded),flush=True)
- dfs=node('scripts/publish_fantasy_scratches.mjs',{'notice':{'schema_version':1,'date':D,'notices':notices},'prior':old})
- dv={'raw':dfs['raw'],'meta':{'sha256':dfs['sha256'],'official_scratch_only':'true','revision':str(dfs['revision']),'customer_publish_approved':'true'}}
- if not prior or prior['raw']!=dv['raw'] or any(prior['meta'].get(k)!=v for k,v in dv['meta'].items()):
-  if prior:immutable(root+'previous/dfs-'+sha(prior['raw'].encode())+'.json',prior)
-  put(dk,dv,prior)
- print('DFS_SCRATCH_READBACK_SALARIES_UNCHANGED',dfs['count'],flush=True)
+ from scratch_release_inventory import dfs_supplement_excluded
+ slate=json.loads(Path('public/fantasy/slate-'+D+'.json').read_text())
+ from native_supplement_scope import primary_keys
+ dfs_excluded=dfs_supplement_excluded(N,slate,native is not None and stage_key!=primary_keys(D)[0])
+ if dfs_excluded:
+  dfs={'revision':None}
+  print('DFS_SUPPLEMENT_NOT_IN_FROZEN_SLATE',T,flush=True)
+ else:
+  dk='fantasy/scratches/'+D+'.json';prior=get(dk);old=json.loads(prior['raw']) if prior else None
+  excluded=prior_excluded_dfs_withdrawals(N,json.loads(conditional['raw']) if conditional else {},slate)
+  notices=[{'track':N,'race':x['race'],'program':x['program'],'horse':x['horse'],'observed_at':clock(n['latest_notice_received_at']).astimezone(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z'),'source':'OWNER_SUPPLIED_OFFICIAL_NOTICE' if q.get('evidence_policy') in ('OWNER_SUPPLIED_NOTICE_AS_OF','OWNER_SUPPLIED_TEXT_AMENDMENT') else n['official_url']} for x in n['scratches'] if (x['race'],x['program'],x['horse'].casefold()) not in excluded]
+  if excluded:print('DFS_ALREADY_EXCLUDED_FROM_FROZEN_SALARY_SLATE',len(excluded),flush=True)
+  dfs=node('scripts/publish_fantasy_scratches.mjs',{'notice':{'schema_version':1,'date':D,'notices':notices},'prior':old})
+  dv={'raw':dfs['raw'],'meta':{'sha256':dfs['sha256'],'official_scratch_only':'true','revision':str(dfs['revision']),'customer_publish_approved':'true'}}
+  if not prior or prior['raw']!=dv['raw'] or any(prior['meta'].get(k)!=v for k,v in dv['meta'].items()):
+   if prior:immutable(root+'previous/dfs-'+sha(prior['raw'].encode())+'.json',prior)
+   put(dk,dv,prior)
+  print('DFS_SCRATCH_READBACK_SALARIES_UNCHANGED',dfs['count'],flush=True)
  objects={};original={};updates={}
  def load(k):
   if k not in original:
@@ -196,7 +206,8 @@ def main():
  ck='projections/dashboard/'+D+'/'+T+'.json';fk='projections/f4-ordered/'+D+'/'+T+'.json';qk='projections/qa/'+D+'/final-fields/'+T+'.json';bk='race-day-pulse/same-state/'+D+'/'+T+'.json'
  c=load(ck);f=load(fk);priorproof=load(qk);load(bk)
  if native is not None:
-  load('pick-tickets/native-reference-stage/'+D+'.json')
+  load(pick_key)
+  load(stage_key)
   load('pick-tickets/native-scratch-stage/'+D+'/'+T+'.json')
   latest=load(root+'latest.json')
   if latest:
@@ -331,6 +342,7 @@ def main():
  publish_verified_updates(updates,original,write,verify,rollback)
  receipt={'schema_version':1,'status':'VERIFIED_SCRATCH_RELEASE','date':D,'track':N,'slug':T,'packet_sha256':a['raw_sha256'],'races':s['races'],'runners':s['active_runners'],'scratches':len(n['scratches']),'results':result,'pci':pci_report,'dfs_revision':dfs['revision'],'objects':{k:sha(v['raw'].encode()) for k,v in updates.items()},'published_at':stamp}
  if native is not None:receipt['notice_sha256']=n['notice_image_sha256']
+ if dfs_excluded:receipt['dfs_status']='NOT_IN_FROZEN_SLATE'
  rr=obj(receipt,{'customer_publish_approved':'true','content_sha256':sha(compact(receipt))})
  immutable(receiptkey,rr);put(root+'latest.json',rr,get(root+'latest.json'))
  print('VERIFIED_SCRATCH_RELEASE',D,T,s['races'],s['active_runners'],len(n['scratches']),result,flush=True)

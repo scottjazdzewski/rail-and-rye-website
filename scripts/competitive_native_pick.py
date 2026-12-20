@@ -12,7 +12,7 @@ from native_pick_reference import POLICY, MODE, validate_row
 EDITION='OWNER_TIMEFORM_COMPETITIVE_PICK_V2'
 ET=ZoneInfo('America/New_York')
 
-def run(control,storage=None,now=None):
+def run(control,storage=None,now=None,*,supplement=False,source_dir=None):
     storage=storage if storage is not None else Storage(False)
     day,due,src=control['date'],control['release_at'],control['source_sha256']
     p=control['reference'];prior=p.get('prior_raw_sha256')
@@ -23,7 +23,7 @@ def run(control,storage=None,now=None):
     expected=datetime.combine(race_day,time(3),ET).astimezone(timezone.utc)
     need(due==expected.isoformat().replace('+00:00','Z'),'Release time')
     fname='native-pick-competitive-revision.enc.txt' if prior else 'native-pick-reference.enc.txt'
-    enc=(Path('private-ingest')/day.replace('-','')/fname).read_bytes().strip()
+    enc=((Path(source_dir) if source_dir else Path('private-ingest')/day.replace('-',''))/fname).read_bytes().strip()
     packet=open_sealed(enc,p['cipher_sha256'],p['raw_sha256'],1500000)
     need(set(packet)=={'date','release_at','source_sha256','policy','edition','tracks'} and packet['date']==day and packet['release_at']==due and packet['source_sha256']==src and packet['policy']==POLICY and packet['edition']==EDITION,'Competitive packet identity')
     # Preserve full sealed intake totals; independently hold any unverified coupled-interest sequence.
@@ -34,7 +34,7 @@ def run(control,storage=None,now=None):
     if old==compact(packet):
         need(all(om.get(k)==v for k,v in {**metadata,'sha256':sha(old)}.items()),'Competitive stage metadata changed')
         print('NATIVE_COMPETITIVE_PICK_REUSE',day,p['tickets']);return
-    if prior is None:need(now<expected or old is not None,'Initial stage conflict or late initial window')
+    if prior is None:need(now<expected or old is not None or supplement and now.astimezone(ET).date()==race_day and now>=expected,'Initial stage conflict or late initial window')
     else:
         need(old and sha(old)==prior and om.get('sha256')==prior and om.get('source_sha256')==src and om.get('reference_policy')==POLICY,'Prior native edition changed')
         need(now.astimezone(ET).date()==race_day,'Revision date passed')
@@ -76,7 +76,7 @@ def run(control,storage=None,now=None):
                 if n>=5 and len(leg['programs'])>1:need(coverage>=Decimal('.5')-Decimal('1e-10'),'Long leg coverage below floor')
             # Owner-supplied Timeform printed post is the available clock; use
             # Eastern as the conservative earliest continental US interpretation.
-            if prior:
+            if prior or supplement:
                 text=race_map[row['races'][0]]['post_time_et'].removesuffix(' ET')
                 post=datetime.combine(race_day,datetime.strptime(text,'%I:%M %p').time(),ET)
                 need(now+timedelta(minutes=2)<post,'Sequence already started or about to start')
