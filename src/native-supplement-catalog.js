@@ -17,7 +17,7 @@ export async function qualifySupplement(b,day,slug,now){
  need(await sha(rr)===receipt.customMetadata.sha256&&r.status==="STORAGE_READBACK_VERIFIED"&&r.date===day&&r.slug===slug,"Supplement delivery binding");
  const ck="projections/dashboard/"+day+"/"+slug+".json",fk="projections/f4-ordered/"+day+"/"+slug+".json",bk="race-day-pulse/prescratch/"+day+"/"+slug+".json";
  const [card,model,base]=await Promise.all([b.get(ck),b.get(fk),b.get(bk)]);
- need(approved(card)&&approved(model)&&approved(base),"Supplement card approval");
+ need(approved(card)&&approved(model)&&base?.customMetadata?.stage==="PRESCRATCH_PULSE_BASE"&&base.customMetadata.original_source_sha256===t.dashboard_sha256,"Supplement card approval");
  const [cb,fb,bb]=await Promise.all([card.text(),model.text(),base.text()]),c=JSON.parse(cb),f=JSON.parse(fb);
  need(await sha(bb)===t.dashboard_sha256&&c.race_date===day&&c.track_name===t.name&&f.date===day&&f.track_name===t.name&&c.races?.length===t.races&&f.f4_receipt_sha256===c.model_receipts?.f4_sha256,"Supplement card identity");
  const ch=await sha(cb),fh=await sha(fb);
