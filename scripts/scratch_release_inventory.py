@@ -144,3 +144,15 @@ def release_object_keys(date,slug,native=False):
     else:keys.update(("racing-intelligence/product-tabs/pick-tickets/"+suffix,
                       "production/supplements/"+date+"/"+slug+"/pick-menu.json"))
     return keys
+
+def dfs_supplement_excluded(track,slate,supplement):
+    """Late-added track is not a frozen fantasy contest participant.
+    Never classify an original or ambiguous partly present track as excluded.
+    """
+    if not supplement:return False
+    def norm(x):return ''.join(c for c in x.casefold() if c.isalnum())
+    def aliases(x):
+        v=norm(x);a={v,v.removesuffix('downs'),v.removesuffix('racecourse')}
+        if v.startswith('mountaineer'):a.add('mountaineer')
+        return a
+    return slate.get('complete') is True and bool(slate.get('races')) and not any(aliases(track)&aliases(r['track']) for r in slate['races'])
