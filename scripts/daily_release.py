@@ -205,9 +205,12 @@ def product(mode,control,m,mb,cards,proofs,e,storage,pci=None,*,defer_pick=False
  print("DAILY_"+mode.upper()+"_STAGE_PASS",len(actual),flush=True)
 
 def main():
- parser=argparse.ArgumentParser();parser.add_argument("--verify-only",action="store_true");a=parser.parse_args()
+ parser=argparse.ArgumentParser();parser.add_argument("--verify-only",action="store_true");parser.add_argument("--supplement-control",type=Path);a=parser.parse_args()
  need(os.environ["GITHUB_REPOSITORY"]==REPO and os.environ["GITHUB_REF"]=="refs/heads/main","Unauthorized")
  cp=Path("tests/fixtures/daily-release-20261203.json" if a.verify_only else "private-ingest/daily-release/current.json")
+ if a.supplement_control:
+  need(not a.verify_only,"Supplement is not a fixture")
+  cp=a.supplement_control
  control=json.loads(cp.read_text())
  if not a.verify_only and control.get("mode")=="late_verified_pick_low_fallback_v1":
   from late_verified_pick_low_fallback import run
@@ -227,6 +230,10 @@ def main():
  D=control["date"];DUE=control["release_at"];SRC=control["source_sha256"];counts=control["counts"]
  native_core=not a.verify_only and control.get("release_scope")=="OWNER_TIMEFORM_NATIVE_CORE_V1"
  native_supplement=native_core and control.get("mode")=="native_timeform_supplement_core_v1"
+ need(bool(a.supplement_control)==native_supplement,"Supplement control lane mismatch")
+ if native_supplement:
+  slug_control=control.get("supplement_slug","")
+  need(re.fullmatch("[a-z0-9-]+",slug_control) and cp==Path("private-ingest/native-supplement")/D/slug_control/"control.json","Supplement path identity")
  native_editorial=native_core and control.get("mode")=="native_timeform_initial_editorial_v1"
  if native_core:
   need(control.get("held_products")==["dfs","pick","radar","target"] and (native_editorial and counts["sequences"]==0 or (control.get("mode")=="native_timeform_initial_core_v1" or native_supplement and counts["tracks"]==1) and all(counts[k]==0 for k in ("sequences","decisions","radar","target"))),"Native core exact scope")
@@ -258,10 +265,11 @@ def main():
  elif late_pick:need(now.date()==day and now.astimezone(timezone.utc)>=due and control.get("finished_pick",{}).get("policy")=="RR-PICK-COMPETITIVE-OWNER-REVIEW-V1" and "expected_regression_sha256" not in control,"Late Pick same-day authority")
  elif not a.verify_only:need(now.astimezone(timezone.utc)<due and day in (now.date(),now.date()+timedelta(days=1)) and "expected_regression_sha256" not in control,"Outside authorized staging window")
  need(all(type(counts[k]) is int and counts[k]>=0 for k in ("tracks","races","active","listed","dd","sequences","decisions","radar","target")) and 1<=counts["tracks"]<=25 and counts["races"]>0 and counts["active"]>0 and counts["listed"]>=counts["active"],"Inventory invalid")
- P=Path("private-ingest")/D.replace("-","")
+ P=cp.parent if native_supplement else Path("private-ingest")/D.replace("-","")
  local=json.loads((P/"manifest.json").read_text())
  need(local["date"]==D and local["release_at"]==DUE and local["source_sha256"]==SRC and len(local["tracks"])==counts["tracks"],"Source manifest")
  slugs=[t["slug"] for t in local["tracks"]];need(len(set(slugs))==len(slugs) and all(re.fullmatch("[a-z0-9-]+",x) for x in slugs),"Track slug")
+ if native_supplement:need(slugs==[slug_control],"Supplement single track scope")
  if late_core or native_core:
   inventory=control.get("source_inventory");need(isinstance(inventory,dict) and counts["tracks"]<=len(inventory)<=25,"Original source inventory")
   need(all(re.fullmatch("[A-Z0-9]{2,5}",code) and isinstance(v,dict) and set(v)=={"name","original_pdf_sha256"} and isinstance(v["name"],str) and v["name"] and h64(v["original_pdf_sha256"]) for code,v in inventory.items()),"Original source member pins")
@@ -273,7 +281,7 @@ def main():
  need(sha(compact({"manifest":local,"encrypted":encrypted}))==control["bundle_sha256"],"Bundle hash")
  pci=None; pci_holds=[]; pci_rated=0
  if not a.verify_only and not late_editorial and D>='2026-12-05':
-  pci,pm=load_bundle(D,open_sealed)
+  pci,pm=load_bundle(D,open_sealed,folder=P) if native_supplement else load_bundle(D,open_sealed)
   need(pm['source_sha256']==SRC and pm['tracks']==counts['tracks'] and pm['runners']==counts['active'] and pm['races']==counts['races'] and set(pci['tracks'])==set(slugs),'Mandatory PCI morning inventory')
   if pci['schema_version']==2:
    need(control.get('pci_hold_policy')==PCI_FIELD_HOLD_POLICY and control.get('pci_expected_hold')=={'rated_runners':pm['rated_runners'],'held_runners':pm['held_runners'],'held_races':pm['held_races'],'ledger_sha256':pci['ledger_sha256']},'Explicit authenticated PCI field hold authorization')
@@ -431,7 +439,7 @@ def main():
    rc=dict(schema_version=1,date=D,release_at=DUE,source_sha256=SRC,mode=reference_mode,release_scope=reference_policy,reference=control["reference"])
    if native_supplement:
     from competitive_native_pick import run as competitive_reference
-    competitive_reference(rc,storage,supplement=True)
+    competitive_reference(rc,storage,supplement=True,source_dir=P)
    else:reference_stage(rc,storage)
   return
  if recovery:
