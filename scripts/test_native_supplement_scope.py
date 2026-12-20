@@ -33,3 +33,13 @@ class ScopeTests(unittest.TestCase):
         self.s.put(keys(DAY,SLUG)[0],manifest('other-track'),{'customer_publish_approved':'true'})
         with self.assertRaises(ValueError):select_keys(self.read,DAY,SLUG)
 if __name__=='__main__':unittest.main()
+
+class FrozenDFS(unittest.TestCase):
+    def test_only_verified_supplement_absent_from_complete_slate(self):
+        from scratch_release_inventory import dfs_supplement_excluded
+        slate={'complete':True,'races':[{'track':'Tampa Bay Downs'},{'track':'Belmont Park'}]}
+        self.assertTrue(dfs_supplement_excluded('Mahoning Valley',slate,True))
+        self.assertFalse(dfs_supplement_excluded('Tampa Bay',slate,True))
+        self.assertFalse(dfs_supplement_excluded('Mahoning Valley',slate,False))
+        self.assertFalse(dfs_supplement_excluded('Mahoning Valley',{**slate,'complete':False},True))
+        self.assertFalse(dfs_supplement_excluded('Mahoning Valley',{'complete':True,'races':[{'track':'Mahoning Valley Race Course'}]},True))
