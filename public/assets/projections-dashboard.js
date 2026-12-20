@@ -52,7 +52,7 @@ function postTimeMinutes(value){
 }
 function racesByPostTime(card){
  return [...(card?.card?.races||[])].sort((a,b)=>{
-  const timeA=postTimeMinutes(a.post_time_et||a.post_time||a.postTime),timeB=postTimeMinutes(b.post_time_et||b.post_time||b.postTime);
+  const timeA=postTimeMinutes(timeLabel(a,card)),timeB=postTimeMinutes(timeLabel(b,card));
   return timeA-timeB||(Number(a.race_number)||0)-(Number(b.race_number)||0);
  });
 }
@@ -60,16 +60,20 @@ function renderRaceTimeSelect(card){
  const select=q("#rr-dash-race-time");if(!select)return;
  select.replaceChildren();
  for(const race of racesByPostTime(card)){
-  const time=timeLabel(race);
+  const time=timeLabel(race,card);
   option(select,String(race.race_number),time+" · RACE "+race.race_number);
  }
  if(activeRace!=null)select.value=String(activeRace);
 }
-function timeLabel(race){
+function timeLabel(race,card){
  const raw=String(race.post_time_et||race.post_time||race.postTime||"").trim();
  if(!raw)return "TIME TBA";
- // Printed source clock matches the prior ET schedule convention; retain the qualification until independently confirmed.
- if(/\(TF; zone unverified\)$/i.test(raw))return raw.replace(/\s*\(TF; zone unverified\)$/i," ET (assumed)");
+ // For Eastern-zone venues, local clock and Eastern clock coincide. Never guess an offset elsewhere.
+ if(/\(TF; zone unverified\)$/i.test(raw)){
+  const track=String(card?.track||card?.card?.track_name||"").trim().toLowerCase();
+  const eastern=/^(mahoning valley(?: race course)?|belmont park|aqueduct|gulfstream(?: park)?|laurel park|turfway park|tampa bay(?: downs)?|parx(?: racing)?|charles town|churchill downs|keeneland|delaware park|saratoga(?: race course)?|pimlico(?: race course)?|finger lakes|mountaineer(?: casino racetrack & resort)?|presque isle downs|thistledown|jack thistledown|woodbine)$/i;
+  return eastern.test(track)?raw.replace(/\s*\(TF; zone unverified\)$/i,"").replace(/\s*(?:ET|EST|EDT)$/i,"")+" ET":"TIME TBA";
+ }
  if(/^\d{1,2}:\d{2}\s*[AP]M$/i.test(raw))return raw+" ET";
  return raw;
 }
@@ -86,7 +90,7 @@ function raceTimeline(){
  const minimum=viewMode==="purse"?Number(q("#rr-dash-min-purse")?.value||0):0;
  const stakesOnly=viewMode==="purse"&&!!q("#rr-dash-stakes-only")?.checked;
  return cards.filter(card=>card.race_date===date).flatMap(card=>
-  (card.card?.races||[]).map(race=>({card,race,at:postTimeMinutes(timeLabel(race))})))
+  (card.card?.races||[]).map(race=>({card,race,at:postTimeMinutes(timeLabel(race,card))})))
  .filter(({race})=>viewMode!=="purse"||((minimum===0||(purseAmount(race.purse)??-1)>=minimum)&&(!stakesOnly||globalThis.RRRaceTitles?.describe?.(race)?.stakes===true)))
  .sort((a,b)=>(viewMode==="purse"?((purseAmount(b.race.purse)??-1)-(purseAmount(a.race.purse)??-1)):0)||a.at-b.at||
   (a.card.track||a.card.card.track_name).localeCompare(b.card.track||b.card.card.track_name)||
@@ -152,7 +156,7 @@ function renderRaceNav(card){
   const button=document.createElement("button");button.type="button";
   button.className="rr-dash-race-button rr-race-saddle-tab";
   button.dataset.raceNumber=String(race.race_number);
-  button.setAttribute("aria-label","Race "+race.race_number+" · "+timeLabel(race)+" · post-time order");
+  button.setAttribute("aria-label","Race "+race.race_number+" · "+timeLabel(race,card)+" · post-time order");
   button.setAttribute("aria-current",String(race.race_number===activeRace));
   button.append(approvedRaceSaddle(race.race_number));
   button.addEventListener("click",()=>{activeRace=race.race_number;renderCard();});nav.append(button);
@@ -175,7 +179,7 @@ function renderTimeline(){
   const presentation=viewMode==="purse"?editorialRacePresentation(item.race):null;
   const grade=presentation?.grade?" · G"+presentation.grade:"";
   const name=presentation?.stakes&&!presentation.missingStakesName?" · "+presentation.title:"";
-  const label=viewMode==="purse"?(purse?purse.slice(3):"Purse not listed")+" · "+track+" R"+item.race.race_number+grade+name+" · "+timeLabel(item.race):timeLabel(item.race)+" · "+track+" · Race "+item.race.race_number;
+  const label=viewMode==="purse"?(purse?purse.slice(3):"Purse not listed")+" · "+track+" R"+item.race.race_number+grade+name+" · "+timeLabel(item.race,item.card):timeLabel(item.race,item.card)+" · "+track+" · Race "+item.race.race_number;
   option(select,String(i),label);
  }
  let index=timeline.findIndex(item=>item.card===activeCard&&item.race.race_number===activeRace);
@@ -474,7 +478,7 @@ function scratchList(race){
  }
  strip.append(list);return strip;
 }
-function raceBanner(race){
+function raceBanner(race,card=activeCard){
  const wrapper=makeNode("section","rrp-race-head rr-dash-race-banner"),
   titleRow=makeNode("div","rrp-race-head__title-row"),
   number=makeNode("div","rrp-race-head__number rr-dash-race-number rr-race-saddle-header");
@@ -504,7 +508,7 @@ function raceBanner(race){
   missing.dataset.missing="true";details.append(missing);
  }else details.append(makeNode("p","rrp-race-head__purse rr-dash-race-purse",""));
  const time=makeNode("div","rrp-race-head__time rr-dash-post-time");
- time.append(makeNode("span","","POST TIME"),makeNode("strong","",timeLabel(race)));
+ time.append(makeNode("span","","POST TIME"),makeNode("strong","",timeLabel(race,card)));
  details.append(time);
  wrapper.append(titleRow,details);
  wrapper.append(scratchList(race));
