@@ -51,12 +51,33 @@ export function customerReference(tr,card,date,competitive=false){
 }
 export async function readNativeMinimumPickCards(env,date,{now=Date.now(),beforeRelease=false}={}){
  if(!env?.CARDS_BUCKET||!/^\d{4}-\d{2}-\d{2}$/.test(date))return [];
- const b=env.CARDS_BUCKET, f=await b.get(key(date));if(!f)return [];
+ const b=env.CARDS_BUCKET,out=[];
+ const prefix="pick-tickets/native-reference-stage/"+date+"/";
+ const primary=await b.get(key(date));
+ if(primary)out.push(...await readEdition(b,date,primary,null,now,beforeRelease));
+ let cursor;
+ do{
+  const listing=await b.list({prefix,cursor});
+  for(const obj of listing.objects){
+   const slug=obj.key.slice(prefix.length).replace(/\.json$/,"");
+   if(!/^[a-z0-9-]+$/.test(slug)||obj.key!==prefix+slug+".json")continue;
+   try{
+    const f=await b.get(obj.key);if(!f)continue;
+    const cards=await readEdition(b,date,f,slug,now,beforeRelease);
+    for(const card of cards)if(!out.some(c=>c.track===card.track))out.push(card);
+   }catch(e){console.warn("Native supplement held",slug,String(e).slice(0,100));}
+  }
+  cursor=listing.truncated?listing.cursor:undefined;
+ }while(cursor);
+ return out;
+}
+async function readEdition(b,date,f,slug,now,beforeRelease){
  const md=f.customMetadata||{},raw=await f.text(),packet=JSON.parse(raw);
  need(md.stage_only==="true"&&md.customer_publish_approved==="false"&&md.reference_policy===NATIVE_REFERENCE_POLICY&&await sha(raw)===md.sha256&&packet.policy===NATIVE_REFERENCE_POLICY&&packet.date===date&&packet.release_at===md.release_at&&packet.source_sha256===md.source_sha256,"Reference stage seal");
  if(!beforeRelease&&Date.parse(packet.release_at)>now)return [];
- const mf=await b.get("projections/qa/"+date+"/staged-release.json");need(mf&&mf.customMetadata?.customer_publish_approved==="true"&&mf.customMetadata?.release_at===packet.release_at,"Reference manifest");
+ const mf=await b.get("projections/qa/"+date+(slug?"/supplements/"+slug:"")+"/staged-release.json");need(mf&&mf.customMetadata?.customer_publish_approved==="true"&&mf.customMetadata?.release_at===packet.release_at,"Reference manifest");
  const m=JSON.parse(await mf.text());need(m.scope==="OWNER_TIMEFORM_NATIVE_CORE_V1"&&m.status==="VERIFIED_STAGED"&&m.race_date===date&&m.release_at===packet.release_at&&m.source_sha256===packet.source_sha256,"Reference manifest binding");
+ if(slug)need(packet.tracks.length===1&&packet.tracks[0].slug===slug&&m.tracks.length===1&&m.tracks[0].slug===slug,"Supplement track scope");
  const out=[];
  for(const tr of packet.tracks){
   try{
