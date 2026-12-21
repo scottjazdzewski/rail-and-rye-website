@@ -366,7 +366,7 @@ export async function handleAdminLongshotRadar(request,env){
 // Its race-level post time remains attributable to the exact date/track/race.
 export function withMorningPostTime(row,matched){
  const time=matched?.facts?.post_time_et;
- return !row.post_time_et&&matched?.approvedScratch&&typeof time==="string"&&/^\\d{1,2}:[0-5]\\d\\s*(?:AM|PM)\\s*ET$/i.test(time)?{...row,post_time_et:time}:row;
+ return !row.post_time_et&&matched?.approvedScratch&&typeof time==="string"&&/^\d{1,2}:[0-5]\d\s*(?:AM|PM)\s*ET$/i.test(time)?{...row,post_time_et:time}:row;
 }
 // Unknown, conflicting, or missing source metadata is omitted, never guessed.
 async function readOriginalRaceFacts(env,raceDate){
