@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
 import {webcrypto} from "node:crypto";
-import {validateTargetList,handleAdminTargetList} from "./src/target-list.js";
+import {validateTargetList,handleAdminTargetList,enrichTargetRace} from "./src/target-list.js";
 
 globalThis.crypto??=webcrypto;
 const root="https://railandryeracing.com";
@@ -241,3 +241,7 @@ assert.match(html,/rr-stakes-inline\.css\?v=3/,"Locked shared graded trophy styl
 assert.match(readFileSync("public/assets/rr-research-race-banner.js","utf8"),/appendGradeTrophy\(facts,title(\?\.)?grade\)/,
  "The shared renderer preserves the sourced trophy and grade rule");
 console.log("PASS: Target List private upload, revision protection, no forced picks, official chips, drawer, mobile contracts, and no PDF dependency");
+const earlyMorning={track:"Sample Park",race_number:3};
+const currentScratch={approvedScratch:true,facts:{post_time_et:"12:59 PM ET"},horses:new Set(["1|other"])};
+const currentMap=new Map([["sample park|3",currentScratch]]);
+assert.equal(enrichTargetRace(earlyMorning,currentMap).post_time_et,"12:59 PM ET");

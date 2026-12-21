@@ -366,18 +366,21 @@ async function targetOriginalRaceFacts(env,date){
      const name=targetHorseKey(runner?.horse_name);
      if(program&&name)horses.add(program+"|"+name);
     }
-    if(Object.keys(facts).length&&horses.size)records.set(id,{facts,horses});
+    if(Object.keys(facts).length&&horses.size)records.set(id,{facts,horses,approvedScratch:obj.customMetadata?.stage==="SCRATCH_FINAL"&&obj.customMetadata?.customer_publish_approved==="true"});
    }
   }
  }catch{return new Map();}
  return records;
 }
-function enrichTargetRace(entry,all){
+export function enrichTargetRace(entry,all){
  const original=all.get(targetTrackKey(entry.track)+"|"+entry.race_number);
  if(!original)return entry;
  const matches=runner=>runner&&original.horses.has(String(runner.program_number||"")
    .trim().toUpperCase()+"|"+targetHorseKey(runner.horse_name));
- if(!matches(entry.favorite)&&!matches(entry.attack))return entry;
+ if(!matches(entry.favorite)&&!matches(entry.attack)){
+  const time=original.facts.post_time_et;
+  return !entry.post_time_et&&original.approvedScratch&&typeof time==="string"&&/^\d{1,2}:[0-5]\d\s*(?:AM|PM)\s*ET$/i.test(time)?{...entry,post_time_et:time}:entry;
+ }
  const copy={...entry};
  for(const [key,value] of Object.entries(original.facts))if(!copy[key]||key==="display_race_class")copy[key]=value;
  return copy;
