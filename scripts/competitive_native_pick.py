@@ -36,8 +36,8 @@ def run(control,storage=None,now=None,*,supplement=False,source_dir=None):
         print('NATIVE_COMPETITIVE_PICK_REUSE',day,p['tickets']);return
     if prior is None:need(now<expected or old is not None or supplement and now.astimezone(ET).date()==race_day and now>=expected,'Initial stage conflict or late initial window')
     else:
-        need(old and sha(old)==prior and om.get('sha256')==prior and om.get('source_sha256')==src and om.get('reference_policy')==POLICY,'Prior native edition changed')
-        need(now.astimezone(ET).date()==race_day,'Revision date passed')
+        need(old and sha(old)==prior and om.get('sha256')==prior and om.get('source_sha256')==src and om.get('reference_policy')==POLICY and om.get('stage_only')=='true' and om.get('customer_publish_approved')=='false' and om.get('release_at')==due,'Prior native edition changed')
+        need(now.astimezone(ET).date()==race_day or (now<expected and now.astimezone(ET).date()+timedelta(days=1)==race_day),'Revision date passed or not yet in next-day window')
     mb,mm=storage.get('projections/qa/'+day+'/staged-release.json')
     need(mb and mm.get('customer_publish_approved')=='true' and mm.get('release_at')==due,'Canonical stage missing')
     m=json.loads(mb);need(m.get('scope')=='OWNER_TIMEFORM_NATIVE_CORE_V1' and m.get('status')=='VERIFIED_STAGED' and m['race_date']==day and m['release_at']==due and m['source_sha256']==src,'Canonical stage scope')
@@ -76,7 +76,7 @@ def run(control,storage=None,now=None,*,supplement=False,source_dir=None):
                 if n>=5 and len(leg['programs'])>1:need(coverage>=Decimal('.5')-Decimal('1e-10'),'Long leg coverage below floor')
             # Owner-supplied Timeform printed post is the available clock; use
             # Eastern as the conservative earliest continental US interpretation.
-            if prior or supplement:
+            if (prior or supplement) and now>=expected:
                 text=race_map[row['races'][0]]['post_time_et'].removesuffix(' ET')
                 post=datetime.combine(race_day,datetime.strptime(text,'%I:%M %p').time(),ET)
                 need(now+timedelta(minutes=2)<post,'Sequence already started or about to start')
