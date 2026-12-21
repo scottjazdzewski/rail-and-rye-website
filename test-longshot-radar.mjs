@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
-import {validateLongshotEdition,handleAdminLongshotRadar,handleAdminLongshotEditorialPreview} from "./src/longshot-radar.js";
+import {validateLongshotEdition,handleAdminLongshotRadar,handleAdminLongshotEditorialPreview,withMorningPostTime} from "./src/longshot-radar.js";
 
 const H="a".repeat(64),S="b".repeat(64),E="c".repeat(64);
 const base=()=>({
@@ -319,3 +319,9 @@ assert.ok(!/\\btimeform(?:us)?\\b/i.test(ui+html),"No proprietary source label i
 checks++;
 
 console.log("PASS: "+checks+" Longshot Radar private-review, noncertified published-PDF handoff, inline editorial and security/layout checks.");
+
+const scratchedMorning={track:"Parx Racing",race_number:3,horse_name:"Aggregation"};
+const verifiedScratch={approvedScratch:true,facts:{post_time_et:"12:59 PM ET"}};
+assert.equal(withMorningPostTime(scratchedMorning,verifiedScratch).post_time_et,"12:59 PM ET");
+assert.equal(withMorningPostTime(scratchedMorning,{...verifiedScratch,approvedScratch:false}).post_time_et,undefined);
+assert.equal(withMorningPostTime({...scratchedMorning,post_time_et:"1:05 PM ET"},verifiedScratch).post_time_et,"1:05 PM ET");
