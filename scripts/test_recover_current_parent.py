@@ -52,6 +52,10 @@ class RecoveryTests(unittest.TestCase):
     def test_date_scope(self):
         for v in ("2029-05-07","2029-05-09"):
             with self.assertRaises(ValueError):p.parse_request(self.q(date=v),self.now)
+    def test_next_day_native_only(self):
+        p.parse_request(self.q(date="2029-05-09",schema=p.NATIVE_SCHEMA),self.now)
+        with self.assertRaises(ValueError):p.parse_request(self.q(date="2029-05-10",schema=p.NATIVE_SCHEMA),self.now)
+        with self.assertRaises(ValueError):p.parse_request(self.q(date="2029-05-09"),self.now)
     def test_clock(self):
         for v in ("2029-05-08T13:29:00Z","2029-05-08T14:02:00Z"):
             with self.assertRaises(ValueError):p.parse_request(self.q(requested_at=v),self.now)
