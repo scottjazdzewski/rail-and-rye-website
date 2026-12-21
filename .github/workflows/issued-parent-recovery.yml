@@ -8,6 +8,8 @@ on:
     paths:
       - 'scripts/recover_current_parent.py'
       - 'scripts/test_recover_current_parent.py'
+      - 'scripts/competitive_native_pick.py'
+      - 'scripts/test_native_revision_window.py'
       - '.github/workflows/issued-parent-recovery.yml'
       - '.github/workflows/verify-daily-release-1212.yml'
 permissions:
@@ -24,6 +26,7 @@ jobs:
           python-version: '3.12'
       - run: pip install cryptography==46.0.4
       - run: python scripts/test_recover_current_parent.py
+      - run: python scripts/test_native_revision_window.py
   recover:
     if: github.event_name == 'push' && github.repository == 'scottjazdzewski/rail-and-rye-website' && github.ref == 'refs/heads/main' && github.actor == 'scottjazdzewski' && github.event.sender.login == 'scottjazdzewski'
     runs-on: ubuntu-24.04
