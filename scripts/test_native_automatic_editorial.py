@@ -32,6 +32,10 @@ class Qualification(unittest.TestCase):
         p,m,_=fixture();r=p['card']['races'][0];r['entries'][1]['morning_line']='3-1';r['entries'][3]['morning_line']='4-1'
         self.assertFalse(any(k=='Radar' for k,r,h,f in qualifying(p['card'])))
     def test_receiver_manifest_readback_and_idempotence(self):
+        self.receiver_fixture(False)
+    def test_zero_target_radar_replay(self):
+        self.receiver_fixture(True)
+    def receiver_fixture(self,zero_target):
         # The real receive() previously lost canonical manifest metadata while
         # reading product-stage metadata. Keep their distinct values in fixture.
         import datetime as dt
@@ -44,6 +48,9 @@ class Qualification(unittest.TestCase):
         day=now.astimezone(ZoneInfo('America/New_York')).date()+dt.timedelta(days=1)
         D=day.isoformat();due=dt.datetime.combine(day,dt.time(3),ZoneInfo('America/New_York')).astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         c['race_date']=m['date']=D;m['release_at']=due
+        if zero_target:
+            c['races'][0]['entries'][0]['morning_line']='4-1'
+            c['races'][0]['entries'][1]['morning_line']='2-1'
         tri.update(frozen_runtime_archive_sha256='bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b',swd_interim_policy={'gamma':.925},rating_resolution_gate={'unresolved_fields':0},races=1)
         p['tri_receipt_raw']=json.dumps(tri);c['model_receipts']['tri_sha256']=sha(p['tri_receipt_raw'].encode())
         f4=dict(status='PASS',scratch_state='PRESCRATCH',pwin_output_sha256=tri['scored_pwin_output_sha256'],pwin_receipt_sha256=c['model_receipts']['tri_sha256'],consumed_feature_matrix_sha256=tri['scored_79_feature_matrix_sha256'],pwin_mutated=False)
@@ -81,7 +88,8 @@ class Qualification(unittest.TestCase):
                     recv.receive(folder,storage,now,automatic=True)
                     self.assertEqual(storage.writes,count)
                     self.assertIn('intelligence/longshot-radar/staging/'+D+'/revision-0001.json',storage.objects)
-                    self.assertIn('intelligence/target-list/staging/'+D+'/revision-0001.json',storage.objects)
+                    if zero_target:self.assertNotIn('intelligence/target-list/staging/'+D+'/revision-0001.json',storage.objects)
+                    else:self.assertIn('intelligence/target-list/staging/'+D+'/revision-0001.json',storage.objects)
             finally:os.chdir(root)
 
 if __name__=='__main__':unittest.main()
