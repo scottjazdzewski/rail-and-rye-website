@@ -379,7 +379,7 @@ export function enrichTargetRace(entry,all){
    .trim().toUpperCase()+"|"+targetHorseKey(runner.horse_name));
  if(!matches(entry.favorite)&&!matches(entry.attack)){
   const time=original.facts.post_time_et;
-  return !entry.post_time_et&&original.approvedScratch&&typeof time==="string"&&/^\\d{1,2}:[0-5]\\d\\s*(?:AM|PM)\\s*ET$/i.test(time)?{...entry,post_time_et:time}:entry;
+  return !entry.post_time_et&&original.approvedScratch&&typeof time==="string"&&/^\d{1,2}:[0-5]\d\s*(?:AM|PM)\s*ET$/i.test(time)?{...entry,post_time_et:time}:entry;
  }
  const copy={...entry};
  for(const [key,value] of Object.entries(original.facts))if(!copy[key]||key==="display_race_class")copy[key]=value;
