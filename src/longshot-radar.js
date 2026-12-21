@@ -213,7 +213,7 @@ async function readAll(env){
     enriched.push({...edition,candidates:edition.candidates.map(c=>{
       const matched=raceFacts.get(sourceTrackName(c.track)+"|"+c.race_number);
       const horse=c.program_number.trim().toUpperCase()+"|"+sourceHorseName(c.horse_name);
-      return matched?.horses.has(horse)?{...c,...matched.facts}:c;
+      return matched?.horses.has(horse)?{...c,...matched.facts}:withMorningPostTime(c,matched);
     })});
   }
   return enriched;
@@ -234,7 +234,7 @@ export async function readLongshotRadarEdition(env,raceDate){
   return {...edition,candidates:edition.candidates.filter(candidate=>!isCanceledRace(raceDate,candidate.track,candidate.race_number)).map(candidate=>{
     const matched=raceFacts.get(sourceTrackName(candidate.track)+"|"+candidate.race_number);
     const horse=candidate.program_number.trim().toUpperCase()+"|"+sourceHorseName(candidate.horse_name);
-    return matched?.horses.has(horse)?{...candidate,...matched.facts}:candidate;
+    return matched?.horses.has(horse)?{...candidate,...matched.facts}:withMorningPostTime(candidate,matched);
   })};
 }
 export async function publishLongshotRadarTab(env,raceDate){
@@ -362,6 +362,12 @@ export async function handleAdminLongshotRadar(request,env){
 // on-demand, Access-protected response using existing Timeform-derived TRI
 // projection cards in the same private R2 bucket. This is an exact race/horse
 // identity join, not an amendment to the published edition or a model rescore.
+// A morning-only selection may have been scratched from the current verified card.
+// Its race-level post time remains attributable to the exact date/track/race.
+export function withMorningPostTime(row,matched){
+ const time=matched?.facts?.post_time_et;
+ return !row.post_time_et&&matched?.approvedScratch&&typeof time==="string"&&/^\\d{1,2}:[0-5]\\d\\s*(?:AM|PM)\\s*ET$/i.test(time)?{...row,post_time_et:time}:row;
+}
 // Unknown, conflicting, or missing source metadata is omitted, never guessed.
 async function readOriginalRaceFacts(env,raceDate){
  const prefix="projections/dashboard/"+raceDate+"/";
@@ -406,7 +412,7 @@ async function readOriginalRaceFacts(env,raceDate){
      const name=sourceHorseName(entry.horse_name);
      if(program&&name)horses.add(program+"|"+name);
     }
-    if(horses.size)races.set(identity,{facts,horses});
+    if(horses.size)races.set(identity,{facts,horses,approvedScratch:file.customMetadata?.stage==="SCRATCH_FINAL"&&file.customMetadata?.customer_publish_approved==="true"});
    }
   }
  }catch(e){
