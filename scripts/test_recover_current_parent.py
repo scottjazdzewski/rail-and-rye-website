@@ -79,5 +79,41 @@ class RecoveryTests(unittest.TestCase):
             with self.assertRaises(ValueError):p.authorize(ev,actor,repo,ref,"a",changed,parent)
         with self.assertRaises(ValueError):p.authorize({**ev,"sender":{"login":"other"}},p.OWNER,p.REPO,"refs/heads/main","a",[p.REQUEST],"b")
 
+import unittest, json,hashlib
+
+def raw(d):return json.dumps(d,separators=(',',':')).encode()
+class Store:
+ def __init__(self):self.data={}
+ def get(self,k):return self.data.get(k,(None,{}))
+ def put(self,k,d,**meta):
+  b=raw(d);h=hashlib.sha256(b).hexdigest();self.data[k]=(b,meta);return h
+class Native(unittest.TestCase):
+ def test_morning_scratch_and_tamper(self):
+  D='2026-12-21';S='mahoning-valley';T='Mahoning Valley';R='2026-12-21T08:00:00Z';src='a'*64
+  st=Store();ck=f'projections/dashboard/{D}/{S}.json'
+  card=dict(race_date=D,track_name=T,races=[dict(race_number=1,entries=[dict(program_number='1',win_probability_exact='60'),dict(program_number='2',win_probability_exact='40')])])
+  old=st.put(ck,card,customer_publish_approved='true',release_at=R)
+  row=dict(name='Pick 3',races=[1,2,3],unit_cents=50,unit_basis='PRINTED_EXPLICIT',minimum_total_cents=50,minimum_verified=False)
+  tr=dict(slug=S,track=T,source_card_sha256=old,rows=[row])
+  stage=dict(date=D,edition='OWNER_TIMEFORM_COMPETITIVE_PICK_V2',policy='OWNER_DEFAULT_MINIMUM_50_CENTS_V1',source_sha256=src,release_at=R,tracks=[tr])
+  sk=f'pick-tickets/native-reference-stage/{D}.json'
+  sh=st.put(sk,stage,stage_only='true',customer_publish_approved='false',edition=stage['edition'],reference_policy=stage['policy'],source_sha256=src,release_at=R)
+  st.data[sk][1]['sha256']=sh
+  st.put(f'projections/qa/{D}/staged-release.json',dict(scope='OWNER_TIMEFORM_NATIVE_CORE_V1',status='VERIFIED_STAGED',race_date=D,release_at=R,source_sha256=src,tracks=[dict(slug=S,name=T,dashboard_sha256=old)]),customer_publish_approved='true',release_at=R)
+  self.assertEqual(p.collect_native_pick(st,D,[S])[S]['raw_fields']['1']['1'],'60')
+  card['races'][0]['entries']=[dict(program_number='1',win_probability_exact='100')]
+  ch=st.put(ck,card,customer_publish_approved='true',stage='SCRATCH_FINAL')
+  rk=f'pick-tickets/native-scratch-stage/{D}/{S}.json';vh=st.put(rk,dict(policy='OWNER_TIMEFORM_NATIVE_SCRATCH_PICK_V1',date=D,original_stage_sha256=sh,original_card_sha256=old,track=dict(tr,source_card_sha256=ch)),customer_publish_approved='true')
+  st.data[rk][1]['content_sha256']=vh
+  root=f'production/scratch-release/{D}/{S}/';pkt='b'*64
+  receipt=dict(status='VERIFIED_SCRATCH_RELEASE',date=D,slug=S,track=T,packet_sha256=pkt,objects={ck:ch,rk:vh})
+  h=st.put(root+'latest.json',receipt,customer_publish_approved='true')
+  st.data[root+'latest.json'][1]['content_sha256']=h
+  st.put(root+'receipts/'+pkt+'.json',receipt,customer_publish_approved='true',content_sha256=h)
+  self.assertEqual(p.collect_native_pick(st,D,[S])[S]['raw_fields']['1']['1'],'100')
+  st.data[rk][1]['content_sha256']='f'*64
+  with self.assertRaises(ValueError):p.collect_native_pick(st,D,[S])
+
+
 if __name__=="__main__":
     unittest.main()
