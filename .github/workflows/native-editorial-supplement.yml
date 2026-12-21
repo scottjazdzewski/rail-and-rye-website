@@ -2,7 +2,7 @@ name: Native independently reviewed editorial supplement
 on:
   push:
     branches: [main]
-    paths: ['private-ingest/editorial-supplement/**/control.json', 'scripts/native_automatic_editorial.py', 'scripts/native_editorial_supplement.py', '.github/workflows/native-editorial-supplement.yml']
+    paths: ['private-ingest/editorial-supplement/**/control.json', 'scripts/test_native_automatic_editorial.py', 'scripts/native_automatic_editorial.py', 'scripts/native_editorial_supplement.py', '.github/workflows/native-editorial-supplement.yml']
   workflow_run:
     workflows: ['Unified daily private production stage']
     types: [completed]
