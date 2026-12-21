@@ -1,0 +1,52 @@
+name: Bounded native morning receiver recovery
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/daily-stage-recovery.yml'
+      - 'scripts/daily_stage_retry.py'
+      - 'scripts/test_daily_stage_retry.py'
+  workflow_run:
+    workflows: ['Unified daily private production stage']
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '17 1,3,5,7 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: native-morning-receiver-recovery
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m unittest discover -s scripts -p test_daily_stage_retry.py -v
+      - name: Check actual receiver state without publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/daily_stage_retry.py --check-only
+  recover:
+    if: github.event_name != 'push' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - run: python -m unittest discover -s scripts -p test_daily_stage_retry.py -v
+      - name: Retry only failed, exact, current native edition
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/daily_stage_retry.py
