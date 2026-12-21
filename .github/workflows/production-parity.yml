@@ -50,7 +50,7 @@ jobs:
               except ClientError as e:
                   if e.response['Error']['Code'] in ('NoSuchKey','404','NotFound'):return None,{}
                   raise
-          hashes={};objects={};cards=[];picks=[];prefix='projections/dashboard/'+d+'/'
+          hashes={};objects={};cards=[];picks=[];canonical_keys={};prefix='projections/dashboard/'+d+'/'
           listing=s.list_objects_v2(Bucket=b,Prefix=prefix,MaxKeys=100)
           assert not listing.get('IsTruncated'),'Canonical inventory incomplete'
           manifest,manifest_md=get('projections/qa/'+d+'/staged-release.json')
@@ -61,10 +61,32 @@ jobs:
               card,md=get(k)
               if md.get('customer_publish_approved')!='true':continue
               cards.append(card)
+              canonical_keys[card['track_name']]=k.rsplit('/',1)[1].removesuffix('.json')
               p,pm=get('racing-intelligence/product-tabs/pick-tickets/'+d+'/'+k.rsplit('/',1)[1])
               if p and pm.get('customer_publish_approved')=='true':
                   proof=next((x for x in (stage or {}).get('tracks',[]) if x['card']['track']==p['track']),{})
                   picks.append({'card':p,'coupled':proof.get('coupled_interests',{})})
+          # Read the native Pick receiver's exact stored evidence, including atomic
+          # scratch receipts. The customer reader validates every seal and field.
+          native_root='pick-tickets/native-reference-stage/'+d
+          get(native_root+'.json')
+          native_listing=s.list_objects_v2(Bucket=b,Prefix=native_root+'/',MaxKeys=100)
+          assert not native_listing.get('IsTruncated'),'Native Pick inventory incomplete'
+          for a in native_listing.get('Contents',[]):
+              k=a['Key']
+              slug=k[len(native_root)+1:].removesuffix('.json')
+              if not k.endswith('.json') or not slug or '/' in slug:continue
+              get(k)
+              get('projections/qa/'+d+'/supplements/'+slug+'/staged-release.json')
+          for card in cards:
+              if card.get('projection_status')!='scratch_final':continue
+              slug=canonical_keys.get(card['track_name'])
+              if not slug:continue
+              root='production/scratch-release/'+d+'/'+slug+'/'
+              latest,_=get(root+'latest.json')
+              if latest and isinstance(latest.get('packet_sha256'),str) and len(latest['packet_sha256'])==64 and all(c in '0123456789abcdef' for c in latest['packet_sha256']):
+                  get(root+'receipts/'+latest['packet_sha256']+'.json')
+              get('pick-tickets/native-scratch-stage/'+d+'/'+slug+'.json')
           radar,rm=get('racing-intelligence/product-tabs/longshot-radar/'+d+'.json')
           target,tm=get('racing-intelligence/product-tabs/target-list/'+d+'.json')
           data=dict(date=d,cards=cards,picks=picks,radar=radar if rm.get('customer_publish_approved')=='true' else None,target=target if tm.get('customer_publish_approved')=='true' else None)
@@ -118,9 +140,9 @@ jobs:
               catalog_error=None
           except Exception as e:
               catalog=[];catalog_error=type(e).__name__
-          data.update(manifest=manifest,manifest_approved=manifest_md.get('customer_publish_approved')=='true',hashes=hashes,catalog=catalog,catalog_error=catalog_error)
+          data.update(manifest=manifest,manifest_approved=manifest_md.get('customer_publish_approved')=='true',hashes=hashes,catalog=catalog,catalog_error=catalog_error,native_objects=objects,now_ms=int(now.timestamp()*1000))
 
-          js="""import fs from 'node:fs';import {indexCanonical,auditPick,auditMorningResearch,trackKey} from './src/production-parity.js';const x=JSON.parse(fs.readFileSync(0,'utf8')),i=indexCanonical(x.cards,x.date);const checks=[{name:'TRI/F4',checked:i.runners.size,issues:i.issues},...x.picks.map(p=>({name:'Pick '+p.card.track,...auditPick(i,p.card,p.coupled)})),{name:'Radar morning edition',...auditMorningResearch(i,x.radar,'Longshot Radar')},{name:'Target morning edition',...auditMorningResearch(i,x.target,'Target List')}];const faults=[];if(!x.manifest_approved||x.manifest?.race_date!==x.date||x.manifest?.status!=='VERIFIED_STAGED'||!Array.isArray(x.manifest.tracks))faults.push({scope:'source',reason:'Approved dated source manifest missing'});else for(const t of x.manifest.tracks){const c=i.tracks.get(t.slug),k='projections/dashboard/'+x.date+'/'+t.slug+'.json';if(!c)faults.push({scope:t.slug,reason:'Manifest track absent'});else if(c.projection_status==='prescratch'&&x.hashes[k]!==t.dashboard_sha256)faults.push({scope:t.slug,reason:'Initial canonical checksum differs'});}if(x.catalog_error)faults.push({scope:'catalog',reason:'Public catalog could not be verified'});const trackSet=cat=>new Set(x.catalog.filter(p=>p.category===cat&&p.track).map(p=>trackKey(p.track)));for(const t of i.tracks.keys()){if(!trackSet('Race Cards').has(t))faults.push({scope:t,reason:'Race Cards catalog absent'});if(!trackSet('Pick Tickets').has(t))faults.push({scope:t,reason:'Pick Tickets catalog absent'});if(!x.picks.some(p=>trackKey(p.card.track)===t))faults.push({scope:t,reason:'Pick customer object absent'});}for(const [cat,edition] of [['Longshot Radar',x.radar],['Target List',x.target]])if(edition&&!x.catalog.some(p=>p.category===cat))faults.push({scope:cat,reason:'Public listing absent'});checks.push({name:'Source and storefront',checked:i.tracks.size,issues:faults});console.log(JSON.stringify({date:x.date,tracks:i.tracks.size,races:i.races.size,runners:i.runners.size,pick_tracks:x.picks.length,sequences:x.picks.reduce((n,p)=>n+p.card.sequences.length,0),checks,issue_count:checks.reduce((n,c)=>n+c.issues.length,0),manifest_scope:x.manifest?.scope||null,missing_source_tracks:x.manifest?.missing_source_tracks||[],catalog_verified:!x.catalog_error}));"""
+          js="""import fs from 'node:fs';import {readNativeMinimumPickCards} from './src/native-minimum-pick.js';import {indexCanonical,auditPick,auditMorningResearch,trackKey} from './src/production-parity.js';const x=JSON.parse(fs.readFileSync(0,'utf8')),i=indexCanonical(x.cards,x.date);const objects=x.native_objects;const get=async k=>objects[k]?{customMetadata:objects[k].md,text:async()=>objects[k].raw}:null;const bucket={get,head:get,list:async({prefix})=>({objects:Object.keys(objects).filter(k=>k.startsWith(prefix)).map(key=>({key})),truncated:false})};let nativeError=false;try{for(const card of await readNativeMinimumPickCards({CARDS_BUCKET:bucket},x.date,{now:x.now_ms})){if(!x.picks.some(p=>trackKey(p.card.track)===trackKey(card.track)))x.picks.push({card,coupled:{}});}}catch{nativeError=true;}const checks=[{name:'TRI/F4',checked:i.runners.size,issues:i.issues},...x.picks.map(p=>({name:'Pick '+p.card.track,...auditPick(i,p.card,p.coupled)})),{name:'Radar morning edition',...auditMorningResearch(i,x.radar,'Longshot Radar')},{name:'Target morning edition',...auditMorningResearch(i,x.target,'Target List')}];const faults=[];if(nativeError)faults.push({scope:'native Pick',reason:'Native customer reader rejected stored evidence'});if(!x.manifest_approved||x.manifest?.race_date!==x.date||x.manifest?.status!=='VERIFIED_STAGED'||!Array.isArray(x.manifest.tracks))faults.push({scope:'source',reason:'Approved dated source manifest missing'});else for(const t of x.manifest.tracks){const c=i.tracks.get(t.slug),k='projections/dashboard/'+x.date+'/'+t.slug+'.json';if(!c)faults.push({scope:t.slug,reason:'Manifest track absent'});else if(c.projection_status==='prescratch'&&x.hashes[k]!==t.dashboard_sha256)faults.push({scope:t.slug,reason:'Initial canonical checksum differs'});}if(x.catalog_error)faults.push({scope:'catalog',reason:'Public catalog could not be verified'});const trackSet=cat=>new Set(x.catalog.filter(p=>p.category===cat&&p.track).map(p=>trackKey(p.track)));for(const t of i.tracks.keys()){if(!trackSet('Race Cards').has(t))faults.push({scope:t,reason:'Race Cards catalog absent'});if(!trackSet('Pick Tickets').has(t))faults.push({scope:t,reason:'Pick Tickets catalog absent'});if(!x.picks.some(p=>trackKey(p.card.track)===t))faults.push({scope:t,reason:'Pick customer object absent'});}for(const [cat,edition] of [['Longshot Radar',x.radar],['Target List',x.target]])if(edition&&!x.catalog.some(p=>p.category===cat))faults.push({scope:cat,reason:'Public listing absent'});checks.push({name:'Source and storefront',checked:i.tracks.size,issues:faults});console.log(JSON.stringify({date:x.date,tracks:i.tracks.size,races:i.races.size,runners:i.runners.size,pick_tracks:x.picks.length,sequences:x.picks.reduce((n,p)=>n+p.card.sequences.length,0),checks,issue_count:checks.reduce((n,c)=>n+c.issues.length,0),manifest_scope:x.manifest?.scope||null,missing_source_tracks:x.manifest?.missing_source_tracks||[],catalog_verified:!x.catalog_error}));"""
           result=subprocess.run(['node','--input-type=module','-e',js],input=json.dumps(data).encode(),capture_output=True)
           if result.returncode:raise RuntimeError('Audit implementation failed: '+result.stderr.decode()[-1000:])
           q=json.loads(result.stdout)
