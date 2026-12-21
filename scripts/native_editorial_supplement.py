@@ -31,9 +31,9 @@ def receive(folder, storage, now, automatic=False):
     # An existing manual/automatic edition is immutable and morning-only.
     existing=[]
     for mode in ("longshot-radar","target-list"):
-        b,md=storage.get("intelligence/"+mode+"/staging/"+D+"/revision-0001.json")
+        b,stage_md=storage.get("intelligence/"+mode+"/staging/"+D+"/revision-0001.json")
         if b is not None:
-            need(md.get("stage_only")=="true" and md.get("sha256")==sha(b) and md.get("source_sha256")==SRC and md.get("release_at")==due,"Existing editorial stage identity")
+            need(stage_md.get("stage_only")=="true" and stage_md.get("sha256")==sha(b) and stage_md.get("source_sha256")==SRC and stage_md.get("release_at")==due,"Existing editorial stage identity")
             existing.append(mode)
     if len(existing)==2:
         print("VERIFIED_EXISTING_EDITORIAL_STAGE",D,flush=True);return
