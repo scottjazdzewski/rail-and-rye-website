@@ -1,0 +1,348 @@
+{
+  "schema": "rr-research-candidate-v1",
+  "date": "2026-12-22",
+  "status": "NOT_APPROVED_NOT_FOR_PRODUCTION",
+  "note": "Candidate purses from DRF-derived secondary index, not independently verified official entry index; Timeform printed times have no printed timezone. Do not ingest as production metadata. TUP source conflict exactly one hour. Races 1-2 absent from supplied thoroughbred PDF. No score or PCI changes.",
+  "source": "https://turfarchive.com/entries/2026-12-22/",
+  "corroboration": [
+    "https://mobile.equibase.com/html/entriesPRX20261222.html",
+    "https://www.brisnet.com/php/bw_pdf_viewer.php?param1=162080&param2=984&param3=1804&race=1&track=PRX#page=1",
+    "https://www.brisnet.com/php/bw_pdf_viewer.php?param1=1518&param2=6624&param3=1102144&race=8&track=DED#page=1",
+    "https://triplecrownjockeyclub.com/racetracks/turf-paradise"
+  ],
+  "tracks": [
+    {
+      "code": "DED",
+      "track": "Delta Downs",
+      "pdf_sha256": "de4a6b98ad0f3d1ccb7cd8d121231db53a7409ef5462efcd3c0898838f4f94b6",
+      "races": [
+        {
+          "race": 1,
+          "pdf_post": "2:15 PM",
+          "candidate_post_et": "2:15 PM ET",
+          "candidate_purse": 23000,
+          "distance": "5 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 2,
+          "pdf_post": "2:43 PM",
+          "candidate_post_et": "2:43 PM ET",
+          "candidate_purse": 36000,
+          "distance": "6 1/2 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 3,
+          "pdf_post": "3:11 PM",
+          "candidate_post_et": "3:11 PM ET",
+          "candidate_purse": 39000,
+          "distance": "5 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 4,
+          "pdf_post": "3:39 PM",
+          "candidate_post_et": "3:39 PM ET",
+          "candidate_purse": 13000,
+          "distance": "6 1/2 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 5,
+          "pdf_post": "4:07 PM",
+          "candidate_post_et": "4:07 PM ET",
+          "candidate_purse": 10000,
+          "distance": "6 1/2 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 6,
+          "pdf_post": "4:35 PM",
+          "candidate_post_et": "4:35 PM ET",
+          "candidate_purse": 13000,
+          "distance": "6 1/2 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 7,
+          "pdf_post": "5:03 PM",
+          "candidate_post_et": "5:03 PM ET",
+          "candidate_purse": 11000,
+          "distance": "6 1/2 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 8,
+          "pdf_post": "5:31 PM",
+          "candidate_post_et": "5:31 PM ET",
+          "candidate_purse": 125000,
+          "distance": "7 1/2 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 9,
+          "pdf_post": "5:59 PM",
+          "candidate_post_et": "5:59 PM ET",
+          "candidate_purse": 10000,
+          "distance": "6 1/2 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        }
+      ]
+    },
+    {
+      "code": "MVR",
+      "track": "Mahoning Valley",
+      "pdf_sha256": "937fa3d245a10eee3c3a50b512547928a91d09e5e3806e9ab17862d1d41c76cb",
+      "races": [
+        {
+          "race": 1,
+          "pdf_post": "12:15 PM",
+          "candidate_post_et": "12:15 PM ET",
+          "candidate_purse": 19500,
+          "distance": "6 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 2,
+          "pdf_post": "12:43 PM",
+          "candidate_post_et": "12:43 PM ET",
+          "candidate_purse": 19500,
+          "distance": "6 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 3,
+          "pdf_post": "1:11 PM",
+          "candidate_post_et": "1:11 PM ET",
+          "candidate_purse": 12800,
+          "distance": "5 1/2 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 4,
+          "pdf_post": "1:39 PM",
+          "candidate_post_et": "1:39 PM ET",
+          "candidate_purse": 20400,
+          "distance": "1 M",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 5,
+          "pdf_post": "2:07 PM",
+          "candidate_post_et": "2:07 PM ET",
+          "candidate_purse": 21500,
+          "distance": "6 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 6,
+          "pdf_post": "2:35 PM",
+          "candidate_post_et": "2:35 PM ET",
+          "candidate_purse": 24300,
+          "distance": "1 M",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 7,
+          "pdf_post": "3:03 PM",
+          "candidate_post_et": "3:03 PM ET",
+          "candidate_purse": 31800,
+          "distance": "6 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 8,
+          "pdf_post": "3:31 PM",
+          "candidate_post_et": "3:31 PM ET",
+          "candidate_purse": 25900,
+          "distance": "1 M 70 Y",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        }
+      ]
+    },
+    {
+      "code": "PRX",
+      "track": "Parx Racing",
+      "pdf_sha256": "56b3bc9272dede6bc34cf4367ea95cfc8d85e84b70f754400afc45c85364119b",
+      "races": [
+        {
+          "race": 1,
+          "pdf_post": "12:05 PM",
+          "candidate_post_et": "12:05 PM ET",
+          "candidate_purse": 32000,
+          "distance": "1 1/16 M",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 2,
+          "pdf_post": "12:32 PM",
+          "candidate_post_et": "12:32 PM ET",
+          "candidate_purse": 25000,
+          "distance": "1 M",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 3,
+          "pdf_post": "12:59 PM",
+          "candidate_post_et": "12:59 PM ET",
+          "candidate_purse": 26000,
+          "distance": "6 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 4,
+          "pdf_post": "1:26 PM",
+          "candidate_post_et": "1:26 PM ET",
+          "candidate_purse": 32000,
+          "distance": "1 M 70 Y",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 5,
+          "pdf_post": "1:53 PM",
+          "candidate_post_et": "1:53 PM ET",
+          "candidate_purse": 20000,
+          "distance": "1 M 70 Y",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 6,
+          "pdf_post": "2:20 PM",
+          "candidate_post_et": "2:20 PM ET",
+          "candidate_purse": 60000,
+          "distance": "6 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 7,
+          "pdf_post": "2:47 PM",
+          "candidate_post_et": "2:47 PM ET",
+          "candidate_purse": 26000,
+          "distance": "1 1/16 M",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 8,
+          "pdf_post": "3:14 PM",
+          "candidate_post_et": "3:14 PM ET",
+          "candidate_purse": 60000,
+          "distance": "6 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 9,
+          "pdf_post": "3:41 PM",
+          "candidate_post_et": "3:41 PM ET",
+          "candidate_purse": 40000,
+          "distance": "1 1/16 M",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        },
+        {
+          "race": 10,
+          "pdf_post": "4:08 PM",
+          "candidate_post_et": "4:08 PM ET",
+          "candidate_purse": 21000,
+          "distance": "5 1/2 F",
+          "surface": "Dirt",
+          "status": "OFFICIAL_PURSE_CONFIRMATION_PENDING"
+        }
+      ]
+    },
+    {
+      "code": "TUP",
+      "track": "Turf Paradise",
+      "pdf_sha256": "3e5b02282d1ad46fbff4777551a9aadc38be8c2069170cd16daa4f00d199a833",
+      "races": [
+        {
+          "race": 3,
+          "pdf_post": "4:55 PM",
+          "candidate_post_et": "3:55 PM ET",
+          "candidate_purse": 10000,
+          "distance": "4 1/2 F",
+          "surface": "Dirt",
+          "status": "POST_TIME_CONFLICT"
+        },
+        {
+          "race": 4,
+          "pdf_post": "5:23 PM",
+          "candidate_post_et": "4:23 PM ET",
+          "candidate_purse": 15000,
+          "distance": "7 1/2 F",
+          "surface": "Turf",
+          "status": "POST_TIME_CONFLICT"
+        },
+        {
+          "race": 5,
+          "pdf_post": "5:51 PM",
+          "candidate_post_et": "4:51 PM ET",
+          "candidate_purse": 11500,
+          "distance": "6 F",
+          "surface": "Dirt",
+          "status": "POST_TIME_CONFLICT"
+        },
+        {
+          "race": 6,
+          "pdf_post": "6:19 PM",
+          "candidate_post_et": "5:19 PM ET",
+          "candidate_purse": 17500,
+          "distance": "1 M",
+          "surface": "Turf",
+          "status": "POST_TIME_CONFLICT"
+        },
+        {
+          "race": 7,
+          "pdf_post": "6:47 PM",
+          "candidate_post_et": "5:47 PM ET",
+          "candidate_purse": 12000,
+          "distance": "6 1/2 F",
+          "surface": "Dirt",
+          "status": "POST_TIME_CONFLICT"
+        },
+        {
+          "race": 8,
+          "pdf_post": "7:15 PM",
+          "candidate_post_et": "6:15 PM ET",
+          "candidate_purse": 18000,
+          "distance": "5 F",
+          "surface": "Turf",
+          "status": "POST_TIME_CONFLICT"
+        }
+      ]
+    }
+  ],
+  "monday_pci": {
+    "race_date": "2026-12-21",
+    "track": "Parx Racing",
+    "race": 4,
+    "source_pdf_sha256": "441bc83a033ba78aa4956407242077ad3f45afa5014cc8e5d401166e8e49a54b",
+    "source_message": "Not enough data available to make a Pace Projection for this race.",
+    "disposition": "Preserve frozen classifier evidence hold; do not invent ratings."
+  }
+}
