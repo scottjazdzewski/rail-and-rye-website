@@ -37,6 +37,19 @@ def receive(folder, storage, now, automatic=False):
             existing.append(mode)
     if len(existing)==2:
         print("VERIFIED_EXISTING_EDITORIAL_STAGE",D,flush=True);return
+    plan_key="intelligence/native-editorial-accepted-plan/"+D+"/"+SRC+".json"
+    if automatic and existing==["longshot-radar"]:
+        # A real zero-target outcome does not get sold as an empty paid edition.
+        # Reconcile it even after scratches, without regenerating morning output.
+        b,bm=storage.get(plan_key)
+        if b is not None:
+            need(bm.get("sha256")==sha(b) and bm.get("source_sha256")==SRC and bm.get("release_at")==due,"Automatic plan integrity")
+            prior=json.loads(b)
+            if not prior["target"]["customer_edition"]["targets"]:
+                need(prior["date"]==D and prior["source"]==SRC and not any(x["product"]=="Target" and x["decision"]=="PASS" for x in prior["decisions"]),"Zero-target plan mismatch")
+                decision,dm=storage.get("intelligence/longshot-radar/staging/"+D+"/editorial-decisions-0001.json")
+                need(decision==compact(prior["decisions"]) and dm.get("sha256")==sha(decision),"Zero-target decision readback mismatch")
+                print("VERIFIED_EXISTING_RADAR_NO_TARGET_ROWS",D,flush=True);return
     cards=[];proofs=[];packets=[];earliest=None
     for t in local["tracks"]:
         slug=t["slug"];need(re.fullmatch("[a-z0-9-]+",slug),"Track slug")
@@ -58,7 +71,6 @@ def receive(folder, storage, now, automatic=False):
         packets.append(d);cards.append(c);proofs.append(dict(track=mt,track_code=t["track_code"],receipt=r,f4=fr,scoring_pdf_sha256=d["scoring_pdf_sha256"],original_pdf_sha256=d["original_pdf_sha256"],excluded=d["conditional_roster"]))
     control["counts"].update(tracks=len(cards),races=sum(t["races"] for t in tracks.values()),active=sum(t["runners"] for t in tracks.values()))
     control["counts"]["listed"]=control["counts"]["active"]+sum(len(p["excluded"]) for p in proofs)
-    plan_key="intelligence/native-editorial-accepted-plan/"+D+"/"+SRC+".json"
     saved=None
     if automatic:
         need(earliest-now.astimezone(tz)>=timedelta(minutes=2),"Initial editorial safe post window closed")
