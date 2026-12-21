@@ -36,7 +36,10 @@ def parse_request(raw, now):
     q = json.loads(raw, object_pairs_hook=unique)
     need(isinstance(q, dict) and set(q) == FIELDS and q["schema"] in (SCHEMA,NATIVE_SCHEMA), "Request schema")
     need(isinstance(q["request_id"], str) and re.fullmatch(r"[0-9a-f]{32}", q["request_id"]), "Request ID")
-    need(q["date"] == now.astimezone(ZoneInfo("America/New_York")).date().isoformat(), "Request date not current")
+    local=now.astimezone(ZoneInfo("America/New_York")).date()
+    allowed={local.isoformat()}
+    if q["schema"]==NATIVE_SCHEMA:allowed.add((local+timedelta(days=1)).isoformat())
+    need(q["date"] in allowed,"Request date not current or next-day native stage")
     t = q["tracks"]
     need(isinstance(t, list) and 1 <= len(t) <= 20 and all(isinstance(x,str) and len(x)<=80 and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", x) for x in t) and len(t)==len(set(t)), "Track scope")
     need(isinstance(q["requested_at"], str) and q["requested_at"].endswith("Z"), "UTC request clock required")
@@ -114,7 +117,7 @@ def collect_native_pick(storage, date, tracks):
         exact=json.loads(cr,parse_float=Decimal)
         fields={str(r["race_number"]):{e["program_number"]:str(e["win_probability_exact"]) for e in r["entries"]} for r in exact["races"]}
         need(all(abs(sum(map(Decimal,f.values()))-Decimal(100))<Decimal("0.0000001") for f in fields.values()),"Native exact field mass")
-        out[slug]={"card_sha256":ch,"morning_stage_sha256":sh,"receipt":receipt,"raw_fields":fields,"current_rows":rows,"morning_rows":orig["rows"]}
+        out[slug]={"card_sha256":ch,"morning_stage_sha256":sh,"receipt":receipt,"raw_fields":fields,"current_rows":rows,"morning_rows":orig["rows"],"source_sha256":s["source_sha256"],"release_at":s["release_at"],"track":orig["track"],"wager_headers":{str(r["race_number"]):r.get("timeform_wagers","") for r in c["races"]},"post_times":{str(r["race_number"]):r.get("post_time_et","") for r in c["races"]}}
     return out
 
 def seal(records,date,public,run,commit,now):
