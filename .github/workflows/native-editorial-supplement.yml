@@ -2,8 +2,14 @@ name: Native independently reviewed editorial supplement
 on:
   push:
     branches: [main]
-    paths: ['private-ingest/editorial-supplement/**/control.json']
+    paths: ['private-ingest/editorial-supplement/**/control.json', 'scripts/native_automatic_editorial.py', 'scripts/native_editorial_supplement.py', '.github/workflows/native-editorial-supplement.yml']
+  workflow_run:
+    workflows: ['Unified daily private production stage']
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "37 3,7,11 * * *"
 permissions:
   contents: read
 concurrency:
@@ -11,12 +17,14 @@ concurrency:
   cancel-in-progress: false
 jobs:
   stage:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -24,9 +32,11 @@ jobs:
         with:
           node-version: '22'
       - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
+      - run: python scripts/test_native_automatic_editorial.py
       - name: Validate and stage both editorial products
         env:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
           TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
           TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
         run: python scripts/native_editorial_supplement.py
+
