@@ -33,7 +33,7 @@ jobs:
           need(m['source_sha256']=='e54dbe100bd0fd327fbaaebe133e01fc05373c9043cefa54989dff985d3b085d','Exact source')
           st=Storage(False)
           mb,md=st.get('projections/qa/2026-12-22/staged-release.json')
-          need(mb and md.get('source_sha256')==m['source_sha256'],'Canonical release')
+          need(mb and json.loads(mb).get('source_sha256')==m['source_sha256'] and md.get('customer_publish_approved')=='true','Canonical release')
           result={'manifest':m,'canonical_manifest':json.loads(mb),'packets':{}}
           for t in m['tracks']:
               p=open_sealed((base/(t['slug']+'.txt')).read_bytes().strip(),t['cipher_sha256'],t['raw_sha256'],2000000)
