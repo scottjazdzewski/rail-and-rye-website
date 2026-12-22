@@ -112,7 +112,7 @@ def receive(folder, storage, now, automatic=False):
         if gpt:verify_gpt_review(e,packets,control)
     # Both products must pass the existing validators before any remote write.
     dry=Storage(True)
-    modes=tuple(mode for mode in ("radar","target") if not gpt or control["counts"][mode])
+    modes=tuple(mode for mode in ("radar","target") if (not gpt and not automatic) or control["counts"][mode] or (automatic and mode=="radar"))
     if gpt:
         for mode,product_name in (("radar","Radar"),("target","Target")):
             if not control["counts"][mode]:
