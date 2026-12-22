@@ -69,9 +69,11 @@ export async function prepareScheduledTargetStages(env,now=Date.now(),currentOnl
   try{
   const expiration=pdfExpiryFromRaceDate(date);
   if(!expiration||racePdfExpired(expiration,now))continue;
-  const stageKey=stageRoot+date+'/revision-0001.json';
-  const marker=stageRoot+date+'/prepared-0001.json';
-  const obj=await env.CARDS_BUCKET.get(stageKey);
+  const root=stageRoot+date+'/',legacy=await env.CARDS_BUCKET.get(root+'revision-0001.json');
+  const reviewed=await env.CARDS_BUCKET.get(root+'gpt-reviewed-0001.json');
+  if(date>='2026-12-22'&&!reviewed)continue;
+  const marker=root+(reviewed?'gpt-prepared-0001.json':'prepared-0001.json');
+  const obj=reviewed||legacy;
   if(!obj||obj.customMetadata?.stage_only!=='true')continue;
   const raw=await obj.text(),meta=obj.customMetadata||{},digest=await hash(raw);
   const release=releaseAt3amEastern(date,0);
@@ -174,12 +176,27 @@ export async function prepareScheduledTargetStages(env,now=Date.now(),currentOnl
    return {...t,rank:index+1,favorite:fromSite(t.favorite,favorite),attack:fromSite(t.attack,attack)};
   });
   approved={...approved,targets:synced};
+  const correction=Boolean(reviewed&&meta.supersedes_sha256);
+  if(reviewed){
+   assert(meta.editorial_policy==='OWNER_GPT_REVIEWED_HANDICAPPING_V1'&&meta.editorial_model==='chatgpt-independent-review','Independent editorial policy required');
+   if(correction){
+    assert(now<Date.parse(meta.release_at)&&legacy&&legacy.customMetadata?.sha256===meta.supersedes_sha256&&await hash(await legacy.text())===meta.supersedes_sha256,'Prior Target stage or correction window differs');
+    approved={...approved,revision:2,status:'editorial_update'};
+   }else assert(!legacy,'Unexpected legacy Target edition');
+  }
+
   // At this point, today's customer edition remains untouched. The D1 product
   // release schedule hides the future edition until its exact 3AM ET time.
   const existing=await env.CARDS_BUCKET.get('racing-intelligence/product-tabs/target-list/'+date+'.json');
   if(existing){
-   const published=await existing.json();
-   assert(published.source?.editorial_sha256===packet.editorial_sha256&&published.targets?.length===approved.targets.length,'An existing customer Target List differs; no silent overwrite');
+   const previous=await existing.text(),published=JSON.parse(previous);
+   const same=published.source?.editorial_sha256===packet.editorial_sha256&&published.targets?.length===approved.targets.length;
+   assert(same||(correction&&published.revision===1&&published.source?.editorial_sha256===meta.supersedes_editorial_sha256&&existing.customMetadata?.content_sha256===await hash(previous)&&existing.customMetadata?.customer_publish_approved==='true'),'An existing customer Target List differs; no silent overwrite');
+   if(!same){
+    const archive=root+'superseded-customer-'+meta.supersedes_sha256+'.json',saved=await env.CARDS_BUCKET.get(archive);
+    if(!saved)await env.CARDS_BUCKET.put(archive,previous,{onlyIf:{etagDoesNotMatch:'*'},customMetadata:existing.customMetadata});
+    else assert(await saved.text()===previous,'Target customer archive differs');
+   }
   }
   await ensureReleaseSchedule(env);
   const published=await storeGPTReleasedTargetList(env,approved);
@@ -356,3 +373,4 @@ export async function registerVerifiedDecember10Target(env,now=Date.now()){
  assert(q&&await hash(raw)===confirmed.customMetadata?.sha256&&q.sha256===expected&&q.product_id===pid&&q.targets===21,'Target catalog receipt readback failed');
  return true;
 }
+
