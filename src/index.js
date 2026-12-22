@@ -31,6 +31,7 @@ import {handleSitemap,serveJournalDocument,serveProductDocument} from './seo.js'
 import {ensureReleaseSchedule,validReleaseAt,pdfExpiryFromRaceDate,releaseAt3amEastern} from './publication-schedule.js';
 import {purgeExpiredRacePdfs} from './race-pdf-expiry.js';
 import {purgeStaleRacingStaging} from './staging-cleanup.js';
+import {ownerMobileScratch,desktopMobileScratch} from './mobile-scratch.js';
 import {handleMembershipApi,handleAdminMembershipPlans,handleAdminMembershipRecovery,reconcileMemberships,ownerSessionCookie,openVerifiedOwnerHub} from './memberships.js';
 import {handleProductTabs} from './product-tabs.js';
 import {serveCustomerReader,customerReaderPath} from './customer-readers.js';
@@ -331,8 +332,10 @@ export default {
       if(path==="/api/health"&&request.method==="GET"&&url.searchParams.get("qa")==="ct1216-source-readiness")return json(await ct1216Readiness(env));
       if(path==="/api/health"&&request.method==="GET") return json({website:"Rail & Rye",status:"online",pick_construction_revision:"RR-PICK-whole-sequence-full-slate-owner-2026-12-09",pick_balance_review_1209:"RR-PICK-three-track-balance-owner-2026-12-09",pick_ct_core_review_1209:"RR-PICK-charles-town-core-owner-2026-12-09",pick_explicit_legs:"RR-PICK-EXPLICIT-LEGS-V1",pick_final_review:"RR-PICK-CANON-FINAL-2026-12-10",pick_family_review:"RR-PICK-FAMILY-REVIEW-V1",pick_competitive_review:"RR-PICK-COMPETITIVE-OWNER-REVIEW-V1",native_scratch_reader:"OWNER_TIMEFORM_NATIVE_SCRATCH_V1",pick_competitive_scratch:"OWNER_AUTHORIZED_FULL_DAY_SCRATCH",pick_competitive_morning:COMPETITIVE_MORNING_SCOPE,pick_single_exception:"RR-PICK-BORDERLINE-SINGLE-V1",pick_long_balance:"RR-PICK-LONG-BALANCE-V1",pick_construction_challenge:"RR-PICK-CONSTRUCTION-CHALLENGE-V1",pick_open_construction_challenge:"RR-PICK-CONSTRUCTION-CHALLENGE-V2-OPEN",pick_display_construction_challenge:"RR-PICK-CONSTRUCTION-CHALLENGE-V3-DISPLAY",pick_display_delivery:"RR-PICK-DISPLAY-DELIVERY-V1",pick_parity_reader:"VERSION_BOUND_V1",storage:env.CARDS_BUCKET?"connected":"not connected",database:env.STORE_DB?"bound":"not bound"});
       if(path==="/sitemap.xml")return handleSitemap(env,request.method);
+      if(path==="/api/mobile-scratch/inbox"||path.startsWith("/api/mobile-scratch/inbox/"))return desktopMobileScratch(request,env.CARDS_BUCKET);
       if(path.startsWith("/api/admin/")||path==="/admin"||path.startsWith("/admin/")) {
         const auth=await verifyAdmin(request,env); if(!auth.ok)return auth.response;
+        if(path==="/api/admin/mobile-scratch/pair"||path==="/api/admin/mobile-scratch/upload"){if(!trustedOrigin(request))return fail("Same-origin request required",403);return ownerMobileScratch(request,env.CARDS_BUCKET);}
         if(path==="/api/admin/production-status")return handleProductionStatus(request,env);
         // Owner-only recovery: run only the existing immutable-stage publishers.
         // Each step is independent, so a held product does not block others.
@@ -389,6 +392,7 @@ export default {
         }
         if(request.method!=="GET"&&request.method!=="HEAD")return fail("Method not allowed",405);
         const adminPages=new Map([
+          ["/admin/mobile-scratch","/admin/mobile-scratch.html"],
           ["/admin/production-control","/admin/production-control.html"],
           ["/admin/projections","/admin/projections-preview.html"],
           ["/admin/projections-preview","/admin/projections-preview.html"],
