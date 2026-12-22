@@ -25,21 +25,14 @@ jobs:
         run: |
           PYTHONPATH=scripts python - <<'PY'
           import json
-          from daily_release import Storage,sha,need
+          from daily_release import Storage,sha
           st=Storage(False)
-          for mode,count in (('longshot-radar',4),('target-list',7)):
-              root='intelligence/'+mode+'/staging/2026-12-22/'
-              stage,meta=st.get(root+'gpt-reviewed-0001.json')
-              proof,pm=st.get(root+'gpt-prepared-0001.json')
-              customer,cm=st.get('racing-intelligence/product-tabs/'+mode+'/2026-12-22.json')
-              need(stage and meta.get('sha256')==sha(stage),'Expected verified stage')
-              if proof and customer:
-                  receipt=json.loads(proof);ed=json.loads(customer)
-                  rows=ed['candidates' if mode=='longshot-radar' else 'targets']
-                  need(receipt['sha256']==sha(stage) and receipt['release_at']=='2026-12-22T08:00:00Z' and cm.get('customer_publish_approved')=='true' and ed['revision']==2 and len(rows)==count,'Prepared customer verification')
-                  if mode=='longshot-radar':need(ed['receipts']['editorial_qa_sha256']==json.loads(stage)['receipts']['editorial_qa_sha256'],'Radar review parity')
-                  else:need(ed['source']['editorial_sha256']==json.loads(stage)['editorial_sha256'],'Target review parity')
-                  print('VERIFIED_CUSTOMER_SCHEDULE',mode,count,receipt['release_at'])
-              else:
-                  print('WAITING_FOR_SCHEDULED_PREPARATION',mode,bool(proof),bool(customer))
+          for slug in ('mahoning-valley','parx-racing'):
+              base='production/scratch-release/2026-12-22/'+slug+'/'
+              raw,meta=st.get(base+'latest.json')
+              print('SCRATCH_RELEASE',slug, bool(raw),json.loads(raw).get('scratches') if raw else None,flush=True)
+              raw,meta=st.get('projections/dashboard/2026-12-22/'+slug+'.json')
+              print('CARD_PRESENT',slug,bool(raw),flush=True)
+          pair,meta=st.get('private/mobile-scratch/v1/pairing')
+          print('PAIRING_EXISTS',bool(pair),flush=True)
           PY
