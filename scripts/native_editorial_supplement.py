@@ -30,7 +30,7 @@ def verify_gpt_review(e, packets, control):
         need(actual=={k:v for k,v in e.items() if k!="gpt_review"},"GPT decision/edition replay differs")
 
 def receive(folder, storage, now, automatic=False):
-    need(not automatic,"Automatic price-only editorial disabled")
+    need(not automatic or storage.dry,"Automatic price-only editorial disabled in production")
     if automatic:
         day_id=datetime.strptime(folder.name,"%Y%m%d").date().isoformat()
         local=json.loads((Path("private-ingest")/folder.name/"manifest.json").read_text())
