@@ -1,0 +1,70 @@
+name: Scratch receiver compatibility
+on:
+  pull_request:
+    paths:
+      - 'scripts/test_native_scratch_queue.py'
+      - 'scripts/native-pick-scratch-stage.mjs'
+      - 'scripts/scratch_release_inventory.py'
+      - 'scripts/native-pick-revision.mjs'
+      - 'scripts/publish_scratch_release.py'
+      - '.github/workflows/production-scratch-release.yml'
+      - 'scripts/native_scratch_authority.py'
+      - 'src/ssre-release-gate.js'
+      - 'scripts/scratch_queue.py'
+      - 'src/index.js'
+      - 'src/native-minimum-pick.js'
+      - 'scripts/verify_scratch_release.py'
+      - 'scripts/publish_scratch_products.mjs'
+      - 'scripts/native_supplement_scope.py'
+      - 'src/native-supplement-catalog.js'
+      - 'scripts/native_supplement_release.py'
+      - '.github/workflows/native-supplement-release.yml'
+      - '.github/rr-scratch-receiver-compatibility.json'
+      - '.github/workflows/scratch-receiver-compatibility.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/test_native_scratch_queue.py'
+      - 'scripts/native-pick-scratch-stage.mjs'
+      - 'scripts/scratch_release_inventory.py'
+      - 'scripts/native-pick-revision.mjs'
+      - 'scripts/publish_scratch_release.py'
+      - '.github/workflows/production-scratch-release.yml'
+      - 'scripts/native_scratch_authority.py'
+      - 'src/ssre-release-gate.js'
+      - 'scripts/scratch_queue.py'
+      - 'src/index.js'
+      - 'src/native-minimum-pick.js'
+      - 'scripts/verify_scratch_release.py'
+      - 'scripts/publish_scratch_products.mjs'
+      - 'scripts/native_supplement_scope.py'
+      - 'src/native-supplement-catalog.js'
+      - 'scripts/native_supplement_release.py'
+      - '.github/workflows/native-supplement-release.yml'
+      - '.github/rr-scratch-receiver-compatibility.json'
+      - '.github/workflows/scratch-receiver-compatibility.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate approved receiver against checkout
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          c=json.loads(Path('.github/rr-scratch-receiver-compatibility.json').read_bytes())
+          assert c['protocol']=='NATIVE_SCRATCH_V1' and c['schema_version']==1
+          assert c['qualification']=='REVIEWED_RECEIVER_COMPATIBILITY'
+          required=["scripts/test_native_scratch_queue.py","scripts/native-pick-scratch-stage.mjs","scripts/scratch_release_inventory.py","scripts/native-pick-revision.mjs","scripts/publish_scratch_release.py",".github/workflows/production-scratch-release.yml","scripts/native_scratch_authority.py","src/ssre-release-gate.js","scripts/scratch_queue.py","src/index.js","src/native-minimum-pick.js","scripts/verify_scratch_release.py","scripts/publish_scratch_products.mjs","scripts/native_supplement_scope.py","src/native-supplement-catalog.js","scripts/native_supplement_release.py",".github/workflows/native-supplement-release.yml"]
+          assert set(required)<=set(c['blobs']), 'Incomplete receiver inventory'
+          for path, expected in c['blobs'].items():
+              actual=subprocess.check_output(['git','rev-parse','HEAD:'+path],text=True).strip()
+              assert actual==expected, 'Qualify changed receiver in the same PR: '+path
+          print('Qualified scratch receiver matches checkout; no release performed.')
+          PY
