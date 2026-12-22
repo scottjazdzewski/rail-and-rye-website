@@ -24,30 +24,6 @@ jobs:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
         run: |
           PYTHONPATH=scripts python - <<'PY'
-          import base64,json,zlib
-          from pathlib import Path
-          from nacl.public import PublicKey,SealedBox
-          from daily_release import Storage,open_sealed,compact,sha,need
-          base=Path('private-ingest/20261222')
-          m=json.loads((base/'manifest.json').read_text())
-          need(m['source_sha256']=='e54dbe100bd0fd327fbaaebe133e01fc05373c9043cefa54989dff985d3b085d','Exact source')
-          st=Storage(False)
-          mb,md=st.get('projections/qa/2026-12-22/staged-release.json')
-          need(mb and json.loads(mb).get('source_sha256')==m['source_sha256'] and md.get('customer_publish_approved')=='true','Canonical release')
-          result={'manifest':m,'canonical_manifest':json.loads(mb),'packets':{}}
-          for t in m['tracks']:
-              p=open_sealed((base/(t['slug']+'.txt')).read_bytes().strip(),t['cipher_sha256'],t['raw_sha256'],2000000)
-              b,bm=st.get('projections/dashboard/2026-12-22/'+t['slug']+'.json')
-              need(b==compact(p['card']) and bm.get('source_sha256')==m['source_sha256'],'Canonical card parity')
-              result['packets'][t['track_code']]=p
-          for mode in ('longshot-radar','target-list'):
-              b,bm=st.get('intelligence/'+mode+'/staging/2026-12-22/revision-0001.json')
-              print('Existing stage',mode,bool(b))
-          Path('owner-review.sealed').write_bytes(SealedBox(PublicKey(base64.b64decode('ehMYiLTyPSB0XYwYwX3apesBJFSdjf3SWYDWTC6VIB4='))).encrypt(zlib.compress(compact(result),9)))
-          print('SEALED_OWNER_REVIEW',len(result['packets']))
+          from pick_private_score_bridge import public_key
+          public_key()
           PY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: owner-editorial-1222-sealed
-          path: owner-review.sealed
-          retention-days: 1
