@@ -53,7 +53,7 @@ const unordered=[
 assert.deepEqual(pulse.orderPulseByTrackAndRace(unordered).map(x=>x.id),['b7','o1','o8','w2a','w2b','w10']);
 assert.deepEqual(unordered.map(x=>x.id),['w10','o8','w2a','b7','o1','w2b']);
 assert.deepEqual(pulse.orderPulseByTrackAndRace([]),[]);
-assert.match(src,/orderPulseByTrackAndRace\(choosePulseInsights\(items\)\)/);
+assert.match(src,/orderPulseByTrackAndRace\(choosePulseInsights\(items\.filter\(x=>!isCanceledRace\(date,x\.track,x\.race_number\)\)\)\)/);
 // Direct-to-R2 production paths sometimes bypass the API prescratch hook.
 // The opt-in scheduled safety net may only preserve certified initial fields.
 const gateEnv={CARDS_BUCKET:new R2()};
