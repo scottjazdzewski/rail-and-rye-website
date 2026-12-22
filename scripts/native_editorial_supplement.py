@@ -7,7 +7,30 @@ from daily_release import (
     datetime, date, time, timedelta, timezone, ZoneInfo, Path, json, os, re,
 )
 
+POLICY="OWNER_GPT_REVIEWED_HANDICAPPING_V1"
+MODEL="chatgpt-independent-review"
+
+def verify_gpt_review(e, packets, control):
+    # Independently replay the exact recovered finalizer against accepted canonical packets.
+    import tempfile
+    import gpt_editorial_finalize as f
+    g=e["gpt_review"]
+    need(control.get("editorial_policy")==g["policy"]==POLICY and control.get("model")==g["model"]==MODEL,"GPT editorial policy/model")
+    need(set(g["evidence"])=={p["card"]["track_name"] for p in packets},"GPT whole slate evidence")
+    with tempfile.TemporaryDirectory() as directory:
+        root=Path(directory);tracks={}
+        for i,p in enumerate(packets):
+            name=p["card"]["track_name"];pp=root/(str(i)+"-packet.json");ep=root/(str(i)+"-evidence.json")
+            pp.write_bytes(f.compact(p));ep.write_bytes(f.compact(g["evidence"][name]))
+            tracks[name]={"packet":f.pin(pp),"evidence":f.pin(ep)}
+        rp=root/"review.json"
+        rp.write_bytes(f.compact(dict(scope="INDEPENDENT_EDITORIAL_REVIEW_V1",date=e["date"],source_sha256=e["source"],track_inputs=tracks,decisions=g["review"])))
+        job=dict(mode="PRIVATE_EDITORIAL_ASSEMBLY_QUALIFICATION",date=e["date"],source_sha256=e["source"],generated_at=e["radar"]["generated_at"],tracks=tracks,independent_review=f.pin(rp))
+        actual=f.assemble(job,root/"out",packet_only=True)
+        need(actual=={k:v for k,v in e.items() if k!="gpt_review"},"GPT decision/edition replay differs")
+
 def receive(folder, storage, now, automatic=False):
+    need(not automatic,"Automatic price-only editorial disabled")
     if automatic:
         day_id=datetime.strptime(folder.name,"%Y%m%d").date().isoformat()
         local=json.loads((Path("private-ingest")/folder.name/"manifest.json").read_text())
@@ -35,7 +58,8 @@ def receive(folder, storage, now, automatic=False):
         if b is not None:
             need(stage_md.get("stage_only")=="true" and stage_md.get("sha256")==sha(b) and stage_md.get("source_sha256")==SRC and stage_md.get("release_at")==due,"Existing editorial stage identity")
             existing.append(mode)
-    if len(existing)==2:
+    gpt=control.get("editorial_policy")==POLICY
+    if len(existing)==2 and not gpt:
         print("VERIFIED_EXISTING_EDITORIAL_STAGE",D,flush=True);return
     plan_key="intelligence/native-editorial-accepted-plan/"+D+"/"+SRC+".json"
     if automatic and existing==["longshot-radar"]:
@@ -84,14 +108,52 @@ def receive(folder, storage, now, automatic=False):
             e=build_from_verified_receiver(packets,local,compact)
         control["counts"].update(decisions=len(e["decisions"]),radar=len(e["radar"]["candidates"]),target=len(e["target"]["customer_edition"]["targets"]))
     else:
-        e=open_sealed((folder/"editorial.enc.txt").read_bytes().strip(),control["cipher_sha256"],control["raw_sha256"],1000000)
+        e=open_sealed((folder/"editorial.enc.txt").read_bytes().strip(),control["cipher_sha256"],control["raw_sha256"],8000000 if gpt else 1000000)
+        if gpt:verify_gpt_review(e,packets,control)
     # Both products must pass the existing validators before any remote write.
     dry=Storage(True)
-    modes=("radar","target") if not automatic or control["counts"]["target"] else ("radar",)
+    modes=tuple(mode for mode in ("radar","target") if not gpt or control["counts"][mode])
+    if gpt:
+        for mode,product_name in (("radar","Radar"),("target","Target")):
+            if not control["counts"][mode]:
+                need(not any(d["product"]==product_name and d["decision"]=="PASS" for d in e["decisions"]),"Zero selection disposition mismatch")
+                print("GPT_NO_QUALIFYING_ROWS",D,mode,flush=True)
     for mode in modes:product(mode,control,m,mb,cards,proofs,copy.deepcopy(e),dry)
     if automatic and not control["counts"]["target"]:
         need(not any(x["product"]=="Target" and x["decision"]=="PASS" for x in e["decisions"]),"Zero-target disposition mismatch")
         print("TARGET_NO_PUBLISHABLE_ROWS",D,flush=True)
+    if gpt:
+        # The original stage remains immutable. A new, independently reviewed
+        # stage supersedes only an exact automatically generated, unreleased edition.
+        revised=Storage(True)
+        prior,pm=storage.get(plan_key)
+        old_plan=None
+        if existing:
+            need(now<datetime.fromisoformat(due.replace("Z","+00:00")),"Existing edition is already due; no automatic replacement")
+            need(prior and pm.get("sha256")==sha(prior) and pm.get("source_sha256")==SRC and pm.get("release_at")==due,"Existing edition is not a verified automatic plan")
+            old_plan=json.loads(prior)
+            old_control=copy.deepcopy(control)
+            old_control["counts"].update(decisions=len(old_plan["decisions"]),radar=len(old_plan["radar"]["candidates"]),target=len(old_plan["target"]["customer_edition"]["targets"]))
+            old_dry=Storage(True)
+            for mode in ("radar","target"):
+                if old_control["counts"][mode] or mode=="radar":product(mode,old_control,m,mb,cards,proofs,copy.deepcopy(old_plan),old_dry)
+            for mode in existing:
+                oldkey="intelligence/"+mode+"/staging/"+D+"/revision-0001.json"
+                old,om=storage.get(oldkey)
+                expected,em=old_dry.objects[oldkey]
+                need(old==expected and all(om.get(a)==v for a,v in em.items()),"Existing automatic stage does not match accepted plan")
+                need(("radar" if mode=="longshot-radar" else "target") in modes,"Existing product has no independently approved rows; explicit withdrawal required")
+        for k,(b,metadata) in dry.objects.items():
+            mode=k.split("/")[1]
+            meta={**metadata,"editorial_policy":POLICY,"editorial_model":MODEL}
+            if mode in existing:
+                old,_=storage.get("intelligence/"+mode+"/staging/"+D+"/revision-0001.json")
+                meta["supersedes_sha256"]=sha(old)
+                meta["supersedes_editorial_sha256"]=sha(compact(old_plan["decisions"]))
+            name=k.replace("/revision-0001.json","/gpt-reviewed-0001.json").replace("/editorial-decisions-0001.json","/gpt-reviewed-decisions.json")
+            revised.put(name,b,meta)
+        ledger=compact(e["decisions"]);revised.put("intelligence/native-gpt-editorial-receipts/"+D+"/"+SRC+".json",ledger,{"stage_only":"true","sha256":sha(ledger),"source_sha256":SRC,"release_at":due,"editorial_policy":POLICY,"editorial_model":MODEL})
+        dry=revised
     for k,(b,metadata) in dry.objects.items():
         old,om=storage.get(k)
         need(old is None or (old==b and all(om.get(a)==v for a,v in metadata.items())),"Immutable editorial conflict "+k)
@@ -120,13 +182,17 @@ def main():
         if not (Path("private-ingest")/folder.name/"manifest.json").is_file():continue
         try:
             if (folder/"control.json").is_file():
+                control=json.loads((folder/"control.json").read_text())
+                if control.get("editorial_policy")==POLICY and now>=datetime.fromisoformat(control["release_at"].replace("Z","+00:00")):
+                    print("MORNING_GPT_WINDOW_CLOSED",d.isoformat(),flush=True);continue
                 receive(folder,storage,now)
             else:
-                receive(folder,storage,now,automatic=True)
+                print("WAITING_FOR_GPT_EDITORIAL_EVIDENCE",d.isoformat(),flush=True)
         except Exception as exc:
             print("EDITORIAL_DAY_HOLD",d.isoformat(),str(exc),flush=True)
             errors.append(d.isoformat())
     # A genuine active date failure is visible, even if another edition completed.
     need(not errors,"Editorial holds: "+",".join(errors))
 if __name__=="__main__":main()
+
 

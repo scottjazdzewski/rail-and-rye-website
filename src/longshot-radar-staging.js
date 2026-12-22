@@ -184,15 +184,17 @@ export async function prepareScheduledRadarStages(env,now=Date.now()){
   try {
   const expiry=pdfExpiryFromRaceDate(date);
   if(!expiry||racePdfExpired(expiry,now))continue;
-  const stage=prefix+date+"/revision-0001.json",marker=prefix+date+"/prepared-0001.json";
-  const file=await env.CARDS_BUCKET.get(stage);
+  const root=prefix+date+"/",legacy=await env.CARDS_BUCKET.get(root+"revision-0001.json");
+  const reviewed=await env.CARDS_BUCKET.get(root+"gpt-reviewed-0001.json");
+  if(date>="2026-12-22"&&!reviewed)continue;
+  const file=reviewed||legacy,marker=root+(reviewed?"gpt-prepared-0001.json":"prepared-0001.json");
   if(!file||file.customMetadata?.stage_only!=="true")continue;
-  const raw=await file.text(),digest=await sha(raw),meta=file.customMetadata;
+  let raw=await file.text();const digest=await sha(raw),meta=file.customMetadata;
   const due=releaseAt3amEastern(date,0);
   check(due&&meta.release_at===due.replace(" ","T")+"Z"&&meta.sha256===digest,"Radar stage timing or checksum mismatch");
   const done=await env.CARDS_BUCKET.get(marker);
   if(done){const d=await done.json();if(d.sha256===digest&&d.release_at===meta.release_at)continue;}
-  const edition=validateLongshotEdition(JSON.parse(raw));
+  let edition=validateLongshotEdition(JSON.parse(raw));
   check(edition.race_date===date&&edition.revision===1&&edition.status==="prescratch"&&edition.receipts.source_sha256===meta.source_sha256,"Radar stage identity mismatch");
   if(meta.independent_tri_f4==="true"){
    if(date==="2026-12-02")await verifyIndependentDecember2Radar(edition,env,meta,digest);
@@ -200,20 +202,42 @@ export async function prepareScheduledRadarStages(env,now=Date.now()){
    else await verifyIndependentNovember30Radar(edition,env,meta,digest);
   }
   else await verifyRadarAgainstStoredTri(edition,env);
+  const correction=Boolean(reviewed&&meta.supersedes_sha256);
+  if(reviewed){
+   check(meta.editorial_policy==="OWNER_GPT_REVIEWED_HANDICAPPING_V1"&&meta.editorial_model==="chatgpt-independent-review","Independent editorial policy required");
+   if(correction){
+    check(now<Date.parse(meta.release_at)&&legacy&&legacy.customMetadata?.sha256===meta.supersedes_sha256&&await sha(await legacy.text())===meta.supersedes_sha256,"Prior Radar stage or correction window differs");
+    edition={...edition,revision:2};raw=JSON.stringify(edition);
+   }else check(!legacy,"Unexpected legacy Radar edition");
+  }
+  const outputDigest=await sha(raw);
   await ensureReleaseSchedule(env);
   const existing=await env.STORE_DB.prepare("SELECT s.release_at FROM products p JOIN product_release_schedule s ON s.product_id=p.id WHERE p.category=? AND p.race_date=? AND p.status<>'archived'").bind("Longshot Radar",date).all();
   check((existing.results||[]).every(r=>r.release_at===due),"Existing Radar release schedule differs");
   const review=reviewPrefix+date+".json",customer=customerPrefix+date+".json";
   const [prior,oldCustomer]=await Promise.all([env.CARDS_BUCKET.get(review),env.CARDS_BUCKET.get(customer)]);
-  if(prior)check(prior.customMetadata?.review_only==="true"&&await prior.text()===raw,"Existing Radar review differs; hold");
-  if(oldCustomer)check(oldCustomer.customMetadata?.customer_publish_approved==="true"&&await oldCustomer.text()===raw,"Existing Radar customer edition differs; hold");
-  if(!prior){
-   await env.CARDS_BUCKET.put(review,raw,{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:"application/json; charset=utf-8",cacheControl:"private, no-store"},customMetadata:{review_only:"true",revision:"1",source_sha256:meta.source_sha256,staged_release_at:meta.release_at,content_sha256:digest}});
-   const reread=await env.CARDS_BUCKET.get(review);
-   check(reread&&await reread.text()===raw&&reread.customMetadata?.review_only==="true","Radar review readback failed");
+  if(prior){
+   const previous=await prior.text();
+   check(prior.customMetadata?.review_only==="true"&&(previous===raw||(correction&&await sha(previous)===meta.supersedes_sha256)),"Existing Radar review differs; hold");
+   if(previous!==raw){
+    const history=root+"superseded-review-"+meta.supersedes_sha256+".json";
+    const saved=await env.CARDS_BUCKET.get(history);
+    if(!saved)await env.CARDS_BUCKET.put(history,previous,{onlyIf:{etagDoesNotMatch:"*"},customMetadata:prior.customMetadata});
+    else check(await saved.text()===previous,"Radar review archive differs");
+    check(await env.CARDS_BUCKET.put(review,raw,{onlyIf:{etagMatches:prior.etag},httpMetadata:{contentType:"application/json; charset=utf-8",cacheControl:"private, no-store"},customMetadata:{review_only:"true",revision:String(edition.revision),source_sha256:meta.source_sha256,staged_release_at:meta.release_at,content_sha256:outputDigest}}),"Concurrent Radar review change");
+   }
   }
+  if(oldCustomer){
+   const previous=await oldCustomer.text();
+   check(oldCustomer.customMetadata?.customer_publish_approved==="true"&&(previous===raw||(correction&&await sha(previous)===meta.supersedes_sha256)),"Existing Radar customer edition differs; hold");
+  }
+  if(!prior){
+   await env.CARDS_BUCKET.put(review,raw,{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:"application/json; charset=utf-8",cacheControl:"private, no-store"},customMetadata:{review_only:"true",revision:String(edition.revision),source_sha256:meta.source_sha256,staged_release_at:meta.release_at,content_sha256:outputDigest}});
+  }
+  const reread=await env.CARDS_BUCKET.get(review);
+  check(reread&&await reread.text()===raw&&reread.customMetadata?.review_only==="true","Radar review readback failed");
   const published=await publishGPTLongshotRadarTab(env,date);
-  check(published.revision===1&&published.candidates===edition.candidates.length,"Radar customer publication mismatch");
+  check(published.revision===edition.revision&&published.candidates===edition.candidates.length,"Radar customer publication mismatch");
   const customerReadback=await env.CARDS_BUCKET.get(customer);
   check(customerReadback&&customerReadback.customMetadata?.customer_publish_approved==="true"&&await customerReadback.text()===raw,"Radar customer readback failed");
   const listing=await publishGPTProductCatalogEntry(env,{category:"Longshot Radar",race_date:date,track:"",title:"Longshot Radar — "+date});
@@ -228,3 +252,4 @@ export async function prepareScheduledRadarStages(env,now=Date.now()){
  }
  return {prepared};
 }
+
