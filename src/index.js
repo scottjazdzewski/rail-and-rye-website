@@ -556,8 +556,12 @@ export default {
             if(/^[a-z0-9-]+$/.test(t.slug)&&!await b.head('pick-tickets/native-reference-catalog/'+date+'/'+t.slug+'.json')&&!await b.head('racing-intelligence/product-tabs/pick-tickets/'+date+'/'+t.slug+'.json')){tasks.add('pick');break;}
           }
         }
-        if(await b.head('intelligence/longshot-radar/staging/'+date+'/revision-0001.json')&&!await b.head('intelligence/longshot-radar/staging/'+date+'/prepared-0001.json'))tasks.add('radar');
-        if(await b.head('intelligence/target-list/staging/'+date+'/revision-0001.json')&&!await b.head('intelligence/target-list/staging/'+date+'/prepared-0001.json'))tasks.add('target');
+        for(const [mode,task] of [['longshot-radar','radar'],['target-list','target']]){
+          const root='intelligence/'+mode+'/staging/'+date+'/';
+          if(await b.head(root+'gpt-reviewed-0001.json')){
+            if(!await b.head(root+'gpt-prepared-0001.json'))tasks.add(task);
+          }else if(date<'2026-12-22'&&await b.head(root+'revision-0001.json')&&!await b.head(root+'prepared-0001.json'))tasks.add(task);
+        }
       }
       const supplement=await syncNativeSupplementCatalog(env,controller.scheduledTime);
       if(!tasks.size&&!supplement.registered)return;
