@@ -11,10 +11,10 @@ let pair=await (await owner(r('/api/admin/mobile-scratch/pair','POST'),bucket)).
 const h={Authorization:'Bearer '+pair.token};
 const upload=()=>owner(r('/api/admin/mobile-scratch/upload','POST','sample',{'X-Scratch-Filename':'scratch.txt'}),bucket);
 let f=await (await upload()).json();assert.equal(f.status,'QUEUED_FOR_DESKTOP');
-let x=await (await desk(r('/api/mobile-scratch/inbox','GET',undefined,h),bucket)).json();assert.equal(x.files.length,1);assert.equal(x.files[0].name,'scratch.txt');
+let x=await (await desk(r('/api/mobile-scratch/inbox','GET',undefined,h),bucket)).json();assert.equal(x.files.length,1);assert.equal(x.files[0].name,'scratch.txt');assert.ok(Number.isFinite(Date.parse(x.files[0].received_at)));const status=()=>owner(r('/api/admin/mobile-scratch/upload','POST',undefined,{'X-Scratch-Status':f.id}),bucket);assert.equal((await (await status()).json()).status,'QUEUED_FOR_DESKTOP');
 assert.equal(await (await desk(r('/api/mobile-scratch/inbox/'+f.id,'GET',undefined,h),bucket)).text(),'sample');
 assert.equal((await (await desk(r('/api/mobile-scratch/inbox/'+f.id+'/ack','POST',undefined,h),bucket)).json()).ok,true);
-assert.equal((await (await upload()).json()).status,'RECEIVED_BY_DESKTOP');
+assert.equal((await (await upload()).json()).status,'RECEIVED_BY_DESKTOP');assert.equal((await (await status()).json()).status,'RECEIVED_BY_DESKTOP');
 assert.equal((await (await desk(r('/api/mobile-scratch/inbox','GET',undefined,h),bucket)).json()).files.length,0);
 await owner(r('/api/admin/mobile-scratch/pair','POST'),bucket);
 assert.equal((await desk(r('/api/mobile-scratch/inbox','GET',undefined,h),bucket)).status,401);
