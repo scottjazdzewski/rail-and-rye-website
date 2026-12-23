@@ -265,7 +265,10 @@ def main():
  elif late_editorial_core:need(now.date()==day and now.astimezone(timezone.utc)>=due and h64(control.get("core_manifest_sha256")) and counts["sequences"]==0 and "expected_regression_sha256" not in control and "finished_pick" not in control,"Same-day exact current-core editorial authority")
  elif late_editorial:need(D=="2026-12-17" and now.date()==day and now.astimezone(timezone.utc)>=due and counts["tracks"]==8 and counts["races"]==68 and counts["active"]==591 and counts["sequences"]==0 and control.get("core_manifest_sha256")=="0e361865334490393a1c57c8d349d8287606d9f68755117be2606fe8f40de3f5" and "expected_regression_sha256" not in control and "finished_pick" not in control,"Exact same-day editorial-only authority")
  elif late_pick:need(now.date()==day and now.astimezone(timezone.utc)>=due and control.get("finished_pick",{}).get("policy")=="RR-PICK-COMPETITIVE-OWNER-REVIEW-V1" and "expected_regression_sha256" not in control,"Late Pick same-day authority")
- elif not a.verify_only:need(now.astimezone(timezone.utc)<due and day in (now.date(),now.date()+timedelta(days=1)) and "expected_regression_sha256" not in control,"Outside authorized staging window")
+ elif not a.verify_only:
+  # Native Timeform intake accepts seven future racing days. Staging is date-keyed; release remains 03:00 ET.
+  horizon=7 if native_core and control.get("mode")=="native_timeform_initial_core_v1" else 1
+  need(now.astimezone(timezone.utc)<due and now.date()<=day<=now.date()+timedelta(days=horizon) and "expected_regression_sha256" not in control,"Outside authorized staging window")
  need(all(type(counts[k]) is int and counts[k]>=0 for k in ("tracks","races","active","listed","dd","sequences","decisions","radar","target")) and 1<=counts["tracks"]<=25 and counts["races"]>0 and counts["active"]>0 and counts["listed"]>=counts["active"],"Inventory invalid")
  P=cp.parent if native_supplement else Path("private-ingest")/D.replace("-","")
  local=json.loads((P/"manifest.json").read_text())
