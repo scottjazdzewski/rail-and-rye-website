@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 SCHEMA = "RR_CURRENT_PARENT_REQUEST_V1"
 NATIVE_SCHEMA = "RR_NATIVE_PICK_READBACK_V1"
+SCRATCH_PARENT_SCHEMA = "RR_NATIVE_SCRATCH_PARENT_READBACK_V1"
 OWNER = "scottjazdzewski"
 REPO = OWNER + "/rail-and-rye-website"
 REQUEST = ".github/rr-parent-recovery-request.json"
@@ -34,7 +35,7 @@ def parse_request(raw, now):
             d[k] = v
         return d
     q = json.loads(raw, object_pairs_hook=unique)
-    need(isinstance(q, dict) and set(q) == FIELDS and q["schema"] in (SCHEMA,NATIVE_SCHEMA), "Request schema")
+    need(isinstance(q, dict) and set(q) == FIELDS and q["schema"] in (SCHEMA,NATIVE_SCHEMA,SCRATCH_PARENT_SCHEMA), "Request schema")
     need(isinstance(q["request_id"], str) and re.fullmatch(r"[0-9a-f]{32}", q["request_id"]), "Request ID")
     local=now.astimezone(ZoneInfo("America/New_York")).date()
     allowed={local.isoformat()}
@@ -120,6 +121,57 @@ def collect_native_pick(storage, date, tracks):
         out[slug]={"card_sha256":ch,"morning_stage_sha256":sh,"receipt":receipt,"raw_fields":fields,"current_rows":rows,"morning_rows":orig["rows"],"source_sha256":s["source_sha256"],"release_at":s["release_at"],"track":orig["track"],"wager_headers":{str(r["race_number"]):r.get("timeform_wagers","") for r in c["races"]},"post_times":{str(r["race_number"]):r.get("post_time_et","") for r in c["races"]}}
     return out
 
+
+def collect_native_scratch_parents(storage, date, tracks, root, opener, pci_loader):
+    """Read-only exact original native parent; never substitute a rebuilt card.
+    Each independently issued supplement owns its own manifest, reference and PCI.
+    Only customer-approved, source-bound originals are returned within the sealed
+    artifact. No customer write or new scoring authority is granted.
+    """
+    def raw_hash(raw):return hashlib.sha256(raw).hexdigest()
+    def compact(obj):return json.dumps(obj,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode()
+    def read(key, approved=None):
+        raw,meta=storage.get(key)
+        need(raw and isinstance(meta,dict) and len(raw)<=2000000,"Native parent unavailable: "+key)
+        if approved is not None:need(meta.get("customer_publish_approved")==approved,"Native parent approval: "+key)
+        return raw,meta,json.loads(raw)
+    root=Path(root)
+    base=root/date.replace("-","")
+    primary=json.loads((base/"manifest.json").read_bytes())
+    out={}
+    for slug in tracks:
+        matches=[x for x in primary["tracks"] if x["slug"]==slug]
+        supplement=not matches
+        folder=root/"native-supplement"/date/slug if supplement else base
+        manifest=json.loads((folder/"manifest.json").read_bytes()) if supplement else primary
+        rows=[x for x in manifest["tracks"] if x["slug"]==slug]
+        need(len(rows)==1 and manifest["date"]==date and (not supplement or len(manifest["tracks"])==1),"Native sealed manifest scope")
+        row=rows[0]
+        suffix="/"+slug if supplement else ""
+        stage_key="projections/qa/"+date+("/supplements/"+slug if supplement else "")+"/staged-release.json"
+        sr,sm,stage=read(stage_key,"true")
+        pr,pm,pick=read("pick-tickets/native-reference-stage/"+date+suffix+".json","false")
+        need(stage["status"]=="VERIFIED_STAGED" and stage["scope"]=="OWNER_TIMEFORM_NATIVE_CORE_V1" and stage["race_date"]==date and stage["source_sha256"]==manifest["source_sha256"] and stage["release_at"]==manifest["release_at"]==sm.get("release_at"),"Issued native stage mismatch")
+        need(pick["edition"]=="OWNER_TIMEFORM_COMPETITIVE_PICK_V2" and pick["policy"]=="OWNER_DEFAULT_MINIMUM_50_CENTS_V1" and pick["date"]==date and pick["source_sha256"]==stage["source_sha256"] and pick["release_at"]==stage["release_at"] and pm.get("stage_only")=="true" and pm.get("sha256")==raw_hash(pr),"Issued native Pick stage mismatch")
+        st=[x for x in stage["tracks"] if x["slug"]==slug];pt=[x for x in pick["tracks"] if x["slug"]==slug]
+        need(len(st)==len(pt)==1 and st[0]["name"]==pt[0]["track"]==row["name"],"Native stage track scope")
+        packet=opener((folder/(slug+".txt")).read_bytes().strip(),row["cipher_sha256"],row["raw_sha256"],200000)
+        card=packet["card"]; cb=compact(card); ch=raw_hash(cb)
+        need(card["race_date"]==date and card["track_name"]==row["name"] and card["projection_status"]=="prescratch" and packet["original_pdf_sha256"]==row["original_pdf_sha256"],"Sealed native card scope")
+        need(ch==st[0]["dashboard_sha256"]==pt[0]["source_card_sha256"],"Exact issued original card mismatch")
+        pulse,pulse_meta,_=read("race-day-pulse/prescratch/"+date+"/"+slug+".json")
+        need(pulse==cb and pulse_meta.get("original_source_sha256")==ch,"Original pulse source mismatch")
+        rkey="projections/qa/"+date+"/conditional-roster/"+slug+".json"
+        rr,rm,roster=read(rkey,"true")
+        need(roster["race_date"]==date and roster["track"]==row["name"] and roster["original_pdf_sha256"]==packet["original_pdf_sha256"] and roster["scoring_pdf_sha256"]==packet["scoring_pdf_sha256"] and roster["conditional_roster"]==packet["conditional_roster"] and rm.get("source_sha256")==stage["source_sha256"],"Original conditional source mismatch")
+        for k in ("tri","f4"):
+            need(raw_hash(packet[k+"_receipt_raw"].encode())==card["model_receipts"][k+"_sha256"],"Original receipt digest mismatch")
+        pci,pci_manifest=pci_loader(date,opener,folder=folder)
+        t=pci["tracks"][slug]
+        need(pci_manifest["source_sha256"]==stage["source_sha256"] and t["morning_card_sha256"]==ch and t["tri_sha256"]==card["model_receipts"]["tri_sha256"] and t["f4_sha256"]==card["model_receipts"]["f4_sha256"],"Issued PCI parent mismatch")
+        out[slug]={"packet":packet,"packet_sha256":row["raw_sha256"],"original_card_sha256":ch,"pick_stage_raw":pr.decode(),"pick_stage_sha256":raw_hash(pr),"issued_stage_raw":sr.decode(),"conditional_raw":rr.decode(),"pci_track":t,"pci_ledger_sha256":pci["ledger_sha256"],"pci_rules_sha256":pci["rules_sha256"]}
+    return out
+
 def seal(records,date,public,run,commit,now):
     data=json.dumps({"date":date,"run_id":run,"commit":commit,"retrieved_at":now.isoformat(),"objects":records},separators=(",",":")).encode()
     key=AESGCM.generate_key(bit_length=256)
@@ -142,12 +194,17 @@ def main():
     q,public=parse_request(Path(REQUEST).read_bytes(),now)
     from daily_release import Storage
     storage=Storage(False)
-    records=(collect_native_pick if q["schema"]==NATIVE_SCHEMA else collect)(storage,q["date"],q["tracks"])
+    if q["schema"]==SCRATCH_PARENT_SCHEMA:
+        from daily_release import open_sealed
+        from pci_card_overlay import load_bundle
+        records=collect_native_scratch_parents(storage,q["date"],q["tracks"],Path("private-ingest"),open_sealed,load_bundle)
+    else:
+        records=(collect_native_pick if q["schema"]==NATIVE_SCHEMA else collect)(storage,q["date"],q["tracks"])
     payload=seal(records,q["date"],public,os.environ["GITHUB_RUN_ID"],os.environ["GITHUB_SHA"],now)
     output=Path("/tmp/rr-current-parent.sealed")
     with output.open("xb") as f: f.write(payload)
     print("PRIVATE_PARENT_EXPORT_SEALED",len(records),hashlib.sha256(payload).hexdigest(),flush=True)
-    if q["schema"]==NATIVE_SCHEMA:
+    if q["schema"] in (NATIVE_SCHEMA,SCRATCH_PARENT_SCHEMA):
         # Only RSA/AES sealed ciphertext, never cleartext, for owner readback.
         # The temporary artifact remains the primary transport.
         encoded=base64.b64encode(payload).decode()
@@ -156,3 +213,4 @@ def main():
 
 if __name__=="__main__":
     main()
+
