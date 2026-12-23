@@ -86,7 +86,10 @@ def main():
     need(isinstance(pub,rsa.RSAPublicKey) and pub.key_size>=2048,"Review encryption key")
     for day in request["dates"]:
         need(day in (today.isoformat(),(today+timedelta(days=1)).isoformat()),"Date scope")
-        packets=accepted_packets(day,storage)
+        try:packets=accepted_packets(day,storage)
+        except (ValueError,FileNotFoundError,KeyError) as error:
+            print("EDITORIAL_DATE_NOT_READY",day,type(error).__name__,flush=True)
+            continue
         if not packets:continue
         aes=AESGCM.generate_key(bit_length=256); nonce=os.urandom(12)
         wrapped=pub.encrypt(aes,padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),algorithm=hashes.SHA256(),label=None))
