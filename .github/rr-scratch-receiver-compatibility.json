@@ -4,7 +4,7 @@
   "protocol": "NATIVE_SCRATCH_V1",
   "qualification": "REVIEWED_RECEIVER_COMPATIBILITY",
   "blobs": {
-    "scripts/test_native_scratch_queue.py": "002dbae155d7a58cb48334177ffa4c3bf1922a9c",
+    "scripts/test_native_scratch_queue.py": "112a8ca6726c3438e8790372b201bc69889cb771",
     "scripts/native-pick-scratch-stage.mjs": "26e6eafc6ef7ec83daa7b09b99378fb8655d5bee",
     "scripts/scratch_release_inventory.py": "d9917793f1d347949d484d1904b8099d606fa5de",
     "scripts/native-pick-revision.mjs": "d9cb988a30a83f97ce9e4f9612468bfaf957963d",
@@ -12,7 +12,7 @@
     ".github/workflows/production-scratch-release.yml": "629bcff2fdc6d31022b0d175e923dd73706a4d27",
     "scripts/native_scratch_authority.py": "45b03e935fedd2d3940ee409e9d1d5c831c25fa9",
     "src/ssre-release-gate.js": "454d50bf3ec8a67962825f9a90900c405d75b772",
-    "scripts/scratch_queue.py": "68f7a7af2ed1baa25176b3a942d333e317809f05",
+    "scripts/scratch_queue.py": "006c72255715cfc3b215f3faed179031ca285cc7",
     "src/index.js": "4484a3ae06c9efaab9b02976a600ff4d8af4237a",
     "src/native-minimum-pick.js": "db45139f771586cce2a35e962f0442ac506f37e6",
     "scripts/verify_scratch_release.py": "451984b8d52f7d118f23b5ad2ff0c18c3975528c",

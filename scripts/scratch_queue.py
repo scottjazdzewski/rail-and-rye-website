@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import json,re,sys,subprocess,os,hashlib
 from scratch_release_inventory import native_intake,release_object_keys,NATIVE_LANE
 ROOT=Path('private-ingest/scratch-release')
-def select(records,date,conflicts=None,parent_pin=None):
+def select(records,date,conflicts=None,parent_pin=None,packet_pin=None):
     selected={};latest_conflicts=set();ties={}
     for p,m in records:
         if m.get('date')!=date:continue
@@ -38,7 +38,10 @@ def select(records,date,conflicts=None,parent_pin=None):
             if len(scope)!=1 or not all(native_intake(m) for p,m in candidates):continue
             try:pin=parent_pin(date,slug)
             except Exception:continue
-            matches=[(p,m) for p,m in candidates if pin and m.get('original_stage_sha256')==pin]
+            # Older accepted manifests lack the cleartext parent pin. Recover it only from the authenticated sealed packet.
+            try:
+                matches=[(p,m) for p,m in candidates if pin and (packet_pin(m) if packet_pin else m.get('original_stage_sha256'))==pin]
+            except Exception:continue
             if len(matches)==1:
                 p,m=matches[0];selected[slug]=(selected[slug][0],p,m);latest_conflicts.remove(slug)
     if conflicts is None and latest_conflicts:raise ValueError('Conflicting packets at identical notice revision: '+','.join(sorted(latest_conflicts)))
@@ -106,6 +109,22 @@ def receipt_state(m,get_receipt,minimum_scratches=0):
         return 'PUBLISHED'
     if delivered is not None:raise ValueError('Delivery checkpoint without publication')
     return 'PENDING'
+def sealed_packet_pin(m, decrypt=None):
+    """Recover the original parent from sealed legacy input without changing immutable manifests."""
+    import base64,zlib
+    if not native_intake(m):raise ValueError('Not a native scratch candidate')
+    enc=Path(m['path']).read_bytes().strip()
+    if hashlib.sha256(enc).hexdigest()!=m['cipher_sha256']:raise ValueError('Legacy scratch cipher mismatch')
+    if decrypt is None:
+        from nacl.public import SealedBox
+        from pick_private_score_bridge import private_key
+        decrypt=SealedBox(private_key()).decrypt
+    dz=zlib.decompressobj();raw=dz.decompress(decrypt(base64.b64decode(enc,validate=True)),2000001)
+    if not dz.eof or dz.unused_data or len(raw)>=2000001 or hashlib.sha256(raw).hexdigest()!=m['raw_sha256']:raise ValueError('Legacy scratch payload mismatch')
+    p=json.loads(raw);n=p['notice'];q=p['proof'];pin=p['native_pick_revision']['original_stage_sha256']
+    if (p['date'],p['slug'],n['race_date'],q['race_date'],n['latest_notice_received_at'],n['notice_image_sha256'],q['latest_notice_sha256'],len(n['scratches']))!=(m['date'],m['slug'],m['date'],m['date'],m['notice_at'],m['notice_sha256'],m['notice_sha256'],m['minimum_scratches']):raise ValueError('Legacy scratch notice identity')
+    if not re.fullmatch(r'[a-f0-9]{64}',pin) or m.get('original_stage_sha256',pin)!=pin:raise ValueError('Legacy scratch parent mismatch')
+    return pin
 def main():
     now=datetime.now(ZoneInfo('America/New_York'))
     # Racing date follows the 03:00 ET storefront boundary.
@@ -135,7 +154,7 @@ def main():
         a,b=json.loads(stage['raw']),json.loads(parent['raw']);h=hashlib.sha256(parent['raw'].encode()).hexdigest()
         if stage['meta'].get('customer_publish_approved')!='true' or a.get('status')!='VERIFIED_STAGED' or a.get('race_date')!=day or parent['meta'].get('sha256')!=h or b.get('date')!=day or b.get('source_sha256')!=a.get('source_sha256') or b.get('release_at')!=a.get('release_at'):return None
         return h
-    conflicts=[];jobs=select(records,date,conflicts,parent_pin)
+    conflicts=[];jobs=select(records,date,conflicts,parent_pin,sealed_packet_pin)
     for slug in conflicts:print('SCRATCH_QUEUE_TRACK_HELD',slug,'Conflicting packets at identical newest notice revision',flush=True)
     ledger=ROOT/'expected'/ (date+'.json')
     expected=json.loads(ledger.read_text()) if ledger.is_file() else None

@@ -28,4 +28,25 @@ class Native(unittest.TestCase):
   held=[];self.assertEqual(select(records+[(Path('conflict.json'),new|{'raw_sha256':'f'*64})],d,held,lambda *_:'e'*64),[]);self.assertEqual(held,['parx-racing'])
   later=new|{'notice_at':d+'T16:00:00Z','raw_sha256':'9'*64}
   held=[];self.assertEqual(select(records+[(Path('later.json'),later)],d,held,lambda *_:'e'*64),[Path('later.json')]);self.assertEqual(held,[])
+ def test_legacy_sealed_parent_recovery(self):
+  import base64,zlib,tempfile,os
+  from pathlib import Path
+  from scratch_queue import sealed_packet_pin
+  d='2026-12-22';slug='parx-racing';stamp=d+'T15:00:00Z';notice='a'*64
+  with tempfile.TemporaryDirectory() as tmp:
+   here=os.getcwd()
+   try:
+    os.chdir(tmp);Path('private-ingest').mkdir()
+    def make(i,parent):
+     p={'date':d,'slug':slug,'notice':{'race_date':d,'latest_notice_received_at':stamp,'notice_image_sha256':notice,'scratches':[1]},'proof':{'race_date':d,'latest_notice_sha256':notice},'native_pick_revision':{'original_stage_sha256':parent},'revision':i}
+     raw=json.dumps(p).encode();enc=base64.b64encode(zlib.compress(raw));path=f'private-ingest/{i}.enc';Path(path).write_bytes(enc)
+     return {'date':d,'slug':slug,'notice_at':stamp,'notice_sha256':notice,'minimum_scratches':1,'release_lane':NATIVE_LANE,'path':path,'raw_sha256':hashlib.sha256(raw).hexdigest(),'cipher_sha256':hashlib.sha256(enc).hexdigest()}
+    pin=lambda m:sealed_packet_pin(m,lambda b:b)
+    old,new=make(1,'b'*64),make(2,'c'*64);records=[(Path('old.json'),old),(Path('new.json'),new)]
+    held=[];self.assertEqual(select(records,d,held,lambda *_:'c'*64,pin),[Path('new.json')]);self.assertEqual(held,[])
+    held=[];self.assertEqual(select(records,d,held,lambda *_:'d'*64,pin),[]);self.assertEqual(held,[slug])
+    held=[];self.assertEqual(select(records+[(Path('tie.json'),make(3,'c'*64))],d,held,lambda *_:'c'*64,pin),[]);self.assertEqual(held,[slug])
+    for m in (new|{'cipher_sha256':'f'*64},new|{'original_stage_sha256':'f'*64},new|{'notice_sha256':'f'*64}):
+     with self.assertRaises(ValueError):pin(m)
+   finally:os.chdir(here)
 if __name__=='__main__':unittest.main()
