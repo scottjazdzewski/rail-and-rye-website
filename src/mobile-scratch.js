@@ -20,6 +20,8 @@ export async function ownerMobileScratch(request,bucket){
   return json({token});
  }
  if(path.endsWith('/upload')){
+  const check=request.headers.get('X-Scratch-Status');
+  if(check!==null){if(!VALID.test(check))return json({error:'Invalid notice ID'},400);return json({id:check,status:await bucket.head(done(check))?'RECEIVED_BY_DESKTOP':await bucket.head(key(check))?'QUEUED_FOR_DESKTOP':'NOT_FOUND'});}
   let name;try{name=decodeURIComponent(request.headers.get('X-Scratch-Filename')||'')}catch{return json({error:'Invalid filename'},400)}
   if(!nameOK(name))return json({error:'Unsupported file'},400);
   const len=Number(request.headers.get('Content-Length'));
@@ -46,7 +48,7 @@ export async function desktopMobileScratch(request,bucket){
  if(path==='/api/mobile-scratch/inbox'&&request.method==='GET'){
    const cursor=u.searchParams.get('cursor')||undefined;
    const list=await bucket.list({prefix:ROOT+'pending/',limit:100,include:['customMetadata'],...(cursor?{cursor}:{})});
-   return json({files:list.objects.map(o=>({id:o.key.slice((ROOT+'pending/').length),name:o.customMetadata?.name,bytes:o.size})),cursor:list.truncated?list.cursor:null});
+   return json({files:list.objects.map(o=>({id:o.key.slice((ROOT+'pending/').length),name:o.customMetadata?.name,bytes:o.size,received_at:o.customMetadata?.received_at})),cursor:list.truncated?list.cursor:null});
  }
  const m=path.match(/^\/api\/mobile-scratch\/inbox\/([a-f0-9]{64})(\/ack)?$/);
  if(!m)return json({error:'Not found'},404);
