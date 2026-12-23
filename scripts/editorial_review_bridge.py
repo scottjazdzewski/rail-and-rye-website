@@ -51,8 +51,15 @@ def main():
                 staged=bool(raw and md.get("sha256")==sha(raw) and md.get("editorial_policy")=="OWNER_GPT_REVIEWED_HANDICAPPING_V1")
                 marker,mm=storage.get(root+"gpt-prepared-0001.json")
                 prepared=False;count=None
+                if staged:
+                    edition=json.loads(raw)
+                    count=len(edition.get("targets",edition.get("candidates",[])))
                 if staged and marker:
-                    z=json.loads(marker);prepared=(mm.get("sha256")==sha(marker) and z.get("sha256")==sha(raw) and z.get("date")==day and z.get("release_at")==md.get("release_at") and bool(z.get("product_id")))
+                    z=json.loads(marker)
+                    customer,cm=storage.get("racing-intelligence/product-tabs/"+mode+"/"+day+".json")
+                    customer_ok=bool(customer and cm.get("customer_publish_approved")=="true" and cm.get("content_sha256")==sha(customer) and json.loads(customer).get("race_date")==day)
+                    marker_ok=mm.get("sha256")==sha(marker) or (mode=="longshot-radar" and not mm.get("sha256") and customer==raw)
+                    prepared=(marker_ok and customer_ok and z.get("sha256")==sha(raw) and z.get("date")==day and z.get("release_at")==md.get("release_at") and bool(z.get("product_id")))
                     if prepared:count=z.get("targets",z.get("candidates"))
                 print("EDITORIAL_CATALOG_STATUS",day,mode,"staged",staged,"catalog_verified",prepared,"count",count,flush=True)
         return
