@@ -170,10 +170,23 @@ def receive(folder, storage, now, automatic=False):
     for k,(b,metadata) in dry.objects.items():
         old,om=storage.get(k)
         need(old is None or (old==b and all(om.get(a)==v for a,v in metadata.items())),"Immutable editorial conflict "+k)
-    if all(storage.get(k)[0]==b for k,(b,_) in dry.objects.items()):
-        print("VERIFIED_EXISTING_EDITORIAL_STAGE",D,flush=True);return
-    need(earliest-datetime.now(tz)>=timedelta(minutes=2),"Initial editorial safe post window closed")
+    # Canonical parity also consumes the historical supplemental-release index.
+    # Derive that index only from a fully validated native supplement, preserving
+    # both immutable stage manifests and every exact dashboard/F4 checksum.
+    already=all(storage.get(k)[0]==b for k,(b,_) in dry.objects.items())
+    if not already:
+        need(earliest-datetime.now(tz)>=timedelta(minutes=2),"Initial editorial safe post window closed")
     need(all(storage.get(k)==v for k,v in accepted.items()),"Concurrent canonical manifest change")
+    if gpt and combined:
+        primary_sha=sha(accepted[key][0])
+        for sk,(sb,sm) in accepted.items():
+            if sk==key:continue
+            sv=json.loads(sb);t=sv["tracks"][0];slug=t["slug"]
+            alias=compact({"race_date":D,"status":"VERIFIED_SUPPLEMENT","original_manifest_sha256":primary_sha,"source_sha256":SRC,"native_supplement_manifest_sha256":sha(sb),"track":t})
+            ak="projections/qa/"+D+"/supplemental-release/"+slug+".json"
+            storage.put(ak,alias,{"customer_publish_approved":"true","sha256":sha(alias),"source_sha256":SRC,"release_at":due,"native_editorial_parity":"true"})
+    if already:
+        print("VERIFIED_EXISTING_EDITORIAL_STAGE",D,flush=True);return
     if combined:
         storage.put("projections/qa/"+D+"/editorial-source-manifest.json",mb,{"customer_publish_approved":"true","sha256":sha(mb),"release_at":due,"source_sha256":SRC,"editorial_combined_scope":"true"})
     if automatic and saved is None:
