@@ -7,7 +7,7 @@
     "public/assets/rr-race-titles.js": "c247ec9724ee4836bf5c03db4434d0a070c338ab",
     "scripts/build_daily_pick_stage.mjs": "16f824fdad99dd8b336dc9d265a701a616dd9dc0",
     "scripts/competitive_native_pick.py": "906d715d5c13e3fcc1391e442a07e321384e6709",
-    "scripts/daily_release.py": "4157f087c730e3c3aa7d16462b1cd4f46ceb4624",
+    "scripts/daily_release.py": "897a337bcb46aaf7cc1e4766829dedcd56cda7de",
     "scripts/daily_release_validation.py": "0c11a80e08623f72fcf49ea37bc84e80a5daab06",
     "scripts/native_pick_reference.py": "ef90494b21787d3803e1be118ca97fc3284197be",
     "scripts/pci_card_overlay.py": "387c633fa632e7271b00958755e2680dbd224d8a",

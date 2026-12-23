@@ -251,7 +251,7 @@ def main():
  late_editorial_core=not a.verify_only and control.get("mode")=="late_editorial_current_core_v1"
  late_editorial=late_editorial_core or (not a.verify_only and control.get("mode")=="late_editorial_only_20261217")
  if native_supplement:
-  need(now.date()==day and now.astimezone(timezone.utc)>=due,"Outside same-day supplemental window")
+  need(now.date()<=day<=now.date()+timedelta(days=7),"Outside native supplemental staging window")
  elif late_core:
   need(now.date()==day and now.astimezone(timezone.utc)>=due and "expected_regression_sha256" not in control,"Outside owner-authorized same-day core recovery window")
   need(control.get("release_scope")=="CORE_ONLY_PENDING_PICK_EDITORIAL_V1" and control.get("held_products")==["dfs","pick","radar","target"] and all(counts[k]==0 for k in ("sequences","decisions","radar","target")),"Core-only recovery scope")
