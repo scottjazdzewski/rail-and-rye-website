@@ -7,8 +7,8 @@ from zoneinfo import ZoneInfo
 import json,re,sys,subprocess,os,hashlib
 from scratch_release_inventory import native_intake,release_object_keys,NATIVE_LANE
 ROOT=Path('private-ingest/scratch-release')
-def select(records,date,conflicts=None):
-    selected={};latest_conflicts=set()
+def select(records,date,conflicts=None,parent_pin=None):
+    selected={};latest_conflicts=set();ties={}
     for p,m in records:
         if m.get('date')!=date:continue
         slug=m.get('slug','');h=m.get('raw_sha256','')
@@ -25,8 +25,22 @@ def select(records,date,conflicts=None):
         else:raise ValueError('Immutable intake requires notice_at')
         old=selected.get(slug)
         if not old or order>old[0]:
-            selected[slug]=(order,p,m);latest_conflicts.discard(slug)
-        elif old[0]==order and old[2]['raw_sha256']!=h:latest_conflicts.add(slug)
+            selected[slug]=(order,p,m);latest_conflicts.discard(slug);ties[slug]=[(p,m)]
+        elif old[0]==order and old[2]['raw_sha256']!=h:
+            latest_conflicts.add(slug);ties[slug].append((p,m))
+    # Resolve only the SAME immutable notice against the exact authenticated
+    # current parent. Different notices or competing current-parent packets
+    # remain conflicts; no last-writer-wins.
+    if parent_pin:
+        for slug in list(latest_conflicts):
+            candidates=ties[slug]
+            scope={(m.get('notice_sha256'),m.get('minimum_scratches')) for p,m in candidates}
+            if len(scope)!=1 or not all(native_intake(m) for p,m in candidates):continue
+            try:pin=parent_pin(date,slug)
+            except Exception:continue
+            matches=[(p,m) for p,m in candidates if pin and m.get('original_stage_sha256')==pin]
+            if len(matches)==1:
+                p,m=matches[0];selected[slug]=(selected[slug][0],p,m);latest_conflicts.remove(slug)
     if conflicts is None and latest_conflicts:raise ValueError('Conflicting packets at identical notice revision: '+','.join(sorted(latest_conflicts)))
     if conflicts is not None:conflicts.extend(sorted(latest_conflicts))
     return [x[1] for x in sorted(selected.values(),key=lambda x:(x[0],x[2]['slug'])) if x[2]['slug'] not in latest_conflicts]
@@ -100,13 +114,6 @@ def main():
     # Legacy pointer is fallback only. Immutable queue supersedes it.
     if not any(json.loads(p.read_text()).get('date')==date for p in paths) and (ROOT/'current.json').is_file():paths.append(ROOT/'current.json')
     records=[(p,json.loads(p.read_text())) for p in paths]
-    conflicts=[];jobs=select(records,date,conflicts)
-    for slug in conflicts:print('SCRATCH_QUEUE_TRACK_HELD',slug,'Conflicting packets at identical newest notice revision',flush=True)
-    ledger=ROOT/'expected'/ (date+'.json')
-    expected=json.loads(ledger.read_text()) if ledger.is_file() else None
-    gaps=completion_gaps(date,[json.loads(p.read_text()) for p in jobs],expected)
-    for slug in gaps:print('SCRATCH_INTAKE_MISSING_OR_STALE_PACKET',slug,flush=True)
-    minimum={k:v['minimum_scratches'] for k,v in (expected or {}).get('tracks',{}).items()}
     import boto3
     from botocore.exceptions import ClientError
     from pick_private_score_bridge import BUCKET
@@ -117,6 +124,24 @@ def main():
             if e.response['Error']['Code'] in ('404','NoSuchKey','NotFound'):return None
             raise
         return o['Body'].read(),o['Metadata']
+    def parent_pin(day,slug):
+        from native_supplement_scope import select_keys
+        def get(key):
+            obj=get_receipt(key)
+            return {'raw':obj[0].decode(),'meta':obj[1]} if obj else None
+        sk,pk=select_keys(get,day,slug)
+        stage=get(sk);parent=get(pk)
+        if not stage or not parent:return None
+        a,b=json.loads(stage['raw']),json.loads(parent['raw']);h=hashlib.sha256(parent['raw'].encode()).hexdigest()
+        if stage['meta'].get('customer_publish_approved')!='true' or a.get('status')!='VERIFIED_STAGED' or a.get('race_date')!=day or parent['meta'].get('sha256')!=h or b.get('date')!=day or b.get('source_sha256')!=a.get('source_sha256') or b.get('release_at')!=a.get('release_at'):return None
+        return h
+    conflicts=[];jobs=select(records,date,conflicts,parent_pin)
+    for slug in conflicts:print('SCRATCH_QUEUE_TRACK_HELD',slug,'Conflicting packets at identical newest notice revision',flush=True)
+    ledger=ROOT/'expected'/ (date+'.json')
+    expected=json.loads(ledger.read_text()) if ledger.is_file() else None
+    gaps=completion_gaps(date,[json.loads(p.read_text()) for p in jobs],expected)
+    for slug in gaps:print('SCRATCH_INTAKE_MISSING_OR_STALE_PACKET',slug,flush=True)
+    minimum={k:v['minimum_scratches'] for k,v in (expected or {}).get('tracks',{}).items()}
     failed=list(conflicts)
     for p in jobs:
         m=json.loads(p.read_text());print('SCRATCH_QUEUE_TRACK',m['slug'],flush=True)
