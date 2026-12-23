@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import json,re,sys,subprocess,os,hashlib
 from scratch_release_inventory import native_intake,release_object_keys,NATIVE_LANE
 ROOT=Path('private-ingest/scratch-release')
-def select(records,date,conflicts=None,parent_pin=None,packet_pin=None):
+def select(records,date,conflicts=None,parent_pin=None,packet_pin=None,diagnostic=None):
     selected={};latest_conflicts=set();ties={}
     for p,m in records:
         if m.get('date')!=date:continue
@@ -37,11 +37,18 @@ def select(records,date,conflicts=None,parent_pin=None,packet_pin=None):
             scope={(m.get('notice_sha256'),m.get('minimum_scratches')) for p,m in candidates}
             if len(scope)!=1 or not all(native_intake(m) for p,m in candidates):continue
             try:pin=parent_pin(date,slug)
-            except Exception:continue
+            except Exception:
+                if diagnostic:diagnostic(slug,'PARENT_LOOKUP_ERROR',len(candidates),0,0)
+                continue
             # Older accepted manifests lack the cleartext parent pin. Recover it only from the authenticated sealed packet.
-            try:
-                matches=[(p,m) for p,m in candidates if pin and (packet_pin(m) if packet_pin else m.get('original_stage_sha256'))==pin]
-            except Exception:continue
+            matches=[];valid=0
+            for p,m in candidates:
+                try:
+                    bound=packet_pin(m) if packet_pin else m.get('original_stage_sha256')
+                    valid+=1
+                    if pin and bound==pin:matches.append((p,m))
+                except Exception:continue
+            if diagnostic:diagnostic(slug,'LIVE_PARENT_FOUND' if pin else 'LIVE_PARENT_UNAVAILABLE',len(candidates),valid,len(matches))
             if len(matches)==1:
                 p,m=matches[0];selected[slug]=(selected[slug][0],p,m);latest_conflicts.remove(slug)
     if conflicts is None and latest_conflicts:raise ValueError('Conflicting packets at identical notice revision: '+','.join(sorted(latest_conflicts)))
@@ -154,7 +161,9 @@ def main():
         a,b=json.loads(stage['raw']),json.loads(parent['raw']);h=hashlib.sha256(parent['raw'].encode()).hexdigest()
         if stage['meta'].get('customer_publish_approved')!='true' or a.get('status')!='VERIFIED_STAGED' or a.get('race_date')!=day or parent['meta'].get('sha256')!=h or b.get('date')!=day or b.get('source_sha256')!=a.get('source_sha256') or b.get('release_at')!=a.get('release_at'):return None
         return h
-    conflicts=[];jobs=select(records,date,conflicts,parent_pin,sealed_packet_pin)
+    def arbitration_log(slug,reason,candidates,valid,matches):
+        print('SCRATCH_PARENT_ARBITRATION',slug,reason,'candidates',candidates,'verified',valid,'matches',matches,flush=True)
+    conflicts=[];jobs=select(records,date,conflicts,parent_pin,sealed_packet_pin,arbitration_log)
     for slug in conflicts:print('SCRATCH_QUEUE_TRACK_HELD',slug,'Conflicting packets at identical newest notice revision',flush=True)
     ledger=ROOT/'expected'/ (date+'.json')
     expected=json.loads(ledger.read_text()) if ledger.is_file() else None

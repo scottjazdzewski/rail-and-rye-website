@@ -12,7 +12,7 @@
     ".github/workflows/production-scratch-release.yml": "629bcff2fdc6d31022b0d175e923dd73706a4d27",
     "scripts/native_scratch_authority.py": "45b03e935fedd2d3940ee409e9d1d5c831c25fa9",
     "src/ssre-release-gate.js": "454d50bf3ec8a67962825f9a90900c405d75b772",
-    "scripts/scratch_queue.py": "006c72255715cfc3b215f3faed179031ca285cc7",
+    "scripts/scratch_queue.py": "db9697ad8fbfca03c529dff31e7870d0c38f82c8",
     "src/index.js": "4484a3ae06c9efaab9b02976a600ff4d8af4237a",
     "src/native-minimum-pick.js": "db45139f771586cce2a35e962f0442ac506f37e6",
     "scripts/verify_scratch_release.py": "451984b8d52f7d118f23b5ad2ff0c18c3975528c",
