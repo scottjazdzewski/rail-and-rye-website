@@ -9,7 +9,7 @@
     "scripts/scratch_release_inventory.py": "d9917793f1d347949d484d1904b8099d606fa5de",
     "scripts/native-pick-revision.mjs": "d9cb988a30a83f97ce9e4f9612468bfaf957963d",
     "scripts/publish_scratch_release.py": "81dc4d5acf86334937588282d453f9e42d90f3b3",
-    ".github/workflows/production-scratch-release.yml": "817e10ead7cef1b03972373e65d8ed9a8155df7d",
+    ".github/workflows/production-scratch-release.yml": "629bcff2fdc6d31022b0d175e923dd73706a4d27",
     "scripts/native_scratch_authority.py": "45b03e935fedd2d3940ee409e9d1d5c831c25fa9",
     "src/ssre-release-gate.js": "454d50bf3ec8a67962825f9a90900c405d75b772",
     "scripts/scratch_queue.py": "68f7a7af2ed1baa25176b3a942d333e317809f05",
