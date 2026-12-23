@@ -139,6 +139,10 @@ def main():
    need(conditional['meta'].get('customer_publish_approved')=='true' and conditional['meta'].get('source_sha256')==st['source_sha256'] and conditional['meta'].get('release_at')==st['release_at'],'Source-derived conditional authority')
   if native is not None:
    from native_scratch_authority import verify as verify_native
+   from native_scratch_parent_rebase import rebase
+   oldpin=native['original_stage_sha256']
+   p=rebase(p,get(stage_key),get(pick_key),get);q=p['proof'];s=q['ssre'];n=p['notice'];native=p['native_pick_revision']
+   if oldpin!=native['original_stage_sha256']:print('AUTHENTICATED_EQUIVALENT_PARENT_REBASE',T,flush=True)
    q['native_source_authority']=verify_native(p|{'notice':n|{'scoring_final_state_raw':state_raw}},morning,conditional,get(stage_key),get(pick_key),tr,fr)
    ae=q['native_source_authority']
   else:ae=roster_gate(json.loads(morning['raw']),json.loads(conditional['raw']),q,n,p['races'],ae_authority)

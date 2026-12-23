@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import json,re,sys,subprocess,os,hashlib
 from scratch_release_inventory import native_intake,release_object_keys,NATIVE_LANE
 ROOT=Path('private-ingest/scratch-release')
-def select(records,date,conflicts=None,parent_pin=None,packet_pin=None,diagnostic=None):
+def select(records,date,conflicts=None,parent_pin=None,packet_pin=None,diagnostic=None,prepare=None):
     selected={};latest_conflicts=set();ties={}
     for p,m in records:
         if m.get('date')!=date:continue
@@ -49,6 +49,15 @@ def select(records,date,conflicts=None,parent_pin=None,packet_pin=None,diagnosti
                     if pin and bound==pin:matches.append((p,m))
                 except Exception:continue
             if diagnostic:diagnostic(slug,'LIVE_PARENT_FOUND' if pin else 'LIVE_PARENT_UNAVAILABLE',len(candidates),valid,len(matches))
+            if len(matches)!=1 and prepare and pin:
+                qualified=[]
+                for p,m in candidates:
+                    try:qualified.append((p,m,prepare(m)))
+                    except Exception as exc:
+                        if diagnostic:diagnostic(slug,'REBASE_NOT_QUALIFIED_'+(str(exc) if str(exc) in ('Original canonical card changed: desktop rerun required','An issued ticket changed: rebuild from current approved engine','Exact archived or sealed reference unavailable','Issued sequence inventory changed','Different original card') else type(exc).__name__),len(candidates),valid,len(matches))
+                if qualified and len({v[2] for v in qualified})==1:
+                    p,m,_=min(qualified,key=lambda v:v[1]['raw_sha256']);matches=[(p,m)]
+                    if diagnostic:diagnostic(slug,'EQUIVALENT_AUTHENTICATED_REBASE',len(candidates),len(qualified),1)
             if len(matches)==1:
                 p,m=matches[0];selected[slug]=(selected[slug][0],p,m);latest_conflicts.remove(slug)
     if conflicts is None and latest_conflicts:raise ValueError('Conflicting packets at identical notice revision: '+','.join(sorted(latest_conflicts)))
@@ -116,7 +125,7 @@ def receipt_state(m,get_receipt,minimum_scratches=0):
         return 'PUBLISHED'
     if delivered is not None:raise ValueError('Delivery checkpoint without publication')
     return 'PENDING'
-def sealed_packet_pin(m, decrypt=None):
+def sealed_packet(m, decrypt=None):
     """Recover the original parent from sealed legacy input without changing immutable manifests."""
     import base64,zlib
     if not native_intake(m):raise ValueError('Not a native scratch candidate')
@@ -131,7 +140,9 @@ def sealed_packet_pin(m, decrypt=None):
     p=json.loads(raw);n=p['notice'];q=p['proof'];pin=p['native_pick_revision']['original_stage_sha256']
     if (p['date'],p['slug'],n['race_date'],q['race_date'],n['latest_notice_received_at'],n['notice_image_sha256'],q['latest_notice_sha256'],len(n['scratches']))!=(m['date'],m['slug'],m['date'],m['date'],m['notice_at'],m['notice_sha256'],m['notice_sha256'],m['minimum_scratches']):raise ValueError('Legacy scratch notice identity')
     if not re.fullmatch(r'[a-f0-9]{64}',pin) or m.get('original_stage_sha256',pin)!=pin:raise ValueError('Legacy scratch parent mismatch')
-    return pin
+    return p
+def sealed_packet_pin(m, decrypt=None):
+    return sealed_packet(m,decrypt)['native_pick_revision']['original_stage_sha256']
 def main():
     now=datetime.now(ZoneInfo('America/New_York'))
     # Racing date follows the 03:00 ET storefront boundary.
@@ -163,7 +174,15 @@ def main():
         return h
     def arbitration_log(slug,reason,candidates,valid,matches):
         print('SCRATCH_PARENT_ARBITRATION',slug,reason,'candidates',candidates,'verified',valid,'matches',matches,flush=True)
-    conflicts=[];jobs=select(records,date,conflicts,parent_pin,sealed_packet_pin,arbitration_log)
+    def prepare(m):
+        from native_supplement_scope import select_keys
+        from native_scratch_parent_rebase import rebase,equivalent_key
+        def get(key):
+            obj=get_receipt(key)
+            return {'raw':obj[0].decode(),'meta':obj[1]} if obj else None
+        sk,pk=select_keys(get,m['date'],m['slug'])
+        return equivalent_key(rebase(sealed_packet(m),get(sk),get(pk),get))
+    conflicts=[];jobs=select(records,date,conflicts,parent_pin,sealed_packet_pin,arbitration_log,prepare)
     for slug in conflicts:print('SCRATCH_QUEUE_TRACK_HELD',slug,'Conflicting packets at identical newest notice revision',flush=True)
     ledger=ROOT/'expected'/ (date+'.json')
     expected=json.loads(ledger.read_text()) if ledger.is_file() else None
