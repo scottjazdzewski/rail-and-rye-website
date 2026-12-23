@@ -26,4 +26,22 @@ class HardeningTest(unittest.TestCase):
   slate={"races":[{"track":"Test Track","num":1,"horses":[{"program":"1","name":"Previously scratched but priced"},{"program":"2","name":"Still active"}]}]}
   conditional={"conditional_roster":[{"race":1,"program":"1","horse":"Previously scratched but priced","status":"SCRATCHED"},{"race":1,"program":"3","horse":"Absent prior","status":"SCRATCHED"},{"race":1,"program":"4","horse":"Reserve","status":"NOT_DRAWN"}]}
   self.assertEqual(prior_excluded_dfs_withdrawals("Test Track",conditional,slate),{(1,"3","absent prior")})
+class DfsIsolationTest(unittest.TestCase):
+ def test_missing_native_slate_is_independent_but_legacy_remains_strict(self):
+  from tempfile import TemporaryDirectory
+  from scratch_release_inventory import frozen_dfs_slate
+  with TemporaryDirectory() as root:
+   self.assertIsNone(frozen_dfs_slate("2026-12-23",True,root))
+   with self.assertRaises(FileNotFoundError):frozen_dfs_slate("2026-12-23",False,root)
+ def test_existing_corrupt_slate_not_treated_as_absent(self):
+  from tempfile import TemporaryDirectory
+  from pathlib import Path
+  from scratch_release_inventory import frozen_dfs_slate
+  with TemporaryDirectory() as root:
+   p=Path(root)/"slate-2026-12-23.json"
+   p.write_text("not JSON")
+   with self.assertRaises(ValueError):frozen_dfs_slate("2026-12-23",True,root)
+   p.write_text('{"date":"2026-12-23","complete":true,"races":[{}]}')
+   self.assertTrue(frozen_dfs_slate("2026-12-23",True,root)["complete"])
 if __name__=="__main__":unittest.main()
+

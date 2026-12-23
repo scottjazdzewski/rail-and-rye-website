@@ -156,3 +156,23 @@ def dfs_supplement_excluded(track,slate,supplement):
         if v.startswith('mountaineer'):a.add('mountaineer')
         return a
     return slate.get('complete') is True and bool(slate.get('races')) and not any(aliases(track)&aliases(r['track']) for r in slate['races'])
+
+
+
+def frozen_dfs_slate(date, native, root=None):
+    """Missing optional native DFS input must not block independent core products.
+    Existing invalid slates are never treated as missing.
+    """
+    import json
+    from pathlib import Path
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}",date):
+        raise ValueError("Invalid DFS date")
+    path=(Path(root) if root is not None else Path("public/fantasy"))/("slate-"+date+".json")
+    try:
+        slate=json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        if native:return None
+        raise
+    if not isinstance(slate,dict) or slate.get("date")!=date or not slate.get("complete") or not slate.get("races"):
+        raise ValueError("Invalid frozen DFS slate")
+    return slate

@@ -30,11 +30,15 @@ for k in sorted(keys):
 proof=json.loads(get('projections/qa/'+d+'/final-fields/'+t+'.json')[0])
 expected={(x['race_number'],v['program'],v['horse'].casefold()) for x in proof['races'] for v in x['official'] if v['status']=='SCRATCHED'}
 conditional=json.loads(get('projections/qa/'+d+'/conditional-roster/'+t+'.json')[0]) if d>='2026-12-09' else {}
-from scratch_release_inventory import dfs_supplement_excluded
+from scratch_release_inventory import dfs_supplement_excluded,frozen_dfs_slate
 from native_supplement_scope import keys as supplement_keys
-slate=json.loads(Path('public/fantasy/slate-'+d+'.json').read_text())
+slate=frozen_dfs_slate(d,native)
+dfs_missing=r.get('dfs_status')=='HELD_NO_FROZEN_SLATE'
+if dfs_missing:need(native and r['dfs_revision'] is None and slate is None,'Invalid missing DFS disposition')
 dfs_excluded=r.get('dfs_status')=='NOT_IN_FROZEN_SLATE'
-if dfs_excluded:
+if dfs_missing:
+ print('DFS_NOT_PUBLISHED_MISSING_FROZEN_SLATE',t,flush=True)
+elif dfs_excluded:
  stage,sm=get(supplement_keys(d,t)[0]);stage=json.loads(stage)
  need(native and r['dfs_revision'] is None and sm['Metadata'].get('customer_publish_approved')=='true' and stage['race_date']==d and [x['slug'] for x in stage['tracks']]==[t] and dfs_supplement_excluded(r['track'],slate,True),'Invalid DFS supplemental exclusion')
 else:
@@ -68,7 +72,10 @@ def verified_api(path,check):
    print("DELIVERY_RETRY",path,i+1,type(e).__name__,flush=True)
    if i==2:raise
    time.sleep(3*(i+1))
-if dfs_excluded:
+if dfs_missing:
+ f={'scratchRevision':None}
+ print('DFS_HELD_CORE_DELIVERY_ONLY',t,flush=True)
+elif dfs_excluded:
  f={'scratchRevision':None}
  print('DFS_NOT_APPLICABLE_TO_FROZEN_SLATE',t,flush=True)
 else:
@@ -86,6 +93,7 @@ from datetime import datetime,timezone
 key='production/scratch-release/'+d+'/'+t+'/delivery-receipts/'+a['raw_sha256']+'.json'
 delivery={'schema_version':1,'status':'VERIFIED_CUSTOMER_DELIVERY','date':d,'slug':t,'packet_sha256':a['raw_sha256'],'release_receipt_sha256':sha(raw),'dfs_revision':f['scratchRevision'],'pulse_insights':sum(x.get('track')==r['track'] for x in p.get('items',[])),'verified_at':datetime.now(timezone.utc).isoformat()}
 if dfs_excluded:delivery['dfs_status']='NOT_IN_FROZEN_SLATE'
+if dfs_missing:delivery['dfs_status']='HELD_NO_FROZEN_SLATE'
 body=json.dumps(delivery,separators=(',',':')).encode()
 try:s.put_object(Bucket=BUCKET,Key=key,Body=body,ContentType='application/json',CacheControl='private,no-store',Metadata={'sha256':sha(body),'customer_publish_approved':'true'},IfNoneMatch='*')
 except ClientError as e:
@@ -95,3 +103,4 @@ got,meta=get(key);need(meta['Metadata'].get('sha256')==sha(got),'Delivery checkp
 print('DELIVERY_CHECKPOINT_SAVED',t,flush=True)
 
 # Retry Oaklawn's verified ninth-scratch packet after correcting new-inventory assertions.
+

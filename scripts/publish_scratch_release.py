@@ -175,11 +175,15 @@ def main():
   with urllib.request.urlopen(req,timeout=15) as resp:health=json.loads(resp.read(65537))
   need(health.get('native_scratch_reader')==NATIVE_LANE and health.get('storage')=='connected' and health.get('database')=='bound','Native scratch reader not deployed; no product writes')
  # DFS consumes only official withdrawals, never model prices.
- from scratch_release_inventory import dfs_supplement_excluded
- slate=json.loads(Path('public/fantasy/slate-'+D+'.json').read_text())
+ from scratch_release_inventory import dfs_supplement_excluded,frozen_dfs_slate
+ slate=frozen_dfs_slate(D,native is not None)
+ dfs_missing=slate is None
  from native_supplement_scope import primary_keys
- dfs_excluded=dfs_supplement_excluded(N,slate,native is not None and stage_key!=primary_keys(D)[0])
- if dfs_excluded:
+ dfs_excluded=not dfs_missing and dfs_supplement_excluded(N,slate,native is not None and stage_key!=primary_keys(D)[0])
+ if dfs_missing:
+  dfs={'revision':None}
+  print('DFS_HELD_NO_FROZEN_SLATE_CORE_INDEPENDENT',T,flush=True)
+ elif dfs_excluded:
   dfs={'revision':None}
   print('DFS_SUPPLEMENT_NOT_IN_FROZEN_SLATE',T,flush=True)
  else:
@@ -347,8 +351,10 @@ def main():
  receipt={'schema_version':1,'status':'VERIFIED_SCRATCH_RELEASE','date':D,'track':N,'slug':T,'packet_sha256':a['raw_sha256'],'races':s['races'],'runners':s['active_runners'],'scratches':len(n['scratches']),'results':result,'pci':pci_report,'dfs_revision':dfs['revision'],'objects':{k:sha(v['raw'].encode()) for k,v in updates.items()},'published_at':stamp}
  if native is not None:receipt['notice_sha256']=n['notice_image_sha256']
  if dfs_excluded:receipt['dfs_status']='NOT_IN_FROZEN_SLATE'
+ if dfs_missing:receipt['dfs_status']='HELD_NO_FROZEN_SLATE'
  rr=obj(receipt,{'customer_publish_approved':'true','content_sha256':sha(compact(receipt))})
  immutable(receiptkey,rr);put(root+'latest.json',rr,get(root+'latest.json'))
  print('VERIFIED_SCRATCH_RELEASE',D,T,s['races'],s['active_runners'],len(n['scratches']),result,flush=True)
 if __name__=='__main__':main()
+
 
