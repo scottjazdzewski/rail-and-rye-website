@@ -1,5 +1,8 @@
 name: Owner mobile scratch queue tests
 on:
+  push:
+    branches: [main]
+    paths: ['src/mobile-scratch.js', 'src/index.js', 'public/admin/mobile-scratch.html', 'scripts/test-mobile-scratch.mjs', '.github/workflows/mobile-scratch-test.yml']
   pull_request:
     paths: ['src/mobile-scratch.js', 'src/index.js', 'public/admin/mobile-scratch.html', 'scripts/test-mobile-scratch.mjs', '.github/workflows/mobile-scratch-test.yml']
 jobs:
