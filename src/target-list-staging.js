@@ -99,9 +99,29 @@ export async function prepareScheduledTargetStages(env,now=Date.now(),currentOnl
    assert(exclusions.length===packet.source_listed_runners-expected[2]&&new Set(exclusions.map(x=>norm(x.track)+'|'+x.race+'|'+String(x.program).toUpperCase())).size===exclusions.length&&exclusions.every(x=>norm(x.track)&&Number.isInteger(x.race)&&String(x.program)&&norm(x.horse)&&['NOT_DRAWN','SCRATCHED'].includes(x.status)),'Conditional roster exclusions not reconciled');
    assert(receipts.reduce((a,x)=>a+x.listed_runners,0)===packet.source_listed_runners&&receipts.every(x=>Number.isInteger(x.listed_runners)&&x.listed_runners>=x.runners&&x.listed_runners-x.runners===exclusions.filter(e=>norm(e.track)===norm(x.track)).length),'Track listed/active proof differs');
    assert(receipts.every(x=>x.tj_role_receipt?.all_roles_complete===true&&x.tj_role_receipt?.complete_active_runner_count===x.runners&&x.tj_role_receipt?.trainer_jockey_roles_proven===2*x.runners&&['receipt_sha256','score_sha256','effective_79_sha256','audit_sha256','pdf_sha256'].every(k=>/^[a-f0-9]{64}$/.test(x[k]))),'Actual consumed V4.1 receipt proof missing');
-   const manifest=await env.CARDS_BUCKET.get('projections/qa/'+date+'/staged-release.json');
-   if(!manifest){deferred++;continue;}
-   const manifestRaw=await manifest.text(), canonical=JSON.parse(manifestRaw);
+   const primary=await env.CARDS_BUCKET.get('projections/qa/'+date+'/staged-release.json');
+   if(!primary){deferred++;continue;}
+   let manifestRaw=await primary.text(), canonical=JSON.parse(manifestRaw);
+   if(await hash(manifestRaw)!==packet.source_manifest_sha256&&canonical.scope==='OWNER_TIMEFORM_NATIVE_CORE_V1'){
+    const mf=await env.CARDS_BUCKET.get('projections/qa/'+date+'/editorial-source-manifest.json');
+    assert(mf&&mf.customMetadata?.customer_publish_approved==='true'&&mf.customMetadata?.editorial_combined_scope==='true','Combined editorial source manifest missing');
+    const raw=await mf.text(), merged=JSON.parse(raw);
+    assert(await hash(raw)===mf.customMetadata?.sha256&&await hash(raw)===packet.source_manifest_sha256&&merged.source_sha256===canonical.source_sha256&&merged.release_at===canonical.release_at,'Combined source manifest pin differs');
+    const by=new Map(canonical.tracks.map(t=>[t.slug,t]));
+    for(const t of merged.tracks){
+     if(!by.has(t.slug)){
+      assert(/^[a-z0-9-]+$/.test(t.slug),'Invalid supplemental slug');
+      const f=await env.CARDS_BUCKET.get('projections/qa/'+date+'/supplements/'+t.slug+'/staged-release.json');
+      assert(f&&f.customMetadata?.customer_publish_approved==='true','Supplement not approved');
+      const v=await f.json();
+      assert(v.race_date===date&&v.status==='VERIFIED_STAGED'&&v.scope==='OWNER_TIMEFORM_NATIVE_CORE_V1'&&v.source_sha256===merged.source_sha256&&v.release_at===merged.release_at&&v.tracks?.length===1&&v.tracks[0].slug===t.slug,'Supplement source identity differs');
+      by.set(t.slug,v.tracks[0]);
+     }
+     assert(JSON.stringify(by.get(t.slug))===JSON.stringify(t),'Combined source track differs');
+    }
+    assert(by.size===merged.tracks.length&&new Set(merged.tracks.map(t=>t.slug)).size===by.size,'Combined source track inventory differs');
+    manifestRaw=raw;canonical=merged;
+   }
    assert(await hash(manifestRaw)===packet.source_manifest_sha256&&canonical.source_sha256===packet.source_zip_sha256&&canonical.release_at===packet.release_at&&canonical.status==='VERIFIED_STAGED'&&verifiedTargetSourceScope(date,digest,packet,canonical,expected)&&canonical.tracks?.length===expected[0]&&canonical.tracks.every(t=>receipts.some(x=>norm(x.track)===norm(t.name)&&x.races===t.races&&x.runners===t.runners)),'Whole-slate canonical projection manifest differs');
   }
   assert(receipts.length===expected[0]&&new Set(receipts.map(x=>x.track_code)).size===expected[0]
@@ -373,4 +393,5 @@ export async function registerVerifiedDecember10Target(env,now=Date.now()){
  assert(q&&await hash(raw)===confirmed.customMetadata?.sha256&&q.sha256===expected&&q.product_id===pid&&q.targets===21,'Target catalog receipt readback failed');
  return true;
 }
+
 

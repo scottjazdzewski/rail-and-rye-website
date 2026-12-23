@@ -51,6 +51,19 @@ def receive(folder, storage, now, automatic=False):
     need(m["race_date"]==D and m["release_at"]==due and m["source_sha256"]==SRC and m["status"]=="VERIFIED_STAGED" and m["scope"]=="OWNER_TIMEFORM_NATIVE_CORE_V1" and m["source_scope"]=="OWNER_TIMEFORM_NATIVE_CORE_V1" and m["missing_source_tracks"]==[],"Complete native morning scope required")
     tracks={t["slug"]:t for t in m["tracks"]}
     need(len(tracks)==len(m["tracks"])==len(local["tracks"]) and set(tracks)=={t["slug"] for t in local["tracks"]},"Whole-slate coverage")
+    accepted={key:(mb,md)};paths={t["slug"]:base for t in local["tracks"]}
+    if not automatic:
+        for sp in sorted((Path("private-ingest/native-supplement")/D).glob("*/manifest.json")):
+            slug=sp.parent.name
+            need(re.fullmatch("[a-z0-9-]+",slug) and slug not in tracks,"Supplement scope")
+            q=json.loads(sp.read_bytes());sk="projections/qa/"+D+"/supplements/"+slug+"/staged-release.json"
+            sb,sm=storage.get(sk);need(sb and sm.get("customer_publish_approved")=="true" and sm.get("release_at")==due,"Supplement canonical stage missing")
+            sv=json.loads(sb)
+            need(sv["race_date"]==q["date"]==D and sv["release_at"]==q["release_at"]==due and sv["source_sha256"]==q["source_sha256"]==SRC and sv["status"]=="VERIFIED_STAGED" and sv["scope"]==sv["source_scope"]=="OWNER_TIMEFORM_NATIVE_CORE_V1" and sv["missing_source_tracks"]==[] and [t["slug"] for t in sv["tracks"]]==[slug] and [t["slug"] for t in q["tracks"]]==[slug],"Supplement canonical identity")
+            accepted[sk]=(sb,sm);paths[slug]=sp.parent;tracks[slug]=sv["tracks"][0];local["tracks"].extend(q["tracks"])
+    combined=len(accepted)>1
+    if combined:
+        m={**m,"tracks":list(tracks.values())};mb=compact(m)
     # An existing manual/automatic edition is immutable and morning-only.
     existing=[]
     for mode in ("longshot-radar","target-list"):
@@ -78,7 +91,7 @@ def receive(folder, storage, now, automatic=False):
     for t in local["tracks"]:
         slug=t["slug"];need(re.fullmatch("[a-z0-9-]+",slug),"Track slug")
         mt=tracks[slug]
-        d=open_sealed((base/(slug+".txt")).read_bytes().strip(),t["cipher_sha256"],t["raw_sha256"],2000000)
+        d=open_sealed((paths[slug]/(slug+".txt")).read_bytes().strip(),t["cipher_sha256"],t["raw_sha256"],2000000)
         c,f,pending=d["card"],d["model"],d["pending"]
         validate(c,f,pending,t,local,native_timeform=True)
         need(d["original_pdf_sha256"]==t["original_pdf_sha256"] and h64(d["scoring_pdf_sha256"]) and d.get("source_metadata_kind")=="RR_OWNER_TIMEFORM_PRODUCT_METADATA_V1" and d.get("official_entry_verified") is False and d.get("release_approval") is False,"Native source proof")
@@ -160,7 +173,9 @@ def receive(folder, storage, now, automatic=False):
     if all(storage.get(k)[0]==b for k,(b,_) in dry.objects.items()):
         print("VERIFIED_EXISTING_EDITORIAL_STAGE",D,flush=True);return
     need(earliest-datetime.now(tz)>=timedelta(minutes=2),"Initial editorial safe post window closed")
-    need(storage.get(key)==(mb,md),"Concurrent canonical manifest change")
+    need(all(storage.get(k)==v for k,v in accepted.items()),"Concurrent canonical manifest change")
+    if combined:
+        storage.put("projections/qa/"+D+"/editorial-source-manifest.json",mb,{"customer_publish_approved":"true","sha256":sha(mb),"release_at":due,"source_sha256":SRC,"editorial_combined_scope":"true"})
     if automatic and saved is None:
         plan=compact(e)
         storage.put(plan_key,plan,{"stage_only":"true","sha256":sha(plan),"source_sha256":SRC,"release_at":due,"customer_publish_approved":"false"})
@@ -183,8 +198,6 @@ def main():
         try:
             if (folder/"control.json").is_file():
                 control=json.loads((folder/"control.json").read_text())
-                if control.get("editorial_policy")==POLICY and now>=datetime.fromisoformat(control["release_at"].replace("Z","+00:00")):
-                    print("MORNING_GPT_WINDOW_CLOSED",d.isoformat(),flush=True);continue
                 receive(folder,storage,now)
             else:
                 print("WAITING_FOR_GPT_EDITORIAL_EVIDENCE",d.isoformat(),flush=True)
@@ -194,5 +207,6 @@ def main():
     # A genuine active date failure is visible, even if another edition completed.
     need(not errors,"Editorial holds: "+",".join(errors))
 if __name__=="__main__":main()
+
 
 

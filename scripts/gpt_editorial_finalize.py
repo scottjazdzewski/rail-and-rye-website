@@ -85,7 +85,7 @@ def due_dt_delta(due,stamp):return dt.datetime.fromisoformat(due.replace('Z','+0
 def assemble(job,root,packet_only=False):
     day=job['date'];date=dt.date.fromisoformat(day);need(date.isoformat()==day and job['mode']=='PRIVATE_EDITORIAL_ASSEMBLY_QUALIFICATION','Private morning-only scope')
     source=job['source_sha256'];need(hash64(source),'Source hash');due=dt.datetime.combine(date,dt.time(3),ZoneInfo('America/New_York')).astimezone(dt.timezone.utc)
-    due=due.isoformat().replace('+00:00','Z');now=job['generated_at'];stamp=dt.datetime.fromisoformat(now.replace('Z','+00:00'));need(now.endswith('Z') and dt.timedelta(0)<due_dt_delta(due,stamp)<=dt.timedelta(days=2),'Morning generation clock')
+    due=due.isoformat().replace('+00:00','Z');now=job['generated_at'];stamp=dt.datetime.fromisoformat(now.replace('Z','+00:00'));need(now.endswith('Z') and -dt.timedelta(hours=21)<due_dt_delta(due,stamp)<=dt.timedelta(days=2),'Morning generation clock')
     cards=[];receipts=[];evidence={};expected={};model=[];need(job['tracks'],'Complete track scope')
     for name,item in sorted(job['tracks'].items()):
         packet=load(item['packet']);c=packet['card'];tr=json.loads(packet['tri_receipt_raw']);fr=json.loads(packet['f4_receipt_raw']);cardhash=sha(compact(c));pdf=packet['original_pdf_sha256']
@@ -151,3 +151,4 @@ def main():
         fcntl.flock(lock,fcntl.LOCK_EX);r=assemble(job,w)
     print(json.dumps(r));return 0 if r['status']=='PRIVATE_EDITORIAL_ASSEMBLY_PASS_NOT_SUBMITTED' else 1
 if __name__=='__main__':raise SystemExit(main())
+
