@@ -39,11 +39,25 @@ def accepted_packets(day, storage):
 def main():
     need(os.environ["GITHUB_REPOSITORY"]==REPO and os.environ["GITHUB_REF"]=="refs/heads/main","Unauthorized")
     request=json.loads(Path("private-ingest/editorial-review-request.json").read_bytes())
-    pub=serialization.load_pem_public_key(request["public_key"].encode())
-    need(isinstance(pub,rsa.RSAPublicKey) and pub.key_size>=2048,"Review encryption key")
     today=datetime.now(ZoneInfo("America/New_York")).date()
     need(len(request["dates"])<=2 and len(set(request["dates"]))==len(request["dates"]),"Date scope")
     storage=Storage(False)
+    if request.get("mode")=="status":
+        for day in request["dates"]:
+            need(day in (today.isoformat(),(today+timedelta(days=1)).isoformat()),"Date scope")
+            for mode in ("longshot-radar","target-list"):
+                root="intelligence/"+mode+"/staging/"+day+"/"
+                raw,md=storage.get(root+"gpt-reviewed-0001.json")
+                staged=bool(raw and md.get("sha256")==sha(raw) and md.get("editorial_policy")=="OWNER_GPT_REVIEWED_HANDICAPPING_V1")
+                marker,mm=storage.get(root+"gpt-prepared-0001.json")
+                prepared=False;count=None
+                if staged and marker:
+                    z=json.loads(marker);prepared=(mm.get("sha256")==sha(marker) and z.get("sha256")==sha(raw) and z.get("date")==day and z.get("release_at")==md.get("release_at") and bool(z.get("product_id")))
+                    if prepared:count=z.get("targets",z.get("candidates"))
+                print("EDITORIAL_CATALOG_STATUS",day,mode,"staged",staged,"catalog_verified",prepared,"count",count,flush=True)
+        return
+    pub=serialization.load_pem_public_key(request["public_key"].encode())
+    need(isinstance(pub,rsa.RSAPublicKey) and pub.key_size>=2048,"Review encryption key")
     for day in request["dates"]:
         need(day in (today.isoformat(),(today+timedelta(days=1)).isoformat()),"Date scope")
         packets=accepted_packets(day,storage)
