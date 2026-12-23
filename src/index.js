@@ -563,9 +563,7 @@ export default {
           }else if(date<'2026-12-22'&&await b.head(root+'revision-0001.json')&&!await b.head(root+'prepared-0001.json'))tasks.add(task);
         }
       }
-      // A supplemental track failure must not block already-approved independent products.
-      let supplement={registered:0};
-      try{supplement=await syncNativeSupplementCatalog(env,controller.scheduledTime);}catch(e){console.warn('Native supplemental catalog held',String(e?.message||e).slice(0,200));}
+      const supplement=await syncNativeSupplementCatalog(env,controller.scheduledTime);
       if(!tasks.size&&!supplement.registered)return;
       const actions={cards:()=>syncStagedRaceCardCatalog(env,controller.scheduledTime),pick:()=>prepareScheduledPickStages(env,controller.scheduledTime),radar:()=>prepareScheduledRadarStages(env,controller.scheduledTime),target:()=>prepareScheduledTargetStages(env,controller.scheduledTime)};
       for(const name of tasks){try{console.info('Native catalog '+name,JSON.stringify(await actions[name]()));}catch(e){console.warn('Native catalog '+name+' held',String(e?.message||e).slice(0,200));}}
