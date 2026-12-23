@@ -15,6 +15,13 @@ export async function ownerMobileScratch(request,bucket){
  const path=new URL(request.url).pathname;
  if(request.method!=='POST')return json({error:'Method not allowed'},405);
  if(path.endsWith('/pair')){
+  const requested=request.headers.get('X-Desktop-Pair-Pin');
+  if(requested!==null){
+   const until=Number(request.headers.get('X-Desktop-Pair-Until'));
+   if(!VALID.test(requested)||!Number.isSafeInteger(until)||until<=Date.now()||until>Date.now()+300000)return json({error:'Invalid or expired desktop QR. Generate a new QR on your computer.'},400);
+   await bucket.put(ROOT+'pairing',requested);
+   return json({ok:true});
+  }
   const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
   await bucket.put(ROOT+'pairing',await digest(encoder.encode(token)));
   return json({token});
