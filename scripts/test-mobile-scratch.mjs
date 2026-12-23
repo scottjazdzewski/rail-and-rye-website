@@ -20,3 +20,13 @@ await owner(r('/api/admin/mobile-scratch/pair','POST'),bucket);
 assert.equal((await desk(r('/api/mobile-scratch/inbox','GET',undefined,h),bucket)).status,401);
 assert.equal((await owner(r('/api/admin/mobile-scratch/upload','POST','bad',{'X-Scratch-Filename':'../bad.txt'}),bucket)).status,400);
 console.log('Mobile queue pairing, authorization, upload, delivery, acknowledgement, duplicate and key rotation passed');
+
+const secret='c'.repeat(64),pin=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const qr=until=>owner(r('/api/admin/mobile-scratch/pair','POST',undefined,{'X-Desktop-Pair-Pin':pin,'X-Desktop-Pair-Until':String(until)}),bucket);
+assert.equal((await qr(Date.now()-1)).status,400);
+assert.equal((await qr(Date.now()+600000)).status,400);
+assert.equal((await desk(r('/api/mobile-scratch/inbox','GET',undefined,{Authorization:'Bearer '+secret}),bucket)).status,401);
+assert.deepEqual(await (await qr(Date.now()+240000)).json(),{ok:true});
+assert.equal((await desk(r('/api/mobile-scratch/inbox','GET',undefined,{Authorization:'Bearer '+pin}),bucket)).status,401);
+assert.equal((await desk(r('/api/mobile-scratch/inbox','GET',undefined,{Authorization:'Bearer '+secret}),bucket)).status,200);
+console.log('QR approval: expired and overlong approvals rejected; public hash cannot authenticate; desktop secret accepted');
