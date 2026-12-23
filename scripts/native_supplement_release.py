@@ -1,4 +1,4 @@
-"""Process current-day immutable supplements independently; retain completion receipts."""
+"""Process date-scoped immutable supplements independently; retain completion receipts."""
 import json, re, subprocess, sys
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -8,9 +8,12 @@ from daily_release import Storage, compact, sha, need
 def main():
     now=datetime.now(ZoneInfo('America/New_York'))
     day=(now-timedelta(hours=3)).date().isoformat()
-    root=Path('private-ingest/native-supplement')/day
+    base=Path('private-ingest/native-supplement')
     storage=Storage(False); failures=[]
-    for path in sorted(root.glob('*/control.json')):
+    days=[(now-timedelta(hours=3)+timedelta(days=i)).date().isoformat() for i in range(8)]
+    paths=[p for d in days for p in sorted((base/d).glob('*/control.json'))]
+    for path in paths:
+        day=path.parent.parent.name
         slug=path.parent.name
         try:
             need(re.fullmatch('[a-z0-9-]+',slug),'Supplement slug')
@@ -27,6 +30,6 @@ def main():
                 storage.put(key,receipt,md)
             print('SUPPLEMENT_STORAGE_VERIFIED',day,slug,flush=True)
         except Exception as e:
-            failures.append(slug);print('SUPPLEMENT_HOLD',slug,str(e)[:300],flush=True)
+            failures.append(day+'/'+slug);print('SUPPLEMENT_HOLD',slug,str(e)[:300],flush=True)
     if failures:raise SystemExit('Held supplements: '+','.join(failures))
 if __name__=='__main__':main()

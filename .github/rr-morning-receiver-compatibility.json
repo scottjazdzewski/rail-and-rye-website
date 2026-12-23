@@ -74,7 +74,7 @@
     "src/target-list.js": "3b73d11db7afc99f7761f00e3eb94199c013f49f",
     "scripts/native_supplement_scope.py": "ee6471d38dcc65c10e958b86dc804c52621edb72",
     "src/native-supplement-catalog.js": "b0b729f75e1d19f60da4346a03424c39b7d86144",
-    "scripts/native_supplement_release.py": "1f7dbca982d1e72e38bdec03f358491057441ef7",
-    ".github/workflows/native-supplement-release.yml": "44c2d019f7200a8c7837ef68d8964bc6ebfa4d54"
+    "scripts/native_supplement_release.py": "f90d949792cf01b834fcf56f8dad59231ceec97f",
+    ".github/workflows/native-supplement-release.yml": "1810876307ef643117a6fc0a74bc0bc56a77aac6"
   }
 }

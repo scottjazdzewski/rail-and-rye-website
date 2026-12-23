@@ -1,8 +1,8 @@
-name: Native same-day supplemental production
+name: Native date-scoped supplemental production
 on:
   push:
     branches: [main]
-    paths: ['private-ingest/native-supplement/**/control.json']
+    paths: ['private-ingest/native-supplement/**/control.json', 'scripts/native_supplement_release.py', '.github/workflows/native-supplement-release.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: '22'
       - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
-      - name: Validate and stage current supplemental cards
+      - name: Validate and stage date-scoped supplemental cards
         env:
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
           TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
