@@ -57,6 +57,36 @@ export async function desktopMobileScratch(request,bucket){
    const list=await bucket.list({prefix:ROOT+'pending/',limit:100,include:['customMetadata'],...(cursor?{cursor}:{})});
    return json({files:list.objects.map(o=>({id:o.key.slice((ROOT+'pending/').length),name:o.customMetadata?.name,bytes:o.size,received_at:o.customMetadata?.received_at})),cursor:list.truncated?list.cursor:null});
  }
+ const delivery=path.match(/^\/api\/mobile-scratch\/inbox\/delivery\/(\d{4}-\d{2}-\d{2})\/([a-z0-9-]+)\/([a-f0-9]{64})$/);
+ if(delivery&&request.method==='GET'){
+  const [,day,slug,h]=delivery,root='production/scratch-release/'+day+'/'+slug+'/';
+  const a=await bucket.get(root+'receipts/'+h+'.json'),b=await bucket.get(root+'delivery-receipts/'+h+'.json');
+  if(!a||!b)return json({status:'PENDING'});
+  const ar=await a.arrayBuffer(),br=await b.arrayBuffer(),ah=await digest(ar),bh=await digest(br);
+  const x=JSON.parse(new TextDecoder().decode(ar)),y=JSON.parse(new TextDecoder().decode(br));
+  if(a.customMetadata?.content_sha256!==ah||b.customMetadata?.sha256!==bh||a.customMetadata?.customer_publish_approved!=='true'||b.customMetadata?.customer_publish_approved!=='true'||x.status!=='VERIFIED_SCRATCH_RELEASE'||y.status!=='VERIFIED_CUSTOMER_DELIVERY'||x.date!==day||y.date!==day||x.slug!==slug||y.slug!==slug||x.packet_sha256!==h||y.packet_sha256!==h||y.release_receipt_sha256!==ah||x.results?.native_pick_revision!==true)return json({error:'Delivery receipt integrity mismatch'},409);
+  return json({status:'PUBLISHED_VERIFIED',publication_complete:true,raw_sha256:h,notice_sha256:x.notice_sha256,scratches:x.scratches});
+ }
+ const parent=path.match(/^\/api\/mobile-scratch\/inbox\/pick-parent\/(\d{4}-\d{2}-\d{2})\/([a-z0-9-]+)$/);
+ if(parent&&request.method==='GET'){
+  const [,day,slug]=parent;
+  const d=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+  const parts=Object.fromEntries(d.map(x=>[x.type,x.value]));const local=new Date(Date.UTC(+parts.year,+parts.month-1,+parts.day,+parts.hour-3));
+  if(day!==local.toISOString().slice(0,10))return json({error:'Current racing day only'},400);
+  const primary=await bucket.get('projections/qa/'+day+'/staged-release.json');
+  let primaryMatch=false,primaryText=null;
+  if(primary&&primary.size<=1048576){try{primaryText=await primary.text();primaryMatch=JSON.parse(primaryText).tracks.some(x=>x.slug===slug)}catch{}}
+  const supplementary=primaryMatch?null:await bucket.get('projections/qa/'+day+'/supplements/'+slug+'/staged-release.json');
+  const stage=supplementary||primary;
+  const pkey='pick-tickets/native-reference-stage/'+day+(supplementary?'/'+slug:'')+'.json';
+  const p=await bucket.get(pkey);
+  if(!stage||!p||stage.size>1048576||p.size>1048576)return json({error:'Approved pick parent unavailable'},409);
+  const sm=stage.customMetadata||{},pm=p.customMetadata||{},raw=await p.arrayBuffer(),h=await digest(raw);
+  let a,b;try{a=JSON.parse(supplementary?await stage.text():primaryText);b=JSON.parse(new TextDecoder().decode(raw))}catch{return json({error:'Invalid pick parent'},409)}
+  const t=a.tracks?.filter(x=>x.slug===slug),r=b.tracks?.filter(x=>x.slug===slug);
+  if(sm.customer_publish_approved!=='true'||a.status!=='VERIFIED_STAGED'||a.scope!=='OWNER_TIMEFORM_NATIVE_CORE_V1'||a.race_date!==day||sm.release_at!==a.release_at||pm.sha256!==h||pm.stage_only!=='true'||pm.customer_publish_approved!=='false'||pm.source_sha256!==a.source_sha256||pm.release_at!==a.release_at||b.edition!=='OWNER_TIMEFORM_COMPETITIVE_PICK_V2'||b.date!==day||b.source_sha256!==a.source_sha256||b.release_at!==a.release_at||t?.length!==1||r?.length!==1||t[0].dashboard_sha256!==r[0].source_card_sha256||t[0].name!==r[0].track)return json({error:'Approved pick parent integrity mismatch'},409);
+  return new Response(raw,{headers:{...headers,'Content-Type':'application/json','X-Parent-SHA256':h}});
+ }
  const m=path.match(/^\/api\/mobile-scratch\/inbox\/([a-f0-9]{64})(\/ack)?$/);
  if(!m)return json({error:'Not found'},404);
  const id=m[1];
