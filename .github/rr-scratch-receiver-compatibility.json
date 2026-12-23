@@ -4,7 +4,7 @@
   "protocol": "NATIVE_SCRATCH_V1",
   "qualification": "REVIEWED_RECEIVER_COMPATIBILITY",
   "blobs": {
-    "scripts/test_native_scratch_queue.py": "48cde9ed5fbb5d67f664e8e8b28ae52612a4ebe1",
+    "scripts/test_native_scratch_queue.py": "002dbae155d7a58cb48334177ffa4c3bf1922a9c",
     "scripts/native-pick-scratch-stage.mjs": "26e6eafc6ef7ec83daa7b09b99378fb8655d5bee",
     "scripts/scratch_release_inventory.py": "d9917793f1d347949d484d1904b8099d606fa5de",
     "scripts/native-pick-revision.mjs": "d9cb988a30a83f97ce9e4f9612468bfaf957963d",
@@ -12,7 +12,7 @@
     ".github/workflows/production-scratch-release.yml": "817e10ead7cef1b03972373e65d8ed9a8155df7d",
     "scripts/native_scratch_authority.py": "45b03e935fedd2d3940ee409e9d1d5c831c25fa9",
     "src/ssre-release-gate.js": "454d50bf3ec8a67962825f9a90900c405d75b772",
-    "scripts/scratch_queue.py": "51c19aa8e3dbfb75959bc4456123bc0f5e76ccb5",
+    "scripts/scratch_queue.py": "68f7a7af2ed1baa25176b3a942d333e317809f05",
     "src/index.js": "4484a3ae06c9efaab9b02976a600ff4d8af4237a",
     "src/native-minimum-pick.js": "db45139f771586cce2a35e962f0442ac506f37e6",
     "scripts/verify_scratch_release.py": "451984b8d52f7d118f23b5ad2ff0c18c3975528c",
@@ -20,6 +20,7 @@
     "scripts/native_supplement_scope.py": "ee6471d38dcc65c10e958b86dc804c52621edb72",
     "src/native-supplement-catalog.js": "b0b729f75e1d19f60da4346a03424c39b7d86144",
     "scripts/native_supplement_release.py": "1f7dbca982d1e72e38bdec03f358491057441ef7",
-    ".github/workflows/native-supplement-release.yml": "44c2d019f7200a8c7837ef68d8964bc6ebfa4d54"
+    ".github/workflows/native-supplement-release.yml": "44c2d019f7200a8c7837ef68d8964bc6ebfa4d54",
+    "src/mobile-scratch.js": "6c91659526b0e2ebec38c056c957b38781c0968c"
   }
 }
