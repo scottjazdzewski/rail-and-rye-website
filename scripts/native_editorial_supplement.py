@@ -72,6 +72,32 @@ def receive(folder, storage, now, automatic=False):
             need(stage_md.get("stage_only")=="true" and stage_md.get("sha256")==sha(b) and stage_md.get("source_sha256")==SRC and stage_md.get("release_at")==due,"Existing editorial stage identity")
             existing.append(mode)
     gpt=control.get("editorial_policy")==POLICY
+    # Morning-only reviewed editions are immutable. Verify their exact accepted
+    # sealed decision ledger before requiring live fields still be prescratch.
+    # Later scratches do not invalidate an already approved morning edition.
+    if gpt:
+        ledger,ld=storage.get("intelligence/native-gpt-editorial-receipts/"+D+"/"+SRC+".json")
+        if ledger and ld.get("sha256")==sha(ledger) and ld.get("source_sha256")==SRC and ld.get("release_at")==due and ld.get("editorial_policy")==POLICY:
+            prior=open_sealed((folder/"editorial.enc.txt").read_bytes().strip(),control["cipher_sha256"],control["raw_sha256"],8000000)
+            need(ledger==compact(prior["decisions"]),"Existing GPT decision ledger differs")
+            verified=True
+            for mode,label,product_name in (("longshot-radar","radar","Radar"),("target-list","target","Target")):
+                root="intelligence/"+mode+"/staging/"+D+"/"
+                edition,em=storage.get(root+"gpt-reviewed-0001.json")
+                decisions,dm=storage.get(root+"gpt-reviewed-decisions.json")
+                count=control["counts"][label]
+                if count:
+                    verified=verified and bool(edition and decisions==ledger and em.get("sha256")==sha(edition) and dm.get("sha256")==sha(ledger) and em.get("source_sha256")==SRC and em.get("release_at")==due and em.get("editorial_policy")==POLICY and len(json.loads(edition)["candidates" if label=="radar" else "targets"])==count)
+                else:
+                    verified=verified and not edition and not any(x["product"]==product_name and x["decision"]=="PASS" for x in prior["decisions"])
+            if combined:
+                for sk,(sb,sm) in accepted.items():
+                    if sk==key:continue
+                    t=json.loads(sb)["tracks"][0]
+                    ab,am=storage.get("projections/qa/"+D+"/supplemental-release/"+t["slug"]+".json")
+                    verified=verified and bool(ab and am.get("sha256")==sha(ab) and am.get("customer_publish_approved")=="true" and json.loads(ab).get("native_supplement_manifest_sha256")==sha(sb) and json.loads(ab).get("original_manifest_sha256")==sha(accepted[key][0]) and json.loads(ab).get("track")==t)
+            if verified:
+                print("VERIFIED_EXISTING_GPT_EDITORIAL_STAGE",D,control["counts"]["radar"],control["counts"]["target"],flush=True);return
     if len(existing)==2 and not gpt:
         print("VERIFIED_EXISTING_EDITORIAL_STAGE",D,flush=True);return
     plan_key="intelligence/native-editorial-accepted-plan/"+D+"/"+SRC+".json"
