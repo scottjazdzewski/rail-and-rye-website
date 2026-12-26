@@ -10,6 +10,15 @@ const encoder=new TextEncoder();
 const nameOK=n=>typeof n==='string'&&n.length>0&&n.length<=180&&!/[\\/:\u0000-\u001f]/.test(n)&&/\.(png|jpe?g|webp|pdf|txt|json)$/i.test(n);
 const key=id=>ROOT+'pending/'+id;
 const done=id=>ROOT+'received/'+id;
+const heartbeat=ROOT+'desktop-check-in';
+const timestamp=o=>o?.uploaded instanceof Date?o.uploaded.getTime():null;
+// A check-in is recorded only after the current paired desktop successfully lists its inbox.
+async function recordCheckIn(bucket,pairing){
+ try{
+  const last=timestamp(await bucket.head(heartbeat)),paired=timestamp(pairing);
+  if(last===null||last<(paired??0)||Date.now()-last>=30000)await bucket.put(heartbeat,'checked-in');
+ }catch{/* A monitoring failure must never interrupt the actual delivery. */}
+}
 export async function ownerMobileScratch(request,bucket){
  if(!bucket)return json({error:'Storage unavailable'},503);
  const path=new URL(request.url).pathname;
@@ -27,6 +36,12 @@ export async function ownerMobileScratch(request,bucket){
   return json({token});
  }
  if(path.endsWith('/upload')){
+  if(request.headers.get('X-Desktop-Connection-Status')==='1'){
+   const [pair,last]=await Promise.all([bucket.head(ROOT+'pairing'),bucket.head(heartbeat)]);
+   const paired=timestamp(pair),checked=timestamp(last);
+   const valid=paired!==null&&checked!==null&&checked>=paired;
+   return json({paired:!!pair,last_check_in:valid?new Date(checked).toISOString():null,checked_recently:valid&&Date.now()-checked<=120000});
+  }
   const check=request.headers.get('X-Scratch-Status');
   if(check!==null){if(!VALID.test(check))return json({error:'Invalid notice ID'},400);return json({id:check,status:await bucket.head(done(check))?'RECEIVED_BY_DESKTOP':await bucket.head(key(check))?'QUEUED_FOR_DESKTOP':'NOT_FOUND'});}
   let name;try{name=decodeURIComponent(request.headers.get('X-Scratch-Filename')||'')}catch{return json({error:'Invalid filename'},400)}
@@ -55,6 +70,7 @@ export async function desktopMobileScratch(request,bucket){
  if(path==='/api/mobile-scratch/inbox'&&request.method==='GET'){
    const cursor=u.searchParams.get('cursor')||undefined;
    const list=await bucket.list({prefix:ROOT+'pending/',limit:100,include:['customMetadata'],...(cursor?{cursor}:{})});
+   await recordCheckIn(bucket,pin);
    return json({files:list.objects.map(o=>({id:o.key.slice((ROOT+'pending/').length),name:o.customMetadata?.name,bytes:o.size,received_at:o.customMetadata?.received_at})),cursor:list.truncated?list.cursor:null});
  }
  const delivery=path.match(/^\/api\/mobile-scratch\/inbox\/delivery\/(\d{4}-\d{2}-\d{2})\/([a-z0-9-]+)\/([a-f0-9]{64})$/);
