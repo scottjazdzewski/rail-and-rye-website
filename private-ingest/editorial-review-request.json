@@ -1,1 +1,8 @@
-{"mode":"review","dates":["2026-12-26"],"request_id":"20261226-owner-approved-pick-dfs-recovery","public_key":"-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApbcewsMbfrlsf6+Y8zwZ\nDyZn1qaXbGW/ROaKNesA8tHo6eBsuSKpSCsWRYImqYpga2zxx2WX9MEtw9Ah+ska\nWaZMRs2mAhdmQF0wKCCj8yDiIOBOEvrVmeDiGpYenS6DM9BzmEVs5uc14+K3FeMj\n4che9/Xc4ibV7hiInqFfVRIl3rva227kcglfmNdmYRXZ3q/YjWvdWAYfYhVIrOib\nnKFmTQM4D8e99STeIQTzUW4/DaznISwvx6Me+0IfyjgqlIlf4oWQmdIGLYPJt4rt\nGUgKy/C5uM4AjaHxpExTSMr/WtanH4Z2WpoaC0SX0yqQXErfnPleh2xv/nVICpbG\nxQIDAQAB\n-----END PUBLIC KEY-----\n"}
+{
+  "mode": "review",
+  "dates": [
+    "2026-12-27"
+  ],
+  "request_id": "20261227-gpt-morning-259219dd",
+  "public_key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1YE5b2XUgcE0GZEPudiU\nYHvRk/jO6omIkSNrQ2nl61MS/qQxgHZFGspZ/MGqVFJBPC2LAVKRfioTEChQfJ2d\nfEyXtA3G4xlHwtmYdr0BvIazmvy/bxuG7II4mq29wNh3hFWjj1NIiIeNWoGItZ+U\nTQBA8ik4Aqg54Dw4sgrSnJgKEkN5fWMv9+M4YBYWyXaW6mrGbadMbVrMz4APTUkX\nxePpoY8vGiP3FEuXJ2Gi26Lx8Qg+60BP0xGZPJDsE84ZDIYBBwSXvlq2+zkGYRx8\n8QEK3uKBxRIX0S8r2C032kzOUWvM/oac5vkrkotWph5jHiqZ24kZ9YfT0XGJWdSj\nbQIDAQAB\n-----END PUBLIC KEY-----\n"
+}
