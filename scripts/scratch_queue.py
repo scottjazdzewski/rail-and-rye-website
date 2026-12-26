@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import json,re,sys,subprocess,os,hashlib
 from scratch_release_inventory import native_intake,release_object_keys,NATIVE_LANE
 ROOT=Path('private-ingest/scratch-release')
-def select(records,date,conflicts=None,parent_pin=None,packet_pin=None,diagnostic=None,prepare=None):
+def select(records,date,conflicts=None,parent_pin=None,packet_pin=None,diagnostic=None,prepare=None,complete=None):
     selected={};latest_conflicts=set();ties={}
     for p,m in records:
         if m.get('date')!=date:continue
@@ -34,6 +34,14 @@ def select(records,date,conflicts=None,parent_pin=None,packet_pin=None,diagnosti
     if parent_pin:
         for slug in list(latest_conflicts):
             candidates=ties[slug]
+            if complete and any(m.get('completes_partial_raw_sha256') for p,m in candidates):
+                try: match=complete(candidates)
+                except Exception: match=None
+                if match:
+                    p,m=match;selected[slug]=(selected[slug][0],p,m);latest_conflicts.remove(slug)
+                    if diagnostic:diagnostic(slug,'VERIFIED_SAME_NOTICE_COMPLETION',len(candidates),2,1)
+                # An explicit completion must never fall through to parent arbitration.
+                continue
             scope={(m.get('notice_sha256'),m.get('minimum_scratches')) for p,m in candidates}
             if len(scope)!=1 or not all(native_intake(m) for p,m in candidates):continue
             try:pin=parent_pin(date,slug)
@@ -143,6 +151,34 @@ def sealed_packet(m, decrypt=None):
     return p
 def sealed_packet_pin(m, decrypt=None):
     return sealed_packet(m,decrypt)['native_pick_revision']['original_stage_sha256']
+def complete_partial(candidates,get_receipt,packet,live_parent):
+    """Select an explicit monotonic completion of a delivered partial notice.
+    The original immutable manifest, sealed packet and delivery stay intact.
+    No timestamp is advanced; competing corrections stay held.
+    """
+    if len(candidates)!=2:return None
+    links=[(p,m) for p,m in candidates if m.get('completes_partial_raw_sha256')]
+    if len(links)!=1:return None
+    path,new=links[0]
+    prior=next((m for p,m in candidates if m is not new),None)
+    if not prior or new['completes_partial_raw_sha256']!=prior['raw_sha256']:return None
+    if not all(native_intake(m) for m in (prior,new)):return None
+    if any(prior.get(k)!=new.get(k) for k in ('date','slug','notice_sha256')):return None
+    if datetime.fromisoformat(prior['notice_at'].replace('Z','+00:00'))!=datetime.fromisoformat(new['notice_at'].replace('Z','+00:00')):return None
+    if new['minimum_scratches']<=prior['minimum_scratches'] or receipt_state(prior,get_receipt)!='DELIVERED':return None
+    a,b=packet(prior),packet(new)
+    pin=live_parent(new['date'],new['slug'])
+    if not pin or any(v['native_pick_revision']['original_stage_sha256']!=pin for v in (a,b)):return None
+    if any(a.get(k)!=b.get(k) for k in ('track','source_pdf_sha256','scoring_pdf_sha256','prior_canonical_sha256')):return None
+    x,y=a['notice'],b['notice']
+    if any(x.get(k)!=y.get(k) for k in ('track','official_url','draw_ins','jockey_changes','surface_changes','distance_changes','condition','surface','surface_by_race')):return None
+    def ids(n):
+        rows=[(v['race'],v['program'],v['horse']) for v in n['scratches']]
+        if len(set(rows))!=len(rows) or len({(r,p) for r,p,h in rows})!=len(rows):raise ValueError('Duplicate scratch identity')
+        return set(rows)
+    if not ids(x)<ids(y):return None
+    return path,new
+
 def main():
     now=datetime.now(ZoneInfo('America/New_York'))
     # Racing date follows the 03:00 ET storefront boundary.
@@ -182,7 +218,7 @@ def main():
             return {'raw':obj[0].decode(),'meta':obj[1]} if obj else None
         sk,pk=select_keys(get,m['date'],m['slug'])
         return equivalent_key(rebase(sealed_packet(m),get(sk),get(pk),get))
-    conflicts=[];jobs=select(records,date,conflicts,parent_pin,sealed_packet_pin,arbitration_log,prepare)
+    conflicts=[];jobs=select(records,date,conflicts,parent_pin,sealed_packet_pin,arbitration_log,prepare,lambda candidates:complete_partial(candidates,get_receipt,sealed_packet,parent_pin))
     for slug in conflicts:print('SCRATCH_QUEUE_TRACK_HELD',slug,'Conflicting packets at identical newest notice revision',flush=True)
     ledger=ROOT/'expected'/ (date+'.json')
     expected=json.loads(ledger.read_text()) if ledger.is_file() else None
@@ -220,3 +256,4 @@ def main():
         raise SystemExit('Held or missing tracks: '+', '.join(outstanding))
     print('SCRATCH_QUEUE_COMPLETE',len(jobs),'of',len(jobs),'tracks; expected intake reconciled',flush=True)
 if __name__=='__main__':main()
+
