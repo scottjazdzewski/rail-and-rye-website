@@ -1,0 +1,32 @@
+name: Owner scratch notice private QA export
+on:
+  push:
+    branches: [main]
+    paths: ['private-ingest/scratch-notice-qa-request.json']
+permissions:
+  contents: read
+jobs:
+  export:
+    if: github.repository == 'scottjazdzewski/rail-and-rye-website' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet boto3==1.40.36 cryptography
+      - name: Encrypt exact owner-supplied sources
+        env:
+          TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
+          TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
+          TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}
+        run: python scripts/export_scratch_notice_qa.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: owner-scratch-notice-qa-encrypted
+          path: scratch-notices.encrypted
+          retention-days: 1
+          if-no-files-found: error
