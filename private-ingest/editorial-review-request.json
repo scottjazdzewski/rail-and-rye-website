@@ -1,7 +1,8 @@
 {
-  "mode": "status",
+  "mode": "review",
   "dates": [
-    "2026-12-26",
     "2026-12-27"
-  ]
+  ],
+  "request_id": "20261227-gpt-morning-1798300323948",
+  "public_key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwI/k28XWnUgxLC+DHCgp\n1hdRJgTVS68+RJQI9zOcNM28qSkVq/33BY+s/MDBhyvmOt/y5PoQOBNer+UZFDwq\nqTzsPGzPrmOAZCsQH47uc3zYcSCwSIbXjlzQDyABSRH2AjhSIkWeVlpqCzT23PL4\nbHWBmYdnb5XvEVVfz6SAzMeclbYgF4GbvmwaEMKSaeCL18K+juPnI0A6LSbhdiIl\nwOhaDBLTkDA6LvqVgpacPEY0xx1J18x+pIJF0v6WAOOZiqKhezVfAOIrfesCdEiW\no/BblHG5TbmWdKLyEv9k6hcjm9BhDlJvNBXLSN4kGw1n7rOsoOw1otiSQ68yyPUh\nOQIDAQAB\n-----END PUBLIC KEY-----\n"
 }
