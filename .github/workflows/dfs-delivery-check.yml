@@ -3,35 +3,95 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/dfs-delivery-check.yml','public/fantasy/slate-*.json']
+  schedule:
+    - cron: '15 8 * * *'
   workflow_dispatch:
+    inputs:
+      date:
+        description: 'Eastern race date (YYYY-MM-DD); blank checks available staged dates'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - name: Verify source-only slate and frozen salary delivery
+        with:
+          fetch-depth: 2
+      - name: Verify exact changed source-only slates and frozen salary delivery
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+          REQUESTED_DATE: ${{ inputs.date }}
         run: |
+          if [ "$EVENT" = push ] && [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BEFORE"
+            git diff --name-only "$BEFORE" HEAD -- 'public/fantasy/slate-*.json' > /tmp/dfs-changed
+          else
+            : > /tmp/dfs-changed
+          fi
           node --input-type=module <<'JS'
           import fs from 'node:fs';
-          import {validStage,contestDate} from './src/fantasy-calendar.js';
+          import {createHash} from 'node:crypto';
+          import {setTimeout as delay} from 'node:timers/promises';
+          import {validStage,activeContestDate} from './src/fantasy-calendar.js';
           import {frozenBetaSlate} from './src/fantasy-beta-slate.js';
-          const date=contestDate(),d=JSON.parse(fs.readFileSync('public/fantasy/slate-'+date+'.json'));
-          if(!validStage(d,date))throw Error('Invalid source slate');
-          const p=frozenBetaSlate(d);
-          const expected=new Map(d.races.map(r=>[r.track+'-'+r.num,r.horses.map(h=>h.program+'|'+h.name).sort()]));
-          let live;
-          try {
-            const res=await fetch('https://railandryeracing.com/api/fantasy-preview?date='+date+'&qa='+Date.now(),{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(20000)});
-            if(!res.ok){console.log('DFS_LIVE_HTTP',res.status);process.exit(2);}
-            live=await res.json();
-          } catch { console.log('DFS_LIVE_UNAVAILABLE');process.exit(2); }
-          const counts={};
-          for(const r of live.races??[]){const id=r.track+'-'+r.num,actual=r.horses.map(h=>h.program+'|'+h.name).sort();if(JSON.stringify(expected.get(id))!==JSON.stringify(actual))throw Error('Customer roster mismatch');counts[r.track]??={races:0,horses:0};counts[r.track].races++;counts[r.track].horses+=r.horses.length;}
-          const missing=d.races.filter(r=>!live.races?.some(x=>x.track===r.track&&x.num===r.num)).map(r=>r.track+' R'+r.num);
-          const mismatched=[...p.horses].filter(([id,h])=>live.pricing?.salaries?.[id]!==h.salary).length;
-          console.log('DFS_DELIVERY',JSON.stringify({date,liveDate:live.date,complete:live.complete,tracks:counts,missing,salaryMismatches:mismatched}));
-          if(live.date!==date||!live.complete||missing.length||mismatched)throw Error('Live source parity failed');
+          const active=activeContestDate(), pattern=/^public\/fantasy\/slate-(\d{4}-\d{2}-\d{2})\.json$/;
+          const dates=fs.readFileSync('/tmp/dfs-changed','utf8').split('\n').map(s=>pattern.exec(s)?.[1]).filter(Boolean);
+          const requested=process.env.REQUESTED_DATE;
+          if(requested){
+            if(!/^\d{4}-\d{2}-\d{2}$/.test(requested))throw Error('Invalid requested date');
+            dates.push(requested);
+          } else if(process.env.EVENT==='schedule'){
+            if(fs.existsSync('public/fantasy/slate-'+active+'.json'))dates.push(active);
+          } else if(!dates.length){
+            // A verifier-only change checks the dates actually present, never an absent holiday slate.
+            const horizon=new Date(Date.parse(active+'T00:00:00Z')+7*86400000).toISOString().slice(0,10);
+            for(const name of fs.readdirSync('public/fantasy')){
+              const date=pattern.exec('public/fantasy/'+name)?.[1];
+              if(date&&date>=active&&date<=horizon)dates.push(date);
+            }
+          }
+          if(!dates.length){console.log('DFS_NO_STAGED_DATE',active);process.exit(0);}
+          const hash=raw=>createHash('sha256').update(raw).digest('hex');
+          const origin='https://railandryeracing.com';
+          for(const date of [...new Set(dates)].sort()){
+            const raw=fs.readFileSync('public/fantasy/slate-'+date+'.json'),d=JSON.parse(raw);
+            if(!validStage(d,date))throw Error('Invalid source slate '+date);
+            for(const slots of [5,10,15]){
+              const p=frozenBetaSlate(d,slots);
+              if(p.horses.size!==d.races.reduce((n,r)=>n+r.horses.length,0)||[...p.horses.values()].some(h=>!Number.isFinite(h.salary)||h.salary<100))throw Error('Invalid salary inventory '+date);
+            }
+            const p=frozenBetaSlate(d),expected=new Map(d.races.map(r=>[r.track+'-'+r.num,r.horses.map(h=>h.program+'|'+h.name).sort()]));
+            let success=false,lastError;
+            for(let attempt=1;attempt<=6&&!success;attempt++){
+              try{
+                const future=date>activeContestDate();
+                const path=future?'/fantasy/slate-'+date+'.json':'/api/fantasy-preview?date='+date;
+                const res=await fetch(origin+path+(future?'?':'&')+'qa='+Date.now(),{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(20000)});
+                if(!res.ok)throw Error('HTTP '+res.status);
+                if(future){
+                  const deployed=Buffer.from(await res.arrayBuffer());
+                  if(hash(deployed)!==hash(raw))throw Error('Deployed asset digest mismatch');
+                  console.log('DFS_DEPLOYED_STAGE',JSON.stringify({date,sha256:hash(raw),races:d.races.length,horses:p.horses.size,release:'future Eastern race date'}));
+                }else{
+                  const live=await res.json(),counts={};
+                  for(const r of live.races??[]){
+                    const id=r.track+'-'+r.num,actual=r.horses.map(h=>h.program+'|'+h.name).sort();
+                    if(JSON.stringify(expected.get(id))!==JSON.stringify(actual))throw Error('Customer roster mismatch');
+                    counts[r.track]??={races:0,horses:0};counts[r.track].races++;counts[r.track].horses+=r.horses.length;
+                  }
+                  const missing=d.races.filter(r=>!live.races?.some(x=>x.track===r.track&&x.num===r.num)).map(r=>r.track+' R'+r.num);
+                  const mismatched=[...p.horses].filter(([id,h])=>live.pricing?.salaries?.[id]!==h.salary).length;
+                  if(live.date!==date||!live.complete||missing.length||mismatched)throw Error('Live source parity failed');
+                  console.log('DFS_DELIVERY',JSON.stringify({date,liveDate:live.date,complete:live.complete,tracks:counts,missing,salaryMismatches:mismatched}));
+                }
+                success=true;
+              }catch(e){lastError=e;console.log('DFS_DELIVERY_WAIT',date,attempt,e.message);if(attempt<6)await delay(25000);}
+            }
+            if(!success)throw Error('DFS delivery not verified for '+date+': '+lastError?.message);
+          }
           JS
