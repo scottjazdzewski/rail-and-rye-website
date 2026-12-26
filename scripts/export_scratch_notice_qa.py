@@ -5,7 +5,8 @@ from pathlib import Path
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from daily_release import Storage, BUCKET
+import boto3
+BUCKET='rail-and-rye-private-cards'
 def main():
     if os.environ["GITHUB_REPOSITORY"]!="scottjazdzewski/rail-and-rye-website" or os.environ["GITHUB_REF"]!="refs/heads/main":raise ValueError("Scope")
     req=json.loads(Path("private-ingest/scratch-notice-qa-request.json").read_bytes())
@@ -15,7 +16,7 @@ def main():
     if names!={f"IMG_{i}.png" for i in range(6772,6784)}:raise ValueError("Owner source scope")
     pub=serialization.load_pem_public_key(req["public_key"].encode())
     if not isinstance(pub,rsa.RSAPublicKey) or pub.key_size<3072:raise ValueError("Encryption key")
-    client=Storage(False).client
+    client=boto3.client("s3",endpoint_url="https://"+os.environ["TRI_CLOUDFLARE_ACCOUNT_ID"].strip()+".r2.cloudflarestorage.com",region_name="auto",aws_access_key_id=os.environ["TRI_R2_ACCESS_KEY_ID"].strip(),aws_secret_access_key=os.environ["TRI_R2_SECRET_ACCESS_KEY"].strip())
     found={}
     for page in client.get_paginator("list_objects_v2").paginate(Bucket=BUCKET,Prefix="private/mobile-scratch/v1/received/"):
         for item in page.get("Contents",[]):
