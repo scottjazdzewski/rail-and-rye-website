@@ -2,9 +2,9 @@ name: Owner mobile scratch queue tests
 on:
   push:
     branches: [main]
-    paths: ['src/mobile-scratch.js', 'src/index.js', 'public/admin/mobile-scratch.html', 'scripts/test-mobile-scratch.mjs', 'scripts/audit_mobile_scratch_queue.py', '.github/workflows/mobile-scratch-test.yml']
+    paths: ['src/mobile-scratch.js', 'src/index.js', 'public/admin/mobile-scratch.html', 'scripts/test-mobile-scratch.mjs', 'scripts/audit_mobile_scratch_queue.py', '.github/rr-scratch-receiver-compatibility.json', 'scripts/verify_receiver_compatibility.py', '.github/workflows/mobile-scratch-test.yml']
   pull_request:
-    paths: ['src/mobile-scratch.js', 'src/index.js', 'public/admin/mobile-scratch.html', 'scripts/test-mobile-scratch.mjs', 'scripts/audit_mobile_scratch_queue.py', '.github/workflows/mobile-scratch-test.yml']
+    paths: ['src/mobile-scratch.js', 'src/index.js', 'public/admin/mobile-scratch.html', 'scripts/test-mobile-scratch.mjs', 'scripts/audit_mobile_scratch_queue.py', '.github/rr-scratch-receiver-compatibility.json', 'scripts/verify_receiver_compatibility.py', '.github/workflows/mobile-scratch-test.yml']
 jobs:
   mobile-scratch:
     runs-on: ubuntu-latest
@@ -14,6 +14,8 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/test-mobile-scratch.mjs
+      - name: Verify the exact paired desktop receiver compatibility
+        run: python scripts/verify_receiver_compatibility.py
   live-queue-status:
     if: github.event_name == 'push' && github.repository == 'scottjazdzewski/rail-and-rye-website' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
