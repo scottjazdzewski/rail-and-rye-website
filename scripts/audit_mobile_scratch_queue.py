@@ -132,5 +132,5 @@ for kind,items in (("QUEUED_FOR_DESKTOP",pending),("RECEIVED_BY_DESKTOP",receive
         if alias:exact.append(alias)
         proof=next((v for v in exact if v["delivered"]),None)
         state="PUBLISHED_VERIFIED" if proof else "RELEASED_DELIVERY_PENDING" if exact else "SUBMITTED_AWAITING_RECEIPT" if raw_hash in queued else kind
-        states.append({"filename":name,"status":state,"track":proof["slug"] if proof else queued.get(raw_hash)})
+        states.append({"filename":name,"status":state,"track":proof["slug"] if proof else queued.get(raw_hash),"receipt_id":rid,"notice_sha256":raw_hash})
 print("MOBILE_NOTICE_PUBLICATION",json.dumps({"date":day,"notices":states},sort_keys=True))
