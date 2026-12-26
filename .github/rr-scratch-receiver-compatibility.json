@@ -8,9 +8,9 @@
     "scripts/native-pick-scratch-stage.mjs": "26e6eafc6ef7ec83daa7b09b99378fb8655d5bee",
     "scripts/scratch_release_inventory.py": "53478b6e7d4c2402a05b0e99758e78d674ebfc47",
     "scripts/native-pick-revision.mjs": "d9cb988a30a83f97ce9e4f9612468bfaf957963d",
-    "scripts/publish_scratch_release.py": "034957bc0c9e062420f484ed6081359a48983bd4",
-    ".github/workflows/production-scratch-release.yml": "af5c09539401d7126b476d34a02ec75de82f2866",
-    "scripts/native_scratch_authority.py": "45b03e935fedd2d3940ee409e9d1d5c831c25fa9",
+    "scripts/publish_scratch_release.py": "ae56f7f17c1f360d083a466556195d8cb4a695a2",
+    ".github/workflows/production-scratch-release.yml": "99dedc24441224da9436a56ed77352fe15208366",
+    "scripts/native_scratch_authority.py": "c89835831fa1f9f5384bb33c49e485680423e3ac",
     "src/ssre-release-gate.js": "454d50bf3ec8a67962825f9a90900c405d75b772",
     "scripts/scratch_queue.py": "075adfc2e6bbf45846cc8f4f8bcc8d8ef39e9fcf",
     "src/index.js": "4484a3ae06c9efaab9b02976a600ff4d8af4237a",
@@ -24,6 +24,8 @@
     "src/mobile-scratch.js": "2319c73320606038f70e903f80d351c39cce2932",
     "scripts/native_scratch_parent_rebase.py": "0cfe4a564df0274c68ed843e09c945f475f905c8",
     "scripts/test_native_scratch_parent_rebase.py": "28992612e1a715016a4622a70e2d8bc55b239f60",
-    "scripts/test_scratch_release_hardening.py": "2b11754e6c8db9480970eae975f4d931af01600f"
+    "scripts/test_scratch_release_hardening.py": "2b11754e6c8db9480970eae975f4d931af01600f",
+    "scripts/native_replayed_parent.py": "0f23e0070cf94cfdeb10e4e49e22620f74b72284",
+    "scripts/test_native_replayed_parent.py": "9917605a842f98ada8832cc124852316fce5bf99"
   }
 }

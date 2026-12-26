@@ -294,7 +294,8 @@ def main():
    newr.append(nr)
    b=next(v for v in p['same_state'] if v['race_number']==i)
    base.append({k:nr.get(k) for k in ('race_number','surface','distance','track_condition','temporary_rail_feet','pace','post_time_et')}|{'entries':b['entries']})
- lineage={'tri_sha256':s['tri_receipt_sha256'],'f4_sha256':s['f4_receipt_sha256'],'prescratch_parent_sha256':fr['parent_prescratch_receipt_sha256'],'official_changes_sha256':q['official_changes_sha256']}
+ replay=q.get('native_source_authority',{}).get('parent_replay') if native is not None else None
+ lineage={'tri_sha256':s['tri_receipt_sha256'],'f4_sha256':s['f4_receipt_sha256'],'prescratch_parent_sha256':replay['original_f4_receipt_sha256'] if replay else fr['parent_prescratch_receipt_sha256'],'official_changes_sha256':q['official_changes_sha256']}
  certified_scratch_inventory({'races':newr},q,n)
  if native is not None:
   c=p['native_card_candidate'].copy()
