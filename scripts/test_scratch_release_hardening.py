@@ -56,7 +56,7 @@ class ApprovedMissingMorningLineTest(unittest.TestCase):
   wrong=deepcopy(card);wrong['race_date']='2026-12-28';wrong['races'][0]['entries'][0]['morning_line']='—';self.assertEqual(apply_approved_native_ml_metadata(wrong,source),0)
   wrong=deepcopy(card);wrong['races'][0]['entries'][0]['horse_name']='Different Horse';wrong['races'][0]['entries'][0]['morning_line']='—';self.assertEqual(apply_approved_native_ml_metadata(wrong,source),0)
 
-if __name__=="__main__":unittest.main()
+
 
 
 
@@ -69,3 +69,5 @@ class DfsPartitionTest(unittest.TestCase):
   ready,held=partition_dfs_notices(slate,notices)
   self.assertEqual(ready,notices[:1])
   self.assertEqual([h["reason"] for h in held],["DFS_IDENTITY_UNRESOLVED","NOT_IN_FROZEN_DFS_ROSTER"])
+
+if __name__=="__main__":unittest.main()

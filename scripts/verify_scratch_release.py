@@ -30,12 +30,14 @@ for k in sorted(keys):
 proof=json.loads(get('projections/qa/'+d+'/final-fields/'+t+'.json')[0])
 expected={(x['race_number'],v['program'],v['horse'].casefold()) for x in proof['races'] for v in x['official'] if v['status']=='SCRATCHED'}
 conditional=json.loads(get('projections/qa/'+d+'/conditional-roster/'+t+'.json')[0]) if d>='2026-12-09' else {}
-from scratch_release_inventory import dfs_supplement_excluded,frozen_dfs_slate
+from scratch_release_inventory import dfs_supplement_excluded,frozen_dfs_slate,partition_dfs_notices
 from native_supplement_scope import keys as supplement_keys
 slate=frozen_dfs_slate(d,native)
 dfs_missing=r.get('dfs_status')=='HELD_NO_FROZEN_SLATE'
 if dfs_missing:need(native and r['dfs_revision'] is None and slate is None,'Invalid missing DFS disposition')
 dfs_excluded=r.get('dfs_status')=='NOT_IN_FROZEN_SLATE'
+dfs_partial=r.get('dfs_status')=='PARTIAL_FROZEN_ROSTER_EXCEPTIONS'
+if dfs_partial:need(native and slate is not None,'Invalid DFS partial disposition')
 if dfs_missing:
  print('DFS_NOT_PUBLISHED_MISSING_FROZEN_SLATE',t,flush=True)
 elif dfs_excluded:
@@ -43,23 +45,32 @@ elif dfs_excluded:
  need(native and r['dfs_revision'] is None and sm['Metadata'].get('customer_publish_approved')=='true' and stage['race_date']==d and [x['slug'] for x in stage['tracks']]==[t] and dfs_supplement_excluded(r['track'],slate,True),'Invalid DFS supplemental exclusion')
 else:
  expected-=prior_excluded_dfs_withdrawals(r['track'],conditional,slate)
- k='fantasy/scratches/'+d+'.json';b,m=get(k);v=json.loads(b);md=m['Metadata']
- def norm(x):return ''.join(c for c in x.casefold() if c.isalnum())
- # DFS uses the official source-slate track label. Preserve exact horse/program matching.
- track=norm(r['track'])
- aliases={track,track.removesuffix('downs')}
- if track=='mahoningvalley':aliases.add('mahoningvalleyracecourse')
- if track=='mahoningvalleyracecourse':aliases.add('mahoningvalley')
- if track in {'mountaineer','mountaineerpark','mountaineercasinoracetrackresort'}:aliases.update({'mountaineer','mountaineerpark','mountaineercasinoracetrackresort'})
- found={(x['race'],x['program'],x['horse'].casefold()) for x in v['notices'] if norm(x['track']) in aliases}
- need(expected==found and v['revision']>=r['dfs_revision'],'DFS roster/revision differs')
- # The first unified writer used content_sha256; repair metadata only when
- # the bytes match its known checksum and the canonical official scratch roster.
- if md.get('official_scratch_only')!='true' or md.get('sha256')!=sha(b):
-  need(v['revision']==r['dfs_revision'] and md.get('content_sha256')==sha(b) and md.get('customer_publish_approved')=='true','Unverified DFS metadata; no repair')
-  s.put_object(Bucket=BUCKET,Key=k,Body=b,ContentType='application/json',CacheControl='private,no-store',Metadata=md|{'official_scratch_only':'true','sha256':sha(b)},IfMatch=m['ETag'])
-  bb,mm=get(k);need(bb==b and mm['Metadata']['sha256']==sha(b),'Metadata repair readback')
-  print('DFS_METADATA_REPAIRED_WITHOUT_CHANGING_BYTES',flush=True)
+ if dfs_partial:
+  eligible,held=partition_dfs_notices(slate,[{'track':r['track'],'race':rn,'program':pg,'horse':h} for rn,pg,h in sorted(expected)])
+  order=lambda x:(x['race'],x['program'],x['reason'])
+  need(held and sorted(held,key=order)==sorted(r['dfs_holds'],key=order),'DFS exceptions do not reconcile to certified roster')
+  expected={(x['race'],x['program'],x['horse']) for x in eligible}
+  need(r['dfs_revision'] is not None or not expected,'Missing DFS revision for eligible notices')
+ if dfs_partial and r['dfs_revision'] is None:
+  print('DFS_NO_ELIGIBLE_NOTICES_CORE_INDEPENDENT',t,flush=True)
+ else:
+  k='fantasy/scratches/'+d+'.json';b,m=get(k);v=json.loads(b);md=m['Metadata']
+  def norm(x):return ''.join(c for c in x.casefold() if c.isalnum())
+  # DFS uses the official source-slate track label. Preserve exact horse/program matching.
+  track=norm(r['track'])
+  aliases={track,track.removesuffix('downs')}
+  if track=='mahoningvalley':aliases.add('mahoningvalleyracecourse')
+  if track=='mahoningvalleyracecourse':aliases.add('mahoningvalley')
+  if track in {'mountaineer','mountaineerpark','mountaineercasinoracetrackresort'}:aliases.update({'mountaineer','mountaineerpark','mountaineercasinoracetrackresort'})
+  found={(x['race'],x['program'],x['horse'].casefold()) for x in v['notices'] if norm(x['track']) in aliases}
+  need(expected==found and v['revision']>=r['dfs_revision'],'DFS roster/revision differs')
+  # The first unified writer used content_sha256; repair metadata only when
+  # the bytes match its known checksum and the canonical official scratch roster.
+  if md.get('official_scratch_only')!='true' or md.get('sha256')!=sha(b):
+   need(v['revision']==r['dfs_revision'] and md.get('content_sha256')==sha(b) and md.get('customer_publish_approved')=='true','Unverified DFS metadata; no repair')
+   s.put_object(Bucket=BUCKET,Key=k,Body=b,ContentType='application/json',CacheControl='private,no-store',Metadata=md|{'official_scratch_only':'true','sha256':sha(b)},IfMatch=m['ETag'])
+   bb,mm=get(k);need(bb==b and mm['Metadata']['sha256']==sha(b),'Metadata repair readback')
+   print('DFS_METADATA_REPAIRED_WITHOUT_CHANGING_BYTES',flush=True)
 def api(path):
  with urllib.request.urlopen(urllib.request.Request('https://railandryeracing.com'+path,headers={'User-Agent':'RailRyeReleaseQA/1','Cache-Control':'no-cache'}),timeout=20) as x:return json.load(x)
 def verified_api(path,check):
@@ -75,6 +86,8 @@ def verified_api(path,check):
 if dfs_missing:
  f={'scratchRevision':None}
  print('DFS_HELD_CORE_DELIVERY_ONLY',t,flush=True)
+elif dfs_partial and r['dfs_revision'] is None:
+ f={'scratchRevision':None}
 elif dfs_excluded:
  f={'scratchRevision':None}
  print('DFS_NOT_APPLICABLE_TO_FROZEN_SLATE',t,flush=True)
@@ -94,6 +107,7 @@ key='production/scratch-release/'+d+'/'+t+'/delivery-receipts/'+a['raw_sha256']+
 delivery={'schema_version':1,'status':'VERIFIED_CUSTOMER_DELIVERY','date':d,'slug':t,'packet_sha256':a['raw_sha256'],'release_receipt_sha256':sha(raw),'dfs_revision':f['scratchRevision'],'pulse_insights':sum(x.get('track')==r['track'] for x in p.get('items',[])),'verified_at':datetime.now(timezone.utc).isoformat()}
 if dfs_excluded:delivery['dfs_status']='NOT_IN_FROZEN_SLATE'
 if dfs_missing:delivery['dfs_status']='HELD_NO_FROZEN_SLATE'
+if dfs_partial:delivery['dfs_status']='PARTIAL_FROZEN_ROSTER_EXCEPTIONS';delivery['dfs_holds']=r['dfs_holds']
 body=json.dumps(delivery,separators=(',',':')).encode()
 try:s.put_object(Bucket=BUCKET,Key=key,Body=body,ContentType='application/json',CacheControl='private,no-store',Metadata={'sha256':sha(body),'customer_publish_approved':'true'},IfNoneMatch='*')
 except ClientError as e:
@@ -103,4 +117,5 @@ got,meta=get(key);need(meta['Metadata'].get('sha256')==sha(got),'Delivery checkp
 print('DELIVERY_CHECKPOINT_SAVED',t,flush=True)
 
 # Retry Oaklawn's verified ninth-scratch packet after correcting new-inventory assertions.
+
 
