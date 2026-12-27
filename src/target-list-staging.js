@@ -1,6 +1,7 @@
 /* Owner-approved private Target List stage -> customer edition at the 3AM Eastern release gate.
    Only source-matched full-field TRI and short editorial may enter the customer catalog.
    Never replace existing editions, silently change PWIN, or infer unverified odds. */
+import {editorialLine} from './production-parity.js';
 import {storeGPTReleasedTargetList,readTargetListEdition,validateGPTReleasedTargetList} from './target-list.js';
 import {publishGPTProductCatalogEntry} from './gpt-product-catalog.js';
 import {releaseAt3amEastern,ensureReleaseSchedule,pdfExpiryFromRaceDate,racePdfExpired} from './publication-schedule.js';
@@ -170,10 +171,13 @@ export async function prepareScheduledTargetStages(env,now=Date.now(),currentOnl
     assert(norm(p.trainer)===norm(e.trainer)&&norm(p.jockey)===norm(e.jockey),'Selected field jockey/trainer not reconciled');
     const delta=Math.abs(p.win_probability_exact-e.win_probability_exact);maxSourceDelta=Math.max(maxSourceDelta,delta);
     assert(delta<0.05&&roundPercent(p.win_probability_exact)===roundPercent(e.win_probability_exact),'Selected field TRI displays differ; require a new scoring receipt');
-    assert(Math.abs(ml(p.morning_line)-ml(e.morning_line))<1e-12,'Selected field source ML differs');
+    const a=editorialLine(card,r,p,packet.source_zip_sha256),b=editorialLine(card,r,e,packet.source_zip_sha256);
+    assert(a.nonWagering&&b.nonWagering&&p.morning_line===e.morning_line||!a.nonWagering&&!b.nonWagering&&Math.abs(ml(a.line)-ml(b.line))<1e-12,'Selected field source ML differs');
    }
    assert(Math.abs(r.entries.reduce((a,x)=>a+x.win_probability_exact,0)-100)<1e-6,'Selected projected race probability mass differs');
-   canonicalSite.set(norm(selected.track)+'|'+selected.race,{race:r,programs:byProg});
+   const eligible=new Map();
+   for(const [key,runner] of byProg){const v=editorialLine(card,r,runner,packet.source_zip_sha256);if(!v.nonWagering)eligible.set(key,{...runner,morning_line:v.line});}
+   canonicalSite.set(norm(selected.track)+'|'+selected.race,{race:r,programs:eligible});
   }
   if(sourceMissing){deferred++;continue;}
   // A previous November 26 scorer differed slightly on one race. Allow such

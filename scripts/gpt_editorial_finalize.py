@@ -32,10 +32,21 @@ def text(x,limit):need(isinstance(x,str) and 0<len(x.strip())<=limit,'Missing or
 def key(x):return (x['product'],x['track'],x['race'],x['program'])
 def odds(h):
     m=re.fullmatch(r'(\d+)[/-](\d+)',h['morning_line']);need(m and int(m[2])>0,'Invalid source ML');return int(m[1])/int(m[2])
-def qualifiers(card):
+# Owner-approved metadata only; preserve accepted card, score and roster receipts.
+EDITORIAL_CORRECTED_SOURCE="a07a2e445e2b7acf9bc4fdaaff298e24f7c04fee4658b7221be5d6bcce856199"
+def editorial_entries(card,race,source=None):
+    entries=race['entries']
+    if source!=EDITORIAL_CORRECTED_SOURCE or card.get('race_date')!='2026-12-27' or card.get('projection_status')!='prescratch':return entries
+    rule=(card['track_name'],race['race_number'])
+    if rule not in (('Belmont Park',9),('Sam Houston',4)):return entries
+    program,name,corrected=('6','Great Mates (GB)','15-1') if rule==('Belmont Park',9) else ('4','Tx Code',None)
+    matched=[h for h in entries if h['program_number']==program and h['horse_name']==name]
+    need(len(matched)==1 and not re.fullmatch(r'\d+[-/]\d+',str(matched[0]['morning_line'])),'Approved editorial correction source identity')
+    return [({**h,'morning_line':corrected} if h is matched[0] else h) for h in entries if h is not matched[0] or corrected is not None]
+def qualifiers(card,source=None):
     out={}
     for race in card['races']:
-        entries=race['entries'];need(entries and len({h['program_number'] for h in entries})==len(entries),'Invalid source field')
+        entries=editorial_entries(card,race,source);need(entries and len({h['program_number'] for h in entries})==len(entries),'Invalid source field')
         fav=min(entries,key=odds);unique=sum(odds(h)==odds(fav) for h in entries)==1
         for h in entries:
             p=h['win_probability_exact']/100;v=odds(h);need(math.isfinite(p) and 0<=p<=1,'Invalid probability');k=(card['track_name'],race['race_number'],h['program_number'])
@@ -94,7 +105,7 @@ def assemble(job,root,packet_only=False):
         proof=tr['permanent_tj_v4_role_proof'];need(proof['all_roles_complete'] and proof['exact_consumed_model_matrix_verified'] and proof['trainer_jockey_roles_proven']==2*tr['starters'],'TRI role gate')
         receipt=dict(track=name,receipt_sha256=c['model_receipts']['tri_sha256'],score_sha256=tr['scored_pwin_output_sha256'],effective_79_sha256=tr['scored_79_feature_matrix_sha256'],audit_sha256=tr['trainer_jockey_model_input_audit_sha256'],pdf_sha256=pdf,listed_runners=tr['starters']+len(packet['conditional_roster']))
         need(all(hash64(receipt[k]) for k in ('score_sha256','effective_79_sha256','audit_sha256')),'Numerical receipt hashes');receipts.append(receipt);cards.append(c);model.append(c['model_receipts'])
-        q=qualifiers(c);expected.update(q);ev=load(item['evidence']);need(ev['date']==day and ev['track']==name and ev['card_sha256']==cardhash and ev['source_pdf_sha256']==pdf and ev['status']=='PRIVATE_EDITORIAL_EVIDENCE_NOT_REVIEWED','Editorial evidence parent')
+        q=qualifiers(c,source);expected.update(q);ev=load(item['evidence']);need(ev['date']==day and ev['track']==name and ev['card_sha256']==cardhash and ev['source_pdf_sha256']==pdf and ev['status']=='PRIVATE_EDITORIAL_EVIDENCE_NOT_REVIEWED','Editorial evidence parent')
         for e in ev['candidates']:
             k=key(e);need(k in q and k not in evidence and e['card_sha256']==cardhash and e['source_pdf_sha256']==pdf,'Unexpected or duplicate editorial candidate')
             race,h,f=q[k];need(e['horse']==h['horse_name'] and e['candidate']['entry']==h and type(e['candidate']['source_page']) is int and e['candidate']['source_page']>0,'Candidate exact identity')

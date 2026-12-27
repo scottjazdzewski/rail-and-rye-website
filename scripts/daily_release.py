@@ -173,10 +173,12 @@ def product(mode,control,m,mb,cards,proofs,e,storage,pci=None,*,defer_pick=False
  rows={ (c["track_name"],r["race_number"],h["program_number"]):h for c in cards for r in c["races"] for h in r["entries"]}
  ml=lambda h:float(re.split(r"[-/]",h["morning_line"])[0])/float(re.split(r"[-/]",h["morning_line"])[1])
  eligible=set()
+ from gpt_editorial_finalize import editorial_entries
  for c in cards:
   for r in c["races"]:
-   fav=min(r["entries"],key=ml); unique=sum(ml(h)==ml(fav) for h in r["entries"])==1
-   for h in r["entries"]:
+   entries=editorial_entries(c,r,SRC if control.get("editorial_policy")=="OWNER_GPT_REVIEWED_HANDICAPPING_V1" else None)
+   fav=min(entries,key=ml); unique=sum(ml(h)==ml(fav) for h in entries)==1
+   for h in entries:
     p=h["win_probability_exact"]/100;v=ml(h);k=(c["track_name"],r["race_number"],h["program_number"])
     if v>=6 and p>=1/7 and p*(1+v)-1>=.5:eligible.add(("Radar",*k))
     if unique and h!=fav and v>ml(fav) and h["win_probability_exact"]-fav["win_probability_exact"]>=10 and v>1/p-1:eligible.add(("Target",*k))
@@ -185,7 +187,7 @@ def product(mode,control,m,mb,cards,proofs,e,storage,pci=None,*,defer_pick=False
  expected={k for k,v in decisions.items() if v=="PASS" and k[0]==("Radar" if mode=="radar" else "Target")}
  actual={("Radar",h["track"],h["race_number"],h["program_number"]) for h in ed["candidates"]} if mode=="radar" else {("Target",h["track"],h["race_number"],h["attack"]["program_number"]) for h in ed["targets"]}
  need(actual==expected and len(actual)==counts[mode],"Editorial selection coverage")
- p=subprocess.run(["node","scripts/verify_daily_editorial.mjs",mode],input=compact({"cards":cards,"edition":ed}),capture_output=True)
+ p=subprocess.run(["node","scripts/verify_daily_editorial.mjs",mode],input=compact({"cards":cards,"edition":ed,"editorial_source":SRC if control.get("editorial_policy")=="OWNER_GPT_REVIEWED_HANDICAPPING_V1" else None}),capture_output=True)
  need(p.returncode==0,"Product validator/parity failure: "+p.stderr.decode(errors="replace")[-500:])
  root="intelligence/longshot-radar/staging/"+D+"/" if mode=="radar" else "intelligence/target-list/staging/"+D+"/"
  put(root+"editorial-decisions-0001.json",compact(e["decisions"]))

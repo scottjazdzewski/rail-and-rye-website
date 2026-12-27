@@ -1,6 +1,6 @@
 import {isCanceledRace} from './official-track-cancellations.js';
 import {requireCurrentEditorialPublication} from './editorial-voice-gate.js';
-import {assertCurrentProductParity} from "./production-parity.js";
+import {assertCurrentProductParity,editorialLine} from "./production-parity.js";
 import {readListedJsonObject} from "./r2-versioned-json-cache.js";
 import {publishGPTProductCatalogEntry} from "./gpt-product-catalog.js";
 import {enrichRaceInformation} from "./projection-race-information.js";
@@ -160,12 +160,12 @@ export async function verifyRadarAgainstStoredTri(edition,env){
       }
       if(Math.abs(mass-100)>0.000001)throw Error("Stored TRI source does not preserve whole-field 100% probability.");
     }
-    projections.set(track,card);
+    projections.set(track,{card,source:stored.customMetadata?.source_sha256});
     validTracks++;
   }
   if(!validTracks)throw Error("No matching private frozen TRI projection card is available for this race date.");
   for(const c of edition.candidates){
-    const card=projections.get(sourceTrackName(c.track));
+    const match=projections.get(sourceTrackName(c.track)),card=match?.card;
     if(!card)throw Error("Longshot candidate track does not match certified private TRI projections: "+c.track);
     const race=card.races.find(r=>Number(r.race_number)===c.race_number);
     if(!race)throw Error("Longshot candidate race is absent from verified TRI card: "+c.track+" R"+c.race_number);
@@ -177,7 +177,7 @@ export async function verifyRadarAgainstStoredTri(edition,env){
     if(Math.abs(prob-c.pwin_exact)>1e-10||
        Math.abs(Number(original.win_probability)-c.pwin_display)>1e-9)
       throw Error("Longshot candidate PWIN differs from the frozen exact TRI source: "+c.track+" R"+c.race_number+" #"+c.program_number);
-    const originalMl=oddsNet(original.morning_line),candidateMl=oddsNet(c.original_morning_line);
+    const originalMl=oddsNet(editorialLine(card,race,original,match.source===edition.receipts.source_sha256?match.source:null).line),candidateMl=oddsNet(c.original_morning_line);
     if(originalMl==null||candidateMl==null||Math.abs(originalMl-candidateMl)>1e-10)
       throw Error("Longshot original morning line differs from verified TRI source: "+c.track+" R"+c.race_number+" #"+c.program_number);
   }
