@@ -1,10 +1,1 @@
-{
-  "schema": "RR_NATIVE_SCRATCH_PARENT_READBACK_V1",
-  "request_id": "05b6d81d1504493cb70a25e23ba79036",
-  "date": "2026-12-26",
-  "tracks": [
-    "turfway-park"
-  ],
-  "requested_at": "2026-12-26T22:02:48Z",
-  "public_key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvHnxDXDZUvXO0TCdvyUg\n0A5aecaLNspMNHRrkuwhkzkXTLytJ7DJRgmwLXXDn53Wr72j9WPQgJspHtyEC9vn\nW6P9k//QgmAp2l8hIq+ujzR0NsEtwXBh3vHttCkPuxOKdAAzR4/eSAaP3+F3xVZx\noSzzTNCYPwDB+tkOjjAh0H15sa+LkvrMqqWYEFd0m82aSA7tdMLCAB6b6RPl3cI0\nQodqf8cQZm9q9jjpxu7a6QE+HLAqBXVBFBA3heWpZd+isTLyG9Hg6xmHP/mLnEU0\nAqeF56B0oktEqQ9v0JCtCNFxpioeeye3PfgJN2FhIUtwOORjoEi6qy3Mij5CpiSj\nWQIDAQAB\n-----END PUBLIC KEY-----\n"
-}
+{"schema":"RR_NATIVE_SCRATCH_PARENT_READBACK_V1","request_id":"cf21a04c12284c4c9be17afb71e1f785","date":"2026-12-27","tracks":["belmont-park","fair-grounds","gulfstream-park","laurel-park","mahoning-valley"],"public_key":"MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAwGRwTIigXRwkWb5xuIoQU1+wc3hRcKhJ9XEWkT+OqhGyVQDCf1mUPzxbJBEAr5STcYhy1LQnz/5qDxVVPIRlu3nB2T/zvTo2/Z/Wt4fKGYlMuZqnG6LxnSLUt6ZB+IpKQRYdsWWy+aqJ59sbse5PsKZ3P0ShfVIJDuXB3KX52ZJ3uEXK+C2hKzvn8tYOg0USgp8GZGKpQ1cKuunf1GqYXkBkljFrUg83UKfE55Tb2gCKnWUfjTriNP0q7I3ikCnbLpTJzB2PW5cP4z6H0OMLxwW/ZOpaCBbRqSpjSEUjbnfERemT1e89TrS5CaDf0lrrw9IAWZNzu5VLLBtZzQ0dwx6+dk1iKzoF8KDF0d4QASGzFnR5tTtpYN3BO9VEbztHOUE89u46TR6XrFzMh2bzQwAlnmXNUj3rw0DrjBr/WeWaIKU3vZ6l4gewlCCz7iefHUNQsVlZGL096PmH/KVMOhC1KGxKECITTMscaw0QrnHubWBptQ0SvQpcV1GStRRvAgMBAAE=","requested_at":"2026-12-27T16:22:52.919987Z"}
