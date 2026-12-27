@@ -8,6 +8,20 @@ const bannedFiller=/\b(?:that[\s\p{P}]+matters|that(?:[\s'’‘\x60]*s|\s+is)[\
 const longDayCount=/\b(?:[3-9]\d|[1-9]\d{2,})(?:\s*[-–—]\s*|\s+)days?\b/i;
 const pctComparison=/\d+(?:\.\d+)?\s*%\s*(?:versus|vs\.?|compared (?:with|to)|against)\s*\d+(?:\.\d+)?\s*%/i;
 const normalize=s=>s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,' ').trim();
+// New house-voice requirement starts after already-accepted December 27 morning editions.
+// Their public reader resolves legacy role references without rewriting signed packets.
+const namedVoiceFrom='2026-12-28';
+const rolePlaceholder=/\b(?:the|this|our)\s+(?:challenger|attacker|attack[- ]horse|attack[- ]selection|selection|target horse|morning[- ]line favorite|ml favorite|favorite)\b/i;
+function requireNamedVoice(copy,names,radar,i){
+ const required=radar?names.slice(0,1):names.slice(0,2);
+ const normalized=' '+normalize(copy)+' ';
+ for(const name of required){
+  if(typeof name!=='string'||!normalize(name)||!normalized.includes(' '+normalize(name)+' '))throw Error('Editorial copy must name the actual horse at row '+(i+1));
+ }
+ let unnamed=copy;
+ for(const name of names.filter(Boolean).sort((a,b)=>b.length-a.length))unnamed=unnamed.replace(new RegExp(escape(name),'gi'),' HORSE ');
+ if(rolePlaceholder.test(unnamed))throw Error('Editorial copy uses a generic horse role instead of its name at row '+(i+1));
+}
 const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function skeleton(copy,names){
  let s=copy;
@@ -29,6 +43,7 @@ export function requireEditorialVoice(edition,mode){
   if(typeof copy!=='string'||!copy.trim()||!/[.!?]$/.test(copy.trim()))throw Error('Editorial copy incomplete at row '+(i+1));
   if(forbidden.test(copy)||bannedFiller.test(copy)||pctComparison.test(copy))throw Error('Editorial copy uses restricted boilerplate at row '+(i+1));
   const names=radar?[row.horse_name]:[row.favorite?.horse_name,row.attack?.horse_name,row.also_live?.horse_name];
+  if(edition.race_date>=namedVoiceFrom)requireNamedVoice(copy,names,radar,i);
   const shape=skeleton(copy,names),phrases=shingles(shape);
   if(strict){if(longDayCount.test(copy))throw Error('Editorial copy uses an overly precise day count; use approximate weeks or months at row '+(i+1));if(stock.test(copy))throw Error('Editorial copy uses stock phrasing at row '+(i+1));const t=tokens(shape);for(const [map,key] of [[openings,t.slice(0,5).join(' ')],[endings,t.slice(-5).join(' ')]]){if(t.length>=10&&map.has(key))throw Error('Repeated editorial sentence opening or ending at row '+(i+1));map.set(key,i);}}
   for(const p of prior){
