@@ -2,9 +2,9 @@ name: Owner mobile scratch queue tests
 on:
   push:
     branches: [main]
-    paths: ['private-ingest/scratch-reconciliation/**', 'src/mobile-scratch.js', 'src/index.js', 'public/admin/mobile-scratch.html', 'scripts/test-mobile-scratch.mjs', 'scripts/audit_mobile_scratch_queue.py', '.github/rr-scratch-receiver-compatibility.json', 'scripts/verify_receiver_compatibility.py', '.github/workflows/mobile-scratch-test.yml']
+    paths: ['private-ingest/scratch-reconciliation/**', 'src/mobile-scratch.js', 'src/index.js', 'public/admin/mobile-scratch.html', 'scripts/test-mobile-scratch.mjs', 'scripts/audit_mobile_scratch_queue.py', '.github/rr-scratch-receiver-compatibility.json', 'scripts/verify_receiver_compatibility.py', '.github/workflows/mobile-scratch-test.yml', 'scripts/test_native_scratch_queue.py', 'scripts/native-pick-scratch-stage.mjs', 'scripts/scratch_release_inventory.py', 'scripts/native-pick-revision.mjs', 'scripts/publish_scratch_release.py', '.github/workflows/production-scratch-release.yml', 'scripts/native_scratch_authority.py', 'src/ssre-release-gate.js', 'scripts/scratch_queue.py', 'src/native-minimum-pick.js', 'scripts/verify_scratch_release.py', 'scripts/publish_scratch_products.mjs', 'scripts/native_supplement_scope.py', 'src/native-supplement-catalog.js', 'scripts/native_supplement_release.py', '.github/workflows/native-supplement-release.yml', 'scripts/native_scratch_parent_rebase.py', 'scripts/test_native_scratch_parent_rebase.py', 'scripts/test_scratch_release_hardening.py', 'scripts/native_replayed_parent.py', 'scripts/test_native_replayed_parent.py', 'scripts/test_scratch_queue.py', 'scripts/test_scratch_queue_resume.py', 'scripts/test_scratch_release_inventory.py']
   pull_request:
-    paths: ['src/mobile-scratch.js', 'src/index.js', 'public/admin/mobile-scratch.html', 'scripts/test-mobile-scratch.mjs', 'scripts/audit_mobile_scratch_queue.py', '.github/rr-scratch-receiver-compatibility.json', 'scripts/verify_receiver_compatibility.py', '.github/workflows/mobile-scratch-test.yml']
+    paths: ['src/mobile-scratch.js', 'src/index.js', 'public/admin/mobile-scratch.html', 'scripts/test-mobile-scratch.mjs', 'scripts/audit_mobile_scratch_queue.py', '.github/rr-scratch-receiver-compatibility.json', 'scripts/verify_receiver_compatibility.py', '.github/workflows/mobile-scratch-test.yml', 'scripts/test_native_scratch_queue.py', 'scripts/native-pick-scratch-stage.mjs', 'scripts/scratch_release_inventory.py', 'scripts/native-pick-revision.mjs', 'scripts/publish_scratch_release.py', '.github/workflows/production-scratch-release.yml', 'scripts/native_scratch_authority.py', 'src/ssre-release-gate.js', 'scripts/scratch_queue.py', 'src/native-minimum-pick.js', 'scripts/verify_scratch_release.py', 'scripts/publish_scratch_products.mjs', 'scripts/native_supplement_scope.py', 'src/native-supplement-catalog.js', 'scripts/native_supplement_release.py', '.github/workflows/native-supplement-release.yml', 'scripts/native_scratch_parent_rebase.py', 'scripts/test_native_scratch_parent_rebase.py', 'scripts/test_scratch_release_hardening.py', 'scripts/native_replayed_parent.py', 'scripts/test_native_replayed_parent.py', 'scripts/test_scratch_queue.py', 'scripts/test_scratch_queue_resume.py', 'scripts/test_scratch_release_inventory.py']
 jobs:
   mobile-scratch:
     runs-on: ubuntu-latest
@@ -14,6 +14,8 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/test-mobile-scratch.mjs
+      - name: Exercise scratch queue, replay, and receipt verification
+        run: python scripts/test_scratch_queue.py && python scripts/test_scratch_queue_resume.py && python scripts/test_scratch_release_inventory.py && python scripts/test_scratch_release_hardening.py && python scripts/test_native_scratch_queue.py && python scripts/test_native_scratch_parent_rebase.py && python scripts/test_native_replayed_parent.py
       - name: Verify the exact paired desktop receiver compatibility
         run: python scripts/verify_receiver_compatibility.py
   live-queue-status:
