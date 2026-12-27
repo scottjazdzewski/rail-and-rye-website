@@ -1,1 +1,7 @@
-{"mode":"status","dates":["2026-12-27"],"diagnose":true}
+{
+  "mode": "status",
+  "dates": [
+    "2026-12-27"
+  ],
+  "language_check": true
+}
