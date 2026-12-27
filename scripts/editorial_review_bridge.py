@@ -54,6 +54,35 @@ def diagnose(day, storage):
     need(result.returncode==0,"Editorial dry diagnostic failed")
     print(result.stdout.decode(),flush=True)
 
+
+def diagnose_customer_voice(day, mode, customer, release_at, expected_count):
+    # Check the actual customer projection, never print text or private evidence.
+    import subprocess
+    js=r"""import fs from 'node:fs';import vm from 'node:vm';
+const {edition,mode}=JSON.parse(fs.readFileSync(0,'utf8'));
+const src=fs.readFileSync('src/product-tab-content.js','utf8');
+const helpers=src.split('\n').filter(x=>/^const (text|num)=/.test(x)).join('\n');
+const f=src.slice(src.indexOf('function publicLongshot('),src.indexOf('export async function readProductTabEdition'));
+const out=vm.runInNewContext(helpers+'\n'+f+'\n'+(mode==='target-list'?'publicTarget(edition)':'publicLongshot(edition)'),{edition});
+const rows=mode==='target-list'?out.targets:out.candidates;
+const norm=x=>String(x||'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const has=(s,n)=>!!norm(n)&&(' '+norm(s)+' ').includes(' '+norm(n)+' ');
+let missing=0,generic=0,empty=0,duplicates=0;const seen=new Set();
+for(const r of rows){const p=mode==='target-list'?r.analysis:r.betting_case;
+if(!p||!p.trim())empty++;
+if(mode==='target-list'?!(has(p,r.favorite?.horse_name)&&has(p,r.attack?.horse_name)):!has(p,r.horse_name))missing++;
+if(/\b(?:the|this|our)\s+(?:challenger|attacker|attack horse|attack selection|selection|morning[- ]line favorite|ml favorite|favorite)\b/i.test(p))generic++;
+if(seen.has(norm(p)))duplicates++;seen.add(norm(p));}
+console.log(JSON.stringify({rows:rows.length,missing_names:missing,generic_roles:generic,empty,duplicates}));"""
+    result=subprocess.run(["node","--input-type=module","-e",js],input=compact({"edition":json.loads(customer),"mode":mode}),capture_output=True)
+    need(result.returncode==0,"Customer voice diagnostic failed")
+    report=json.loads(result.stdout)
+    stamp=datetime.fromisoformat(release_at.replace("Z","+00:00"))
+    report["release_3am_et"]=stamp.astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %H:%M")==day+" 03:00"
+    report["count_matches"]=report["rows"]==expected_count
+    print("EDITORIAL_CUSTOMER_VOICE_STATUS",day,mode,json.dumps(report),flush=True)
+
+
 def main():
     need(os.environ["GITHUB_REPOSITORY"]==REPO and os.environ["GITHUB_REF"]=="refs/heads/main","Unauthorized")
     request=json.loads(Path("private-ingest/editorial-review-request.json").read_bytes())
@@ -78,7 +107,9 @@ def main():
                     customer_ok=bool(customer and cm.get("customer_publish_approved")=="true" and cm.get("content_sha256")==sha(customer) and json.loads(customer).get("race_date")==day)
                     marker_ok=mm.get("sha256")==sha(marker) or (mode=="longshot-radar" and not mm.get("sha256") and customer==raw)
                     prepared=(marker_ok and customer_ok and z.get("sha256")==sha(raw) and z.get("date")==day and z.get("release_at")==md.get("release_at") and bool(z.get("product_id")))
-                    if prepared:count=z.get("targets",z.get("candidates"))
+                    if prepared:
+                        count=z.get("targets",z.get("candidates"))
+                        if request.get("language_check"):diagnose_customer_voice(day,mode,customer,z["release_at"],count)
                 print("EDITORIAL_CATALOG_STATUS",day,mode,"staged",staged,"catalog_verified",prepared,"count",count,flush=True)
             if request.get("diagnose"):diagnose(day,storage)
         return
