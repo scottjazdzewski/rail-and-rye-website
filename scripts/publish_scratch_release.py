@@ -175,7 +175,8 @@ def main():
   with urllib.request.urlopen(req,timeout=15) as resp:health=json.loads(resp.read(65537))
   need(health.get('native_scratch_reader')==NATIVE_LANE and health.get('storage')=='connected' and health.get('database')=='bound','Native scratch reader not deployed; no product writes')
  # DFS consumes only official withdrawals, never model prices.
- from scratch_release_inventory import dfs_supplement_excluded,frozen_dfs_slate
+ from scratch_release_inventory import dfs_supplement_excluded,frozen_dfs_slate,partition_dfs_notices
+ dfs_holds=[]
  slate=frozen_dfs_slate(D,native is not None)
  dfs_missing=slate is None
  from native_supplement_scope import primary_keys
@@ -191,12 +192,18 @@ def main():
   excluded=prior_excluded_dfs_withdrawals(N,json.loads(conditional['raw']) if conditional else {},slate)
   notices=[{'track':N,'race':x['race'],'program':x['program'],'horse':x['horse'],'observed_at':clock(n['latest_notice_received_at']).astimezone(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z'),'source':'OWNER_SUPPLIED_OFFICIAL_NOTICE' if q.get('evidence_policy') in ('OWNER_SUPPLIED_NOTICE_AS_OF','OWNER_SUPPLIED_TEXT_AMENDMENT') else n['official_url']} for x in n['scratches'] if (x['race'],x['program'],x['horse'].casefold()) not in excluded]
   if excluded:print('DFS_ALREADY_EXCLUDED_FROM_FROZEN_SALARY_SLATE',len(excluded),flush=True)
-  dfs=node('scripts/publish_fantasy_scratches.mjs',{'notice':{'schema_version':1,'date':D,'notices':notices},'prior':old})
-  dv={'raw':dfs['raw'],'meta':{'sha256':dfs['sha256'],'official_scratch_only':'true','revision':str(dfs['revision']),'customer_publish_approved':'true'}}
-  if not prior or prior['raw']!=dv['raw'] or any(prior['meta'].get(k)!=v for k,v in dv['meta'].items()):
-   if prior:immutable(root+'previous/dfs-'+sha(prior['raw'].encode())+'.json',prior)
-   put(dk,dv,prior)
-  print('DFS_SCRATCH_READBACK_SALARIES_UNCHANGED',dfs['count'],flush=True)
+  if native is not None:
+   notices,dfs_holds=partition_dfs_notices(slate,notices)
+   if dfs_holds:print('DFS_ROSTER_EXCEPTIONS_CORE_INDEPENDENT',len(dfs_holds),flush=True)
+  if not notices and native is not None:
+   dfs={'revision':old.get('revision') if old else None}
+  else:
+   dfs=node('scripts/publish_fantasy_scratches.mjs',{'notice':{'schema_version':1,'date':D,'notices':notices},'prior':old})
+   dv={'raw':dfs['raw'],'meta':{'sha256':dfs['sha256'],'official_scratch_only':'true','revision':str(dfs['revision']),'customer_publish_approved':'true'}}
+   if not prior or prior['raw']!=dv['raw'] or any(prior['meta'].get(k)!=v for k,v in dv['meta'].items()):
+    if prior:immutable(root+'previous/dfs-'+sha(prior['raw'].encode())+'.json',prior)
+    put(dk,dv,prior)
+   print('DFS_SCRATCH_READBACK_SALARIES_UNCHANGED',dfs['count'],flush=True)
  objects={};original={};updates={}
  def load(k):
   if k not in original:
@@ -356,9 +363,11 @@ def main():
  if native is not None:receipt['notice_sha256']=n['notice_image_sha256']
  if dfs_excluded:receipt['dfs_status']='NOT_IN_FROZEN_SLATE'
  if dfs_missing:receipt['dfs_status']='HELD_NO_FROZEN_SLATE'
+ if dfs_holds:receipt['dfs_status']='PARTIAL_FROZEN_ROSTER_EXCEPTIONS';receipt['dfs_holds']=dfs_holds
  rr=obj(receipt,{'customer_publish_approved':'true','content_sha256':sha(compact(receipt))})
  immutable(receiptkey,rr);put(root+'latest.json',rr,get(root+'latest.json'))
  print('VERIFIED_SCRATCH_RELEASE',D,T,s['races'],s['active_runners'],len(n['scratches']),result,flush=True)
 if __name__=='__main__':main()
+
 
 

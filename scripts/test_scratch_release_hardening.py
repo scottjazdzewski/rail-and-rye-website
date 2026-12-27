@@ -58,3 +58,14 @@ class ApprovedMissingMorningLineTest(unittest.TestCase):
 
 if __name__=="__main__":unittest.main()
 
+
+
+
+class DfsPartitionTest(unittest.TestCase):
+ def test_isolated_missing_and_mismatch(self):
+  from scratch_release_inventory import partition_dfs_notices
+  slate={"races":[{"track":"Test Track","num":1,"horses":[{"program":"1","name":"Exact"},{"program":"2","name":"Different"}]}]}
+  notices=[{"track":"Test Track","race":1,"program":p,"horse":h} for p,h in [("1","Exact"),("2","Wrong"),("3","Absent")]]
+  ready,held=partition_dfs_notices(slate,notices)
+  self.assertEqual(ready,notices[:1])
+  self.assertEqual([h["reason"] for h in held],["DFS_IDENTITY_UNRESOLVED","NOT_IN_FROZEN_DFS_ROSTER"])

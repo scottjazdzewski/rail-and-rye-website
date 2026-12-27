@@ -194,3 +194,24 @@ def apply_approved_native_ml_metadata(card, source_pdf_sha256):
                 horse['morning_line'] = corrections[key]
                 count += 1
     return count
+
+
+
+def partition_dfs_notices(slate, notices):
+    """Partition independently authenticated core withdrawals for frozen DFS only."""
+    import unicodedata,re
+    def norm(x):
+        return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFD", str(x)).lower())
+    def tr(x):
+        t=norm(x)
+        return {"tampabaydowns":"tampabay","mountaineerpark":"mountaineer","mountaineercasinoracetrackresort":"mountaineer","mahoningvalleyracecourse":"mahoningvalley"}.get(t,t)
+    ready=[];held=[]
+    for n in notices:
+        races=[r for r in slate["races"] if tr(r["track"])==tr(n["track"]) and r["num"]==n["race"]]
+        runners=[h for h in races[0]["horses"] if str(h["program"]).strip().upper()==str(n["program"]).strip().upper()] if len(races)==1 else []
+        exact=[h for h in runners if norm(h["name"])==norm(n["horse"])]
+        if len(races)==1 and len(exact)==1 and len(runners)==1:
+            ready.append(n)
+        else:
+            held.append({"race":n["race"],"program":n["program"],"reason":"NOT_IN_FROZEN_DFS_ROSTER" if len(races)==1 and not runners else "DFS_IDENTITY_UNRESOLVED"})
+    return ready,held
