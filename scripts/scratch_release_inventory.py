@@ -176,3 +176,21 @@ def frozen_dfs_slate(date, native, root=None):
     if not isinstance(slate,dict) or slate.get("date")!=date or not slate.get("complete") or not slate.get("races"):
         raise ValueError("Invalid frozen DFS slate")
     return slate
+
+# Source-pinned, owner-approved morning-line metadata. This is not scoring input.
+# The PDF digest binds the same Dec 27 source correction already approved in
+# src/production-parity.js; only repair a missing value on the exact runner.
+def apply_approved_native_ml_metadata(card, source_pdf_sha256):
+    corrections = {
+        ('2026-12-27', 'Belmont Park', '4fa1680840b5cc949a903e5e54dd593e7c9135f7dfaa1b34278f45351c8cac08', 9, '6', 'Great Mates (GB)'): '15-1',
+    }
+    count = 0
+    if card.get('projection_status') != 'scratch_final':
+        return count
+    for race in card['races']:
+        for horse in race['entries']:
+            key = (card.get('race_date'), card.get('track_name'), source_pdf_sha256, race.get('race_number'), str(horse.get('program_number')), horse.get('horse_name'))
+            if key in corrections and horse.get('morning_line') in (None, '', '-', '—'):
+                horse['morning_line'] = corrections[key]
+                count += 1
+    return count

@@ -11,7 +11,7 @@ from pick_private_score_bridge import private_key,BUCKET,REPO
 from pci_card_overlay import load_bundle,overlay
 from pci_scratch_guard import verified_scratch_overlay,verified_draw_in_overlay
 from daily_release import open_sealed
-from scratch_release_inventory import load_track_inventory,publish_verified_updates,same_object,owner_notice_valid,certified_scratch_inventory,prior_excluded_dfs_withdrawals,native_intake,NATIVE_LANE
+from scratch_release_inventory import load_track_inventory,publish_verified_updates,same_object,owner_notice_valid,certified_scratch_inventory,prior_excluded_dfs_withdrawals,native_intake,NATIVE_LANE,apply_approved_native_ml_metadata
 def sha(b):return hashlib.sha256(b).hexdigest()
 def compact(x):return json.dumps(x,separators=(',',':'),ensure_ascii=False,allow_nan=False).encode()
 def need(v,m):
@@ -302,6 +302,9 @@ def main():
   f=p['native_model_candidate'].copy()
  c.update(races=newr,projection_status='scratch_final',factor_basis='verified_scratch_final',ssre_version='1.4.1',track_condition=n.get('condition') or c.get('track_condition'),model_receipts=lineage,swd_interim_policy=s['swd_interim_policy'])
  f.update(races=[r['model'] for r in p['races']],scratch_state='SCRATCH_FINAL',f4_receipt_sha256=s['f4_receipt_sha256'],prefix_file_sha256=p['prefix_file_sha256'],badge_sha256=p['badge_sha256'],source_sha256=p['source_pdf_sha256'],dashboard_receipts=lineage,swd_interim_policy=s['swd_interim_policy'])
+ if native is not None:
+  corrected_ml=apply_approved_native_ml_metadata(c,p['source_pdf_sha256'])
+  if corrected_ml:print('APPROVED_SOURCE_ML_CORRECTION',T,corrected_ml,flush=True)
  meta={'customer_publish_approved':'true','source_sha256':p['source_pdf_sha256'],'badge_sha256':p['badge_sha256'],'f4_receipt_sha256':s['f4_receipt_sha256'],'uploaded_at':stamp,'stage':'SCRATCH_FINAL','engine_version':'1.4.1','official_changes_sha256':q['official_changes_sha256']}
  if native is not None:
   meta['source_scope']='OWNER_TIMEFORM_NATIVE_CORE_V1'

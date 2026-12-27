@@ -43,5 +43,18 @@ class DfsIsolationTest(unittest.TestCase):
    with self.assertRaises(ValueError):frozen_dfs_slate("2026-12-23",True,root)
    p.write_text('{"date":"2026-12-23","complete":true,"races":[{}]}')
    self.assertTrue(frozen_dfs_slate("2026-12-23",True,root)["complete"])
+
+class ApprovedMissingMorningLineTest(unittest.TestCase):
+ def test_exact_approved_source_and_identity_only(self):
+  from copy import deepcopy
+  from scratch_release_inventory import apply_approved_native_ml_metadata
+  source='4fa1680840b5cc949a903e5e54dd593e7c9135f7dfaa1b34278f45351c8cac08'
+  card={'race_date':'2026-12-27','track_name':'Belmont Park','projection_status':'scratch_final','races':[{'race_number':9,'entries':[{'program_number':'6','horse_name':'Great Mates (GB)','morning_line':'—','win_probability_exact':10.5},{'program_number':'7','horse_name':'Other','morning_line':'—'}]}]}
+  wrong=deepcopy(card);self.assertEqual(apply_approved_native_ml_metadata(wrong,'0'*64),0);self.assertEqual(wrong,card)
+  original=deepcopy(card);self.assertEqual(apply_approved_native_ml_metadata(card,source),1);original['races'][0]['entries'][0]['morning_line']='15-1';self.assertEqual(card,original)
+  self.assertEqual(apply_approved_native_ml_metadata(card,source),0)
+  wrong=deepcopy(card);wrong['race_date']='2026-12-28';wrong['races'][0]['entries'][0]['morning_line']='—';self.assertEqual(apply_approved_native_ml_metadata(wrong,source),0)
+  wrong=deepcopy(card);wrong['races'][0]['entries'][0]['horse_name']='Different Horse';wrong['races'][0]['entries'][0]['morning_line']='—';self.assertEqual(apply_approved_native_ml_metadata(wrong,source),0)
+
 if __name__=="__main__":unittest.main()
 
