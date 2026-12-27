@@ -83,6 +83,19 @@ function publicLongshot(edition){
   jockey:text(row.jockey,100),trainer:text(row.trainer,100)
  }))};
 }
+// Customer-facing name resolution for immutable, already-reviewed editions.
+// Resolve only explicit references to the two identified runners; preserve the
+// actual handicapping, selections, probabilities and signed source bytes.
+function namedTargetAnalysis(row){
+ const analysis=text(row.analysis,4000);
+ const attack=text(row.attack?.horse_name,120).trim();
+ const favorite=text(row.favorite?.horse_name,120).trim();
+ return analysis.replace(/\b(?:the|this|our)\s+(challenger|attacker|attack horse|attack selection|morning[- ]line favorite|ml favorite|favorite)\b/gi,(match,role)=>{
+  const name=/favorite$/i.test(role)?favorite:attack;
+  return name||match;
+ });
+}
+
 function publicTarget(edition){
  if(!edition||!Array.isArray(edition.targets))return null;
  const runner=value=>value?({
@@ -95,7 +108,7 @@ function publicTarget(edition){
   post_time_et:text(row.post_time_et,40),surface:text(row.surface,50),distance:text(row.distance,80),
   conditions:text(row.conditions,200),display_race_class:text(row.display_race_class,80),race_name:text(row.race_name,240),
   stakes_name:text(row.stakes_name,240),stakes_grade:text(row.stakes_grade,20),is_stakes:row.is_stakes===true,purse:text(row.purse,40),
-  analysis:text(row.analysis,4000),favorite:runner(row.favorite),attack:runner(row.attack),
+  analysis:namedTargetAnalysis(row),favorite:runner(row.favorite),attack:runner(row.attack),
   also_live:runner(row.also_live),scratches:Array.isArray(row.scratches)?row.scratches.map(x=>({
    program_number:text(x.program_number,4),horse_name:text(x.horse_name,120)
   })): []
