@@ -5,8 +5,13 @@ on:
     paths: ['private-ingest/scratch-reconciliation/**', 'src/mobile-scratch.js', 'src/index.js', 'public/admin/mobile-scratch.html', 'scripts/test-mobile-scratch.mjs', 'scripts/audit_mobile_scratch_queue.py', '.github/rr-scratch-receiver-compatibility.json', 'scripts/verify_receiver_compatibility.py', '.github/workflows/mobile-scratch-test.yml', 'scripts/test_native_scratch_queue.py', 'scripts/native-pick-scratch-stage.mjs', 'scripts/scratch_release_inventory.py', 'scripts/native-pick-revision.mjs', 'scripts/publish_scratch_release.py', '.github/workflows/production-scratch-release.yml', 'scripts/native_scratch_authority.py', 'src/ssre-release-gate.js', 'scripts/scratch_queue.py', 'src/native-minimum-pick.js', 'scripts/verify_scratch_release.py', 'scripts/publish_scratch_products.mjs', 'scripts/native_supplement_scope.py', 'src/native-supplement-catalog.js', 'scripts/native_supplement_release.py', '.github/workflows/native-supplement-release.yml', 'scripts/native_scratch_parent_rebase.py', 'scripts/test_native_scratch_parent_rebase.py', 'scripts/test_scratch_release_hardening.py', 'scripts/native_replayed_parent.py', 'scripts/test_native_replayed_parent.py', 'scripts/test_scratch_queue.py', 'scripts/test_scratch_queue_resume.py', 'scripts/test_scratch_release_inventory.py']
   pull_request:
     paths: ['src/mobile-scratch.js', 'src/index.js', 'public/admin/mobile-scratch.html', 'scripts/test-mobile-scratch.mjs', 'scripts/audit_mobile_scratch_queue.py', '.github/rr-scratch-receiver-compatibility.json', 'scripts/verify_receiver_compatibility.py', '.github/workflows/mobile-scratch-test.yml', 'scripts/test_native_scratch_queue.py', 'scripts/native-pick-scratch-stage.mjs', 'scripts/scratch_release_inventory.py', 'scripts/native-pick-revision.mjs', 'scripts/publish_scratch_release.py', '.github/workflows/production-scratch-release.yml', 'scripts/native_scratch_authority.py', 'src/ssre-release-gate.js', 'scripts/scratch_queue.py', 'src/native-minimum-pick.js', 'scripts/verify_scratch_release.py', 'scripts/publish_scratch_products.mjs', 'scripts/native_supplement_scope.py', 'src/native-supplement-catalog.js', 'scripts/native_supplement_release.py', '.github/workflows/native-supplement-release.yml', 'scripts/native_scratch_parent_rebase.py', 'scripts/test_native_scratch_parent_rebase.py', 'scripts/test_scratch_release_hardening.py', 'scripts/native_replayed_parent.py', 'scripts/test_native_replayed_parent.py', 'scripts/test_scratch_queue.py', 'scripts/test_scratch_queue_resume.py', 'scripts/test_scratch_release_inventory.py']
+  workflow_run:
+    workflows: ['Unified scratch production release']
+    types: [completed]
+    branches: [main]
 jobs:
   mobile-scratch:
+    if: github.event_name != 'workflow_run'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,8 +24,11 @@ jobs:
       - name: Verify the exact paired desktop receiver compatibility
         run: python scripts/verify_receiver_compatibility.py
   live-queue-status:
-    if: github.event_name == 'push' && github.repository == 'scottjazdzewski/rail-and-rye-website' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_run') && github.repository == 'scottjazdzewski/rail-and-rye-website' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    concurrency:
+      group: owner-mobile-scratch-audit
+      cancel-in-progress: true
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +40,7 @@ jobs:
       - run: pip install --quiet boto3==1.40.36
       - name: Read queue counts and connection timestamps (no notice bytes)
         env:
+          RR_WRITE_MOBILE_STATUS: '1'
           TRI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TRI_CLOUDFLARE_ACCOUNT_ID }}
           TRI_R2_ACCESS_KEY_ID: ${{ secrets.TRI_R2_ACCESS_KEY_ID }}
           TRI_R2_SECRET_ACCESS_KEY: ${{ secrets.TRI_R2_SECRET_ACCESS_KEY }}

@@ -19,6 +19,44 @@ async function recordCheckIn(bucket,pairing){
   if(last===null||last<(paired??0)||Date.now()-last>=30000)await bucket.put(heartbeat,'checked-in');
  }catch{/* A monitoring failure must never interrupt the actual delivery. */}
 }
+// Read-only owner progress. A heartbeat never implies a running scratch job.
+const progressKey=ROOT+'desktop-progress-v1';
+const auditPrefix=ROOT+'publication-status/';
+const phases=new Set(['WAITING_RECOGNITION','OCR_RUNNING','OCR_HOLD','WAITING_MORNING_CARD','REVIEW_REQUIRED','QUEUED_ENGINE','NUMERICAL_RERUN','NUMERICAL_COMPLETE','ENGINE_HOLD','PRODUCT_HOLD','PICK_HOLD','PCI_HOLD','WAITING_PUBLISHER','PUBLISHING_HOLD','RECEIVER_HOLD','SUBMITTED','DUPLICATE','DESKTOP_VERIFIED']);
+function raceDay(){
+ const d=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+ return new Date(Date.UTC(+d.year,+d.month-1,+d.day,+d.hour-3)).toISOString().slice(0,10);
+}
+async function progress(bucket){
+ const day=raceDay(),[pair,last,report,audit]=await Promise.all([bucket.head(ROOT+'pairing'),bucket.head(heartbeat),bucket.get(progressKey),bucket.get(auditPrefix+day+'.json')]);
+ const checked=timestamp(last),paired=timestamp(pair),connected=paired!==null&&checked!==null&&checked>=paired&&Date.now()-checked<=120000;
+ let statuses={},observed=null,server={},audited=null;
+ try{if(report&&timestamp(report)>=paired&&report.size<=65536){const j=JSON.parse(await report.text());if(j.day===day){observed=timestamp(report);statuses=Object.fromEntries(j.notices.map(n=>[n.id,n]));}}}catch{}
+ try{if(audit&&audit.size<=262144){const j=JSON.parse(await audit.text());if(j.date===day){audited=timestamp(audit);server=Object.fromEntries(j.notices.map(n=>[n.notice_sha256,n]));}}}catch{}
+ const notices=[];
+ for(const kind of ['pending','received']){
+  let cursor;
+  do{
+   const q=await bucket.list({prefix:ROOT+kind+'/',include:['customMetadata'],limit:1000,...(cursor?{cursor}:{})});
+   for(const o of q.objects){
+    const id=o.key.split('/').pop(),m=o.customMetadata||{};
+    if(!VALID.test(id)||m.sha256!==id||!nameOK(m.name)||!m.received_at)continue;
+    // Include current race-date uploads, not yesterday's backlog.
+    const stamp=Date.parse(m.received_at);if(!Number.isFinite(stamp))continue;
+    const local=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(stamp));
+    if(local!==day)continue;
+    const remote=server[id],desktop=statuses[id],fresh=observed!==null&&Date.now()-observed<=120000&&connected;
+    let status=kind==='pending'?'QUEUED_FOR_DESKTOP':'RECEIVED_BY_DESKTOP';
+    if(kind==='received'&&fresh&&desktop)status=desktop.phase;
+    if(remote&&['PUBLISHED_VERIFIED','RELEASED_DELIVERY_PENDING','SUBMITTED_AWAITING_RECEIPT'].includes(remote.status))status=remote.status;
+    notices.push({id,filename:m.name,received_at:m.received_at,status,track:remote?.track||desktop?.track||null,desktop_phase:desktop?.phase||null,desktop_fresh:fresh});
+   }
+   cursor=q.truncated?q.cursor:null;
+  }while(cursor);
+ }
+ const unique=Object.values(Object.fromEntries(notices.map(n=>[n.id,n]))).sort((a,b)=>b.received_at.localeCompare(a.received_at));
+ return {date:day,paired:!!pair,connected,last_check_in:checked!==null&&paired!==null&&checked>=paired?new Date(checked).toISOString():null,desktop_report_at:observed===null?null:new Date(observed).toISOString(),publication_audit_at:audited===null?null:new Date(audited).toISOString(),notices:unique};
+}
 export async function ownerMobileScratch(request,bucket){
  if(!bucket)return json({error:'Storage unavailable'},503);
  const path=new URL(request.url).pathname;
@@ -36,6 +74,7 @@ export async function ownerMobileScratch(request,bucket){
   return json({token});
  }
  if(path.endsWith('/upload')){
+  if(request.headers.get('X-Scratch-Progress')==='1')return json(await progress(bucket));
   if(request.headers.get('X-Desktop-Connection-Status')==='1'){
    const [pair,last]=await Promise.all([bucket.head(ROOT+'pairing'),bucket.head(heartbeat)]);
    const paired=timestamp(pair),checked=timestamp(last);
@@ -72,6 +111,16 @@ export async function desktopMobileScratch(request,bucket){
    const list=await bucket.list({prefix:ROOT+'pending/',limit:100,include:['customMetadata'],...(cursor?{cursor}:{})});
    await recordCheckIn(bucket,pin);
    return json({files:list.objects.map(o=>({id:o.key.slice((ROOT+'pending/').length),name:o.customMetadata?.name,bytes:o.size,received_at:o.customMetadata?.received_at})),cursor:list.truncated?list.cursor:null});
+ }
+ if(path==='/api/mobile-scratch/inbox/progress'&&request.method==='POST'){
+  // Fixed, bounded telemetry only; no file contents, credentials, or free-text logs.
+  if(!request.body)return json({error:'Missing report'},400);
+  const reader=request.body.getReader(),chunks=[];let size=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>65536){await reader.cancel();return json({error:'Report too large'},413)}chunks.push(value)}}finally{reader.releaseLock()}
+  let j;try{const raw=new Uint8Array(size);let at=0;for(const c of chunks){raw.set(c,at);at+=c.length}j=JSON.parse(new TextDecoder().decode(raw))}catch{return json({error:'Invalid report'},400)}
+  if(j?.day!==raceDay()||!Array.isArray(j.notices)||j.notices.length>300||j.notices.some(n=>!n||!VALID.test(n.id)||!phases.has(n.phase)||(n.track!=null&&!/^[a-z0-9-]{1,60}$/.test(n.track)))||new Set(j.notices.map(n=>n.id)).size!==j.notices.length)return json({error:'Invalid report'},400);
+  await bucket.put(progressKey,JSON.stringify({day:j.day,notices:j.notices.map(n=>({id:n.id,phase:n.phase,track:n.track||null}))}));
+  return json({ok:true});
  }
  const delivery=path.match(/^\/api\/mobile-scratch\/inbox\/delivery\/(\d{4}-\d{2}-\d{2})\/([a-z0-9-]+)\/([a-f0-9]{64})$/);
  if(delivery&&request.method==='GET'){
@@ -120,3 +169,4 @@ export async function desktopMobileScratch(request,bucket){
  }
  return json({error:'Method not allowed'},405);
 }
+

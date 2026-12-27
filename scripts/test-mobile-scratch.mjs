@@ -57,3 +57,19 @@ await bucket.put(rk,release,{customMetadata:{content_sha256:await hash(release),
 await bucket.put(dk,proof,{customMetadata:{sha256:await hash(proof),customer_publish_approved:'true'}});
 assert.equal((await (await desk(r(dp,'GET',undefined,auth),bucket)).json()).publication_complete,true);
 console.log('Exact live parent, authorization, mismatch rejection and delivery receipt checks passed');
+
+const progress=()=>owner(r('/api/admin/mobile-scratch/upload','POST',undefined,{'X-Scratch-Progress':'1'}),bucket);
+const report=(phase,authorization=auth)=>desk(r('/api/mobile-scratch/inbox/progress','POST',JSON.stringify({day,notices:[{id:f.id,phase,track:'belmont'}]}),authorization),bucket);
+assert.equal((await report('PUBLISHED_VERIFIED')).status,400);
+assert.equal((await report('NUMERICAL_RERUN',{})).status,401);
+assert.equal((await report('NUMERICAL_RERUN')).status,200);
+let ownerReport=await (await progress()).json();
+assert.equal(ownerReport.notices.find(n=>n.id===f.id).status,'NUMERICAL_RERUN');
+assert.equal((await report('DESKTOP_VERIFIED')).status,200);
+ownerReport=await (await progress()).json();
+assert.equal(ownerReport.notices.find(n=>n.id===f.id).status,'DESKTOP_VERIFIED');
+await bucket.put('private/mobile-scratch/v1/publication-status/'+day+'.json',JSON.stringify({date:day,notices:[{notice_sha256:f.id,status:'PUBLISHED_VERIFIED',track:'belmont'}]}));
+ownerReport=await (await progress()).json();
+assert.equal(ownerReport.notices.find(n=>n.id===f.id).status,'PUBLISHED_VERIFIED');
+assert.equal(ownerReport.notices.length,1);
+console.log('Owner progress: paired report, status distinctions, and independent publication audit passed');

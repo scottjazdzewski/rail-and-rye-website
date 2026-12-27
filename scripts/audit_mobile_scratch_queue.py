@@ -134,3 +134,10 @@ for kind,items in (("QUEUED_FOR_DESKTOP",pending),("RECEIVED_BY_DESKTOP",receive
         state="PUBLISHED_VERIFIED" if proof else "RELEASED_DELIVERY_PENDING" if exact else "SUBMITTED_AWAITING_RECEIPT" if raw_hash in queued else kind
         states.append({"filename":name,"status":state,"track":proof["slug"] if proof else queued.get(raw_hash),"receipt_id":rid,"notice_sha256":raw_hash})
 print("MOBILE_NOTICE_PUBLICATION",json.dumps({"date":day,"notices":states},sort_keys=True))
+
+
+# Private owner status index, never a publication authority. Written only by the
+# authenticated production audit after validating exact receipts.
+if os.environ.get("RR_WRITE_MOBILE_STATUS") == "1":
+    data=json.dumps({"date":day,"notices":states},sort_keys=True,separators=(",",":")).encode()
+    client.put_object(Bucket=BUCKET,Key=ROOT+"publication-status/"+day+".json",Body=data,ContentType="application/json",CacheControl="no-store")
