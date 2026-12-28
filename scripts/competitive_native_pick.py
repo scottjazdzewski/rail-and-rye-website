@@ -6,7 +6,7 @@ from datetime import datetime, date, time, timezone, timedelta
 from decimal import Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
-from daily_release import Storage, need, sha, h64, compact, open_sealed
+from daily_release import Storage, need, sha, h64, compact, open_sealed, late_native_initial_authorized
 from native_pick_reference import POLICY, MODE, validate_row
 
 EDITION='OWNER_TIMEFORM_COMPETITIVE_PICK_V2'
@@ -21,6 +21,7 @@ def run(control,storage=None,now=None,*,supplement=False,source_dir=None):
     now=now or datetime.now(timezone.utc)
     race_day=date.fromisoformat(day)
     expected=datetime.combine(race_day,time(3),ET).astimezone(timezone.utc)
+    late_initial=prior is None and late_native_initial_authorized(control,now)
     need(due==expected.isoformat().replace('+00:00','Z'),'Release time')
     fname='native-pick-competitive-revision.enc.txt' if prior else 'native-pick-reference.enc.txt'
     enc=((Path(source_dir) if source_dir else Path('private-ingest')/day.replace('-',''))/fname).read_bytes().strip()
@@ -34,7 +35,7 @@ def run(control,storage=None,now=None,*,supplement=False,source_dir=None):
     if old==compact(packet):
         need(all(om.get(k)==v for k,v in {**metadata,'sha256':sha(old)}.items()),'Competitive stage metadata changed')
         print('NATIVE_COMPETITIVE_PICK_REUSE',day,p['tickets']);return
-    if prior is None:need(now<expected or old is not None or supplement and now.astimezone(ET).date()==race_day and now>=expected,'Initial stage conflict or late initial window')
+    if prior is None:need(now<expected or old is not None or late_initial or supplement and now.astimezone(ET).date()==race_day and now>=expected,'Initial stage conflict or late initial window')
     else:
         need(old and sha(old)==prior and om.get('sha256')==prior and om.get('source_sha256')==src and om.get('reference_policy')==POLICY and om.get('stage_only')=='true' and om.get('customer_publish_approved')=='false' and om.get('release_at')==due,'Prior native edition changed')
         need(now.astimezone(ET).date()==race_day or (now<expected and now.astimezone(ET).date()+timedelta(days=1)==race_day),'Revision date passed or not yet in next-day window')
@@ -76,7 +77,7 @@ def run(control,storage=None,now=None,*,supplement=False,source_dir=None):
                 if n>=5 and len(leg['programs'])>1:need(coverage>=Decimal('.5')-Decimal('1e-10'),'Long leg coverage below floor')
             # Owner-supplied Timeform printed post is the available clock; use
             # Eastern as the conservative earliest continental US interpretation.
-            if (prior or supplement) and now>=expected:
+            if (prior or supplement or late_initial) and now>=expected:
                 text=race_map[row['races'][0]]['post_time_et'].removesuffix(' ET')
                 post=datetime.combine(race_day,datetime.strptime(text,'%I:%M %p').time(),ET)
                 need(now+timedelta(minutes=2)<post,'Sequence already started or about to start')
@@ -98,3 +99,4 @@ def run(control,storage=None,now=None,*,supplement=False,source_dir=None):
         storage.put_recovery_manifest(key,body,metadata,old,om)
     else:storage.put(key,body,metadata)
     print('NATIVE_COMPETITIVE_PICK_STAGE_COMPLETE',day,len(eligible),total-len(held),flush=True)
+

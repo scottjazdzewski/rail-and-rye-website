@@ -18,6 +18,11 @@ compact=lambda x:json.dumps(x,separators=(",",":"),ensure_ascii=False,allow_nan=
 def need(v,m):
  if not v:raise ValueError(m)
 def h64(v):return isinstance(v,str) and bool(re.fullmatch("[a-f0-9]{64}",v))
+def late_native_initial_authorized(control, now):
+ D=control["date"];SRC=control["source_sha256"]
+ day=date.fromisoformat(D);tz=ZoneInfo("America/New_York")
+ due=datetime.combine(day,time(3),tz).astimezone(timezone.utc)
+ return (h64(SRC) and control.get("owner_late_initial_recovery")=={"date":D,"source_sha256":SRC,"scope":"INITIAL_PRESCRATCH_ONLY"} and now.astimezone(tz).date()==day and now>=due)
 def open_sealed(enc,h,rawh,limit):
  need(h64(h) and h64(rawh) and sha(enc)==h,"Cipher identity")
  z=zlib.decompressobj();raw=z.decompress(SealedBox(private_key()).decrypt(base64.b64decode(enc,validate=True)),limit+1)
@@ -246,6 +251,8 @@ def main():
  day=date.fromisoformat(D);tz=ZoneInfo("America/New_York");due=datetime.combine(day,time(3),tz).astimezone(timezone.utc)
  need(control["schema_version"]==1 and due.isoformat().replace("+00:00","Z")==DUE and h64(SRC) and h64(control["bundle_sha256"]),"Control identity")
  now=datetime.now(tz)
+ late_native_initial=bool(native_core and control.get("mode")=="native_timeform_initial_core_v1" and late_native_initial_authorized(control,now))
+ late_native_first_posts=[]
  late_core=not a.verify_only and control.get("mode")=="late_core_recovery_v1"
  recovery=late_core or (not a.verify_only and control.get("mode")=="late_partial_cards")
  late_initial=not a.verify_only and control.get("mode")=="late_initial_20261212"
@@ -267,6 +274,8 @@ def main():
  elif late_editorial_core:need(now.date()==day and now.astimezone(timezone.utc)>=due and h64(control.get("core_manifest_sha256")) and counts["sequences"]==0 and "expected_regression_sha256" not in control and "finished_pick" not in control,"Same-day exact current-core editorial authority")
  elif late_editorial:need(D=="2026-12-17" and now.date()==day and now.astimezone(timezone.utc)>=due and counts["tracks"]==8 and counts["races"]==68 and counts["active"]==591 and counts["sequences"]==0 and control.get("core_manifest_sha256")=="0e361865334490393a1c57c8d349d8287606d9f68755117be2606fe8f40de3f5" and "expected_regression_sha256" not in control and "finished_pick" not in control,"Exact same-day editorial-only authority")
  elif late_pick:need(now.date()==day and now.astimezone(timezone.utc)>=due and control.get("finished_pick",{}).get("policy")=="RR-PICK-COMPETITIVE-OWNER-REVIEW-V1" and "expected_regression_sha256" not in control,"Late Pick same-day authority")
+ elif late_native_initial:
+  need("expected_regression_sha256" not in control,"Same-day native initial authority")
  elif not a.verify_only:
   # Native Timeform intake accepts seven future racing days. Staging is date-keyed; release remains 03:00 ET.
   horizon=7 if native_core and control.get("mode")=="native_timeform_initial_core_v1" else 1
@@ -302,11 +311,12 @@ def main():
    nr=json.loads(d["tri_receipt_raw"])["rating_resolution_gate"]
    need(nr["status"]=="PASS" and nr["unresolved_fields"]==0 and nr["score_input_changes"].get("jockey_availability_neutralized",0)>=len(pending),"Unassigned rider neutral proof")
   validate(c,f,pending,t,local,native_timeform=native_core)
-  if recovery or late_initial or late_pick or late_editorial or native_supplement:
+  if recovery or late_initial or late_pick or late_editorial or native_supplement or late_native_initial:
    first=min(datetime.combine(day,datetime.strptime(r["post_time_et"].replace(" ET",""),"%I:%M %p").time(),tz) for r in c["races"])
    # Single owner-authorized late initial, exact source and sealed scoring packet only.
    approved_late_belmont=(late_core and D=="2026-12-18" and SRC=="aad60ad4a622610af797655aff49943a3bc26ad9cd2da262d4dbc7672188028f" and slugs==["belmont-park"] and t["slug"]=="belmont-park" and t["raw_sha256"]=="b26fff4fd8d05397d95a875c3bed217910fe7bd05f01200bb5140c2310810c4c" and d["original_pdf_sha256"]=="c93cc34612c1aaf02eb499e5af2a69115c49cb2b9fbc7ec999d2989968bd7662" and control.get("owner_late_initial_override")=={"date":D,"track":"belmont-park","source_sha256":SRC,"packet_sha256":t["raw_sha256"],"scope":"INITIAL_PRESCRATCH_ONLY"})
    need(approved_late_belmont or first-datetime.now(tz)>=timedelta(seconds=60),"Recovery before first post required "+t["slug"])
+   if late_native_initial:late_native_first_posts.append(first)
   need(h64(d["original_pdf_sha256"]) and h64(d["scoring_pdf_sha256"]),"Missing source identity")
   if late_core or native_core:need(d["original_pdf_sha256"]==t["original_pdf_sha256"],"Core original PDF pin")
   if native_core:need(d.get("source_metadata_kind")=="RR_OWNER_TIMEFORM_PRODUCT_METADATA_V1" and d.get("official_entry_verified") is False and d.get("release_approval") is False,"Native packet boundary")
@@ -428,6 +438,8 @@ def main():
   for k,b,md in objects+[(manifest_key,mb,{"customer_publish_approved":"true","release_at":DUE})]:
    old,oldmd=storage.get(k)
    need(old is None or (old==b and all(oldmd.get(a)==v for a,v in md.items())),"Native core immutable conflict "+k)
+ if late_native_initial:
+  need(len(late_native_first_posts)==counts['tracks'] and min(late_native_first_posts)-datetime.now(tz)>=timedelta(seconds=60),"Same-day native safe post window closed before write")
  for k,b,md in objects:
   try:storage.put(k,b,md)
   except Exception as exc:
@@ -447,7 +459,9 @@ def main():
    if native_supplement:
     from competitive_native_pick import run as competitive_reference
     competitive_reference(rc,storage,supplement=True,source_dir=P)
-   else:reference_stage(rc,storage)
+   else:
+    if late_native_initial:rc["owner_late_initial_recovery"]=control["owner_late_initial_recovery"]
+    reference_stage(rc,storage)
   return
  if recovery:
   need(not fail,"Pulse baseline write held")
@@ -497,4 +511,5 @@ def main():
 if __name__=="__main__":
  try:main()
  except Exception as e:raise SystemExit("DAILY_RELEASE_HOLD "+type(e).__name__+": "+str(e)[:500])
+
 
