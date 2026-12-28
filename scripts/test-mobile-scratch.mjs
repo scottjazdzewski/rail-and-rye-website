@@ -73,3 +73,21 @@ ownerReport=await (await progress()).json();
 assert.equal(ownerReport.notices.find(n=>n.id===f.id).status,'PUBLISHED_VERIFIED');
 assert.equal(ownerReport.notices.length,1);
 console.log('Owner progress: paired report, status distinctions, and independent publication audit passed');
+
+
+const morning=()=>owner(r('/api/admin/mobile-scratch/upload','POST',undefined,{'X-Morning-Progress':'1'}),bucket);
+const morningPost=(body,authorization=auth)=>desk(r('/api/mobile-scratch/inbox/morning-progress','POST',JSON.stringify(body),authorization),bucket);
+const mday=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+const mbody={desktop_busy:true,days:[{date:mday,phase:'SCORING_STARTED',products_ready:false,stage_signal:'NONE',tracks:[{code:'PRX',phase:'SCORED',races:9,private:'never stored'}],raw:'never stored'}]};
+assert.equal((await morningPost(mbody,{})).status,401);
+assert.equal((await morningPost({...mbody,days:[{...mbody.days[0],phase:'FAKE'}]})).status,400);
+assert.equal((await morningPost(mbody)).status,200);
+const stored=map.get('private/mobile-scratch/v1/morning-progress-v1');
+assert.ok(!new TextDecoder().decode(stored.b).includes('never stored'));
+let mr=await (await morning()).json();
+assert.equal(mr.desktop_fresh,true);assert.equal(mr.days.find(x=>x.date===mday).desktop_phase,'SCORING_STARTED');
+assert.equal(mr.days.find(x=>x.date===mday).tracks[0].races,9);
+assert.equal(mr.days.find(x=>x.date===day).server_stage_verified,true);
+stored.uploaded=new Date(Date.now()-180000);
+mr=await (await morning()).json();assert.equal(mr.desktop_fresh,false);assert.equal(mr.desktop_busy,null);
+console.log('Morning telemetry: auth, bounded status, sanitization, future date, independent stage proof, stale handling passed');

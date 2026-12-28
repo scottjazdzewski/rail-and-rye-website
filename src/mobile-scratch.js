@@ -22,6 +22,51 @@ async function recordCheckIn(bucket,pairing){
 // Read-only owner progress. A heartbeat never implies a running scratch job.
 const progressKey=ROOT+'desktop-progress-v1';
 const auditPrefix=ROOT+'publication-status/';
+
+const morningKey=ROOT+'morning-progress-v1';
+const morningPhases=new Set(['RECEIVED','QUEUED','PREPARING','SCORING_STARTED','SCORED','ASSEMBLING','PRIVATE_PRODUCTS_READY','HELD']);
+const morningSignals=new Set(['NONE','WAITING_STAGE_WINDOW','SUBMITTED','RECEIVER_REPORTED_SUCCESS','HELD']);
+const validCount=x=>x===null||(Number.isSafeInteger(x)&&x>=0&&x<=5000);
+function morningDates(){
+ const d=Date.parse(raceDay()+'T00:00:00Z');
+ return new Set(Array.from({length:8},(_,i)=>new Date(d+i*86400000).toISOString().slice(0,10)));
+}
+function sanitizeMorning(j){
+ const dates=morningDates();
+ if(typeof j?.desktop_busy!=='boolean'||!Array.isArray(j.days)||j.days.length>8)throw Error('Invalid report');
+ const seen=new Set();
+ const days=j.days.map(d=>{
+  if(!d||!dates.has(d.date)||seen.has(d.date)||!morningPhases.has(d.phase)||typeof d.products_ready!=='boolean'||!morningSignals.has(d.stage_signal)||!Array.isArray(d.tracks)||d.tracks.length>40)throw Error('Invalid date');
+  seen.add(d.date);const codes=new Set();
+  const tracks=d.tracks.map(t=>{
+   if(!t||typeof t.code!=='string'||!/^[A-Z0-9]{2,8}$/.test(t.code)||codes.has(t.code)||!['QUEUED','SCORED','HELD'].includes(t.phase)||!validCount(t.races))throw Error('Invalid track');
+   codes.add(t.code);return {code:t.code,phase:t.phase,races:t.races};
+  });
+  return {date:d.date,phase:d.phase,products_ready:d.products_ready,stage_signal:d.stage_signal,tracks};
+ });
+ return {desktop_busy:j.desktop_busy,days};
+}
+async function morningProgress(bucket){
+ const [pair,report]=await Promise.all([bucket.head(ROOT+'pairing'),bucket.get(morningKey)]);
+ const paired=timestamp(pair),observed=timestamp(report);
+ let local=null;
+ if(paired!==null&&observed!==null&&observed>=paired&&report.size<=65536){try{local=sanitizeMorning(JSON.parse(await report.text()))}catch{}}
+ const fresh=!!local&&Date.now()-observed<=120000;
+ const days=await Promise.all([...morningDates()].map(async date=>{
+  let verified=false,staged_tracks=null;
+  try{
+   const o=await bucket.get('projections/qa/'+date+'/staged-release.json');
+   if(o&&o.size<=1048576&&o.customMetadata?.customer_publish_approved==='true'){
+    const m=JSON.parse(await o.text());
+    if(m.race_date===date&&m.status==='VERIFIED_STAGED'&&Array.isArray(m.tracks)&&m.tracks.length>0&&o.customMetadata.release_at===m.release_at){verified=true;staged_tracks=m.tracks.length;}
+   }
+  }catch{}
+  const row=local?.days.find(d=>d.date===date);
+  return {date,desktop_phase:row?.phase??'UNKNOWN',desktop_fresh:fresh,products_ready:row?.products_ready??null,stage_signal:row?.stage_signal??'NONE',tracks:row?.tracks??[],server_stage_verified:verified,server_staged_tracks:staged_tracks};
+ }));
+ return {paired:!!pair,desktop_fresh:fresh,desktop_busy:fresh?local.desktop_busy:null,reported_at:local?new Date(observed).toISOString():null,days};
+}
+
 const phases=new Set(['WAITING_RECOGNITION','OCR_RUNNING','OCR_HOLD','WAITING_MORNING_CARD','REVIEW_REQUIRED','QUEUED_ENGINE','NUMERICAL_RERUN','NUMERICAL_COMPLETE','ENGINE_HOLD','PRODUCT_HOLD','PICK_HOLD','PCI_HOLD','WAITING_PUBLISHER','PUBLISHING_HOLD','RECEIVER_HOLD','SUBMITTED','DUPLICATE','DESKTOP_VERIFIED']);
 function raceDay(){
  const d=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
@@ -74,6 +119,7 @@ export async function ownerMobileScratch(request,bucket){
   return json({token});
  }
  if(path.endsWith('/upload')){
+  if(request.headers.get('X-Morning-Progress')==='1')return json(await morningProgress(bucket));
   if(request.headers.get('X-Scratch-Progress')==='1')return json(await progress(bucket));
   if(request.headers.get('X-Desktop-Connection-Status')==='1'){
    const [pair,last]=await Promise.all([bucket.head(ROOT+'pairing'),bucket.head(heartbeat)]);
@@ -111,6 +157,15 @@ export async function desktopMobileScratch(request,bucket){
    const list=await bucket.list({prefix:ROOT+'pending/',limit:100,include:['customMetadata'],...(cursor?{cursor}:{})});
    await recordCheckIn(bucket,pin);
    return json({files:list.objects.map(o=>({id:o.key.slice((ROOT+'pending/').length),name:o.customMetadata?.name,bytes:o.size,received_at:o.customMetadata?.received_at})),cursor:list.truncated?list.cursor:null});
+ }
+
+ if(path==='/api/mobile-scratch/inbox/morning-progress'&&request.method==='POST'){
+  if(!request.body)return json({error:'Missing report'},400);
+  const reader=request.body.getReader(),chunks=[];let size=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>65536){await reader.cancel();return json({error:'Report too large'},413)}chunks.push(value)}}finally{reader.releaseLock()}
+  let safe;try{const raw=new Uint8Array(size);let at=0;for(const c of chunks){raw.set(c,at);at+=c.length}safe=sanitizeMorning(JSON.parse(new TextDecoder().decode(raw)))}catch{return json({error:'Invalid report'},400)}
+  await bucket.put(morningKey,JSON.stringify(safe));
+  return json({ok:true});
  }
  if(path==='/api/mobile-scratch/inbox/progress'&&request.method==='POST'){
   // Fixed, bounded telemetry only; no file contents, credentials, or free-text logs.
@@ -169,4 +224,5 @@ export async function desktopMobileScratch(request,bucket){
  }
  return json({error:'Method not allowed'},405);
 }
+
 
