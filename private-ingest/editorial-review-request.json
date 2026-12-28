@@ -1,6 +1,7 @@
 {
-  "mode": "status",
+  "mode": "review",
   "dates": [
     "2026-12-28"
-  ]
+  ],
+  "public_key": "-----BEGIN PUBLIC KEY-----\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAyA9TAe5owlfA7/+E2nJs\nYP9/KcFJMJYMSBRl6OuVFz0WTvhqFYUC4LoptGrfWVv7jPYdJAZDX1Hg1JaEMXOt\n84UxwdZ0C0VBf1o8BHK70meulKwnBeRpUcQz5sEtRU/HNpz/OHYiiwlLOzTTOeMF\nMJ51gR7OWZwrnG97qDwM2OArOds+uY/W8z+UpsfT6g9mfJs+J8ncTmi4NIRhKHnN\n/cOGXYi20ItrUZRCDZdWUVmAZldiM0YVmGo8V252Z+2nym8DygY+0S2CIv9P08yG\nZeqY677DCeMbPHQ95jZyqMQ1RhoBsdivPET1gmPbPrMD8iCGR8KPx00ZwXn2Xiep\nghF8mPzL8PbPYG1BQuPgLClu+JxigXYRtHaV2iR3NePtWsREy00ufujSxFuO7lna\nv94dHeFjJqmneDien9XQopJ6lTtjeVrfRfu9gk+jb/3hGxqy2Fw7xLRJi6RizFwf\nUjQdUVxqpOJPH7w8+n1EdwrmgNzL7mi17PwANH6UUY0zAgMBAAE=\n-----END PUBLIC KEY-----\n"
 }
