@@ -1,8 +1,1 @@
-{
-  "mode": "status",
-  "dates": [
-    "2026-12-29",
-    "2026-12-30"
-  ],
-  "language_check": true
-}
+{"mode":"export","dates":["2026-12-30"],"public_key":"-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu1QsZ3ui8gEDnhoeTA78\ngD3wl8Ns3dRXH5F2fqemWzLEKtZAF9K3dwQ5LjYcMvrbSh874REsY+FFrypEyenI\n4E5sXhe3nrl2HL5sLVx8/7py70+JASZUTh6htCU3d2+Z4JfgNBOwjeADafO3o7dS\nL9DJixWkJil5oSx2rYi5tnfokt+nsVaJabfEXlG5TIcGLxivA9lC8R/hdb7NLqTh\nKJpOVf///+fPH6GdC3/9I8uJLPWp6TvLKB1PC8GLwsjvXoPS1u85eDKQVde+3Vdp\n2m5mLLzMST4NZeZiojuBj0UtcERAJ46hbp6NvGKAX+vesMkuRM2AMxRBXtUT9F7N\nIQIDAQAB\n-----END PUBLIC KEY-----\n"}
