@@ -6,6 +6,7 @@ from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 import json,re,sys,subprocess,os,hashlib
 from scratch_release_inventory import native_intake,release_object_keys,NATIVE_LANE
+from production_queue_isolation import run_stage
 ROOT=Path('private-ingest/scratch-release')
 def select(records,date,conflicts=None,parent_pin=None,packet_pin=None,diagnostic=None,prepare=None,complete=None):
     selected={};latest_conflicts=set();ties={}
@@ -71,6 +72,56 @@ def select(records,date,conflicts=None,parent_pin=None,packet_pin=None,diagnosti
     if conflicts is None and latest_conflicts:raise ValueError('Conflicting packets at identical notice revision: '+','.join(sorted(latest_conflicts)))
     if conflicts is not None:conflicts.extend(sorted(latest_conflicts))
     return [x[1] for x in sorted(selected.values(),key=lambda x:(x[0],x[2]['slug'])) if x[2]['slug'] not in latest_conflicts]
+def isolated_selection(records, date, conflicts, **kwargs):
+    """Validate/arbitrate independently. A malformed entry holds its own track,
+    never the rest of the date. Unattributable records are visible intake holds."""
+    groups = {}
+    for path, row in records:
+        if not isinstance(row, dict):
+            conflicts.append('UNIDENTIFIED_QUEUE_RECORD:'+path.name)
+            continue
+        if row.get('date') != date:
+            continue
+        slug = row.get('slug')
+        if not isinstance(slug,str) or not re.fullmatch(r'[a-z0-9-]+',slug):
+            conflicts.append('UNIDENTIFIED_QUEUE_RECORD:'+path.name)
+            continue
+        groups.setdefault(slug, []).append((path,row))
+    selected=[]
+    for slug, rows in sorted(groups.items()):
+        try:
+            selected.extend(select(rows,date,conflicts,**kwargs))
+        except Exception as exc:
+            conflicts.append(slug)
+            print('SCRATCH_QUEUE_TRACK_HELD',slug,type(exc).__name__,str(exc)[:200],flush=True)
+    return selected
+
+def read_queue(paths, conflicts):
+    records=[]
+    for path in paths:
+        try:
+            row=json.loads(path.read_text())
+            if not isinstance(row,dict):
+                raise ValueError('Non-object scratch manifest')
+            records.append((path,row))
+        except (OSError,ValueError,UnicodeError):
+            conflicts.append('UNREADABLE_QUEUE_RECORD:'+path.name)
+    return records
+
+def isolate_expected(date, expected, conflicts):
+    # The top-level identity is a shared authority: never guess its date.
+    if expected is None:return None
+    if not isinstance(expected,dict) or expected.get('date')!=date or expected.get('schema_version')!=1 or not isinstance(expected.get('tracks'),dict):
+        raise ValueError('Invalid expected scratch intake ledger')
+    valid={}
+    for slug,entry in expected['tracks'].items():
+        try:
+            intake_gaps(date,[],{'date':date,'schema_version':1,'tracks':{slug:entry}})
+            valid[slug]=entry
+        except (ValueError,TypeError,AttributeError,KeyError):
+            conflicts.append(slug if re.fullmatch(r'[a-z0-9-]+',slug) else 'UNIDENTIFIED_EXPECTED_TRACK')
+    return {**expected,'tracks':valid}
+
 def intake_gaps(date, records, expected):
     """A supplied notice remains open until its track has a current sealed packet."""
     if expected is None:return []
@@ -185,8 +236,8 @@ def main():
     date=(now-timedelta(hours=3)).date().isoformat()
     paths=sorted((ROOT/'queue'/date).glob('*.json'))
     # Legacy pointer is fallback only. Immutable queue supersedes it.
-    if not any(json.loads(p.read_text()).get('date')==date for p in paths) and (ROOT/'current.json').is_file():paths.append(ROOT/'current.json')
-    records=[(p,json.loads(p.read_text())) for p in paths]
+    conflicts=[];records=read_queue(paths,conflicts)
+    if not paths and (ROOT/'current.json').is_file():records.extend(read_queue([ROOT/'current.json'],conflicts))
     import boto3
     from botocore.exceptions import ClientError
     from pick_private_score_bridge import BUCKET
@@ -218,10 +269,11 @@ def main():
             return {'raw':obj[0].decode(),'meta':obj[1]} if obj else None
         sk,pk=select_keys(get,m['date'],m['slug'])
         return equivalent_key(rebase(sealed_packet(m),get(sk),get(pk),get))
-    conflicts=[];jobs=select(records,date,conflicts,parent_pin,sealed_packet_pin,arbitration_log,prepare,lambda candidates:complete_partial(candidates,get_receipt,sealed_packet,parent_pin))
+    jobs=isolated_selection(records,date,conflicts,parent_pin=parent_pin,packet_pin=sealed_packet_pin,diagnostic=arbitration_log,prepare=prepare,complete=lambda candidates:complete_partial(candidates,get_receipt,sealed_packet,parent_pin))
     for slug in conflicts:print('SCRATCH_QUEUE_TRACK_HELD',slug,'Conflicting packets at identical newest notice revision',flush=True)
     ledger=ROOT/'expected'/ (date+'.json')
-    expected=json.loads(ledger.read_text()) if ledger.is_file() else None
+    expected=isolate_expected(date,json.loads(ledger.read_text()) if ledger.is_file() else None,conflicts)
+    jobs=[p for p in jobs if json.loads(p.read_text())['slug'] not in conflicts]
     gaps=completion_gaps(date,[json.loads(p.read_text()) for p in jobs],expected)
     for slug in gaps:print('SCRATCH_INTAKE_MISSING_OR_STALE_PACKET',slug,flush=True)
     minimum={k:v['minimum_scratches'] for k,v in (expected or {}).get('tracks',{}).items()}
@@ -230,22 +282,24 @@ def main():
         m=json.loads(p.read_text());print('SCRATCH_QUEUE_TRACK',m['slug'],flush=True)
         try:
             state=receipt_state(m,get_receipt,minimum.get(m['slug'],0))
+            print('SCRATCH_TRACK_RECEIPT_STATE',m['slug'],state,flush=True)
             if state=='DELIVERED':
                 print('DELIVERY_ALREADY_VERIFIED',m['slug'],flush=True);continue
             if m.get('release_lane')=='OAKLAWN_20261211_SUPPLEMENT_DELTA_V1':
                 if (m['date'],m['slug'])!=('2026-12-11','oaklawn-park'):raise ValueError('Invalid supplemental delta authority')
-                r=subprocess.run([sys.executable,'scripts/oaklawn_1211_delta.py','--manifest',str(p)])
-                if r.returncode or receipt_state(m,get_receipt,minimum.get(m['slug'],0))!='DELIVERED':failed.append(m['slug'])
+                r=run_stage([sys.executable,'scripts/oaklawn_1211_delta.py','--manifest',str(p)],timeout=180)
+                if r or receipt_state(m,get_receipt,minimum.get(m['slug'],0))!='DELIVERED':failed.append(m['slug'])
                 continue
             if state=='PUBLISHED':
                 print('PUBLICATION_ALREADY_VERIFIED_RESUME_DELIVERY_ONLY',m['slug'],flush=True)
             else:
-                r=subprocess.run([sys.executable,'scripts/publish_scratch_release.py','--manifest',str(p)])
-                if r.returncode:failed.append(m['slug']);continue
-            r=subprocess.run([sys.executable,'scripts/verify_scratch_release.py','--manifest',str(p)])
-            if r.returncode:failed.append(m['slug'])
+                r=run_stage([sys.executable,'scripts/publish_scratch_release.py','--manifest',str(p)],timeout=180)
+                if r:failed.append(m['slug']);continue
+            r=run_stage([sys.executable,'scripts/verify_scratch_release.py','--manifest',str(p)],timeout=180)
+            if r:failed.append(m['slug'])
             elif receipt_state(m,get_receipt,minimum.get(m['slug'],0))!='DELIVERED':
                 failed.append(m['slug'])
+            else:print('SCRATCH_TRACK_DELIVERY_VERIFIED',m['slug'],flush=True)
         except Exception as exc:
             failed.append(m['slug'])
             print('SCRATCH_QUEUE_TRACK_HELD',m['slug'],type(exc).__name__,str(exc)[:200],flush=True)

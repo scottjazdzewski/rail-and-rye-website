@@ -1,18 +1,18 @@
 {
-  "schema_version": 1,
-  "repository": "scottjazdzewski/rail-and-rye-website",
-  "protocol": "NATIVE_MORNING_V1",
-  "qualification": "REVIEWED_RECEIVER_COMPATIBILITY",
   "blobs": {
+    ".github/workflows/native-supplement-release.yml": "44b0f0ab7355fd8d6c40738e9be966f6fa14fdc4",
     "public/assets/rr-race-titles.js": "c247ec9724ee4836bf5c03db4434d0a070c338ab",
     "scripts/build_daily_pick_stage.mjs": "16f824fdad99dd8b336dc9d265a701a616dd9dc0",
     "scripts/competitive_native_pick.py": "dcea0a9c0be52c233fe2d6b1d61231e1f64a331f",
     "scripts/daily_release.py": "482ab9abf319a84f8edfc1e3d5bd2edebab39f22",
     "scripts/daily_release_validation.py": "0c11a80e08623f72fcf49ea37bc84e80a5daab06",
     "scripts/native_pick_reference.py": "ef90494b21787d3803e1be118ca97fc3284197be",
+    "scripts/native_supplement_release.py": "605fa551a293888d579c805d41dc51058bd9672b",
+    "scripts/native_supplement_scope.py": "ee6471d38dcc65c10e958b86dc804c52621edb72",
     "scripts/pci_card_overlay.py": "387c633fa632e7271b00958755e2680dbd224d8a",
     "scripts/pci_morning_field_hold.py": "191d739ce6cd36f047ad7a313a6af856c89b51fd",
     "scripts/pick_private_score_bridge.py": "814038cb443c3cb11c3585e2d86e78db16849078",
+    "scripts/production_queue_isolation.py": "97f6fd1a3c5eeb16ff5b04ccec241a54ae2604a8",
     "scripts/verify_daily_editorial.mjs": "962fc909e926777b812656c08c00ef999fde3f96",
     "src/daily-double-eligibility.js": "40c50eedd283f3edc7bceda0cfd835366d1d6ede",
     "src/editorial-voice-gate.js": "b5daa63c77a801712ab27e80c99091478566c344",
@@ -26,6 +26,7 @@
     "src/historical-race-snapshot.js": "64d08ea7c780432ae179aba2fc36627e3b67a89b",
     "src/longshot-radar.js": "ba1b1c58121394242440947259cb83d4b1674e22",
     "src/native-minimum-pick.js": "db45139f771586cce2a35e962f0442ac506f37e6",
+    "src/native-supplement-catalog.js": "b0b729f75e1d19f60da4346a03424c39b7d86144",
     "src/native-timeform-view.js": "1bb8d43661d88d728a94f1a27f149cbf95e04005",
     "src/official-track-cancellations.js": "bf324b9e1159140bd030f2032fb30210dfcd6384",
     "src/pci-card-overlay.js": "cb2a78e44ca9fe2246f627ecbcd87f1e205700f9",
@@ -71,10 +72,10 @@
     "src/r2-versioned-json-cache.js": "ffff473659b3e7e0c9f7bf8615f57a124d97fe30",
     "src/race-day-pulse.js": "3bb4871c95fed61b90d6582a36e10825051f9008",
     "src/ssre-release-gate.js": "454d50bf3ec8a67962825f9a90900c405d75b772",
-    "src/target-list.js": "3b73d11db7afc99f7761f00e3eb94199c013f49f",
-    "scripts/native_supplement_scope.py": "ee6471d38dcc65c10e958b86dc804c52621edb72",
-    "src/native-supplement-catalog.js": "b0b729f75e1d19f60da4346a03424c39b7d86144",
-    "scripts/native_supplement_release.py": "f90d949792cf01b834fcf56f8dad59231ceec97f",
-    ".github/workflows/native-supplement-release.yml": "1810876307ef643117a6fc0a74bc0bc56a77aac6"
-  }
+    "src/target-list.js": "3b73d11db7afc99f7761f00e3eb94199c013f49f"
+  },
+  "protocol": "NATIVE_MORNING_V1",
+  "qualification": "REVIEWED_RECEIVER_COMPATIBILITY",
+  "repository": "scottjazdzewski/rail-and-rye-website",
+  "schema_version": 1
 }

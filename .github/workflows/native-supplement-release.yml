@@ -2,7 +2,7 @@ name: Native date-scoped supplemental production
 on:
   push:
     branches: [main]
-    paths: ['private-ingest/native-supplement/**/control.json', 'scripts/native_supplement_release.py', '.github/workflows/native-supplement-release.yml']
+    paths: ['private-ingest/native-supplement/**/control.json', 'scripts/native_supplement_release.py', 'scripts/production_queue_isolation.py', '.github/workflows/native-supplement-release.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,11 +12,12 @@ concurrency:
 jobs:
   stage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
