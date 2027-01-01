@@ -23,13 +23,6 @@ def verify(p,morning,conditional,stage,pickstage,tr,fr):
     need(not co['conditional_roster'] and not n['draw_ins'],'Reserve disposition not independently established')
     need(a['notice_image_sha256']==n['notice_image_sha256']==q['latest_notice_sha256'] and a['received_at']==n['latest_notice_received_at']==q['official_snapshot_at'],'Notice provenance')
     need(p['scoring_pdf_sha256']==a['scoring_pdf_sha256'] and a['scoring_pdf_sha256'] in fr['source_pdf_hashes_verified_locally'].values() and a['scoring_pdf_sha256'] in tr['full_source_input_hashes'].values(),'Scoring source lineage')
-    replay=None
-    if fr['parent_prescratch_receipt_sha256']!=old['model_receipts']['f4_sha256']:
-        from native_replayed_parent import verify as verify_replay
-        replay=verify_replay(p.get('replay_parent_evidence'),old,h,co['scoring_pdf_sha256'],fr['parent_prescratch_receipt_sha256'])
-        need(a.get('parent_replay_evidence_sha256')==replay['evidence_sha256'],'Replay evidence hash binding')
-    else:
-        need('replay_parent_evidence' not in p and 'parent_replay_evidence_sha256' not in a,'Unexpected replay evidence')
     state=n['scoring_final_state'];raw=n['scoring_final_state_raw']
     need(json.loads(raw)==state and sha(raw)==n['scoring_final_state_sha256']==tr['condition_receipt']['final_state_json_sha256'] and sha(raw) in tr['full_source_input_hashes'].values(),'Exact scored final state')
     c=p['native_card_candidate'];m=p['native_model_candidate'];rev=p['native_pick_revision']
@@ -65,5 +58,19 @@ def verify(p,morning,conditional,stage,pickstage,tr,fr):
             priorentry=oldentries[e['program_number']];changes=[v for v in n['jockey_changes'] if v['race']==r and v['program']==e['program_number']]
             need(e['trainer']==priorentry['trainer'] and len(changes)<=1 and e['jockey']==(changes[0]['new_jockey'] if changes else priorentry['jockey']),'Jockey evidence')
         need(rr['entries']==x['entries'] and rr['scratches']==x['scratches'] and rr['pace']==x['pace'] and rr['model']==models[r],'Wire product differs from validated candidate')
+    replay=None
+    if fr['parent_prescratch_receipt_sha256']!=old['model_receipts']['f4_sha256']:
+        from native_replayed_parent import verify as verify_replay,SCOPED_POLICY
+        evidence=p.get('replay_parent_evidence')
+        scope={}
+        if isinstance(evidence,dict) and evidence.get('kind')==SCOPED_POLICY:
+            # The original ordered model is authenticated against the existing issued
+            # stage, independent of the candidate's bundled original model.
+            scope=dict(affected_races=affected,issued_model_sha=mt[0]['ordered_sha256'],candidate_model=m)
+            need(c['field_receipt_basis']=={str(r):('SCRATCH_RECEIPTS' if r in affected else 'UNCHANGED_ACCEPTED_MORNING_RECEIPTS') for r in orig},'Scoped replay field basis')
+        replay=verify_replay(evidence,old,h,co['scoring_pdf_sha256'],fr['parent_prescratch_receipt_sha256'],**scope)
+        need(a.get('parent_replay_evidence_sha256')==replay['evidence_sha256'],'Replay evidence hash binding')
+    else:
+        need('replay_parent_evidence' not in p and 'parent_replay_evidence_sha256' not in a,'Unexpected replay evidence')
     need(certified_scratch_inventory(c,q,n)['runners']==s['active_runners'],'Exact roster gate')
     return dict(status='VERIFIED_NATIVE_SOURCE_DERIVED_ROSTER',original_card_sha256=h,original_stage_sha256=ph,independent_entry_table_verified=False,affected_races=sorted(affected),**({'parent_replay':replay} if replay else {}))

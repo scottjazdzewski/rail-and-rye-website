@@ -1,0 +1,12 @@
+{
+  "cipher_sha256": "55c70d6d2a4bb4ca5707e53111121f626e4af1764515f677b8ae0b5bcb6e3c15",
+  "date": "2027-01-01",
+  "minimum_scratches": 6,
+  "notice_at": "2027-01-01T15:58:59.096250Z",
+  "notice_sha256": "870e6fa5c722b8b0fcdabbc4f9decec88d0d91374d3613681ce6418dd015d022",
+  "original_stage_sha256": "e0a513385cd10cc6b3c5e85cdddb85bc1efb628ac5ee1711d11fdf41b63331d9",
+  "path": "private-ingest/20270101/tampa-bay-959d188271d7.enc",
+  "raw_sha256": "959d188271d79ea0c0513e76e26e147fd759c95a844ec3ca7716a222ab972f5d",
+  "release_lane": "OWNER_TIMEFORM_NATIVE_SCRATCH_V1",
+  "slug": "tampa-bay"
+}

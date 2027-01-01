@@ -1,6 +1,6 @@
 """Synthetic, non-production regression for authenticated cross-platform replay."""
 import copy, csv, io, json, unittest
-from native_replayed_parent import verify,compact,sha,POLICY,COLS
+from native_replayed_parent import verify,compact,sha,POLICY,SCOPED_POLICY,COLS
 DAY='2030-01-01';KEY='20300101|XX|1'
 PDF='a'*64;RUNTIME='bd8c38de63a4c6d055f654347e7eaabe9c7fdbedfd3ea75885b20b46a163158b'
 PARAM_LF='b1634e0b524e8a80eb274a743f5cc08192ba5546cefbe6002d18c8821d6925b2'
@@ -41,4 +41,48 @@ class NativeReplayTest(unittest.TestCase):
       t=json.loads(e['replay_tri_receipt_raw']);t['params_sha256']='f'*64;t['swd_interim_policy']['effective_params_sha256']='f'*64;e['replay_tri_receipt_raw']=compact(t).decode();f['pwin_receipt_sha256']=sha(e['replay_tri_receipt_raw'])
      f['output_hashes']['EXAMPLE_RUNNER_POSITIONS.csv']=sha(e['runner_positions_raw']);e['replay_f4_receipt_raw']=compact(f).decode();bound=sha(e['replay_f4_receipt_raw'])
     with self.assertRaises(ValueError):verify(e,old,h,PDF,bound)
+def scoped_case():
+ old,h,e=make()
+ second=copy.deepcopy(old['races'][0]);second['race_number']=2;old['races'].append(second)
+ key2=KEY.rsplit('|',1)[0]+'|2'
+ original=e['runner_positions_raw'];rows=original+original.split('\n',1)[1].replace(KEY,key2)
+ for side in ('original','replay'):
+  t=json.loads(e[side+'_tri_receipt_raw']);t.update(starters=4,races=2);t['permanent_tj_v4_role_proof']['trainer_jockey_roles_proven']=8
+  tr=compact(t).decode();e[side+'_tri_receipt_raw']=tr
+  f=json.loads(e[side+'_f4_receipt_raw']);f.update(starter_rows=4,race_count=2,race_keys=[KEY,key2],pwin_receipt_sha256=sha(tr));f['output_hashes']['EXAMPLE_RUNNER_POSITIONS.csv']=sha(rows)
+  e[side+'_f4_receipt_raw']=compact(f).decode()
+ old['model_receipts']={'tri_sha256':sha(e['original_tri_receipt_raw']),'f4_sha256':sha(e['original_f4_receipt_raw'])}
+ h=sha(compact(old));e.update(kind=SCOPED_POLICY,issued_card_sha256=h,runner_positions_raw=rows)
+ model=dict(date=DAY,track_name='Synthetic',model_id='test',source_sha256=PDF,schema_version=1,races=[{'race_number':i,'pwin':[.6,.4],'p2_weights':[.4,.6]} for i in (1,2)])
+ e['original_ordered_model_raw']=compact(model).decode()
+ return old,h,e,model
+def change_probability(e,race,col,value):
+ reader=csv.DictReader(io.StringIO(e['runner_positions_raw']));rows=list(reader)
+ next(x for x in rows if x['race_key'].endswith('|'+str(race)))[col]=value
+ out=io.StringIO(newline='');writer=csv.DictWriter(out,fieldnames=COLS,lineterminator='\n');writer.writeheader();writer.writerows(rows);e['runner_positions_raw']=out.getvalue()
+ f=json.loads(e['replay_f4_receipt_raw']);f['output_hashes']['EXAMPLE_RUNNER_POSITIONS.csv']=sha(e['runner_positions_raw']);e['replay_f4_receipt_raw']=compact(f).decode()
+class ScopedNativeReplayTest(unittest.TestCase):
+ def test_scope_accepts_only_preserved_unaffected_f4(self):
+  old,h,e,model=scoped_case();change_probability(e,2,'exact_p2',.4004)
+  candidate=copy.deepcopy(model);candidate['races'][0]['p2_weights']=[.2,.8]
+  scope=dict(affected_races={1},issued_model_sha=sha(compact(model)),candidate_model=candidate)
+  result=verify(e,old,h,PDF,sha(e['replay_f4_receipt_raw']),**scope)
+  self.assertEqual(result['status'],'VERIFIED_EXACT_ROSTER_AND_AFFECTED_RACE_REPLAY')
+  self.assertEqual(set(result['untouched_f4_replay_drift_by_race']),{'2'})
+  self.assertLess(result['max_affected_probability_difference'],1e-12)
+  # Full strict replay still rejects a numerical mismatch.
+  strict={k:v for k,v in e.items() if k!='original_ordered_model_raw'};strict['kind']=POLICY
+  with self.assertRaises(ValueError):verify(strict,old,h,PDF,sha(strict['replay_f4_receipt_raw']))
+ def test_rejects_unverified_scope_and_changed_data(self):
+  for mutation in ('affected_f4','untouched_pwin','untouched_exact_p1','untouched_model','model_hash','missing_scope','scope_unknown'):
+   with self.subTest(mutation=mutation):
+    old,h,e,model=scoped_case();change_probability(e,2,'exact_p2',.4004);candidate=copy.deepcopy(model);scope=dict(affected_races={1},issued_model_sha=sha(compact(model)),candidate_model=candidate)
+    if mutation=='affected_f4':change_probability(e,1,'exact_p2',.41)
+    if mutation=='untouched_pwin':change_probability(e,2,'pwin',.61)
+    if mutation=='untouched_exact_p1':change_probability(e,2,'exact_p1',.61)
+    if mutation=='untouched_model':candidate['races'][1]['p2_weights']=[.2,.8]
+    if mutation=='model_hash':scope['issued_model_sha']='f'*64
+    if mutation=='missing_scope':scope['affected_races']=None
+    if mutation=='scope_unknown':scope['affected_races']={3}
+    with self.assertRaises(ValueError):verify(e,old,h,PDF,sha(e['replay_f4_receipt_raw']),**scope)
 if __name__=='__main__':unittest.main()
