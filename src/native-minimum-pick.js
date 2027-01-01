@@ -25,7 +25,7 @@ export function customerReference(tr,card,date,competitive=false){
  for(const row of tr.rows){
   const rs=row.races,u=row.unit_cents,t=row.ticket,min=Math.max(u,Math.ceil(50/u)*u);
   need(typeof row.name==="string"&&row.name.length>0&&row.name.length<=100&&Number.isSafeInteger(u)&&u>0&&(basis.has(row.unit_basis)||(competitive&&row.unit_basis==="OWNER_DEFAULT_BASE_50_CENTS"&&u===50))&&row.minimum_total_cents===min&&row.minimum_verified===false,"Reference policy");
-  need([3,4,5,6].includes(rs.length)&&rs.every((r,i)=>Number.isSafeInteger(r)&&r===rs[0]+i)&&t.legs.length===rs.length,"Reference pool");
+  need([3,4,5,6].includes(rs.length)&&rs.every((r,i)=>Number.isSafeInteger(r)&&(competitive&&row.explicit_nonconsecutive===true?(i===0||r>rs[i-1]):r===rs[0]+i))&&t.legs.length===rs.length,"Reference pool");
   const id=JSON.stringify([row.name,rs,u]);need(!seen.has(id),"Duplicate reference");seen.add(id);
   let combos=1,hit=1;
   const legs=t.legs.map((leg,i)=>{

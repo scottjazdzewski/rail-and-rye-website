@@ -23,7 +23,10 @@ export function validateMenuCompletion(p,card,original,existing,customerReferenc
  need(p.status===POLICY&&p.track===card.track_name&&p.date===card.race_date&&original.track_name===p.track&&original.race_date===p.date&&Array.isArray(p.rows)&&p.rows.length>0&&p.rows.length===p.counts.recovered_sequences,'Completion identity');
  const used=new Set(existing.map(key));
  for(const row of p.rows){
-  const k=key(row);need(!used.has(k)&&typeof row.printed_span==='string'&&row.printed_span.length>0&&original.races.find(r=>r.race_number===row.races[0])?.timeform_wagers?.includes(row.printed_span),'Missing printed pool identity');used.add(k);
+  const k=key(row);need(!used.has(k)&&typeof row.printed_span==='string'&&row.printed_span.length>0&&original.races.find(r=>r.race_number===row.races[0])?.timeform_wagers?.includes(row.printed_span),'Missing printed pool identity');if(row.explicit_nonconsecutive===true){
+   const m=row.printed_span.match(/\(Races?\s+([0-9,\s]+)\)/i);
+   need(m&&JSON.stringify(m[1].trim().split(/\s*,\s*/).map(Number))===JSON.stringify(row.races),'Explicit nonconsecutive legs');
+  }used.add(k);
  }
  return customerReference({track:p.track,rows:p.rows},coupledCard(card,original),p.date,true);
 }
@@ -40,7 +43,7 @@ export async function mergeNativeMenuCompletions(b,date,now,beforeRelease,out,cu
   const list=await b.list({prefix,cursor});
   for(const item of list.objects){
    try{
-    const match=item.key.slice(prefix.length).match(/^([a-z0-9-]+)\/([a-f0-9]{64})-([a-f0-9]{64}|none)-([a-f0-9]{64}|none)\.json$/);if(!match)continue;
+    const match=item.key.slice(prefix.length).match(/^([a-z0-9-]+)\/([a-f0-9]{64})-([a-f0-9]{64}|none)-([a-f0-9]{64}|none)(?:-v2)?\.json$/);if(!match)continue;
     const [,slug,ch,sh,rh]=match;
     const ck='projections/dashboard/'+date+'/'+slug+'.json';
     if(await b.head('racing-intelligence/product-tabs/pick-tickets/'+date+'/'+slug+'.json'))continue;

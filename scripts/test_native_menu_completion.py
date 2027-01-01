@@ -18,6 +18,13 @@ class Test(unittest.TestCase):
         c=card([e('1','A',30),e('1A','B',30,'Other'),e('3','C',40)])
         self.assertIn('1A',fields(c,c)['2'])
         self.assertEqual(fields(c,c)['1'],{'2':'60','3':'40'})
+    def test_nonconsecutive_renderer(self):
+        c=card([e('1','A',30),e('1A','B',30),e('3','C',40)])
+        c['races'][0]['timeform_wagers']='$3 Tropical Turf Pick 3 (Races 1, 3, 5)'
+        c['races'][1]['race_number']=3;c['races'][2]['race_number']=5
+        row={'name':'Tropical Turf Pick 3','races':[1,3,5],'unit_cents':300,'unit_basis':'PRINTED_EXPLICIT','minimum_total_cents':300,'minimum_verified':False,'play_status':'PASS','printed_span':c['races'][0]['timeform_wagers'],'explicit_nonconsecutive':True,'ticket':{'legs':[{'race':r,'programs':[p],'coverage':'0.6'} for r,p in [(1,'2'),(3,'1'),(5,'2')]],'combinations':1,'cost_cents':300,'projected_hit_rate':'0.216'}}
+        p={'status':'VERIFIED_NATIVE_MENU_COMPLETION_V1','date':c['race_date'],'track':c['track_name'],'rows':[row],'counts':{'recovered_sequences':1}}
+        subprocess.run(['node','--input-type=module','-e',"""import {validateMenuCompletion} from './src/native-menu-completion.js';import {customerReference} from './src/native-minimum-pick.js';const a=[];for await(const v of process.stdin)a.push(v);const q=JSON.parse(Buffer.concat(a));const v=validateMenuCompletion(q.p,q.c,q.c,[],customerReference);if(v.sequences[0].leg_races.join(',')!=='1,3,5')throw Error('Incorrect explicit legs');q.p.rows[0].races=[1,3,4];let rejected=false;try{validateMenuCompletion(q.p,q.c,q.c,[],customerReference)}catch{rejected=true}if(!rejected)throw Error('Unprinted legs accepted');"""],input=json.dumps({'p':p,'c':c}).encode(),check=True)
     def test_actual_customer_reader(self):
         c=card([e('1','A',30),e('1A','B',30),e('3','C',40)])
         row={'name':'Pick 3','races':[1,2,3],'unit_cents':100,'unit_basis':'PRINTED_EXPLICIT','minimum_total_cents':100,'minimum_verified':False,'play_status':'PASS','printed_span':'$1 Pick 3 (Races 1-3)','ticket':{'legs':[{'race':r,'programs':[p],'coverage':'0.6'} for r,p in [(1,'2'),(2,'1'),(3,'2')]],'combinations':1,'cost_cents':100,'projected_hit_rate':'0.216'}}

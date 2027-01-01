@@ -53,7 +53,26 @@ def complete(card, original, rows):
     missing=keys-existing
     extra=[]; holds=list(menu['parse_holds'])
     if missing:
-        generated, failures=construct(fields(card,original),pools,CODES.get(card['track_name'],'OTHER'))
+        raw=fields(card,original); code=CODES.get(card['track_name'],'OTHER')
+        ordinary=[p for p in pools if p.get('hold')!='NONCONSECUTIVE_POOL_REQUIRES_SUPPORTED_CONSTRUCTOR']
+        generated, failures=construct(raw,ordinary,code)
+        # The same frozen win-sequence constructor works on ordered explicit legs.
+        # Map temporary consecutive positions back to the exact printed races.
+        for pool in pools:
+            if pool.get('hold')!='NONCONSECUTIVE_POOL_REQUIRES_SUPPORTED_CONSTRUCTOR':continue
+            rs=pool['races']
+            if (pool['name'].lower(),tuple(rs),pool['unit_cents'] or 50) not in missing:continue
+            if not (len(rs) in (3,4,5,6) and rs==sorted(set(rs)) and all(str(r) in raw for r in rs) and pool.get('unit_cents') and pool.get('unit_basis')=='PRINTED_EXPLICIT'):
+                failures.append({'name':pool['name'],'races':rs,'reason':'Nonconsecutive printed identity unavailable'});continue
+            virtual={str(i+1):raw[str(r)] for i,r in enumerate(rs)}
+            q={**pool,'races':list(range(1,len(rs)+1))};q.pop('hold',None)
+            extra_rows,extra_holds=construct(virtual,[q],code)
+            for v in extra_rows:
+                v['races']=rs
+                for leg,r in zip(v['ticket']['legs'],rs):leg['race']=r
+                v['explicit_nonconsecutive']=True
+                generated.append(v)
+            for h in extra_holds:failures.append({**h,'races':rs})
         for row in generated:
             k=identity(row)
             if k not in missing:continue
@@ -119,7 +138,7 @@ def reconcile(s,day,m,mt,supplement):
                 v=json.loads(sr);need(v['track']['source_card_sha256']==ch and v['track']['slug']==slug and v['track']['track']==track,'Current stage lineage');tr=v['track']
             rows=tr['rows'];stage_sha=sha(sr)
     # Content-addressed by the current card, issued stage AND scratch receipt; retries cannot overwrite.
-    key=f'pick-tickets/native-menu-completion/{day}/{slug}/{ch}-{stage_sha or "none"}-{receipt_sha or "none"}.json'
+    key=f'pick-tickets/native-menu-completion/{day}/{slug}/{ch}-{stage_sha or "none"}-{receipt_sha or "none"}-v2.json'
     old,md=s.get(key)
     if old:
         need(md.get('customer_publish_approved')=='true' and md.get('content_sha256')==sha(old),'Existing completion seal')
@@ -131,7 +150,7 @@ def reconcile(s,day,m,mt,supplement):
         check=subprocess.run(['node','--input-type=module','-e',"""import {validateMenuCompletion} from './src/native-menu-completion.js';import {customerReference} from './src/native-minimum-pick.js';const a=[];for await(const v of process.stdin)a.push(v);const q=JSON.parse(Buffer.concat(a));const c=validateMenuCompletion(q.payload,q.card,q.original,q.existing,customerReference);if(c.sequences.length!==q.payload.rows.length)throw Error('Incomplete customer render');"""],input=compact({'payload':payload,'card':card,'original':json.loads(original),'existing':rows}),check=True)
     s.put(key,compact(payload))
     print('PICK_MENU_VERIFIED',day,slug,counts,flush=True)
-    if counts['missing_sequences'] or counts['unparsed_notices'] or holds: print('PICK_MENU_REVIEW_REQUIRED',day,slug,len(holds),flush=True)
+    if counts['missing_sequences'] or counts['unparsed_notices'] or holds: print('PICK_MENU_REVIEW_REQUIRED',day,slug,[{k:h.get(k) for k in ('name','race','races','reason','tokens')} for h in holds],flush=True)
     return not (counts['missing_sequences'] or counts['unparsed_notices'] or holds)
 
 def main():
