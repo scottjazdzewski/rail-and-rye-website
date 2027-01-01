@@ -1,3 +1,4 @@
+import {attachRecoveredOaklawn} from './native-closed-pick-recovery.js';
 import {readNativeMinimumPickCards} from './native-minimum-pick.js';
 import {COMPETITIVE_SCRATCH_POLICY} from './pick-competitive-scratch.js';
 import {PICK_QUALITY_POLICY,CORE_PASS_POLICY,isPickQualityPolicy} from './pick-quality-gate.js';
@@ -134,7 +135,7 @@ export async function readProductTabEdition(env,category,raceDate,products=[]){
   // Distinct protected reference-only feed; never run legacy PASS rebuilding on it.
   try{
    const refs=await readNativeMinimumPickCards(env,raceDate);
-   for(const c of refs)if(trackCovered(products,category,c.track)&&!cards.some(x=>x.track===c.track))cards.push(c);
+   for(const c of refs)if(trackCovered(products,category,c.track)&&!cards.some(x=>x.track===c.track))cards.push(await attachRecoveredOaklawn(env,raceDate,c));
   }catch(e){console.warn('Native Pick reference stage unavailable',String(e).slice(0,120));}
 
   return cards.length?{category,race_date:raceDate,cards}:null;
@@ -208,3 +209,4 @@ export async function readyProductTabProductIds(env,products=[]){
  }
  return ready;
 }
+
