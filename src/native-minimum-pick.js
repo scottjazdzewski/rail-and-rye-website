@@ -1,3 +1,4 @@
+import {mergeNativeMenuCompletions} from './native-menu-completion.js';
 // Owner-authorized reference-only minimum. Separate from the official Pick receiver.
 export const NATIVE_REFERENCE_POLICY="OWNER_DEFAULT_MINIMUM_50_CENTS_V1";
 const need=(v,m)=>{if(!v)throw Error(m)};
@@ -54,7 +55,7 @@ export async function readNativeMinimumPickCards(env,date,{now=Date.now(),before
  const b=env.CARDS_BUCKET,out=[];
  const prefix="pick-tickets/native-reference-stage/"+date+"/";
  const primary=await b.get(key(date));
- if(primary)out.push(...await readEdition(b,date,primary,null,now,beforeRelease));
+ if(primary)try{out.push(...await readEdition(b,date,primary,null,now,beforeRelease));}catch(e){console.warn("Primary native Pick stage unavailable",String(e).slice(0,100));}
  let cursor;
  do{
   const listing=await b.list({prefix,cursor});
@@ -69,7 +70,7 @@ export async function readNativeMinimumPickCards(env,date,{now=Date.now(),before
   }
   cursor=listing.truncated?listing.cursor:undefined;
  }while(cursor);
- return out;
+ try{return await mergeNativeMenuCompletions(b,date,now,beforeRelease,out,customerReference);}catch(e){console.warn("Native menu completion unavailable",String(e).slice(0,100));return out;}
 }
 async function readEdition(b,date,f,slug,now,beforeRelease){
  const md=f.customMetadata||{},raw=await f.text(),packet=JSON.parse(raw);
@@ -111,4 +112,5 @@ async function readEdition(b,date,f,slug,now,beforeRelease){
  }
  return out;
 }
+
 
