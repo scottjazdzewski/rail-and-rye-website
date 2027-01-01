@@ -18,8 +18,6 @@ jobs:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    env:
-      NODE_OPTIONS: --experimental-default-type=module
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,6 +28,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: test -f package.json || printf '{"type":"module"}\n' > package.json
       - run: pip install --quiet boto3==1.40.36 pynacl==1.5.0
       - run: python scripts/test_native_menu_completion.py
       - name: Reconcile approved cards and verify published references
