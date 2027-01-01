@@ -93,7 +93,7 @@ def verify_receiver(root,manifest):
 
 def due_dt_delta(due,stamp):return dt.datetime.fromisoformat(due.replace('Z','+00:00'))-stamp
 
-def assemble(job,root,packet_only=False):
+def assemble(job,root,packet_only=False,*,receiver_replay=False):
     day=job['date'];date=dt.date.fromisoformat(day);need(date.isoformat()==day and job['mode']=='PRIVATE_EDITORIAL_ASSEMBLY_QUALIFICATION','Private morning-only scope')
     source=job['source_sha256'];need(hash64(source),'Source hash');due=dt.datetime.combine(date,dt.time(3),ZoneInfo('America/New_York')).astimezone(dt.timezone.utc)
     due=due.isoformat().replace('+00:00','Z');now=job['generated_at'];stamp=dt.datetime.fromisoformat(now.replace('Z','+00:00'));need(now.endswith('Z') and -dt.timedelta(hours=21)<due_dt_delta(due,stamp)<=dt.timedelta(days=2),'Morning generation clock')
@@ -115,6 +115,18 @@ def assemble(job,root,packet_only=False):
     need(set(expected)==set(evidence),'Missing numerical qualifier evidence')
     review=load(job['independent_review']);need(review['scope']=='INDEPENDENT_EDITORIAL_REVIEW_V1' and review['date']==day and review['source_sha256']==source and review['track_inputs']==job['tracks'],'Independent review scope')
     decisions={key(d):d for d in review['decisions']};need(len(decisions)==len(review['decisions']) and set(decisions)==set(expected),'Every qualifier needs one independent disposition')
+    # Copy-only preflight runs before sealing, never changes a numerical selection or drops a row.
+    # Old accepted editions replay under their original policy.
+    from editorial_angle_policy import audit, require_diversity
+    angle_rows=[(decisions[k], evidence[k]) for k in sorted(expected)]
+    if receiver_replay:
+        # A valid, already sealed review must not become an operational hold
+        # solely because the author used the older style. Report only row IDs.
+        flagged=audit(day,angle_rows)
+        if flagged:
+            print("EDITORIAL_ANGLE_REVIEW_NOTICE",day,json.dumps([{k:x[k] for k in ("product","track","race","program")} for x in flagged]),flush=True)
+    else:
+        require_diversity(day,angle_rows)
     ledger=[];rad=[];targets=[];fields=[];seen=set();pick=lambda h:{k:h[k] for k in ('program_number','horse_name','morning_line','fair_odds','win_probability','trainer','jockey')}
     for k in sorted(expected):
         race,h,f=expected[k];e=evidence[k];d=decisions[k];copy,reason=verify_copy(d,e);mode,name,num,prog=k
@@ -162,4 +174,5 @@ def main():
         fcntl.flock(lock,fcntl.LOCK_EX);r=assemble(job,w)
     print(json.dumps(r));return 0 if r['status']=='PRIVATE_EDITORIAL_ASSEMBLY_PASS_NOT_SUBMITTED' else 1
 if __name__=='__main__':raise SystemExit(main())
+
 

@@ -26,7 +26,7 @@ def verify_gpt_review(e, packets, control):
         rp=root/"review.json"
         rp.write_bytes(f.compact(dict(scope="INDEPENDENT_EDITORIAL_REVIEW_V1",date=e["date"],source_sha256=e["source"],track_inputs=tracks,decisions=g["review"])))
         job=dict(mode="PRIVATE_EDITORIAL_ASSEMBLY_QUALIFICATION",date=e["date"],source_sha256=e["source"],generated_at=e["radar"]["generated_at"],tracks=tracks,independent_review=f.pin(rp))
-        actual=f.assemble(job,root/"out",packet_only=True)
+        actual=f.assemble(job,root/"out",packet_only=True,receiver_replay=True)
         need(actual=={k:v for k,v in e.items() if k!="gpt_review"},"GPT decision/edition replay differs")
 
 def receive(folder, storage, now, automatic=False):
@@ -246,6 +246,7 @@ def main():
     # A genuine active date failure is visible, even if another edition completed.
     need(not errors,"Editorial holds: "+",".join(errors))
 if __name__=="__main__":main()
+
 
 
 
